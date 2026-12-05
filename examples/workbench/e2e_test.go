@@ -189,7 +189,7 @@ func TestE2EChrome(t *testing.T) {
 				}
 			}
 		case *log.EventEntryAdded:
-			// An intentional validation response is a network diagnostic, not a JS error.
+			// Chrome reports intentional validation responses in its network log.
 			if event.Entry.Level == log.LevelError &&
 				!(event.Entry.Source == log.SourceNetwork && strings.HasPrefix(event.Entry.URL, server.URL+"/tasks") &&
 					strings.Contains(event.Entry.Text, "status of 422")) {

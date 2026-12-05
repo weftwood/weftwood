@@ -42,6 +42,42 @@ the browser's reactive threads are the weft.
 6. Reactive mistakes (writing derived values, missing loading/error states) are refused,
    with stable error codes and suggested fixes.
 
+## What the first real screen proved
+
+The workbench uses the same Go actions for native forms and JSON enhancement. HTML requests
+receive field errors or a 303 redirect. The browser receives an explicit task wire type with
+string IDs. Chrome compares Go-rendered and client-created rows for the same task, including
+a title containing HTML characters. Sorting adopted rows with `moveBefore` preserves a focused
+rename input, its draft, and its selection. Pointer sorting keeps focus in the editor, and the
+first click is replayed if it reaches the sort island before activation. Replay starts when the
+runtime installs its listeners.
+
+The assignee field uses a native text input and datalist with JS disabled. The pinned Zag
+adapter adopts the same field and removes the datalist association on first focus, or during
+activation if the field already has focus. Chrome measured zero net widget attribute changes
+on activation of the unfocused page. The popup sits in normal document flow and the
+announcements use server-rendered live regions styled by the external stylesheet. The adapter
+uses Zag's machine effects and dismissal events to avoid inline styles and needs re-verification
+when Zag is upgraded.
+
+| JavaScript entry | Minified bytes | Minified + gzip bytes |
+| --- | ---: | ---: |
+| Runtime before ownership | 3,122 | 1,569 |
+| Runtime with ownership | 3,799 | 1,846 |
+| Workbench page, `/app.js` | 117,092 | 38,544 |
+| Assignee island adapter and dependencies, bundled alone | 109,564 | 35,687 |
+
+Measured with esbuild 0.28.2 through `go run ./cmd/weft bundle -minify -o /dev/stdout ENTRY`,
+piped to `gzip -9 | wc -c` for compressed bytes. The assignee measurement is a standalone
+bundle. The served page includes it in `/app.js`. An interaction island defers setup in this
+example. All modules are fetched together.
+
+Browser checks cover Chrome 158.0.8127.108 on macOS. Firefox, Safari, assistive technology,
+and IME were outside this test. Browsers without `moveBefore` use `insertBefore`, which can
+lose focus during a move. The Go and JS row constructors are hand-written until a compiler
+can generate both from one source. The demo store resets at restart. Each open page keeps its own snapshot
+until reload.
+
 ## Roadmap (by risk)
 
 1. **First real screen**: a Go-rendered page with a real form, an editable keyed list where the

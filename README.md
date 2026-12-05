@@ -16,7 +16,7 @@ needs no Node.js to build or run.
 
 - **Go-speed rendering.** Server HTML comes from plain Go functions (~12 µs for a 200-item page in
   our tests), not a JavaScript engine.
-- **Tiny client.** The runtime is ~1.4 KB gzipped. Static parts of a page ship zero JS.
+- **Tiny client.** The runtime is 1.85 KB minified and gzipped. Static parts of a page ship zero JS.
 - **One binary.** esbuild runs in-process, so `go build` gives you the whole app.
 - **Safety by construction.** Only explicit public types reach the browser; output is escaped.
 - **Real look and feel.** Tailwind v4 works as-is (standalone binary, no Node), and accessible
@@ -31,6 +31,19 @@ go run ./examples/todos
 
 Go renders the whole page. The counter and todo list are *islands* the runtime activates in place.
 The second counter stays inert until you click it, and that first click is not lost.
+
+The workbench is a Team tasks page with a progressively enhanced create form, an editable
+keyed list, and a Zag.js assignee combobox. Once its pinned npm packages are installed, Go
+bundles the browser code at startup.
+
+```sh
+cd examples/workbench && npm ci && cd ../.. && go run ./examples/workbench
+# open http://localhost:8080
+```
+
+Run the HTTP and Chrome end-to-end tests with
+`go test ./examples/workbench/ -run E2E -v` after installing the packages. Set `CHROME_PATH`
+if Chrome is installed outside its usual locations.
 
 Bundle your own browser code with the embedded runtime:
 
@@ -47,6 +60,7 @@ go run ./cmd/weft bundle -minify -o app.js path/to/entry.js
 | `bundle/` | In-process esbuild bundling with the embedded runtime. |
 | `cmd/weft/` | The `weft` CLI. |
 | `examples/todos/` | First end-to-end example. |
+| `examples/workbench/` | Team tasks with native form fallback and Chrome coverage. |
 | `docs/` | Design notes and the research behind them. |
 
 ## Where it's going
