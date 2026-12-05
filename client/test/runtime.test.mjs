@@ -424,3 +424,24 @@ test("list rejects duplicate server keys and collisions after string conversion"
   items.set([1, "1"]);
   assert.throws(() => rt.list(ul, items, (key) => key, row), /duplicate list key "1"/);
 });
+
+test("load mode imports a deferred entry and reports its throwing setup", async (t) => {
+  const requests = moduleHook(t, "throwing-setup.js", () => `
+    import { island, onCleanup } from ${JSON.stringify(runtimeURL)};
+    island("ThrowingLazy", (el) => {
+      onCleanup(() => el.dataset.cleaned = "yes");
+      throw new Error("lazy setup error");
+    });
+  `);
+  document.body.innerHTML = '<div data-island="ThrowingLazy" data-on="load" data-module="/assets/throwing-setup.js">SSR</div>';
+  const el = document.body.firstElementChild;
+  const errors = [];
+  el.addEventListener("weftwood:island-error", (event) => errors.push(event.detail.message));
+  rt.start();
+  await eventually(() => errors.length > 0);
+  assert.deepEqual(errors, ["lazy setup error"]);
+  assert.equal(requests.length, 1);
+  assert.equal(el.dataset.cleaned, "yes");
+  assert.equal(el.textContent, "SSR");
+  assert.equal(rt.isActive(el), false);
+});
