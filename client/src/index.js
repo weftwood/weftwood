@@ -11,6 +11,7 @@
 // ---------- signals ----------
 
 let current = null;
+let owner = null;
 const queue = new Set();
 let scheduled = false;
 
@@ -21,7 +22,7 @@ function track(subs) {
   }
 }
 
-function cleanup(node) {
+function untrack(node) {
   for (const d of node.deps) d.delete(node);
   node.deps.clear();
 }
@@ -43,15 +44,70 @@ export function flush() {
   for (const e of q) if (!e.dead) run(e);
 }
 
-function run(e) {
-  cleanup(e);
-  const prev = current;
-  current = e;
+function scoped(scope, observer, fn) {
+  const previousOwner = owner;
+  const previousObserver = current;
+  owner = scope;
+  current = observer;
   try {
-    e.fn();
+    return fn();
   } finally {
-    current = prev;
+    owner = previousOwner;
+    current = previousObserver;
   }
+}
+
+function own(node, parent = owner) {
+  node.children = new Set();
+  node.cleanups = [];
+  parent?.children.add(node);
+  node.dispose = () => {
+    if (node.dead) return;
+    node.dead = true;
+    queue.delete(node);
+    parent?.children.delete(node);
+    reset(node);
+  };
+  return node;
+}
+
+function reset(node) {
+  if (node.deps) untrack(node);
+  const callbacks = node.cleanups.splice(0);
+  scoped(null, null, () => {
+    for (const child of node.children) child.dispose();
+    for (const fn of callbacks) fn();
+  });
+}
+
+function initialize(node, observer, fn) {
+  try {
+    return scoped(node, observer, fn);
+  } catch (err) {
+    node.dispose();
+    throw err;
+  }
+}
+
+/** Run untracked setup in a child scope, passing its idempotent disposer. */
+export function root(fn) {
+  return openRoot(owner, fn);
+}
+
+function openRoot(parent, fn) {
+  const node = own({}, parent);
+  return initialize(node, null, () => fn(node.dispose));
+}
+
+/** Register cleanup for the current scope's disposal or effect re-run. */
+export function onCleanup(fn) {
+  if (!owner) throw new Error("weftwood: onCleanup requires an owner");
+  owner.cleanups.push(fn);
+}
+
+function run(e) {
+  reset(e);
+  if (!e.dead) initialize(e, e, e.fn);
 }
 
 /** A writable reactive value. Call it to read (and track); .set/.update to write. */
@@ -76,7 +132,7 @@ export function computed(fn) {
   let value;
   let dirty = true;
   const subs = new Set();
-  const node = {
+  const node = own({
     deps: new Set(),
     mark() {
       if (!dirty) {
@@ -84,17 +140,12 @@ export function computed(fn) {
         for (const x of [...subs]) schedule(x);
       }
     },
-  };
+  });
   return () => {
+    if (node.dead) return scoped(null, null, fn);
     if (dirty) {
-      cleanup(node);
-      const prev = current;
-      current = node;
-      try {
-        value = fn();
-      } finally {
-        current = prev;
-      }
+      reset(node);
+      value = initialize(node, node, fn);
       dirty = false;
     }
     track(subs);
@@ -104,12 +155,9 @@ export function computed(fn) {
 
 /** Run fn now and again whenever a signal it read changes. Returns a disposer. */
 export function effect(fn) {
-  const e = { fn, deps: new Set(), dead: false };
+  const e = own({ fn, deps: new Set() });
   run(e);
-  return () => {
-    e.dead = true;
-    cleanup(e);
-  };
+  return e.dispose;
 }
 
 // ---------- templates (the compiler hoists static markup into these) ----------
@@ -136,40 +184,47 @@ const move =
 /**
  * Keep parent's children in sync with items(), keyed by key(item).
  * Server-rendered rows (data-k attributes) are adopted, not re-rendered.
- * row(itemSignal, existingNodeOrNull) must return the row element.
+ * row(itemSignal, existingNodeOrNull) runs in a per-key scope and returns
+ * the row element. Returns a disposer for the list's effects and row scopes.
  */
 export function list(parent, items, key, row) {
-  let rows = new Map();
-  for (const n of [...parent.children]) {
-    const k = n.getAttribute("data-k");
-    if (k != null) rows.set(k, { node: n, s: null, adopt: true });
-  }
-  effect(() => {
-    const arr = items();
-    const next = new Map();
-    const nodes = new Array(arr.length);
-    for (let i = 0; i < arr.length; i++) {
-      const item = arr[i];
-      const k = String(key(item));
-      if (next.has(k)) throw new Error(`weftwood: duplicate list key "${k}"`);
-      let r = rows.get(k);
-      if (r && r.adopt) {
-        r.s = signal(item);
-        r.node = row(r.s, r.node);
-        r.adopt = false;
-      } else if (r) {
-        r.s.set(item);
-      } else {
-        const s = signal(item);
-        r = { node: row(s, null), s };
-        r.node.setAttribute("data-k", k);
-      }
-      next.set(k, r);
-      nodes[i] = r.node;
+  return root((dispose) => {
+    const scope = owner;
+    let rows = new Map();
+    for (const n of parent.children) {
+      const k = n.getAttribute("data-k");
+      if (k != null) rows.set(k, { node: n });
     }
-    for (const [k, r] of rows) if (!next.has(k)) r.node.remove();
-    reorder(parent, nodes);
-    rows = next;
+    effect(() => {
+      const arr = items();
+      const next = new Map();
+      const nodes = new Array(arr.length);
+      for (let i = 0; i < arr.length; i++) {
+        const item = arr[i];
+        const k = String(key(item));
+        if (next.has(k)) throw new Error(`weftwood: duplicate list key "${k}"`);
+        let r = rows.get(k);
+        if (r?.s) {
+          r.s.set(item);
+        } else {
+          const existing = r?.node ?? null;
+          const s = signal(item);
+          r = openRoot(scope, (dispose) => ({ node: row(s, existing), s, dispose }));
+          if (!existing) r.node.setAttribute("data-k", k);
+        }
+        next.set(k, r);
+        nodes[i] = r.node;
+      }
+      for (const [k, r] of rows) {
+        if (!next.has(k)) {
+          r.dispose?.();
+          r.node.remove();
+        }
+      }
+      reorder(parent, nodes);
+      rows = next;
+    });
+    return dispose;
   });
 }
 
@@ -209,7 +264,7 @@ function lis(a) {
 
 const defs = Object.create(null);
 const pending = [];
-const active = new WeakSet();
+const active = new WeakMap();
 
 /** Register an island's setup function: setup(rootElement, state). */
 export function island(name, setup) {
@@ -226,14 +281,22 @@ export function activate(el) {
   if (active.has(el)) return;
   const setup = defs[el.getAttribute("data-island")];
   if (!setup) return;
-  active.add(el);
-  setup(el, JSON.parse(el.getAttribute("data-state") || "{}"));
+  root((dispose) => {
+    active.set(el, dispose);
+    onCleanup(() => active.delete(el));
+    setup(el, JSON.parse(el.getAttribute("data-state") || "{}"));
+  });
   for (let i = 0; i < pending.length; i++) {
     const [owner, ev] = pending[i];
     if (owner !== el) continue;
     pending.splice(i--, 1);
     ev.target.dispatchEvent(new ev.constructor(ev.type, ev));
   }
+}
+
+/** Dispose an active island's effects and cleanups, leaving its DOM in place. */
+export function deactivate(el) {
+  active.get(el)?.();
 }
 
 /**

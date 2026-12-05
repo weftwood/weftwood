@@ -97,3 +97,89 @@ test("lists: duplicate keys are rejected", async () => {
     /duplicate list key/,
   );
 });
+
+test("ownership: re-running an effect disposes its nested effects and callbacks", async () => {
+  const { root, effect, signal, onCleanup } = rt;
+  const outer = signal(1);
+  const inner = signal("a");
+  const log = [];
+  const dispose = root((dispose) => {
+    onCleanup(() => log.push("root cleanup"));
+    effect(() => {
+      const n = outer();
+      onCleanup(() => log.push("outer cleanup " + n));
+      effect(() => {
+        log.push(n + inner());
+        onCleanup(() => log.push("inner cleanup " + n));
+      });
+    });
+    return dispose;
+  });
+
+  outer.set(2);
+  inner.set("b");
+  await tick();
+  assert.deepEqual(log, ["1a", "inner cleanup 1", "outer cleanup 1", "2b"]);
+  inner.set("c");
+  dispose();
+  dispose();
+  await tick();
+  assert.deepEqual(log.slice(4), ["inner cleanup 2", "outer cleanup 2", "root cleanup"]);
+});
+
+test("ownership: removed rows stop reacting and release their listeners", async () => {
+  const { list, signal, effect, onCleanup } = rt;
+  document.body.innerHTML = '<ul><li data-k="1"></li></ul>';
+  const ul = document.querySelector("ul");
+  const items = signal([1, 2]);
+  const value = signal("a");
+  const cleaned = [];
+  const seen = [];
+  const clicks = [];
+  const dispose = list(ul, items, (n) => n, (item, existing) => {
+    const el = existing || document.createElement("li");
+    const id = item();
+    const click = () => clicks.push(id);
+    el.addEventListener("click", click);
+    onCleanup(() => {
+      el.removeEventListener("click", click);
+      cleaned.push(id);
+    });
+    effect(() => seen.push(id + value()));
+    return el;
+  });
+  const removed = ul.firstElementChild;
+  items.set([2]);
+  value.set("b");
+  await tick();
+  removed.click();
+  ul.firstElementChild.click();
+  assert.deepEqual(seen, ["1a", "2a", "2b"]);
+  assert.deepEqual(clicks, [2]);
+  assert.deepEqual(cleaned, [1]);
+  dispose();
+  assert.deepEqual(cleaned, [1, 2]);
+});
+
+test("ownership: deactivation cleans up an island and allows reactivation", async () => {
+  const { activate, deactivate, isActive, island, signal, effect, onCleanup } = rt;
+  const value = signal(1);
+  const el = document.createElement("output");
+  el.dataset.island = "Disposable";
+  let cleanups = 0;
+  island("Disposable", (node) => {
+    effect(() => (node.textContent = value()));
+    onCleanup(() => cleanups++);
+  });
+  activate(el);
+  deactivate(el);
+  assert.equal(isActive(el), false);
+  assert.equal(cleanups, 1);
+  value.set(2);
+  await tick();
+  assert.equal(el.textContent, "1");
+  activate(el);
+  assert.equal(el.textContent, "2");
+  deactivate(el);
+  assert.equal(cleanups, 2);
+});
