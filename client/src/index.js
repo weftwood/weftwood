@@ -193,7 +193,9 @@ export function list(parent, items, key, row) {
     let rows = new Map();
     for (const n of parent.children) {
       const k = n.getAttribute("data-k");
-      if (k != null) rows.set(k, { node: n });
+      if (k == null) continue;
+      if (rows.has(k)) throw new Error(`weftwood: duplicate list key "${k}"`);
+      rows.set(k, { node: n });
     }
     effect(() => {
       const arr = items();
@@ -262,9 +264,29 @@ function lis(a) {
 
 // ---------- islands ----------
 
+export const ABI_VERSION = "0";
+
 const defs = Object.create(null);
-const pending = [];
+const pending = new WeakMap();
 const active = new WeakMap();
+const loading = new WeakSet();
+const mismatches = new WeakSet();
+const modules = new Map();
+
+function report(el, error) {
+  pending.delete(el);
+  el.dispatchEvent(new CustomEvent("weftwood:island-error", { detail: error, bubbles: true }));
+}
+
+function compatible(el) {
+  const version = el.dataset.weft;
+  if (version == null || version === ABI_VERSION) return true;
+  if (!mismatches.has(el)) {
+    mismatches.add(el);
+    report(el, new Error(`weftwood: incompatible island ABI ${version}`));
+  }
+  return false;
+}
 
 /** Register an island's setup function: setup(rootElement, state). */
 export function island(name, setup) {
@@ -276,22 +298,64 @@ export function isActive(el) {
   return active.has(el);
 }
 
-/** Activate one island element (idempotent), then replay any early events. */
-export function activate(el) {
-  if (active.has(el)) return;
-  const setup = defs[el.getAttribute("data-island")];
-  if (!setup) return;
+function mount(el, setup) {
   root((dispose) => {
     active.set(el, dispose);
     onCleanup(() => active.delete(el));
-    setup(el, JSON.parse(el.getAttribute("data-state") || "{}"));
+    setup(el, JSON.parse(el.dataset.state || "{}"));
   });
-  for (let i = 0; i < pending.length; i++) {
-    const [owner, ev] = pending[i];
-    if (owner !== el) continue;
-    pending.splice(i--, 1);
-    ev.target.dispatchEvent(new ev.constructor(ev.type, ev));
+  const events = pending.get(el);
+  pending.delete(el);
+  for (const ev of events || []) {
+    if (el.contains(ev.target)) ev.target.dispatchEvent(new ev.constructor(ev.type, ev));
   }
+}
+
+function load(url) {
+  let record = modules.get(url.href);
+  if (!record) modules.set(url.href, record = { retries: 0 });
+  if (!record.promise) {
+    // Browsers can remember a failed URL in the document's module map.
+    const source = new URL(url);
+    if (record.retries) source.searchParams.set("_weft_retry", record.retries);
+    record.promise = import(source.href).catch((error) => {
+      record.promise = null;
+      record.retries++;
+      throw error;
+    });
+  }
+  return record.promise;
+}
+
+/** Activate one island in place, importing its definition when necessary. */
+export function activate(el) {
+  if (active.has(el) || loading.has(el) || !compatible(el)) return;
+  const { island: name, module } = el.dataset;
+  const setup = defs[name];
+  if (module) {
+    let url;
+    try {
+      url = new URL(module, el.ownerDocument.URL);
+      if (!/^https?:$/.test(url.protocol) || url.origin !== el.ownerDocument.location.origin) {
+        throw new Error("weftwood: expected a same-origin module URL");
+      }
+    } catch (error) {
+      report(el, error);
+      return;
+    }
+    if (!setup || modules.has(url.href)) {
+      loading.add(el);
+      load(url).then(() => {
+        if (!defs[name]) throw new Error(`weftwood: module did not register ${name}`);
+        if (compatible(el)) mount(el, defs[name]);
+      }).then(() => loading.delete(el), (error) => {
+        loading.delete(el);
+        report(el, error);
+      });
+      return;
+    }
+  }
+  if (setup) mount(el, setup);
 }
 
 /** Dispose an active island's effects and cleanups, leaving its DOM in place. */
@@ -299,18 +363,37 @@ export function deactivate(el) {
   active.get(el)?.();
 }
 
-/**
- * Activate islands under root according to data-on:
- *   load (default) | idle | visible | interaction
- * "interaction" islands run no JS until their first event, which is replayed.
- * Prefer "load" for anything with default actions (forms, links).
- */
+function capture(ev) {
+  const el = ev.target.closest?.("[data-island]");
+  if (!el || active.has(el) || !compatible(el)) return;
+  const lazy = el.hasAttribute("data-module");
+  if (ev.type === "pointerdown" && !lazy) return;
+
+  // Focus and editing events keep their native behavior. Before a module is
+  // available, only explicit type=button clicks can safely wait for replay.
+  const replay = lazy
+    ? ev.type === "click" && ev.target.closest('button[type="button"]')?.closest("[data-island]") === el
+    : defs[el.dataset.island] && (ev.type === "click" || ev.type === "submit");
+  if (replay) {
+    ev.stopImmediatePropagation();
+    ev.preventDefault();
+    if (!pending.has(el)) pending.set(el, []);
+    pending.get(el).push(ev);
+  }
+  queueMicrotask(() => activate(el));
+}
+
+/** Start load/idle/visible activation and listen for interaction triggers. */
 export function start(root = document) {
+  for (const type of ["click", "input", "submit", "keydown", "focusin", "pointerdown"]) {
+    root.addEventListener(type, capture, true);
+  }
   for (const el of root.querySelectorAll("[data-island]")) {
-    const on = el.getAttribute("data-on") || "load";
-    if (on === "load") activate(el);
+    if (!compatible(el)) continue;
+    const on = el.dataset.on || "load";
+    if (on === "load" || (on === "visible" && !globalThis.IntersectionObserver)) activate(el);
     else if (on === "idle") (globalThis.requestIdleCallback || setTimeout)(() => activate(el));
-    else if (on === "visible" && globalThis.IntersectionObserver) {
+    else if (on === "visible") {
       const io = new IntersectionObserver((entries) => {
         if (entries.some((e) => e.isIntersecting)) {
           io.disconnect();
@@ -318,20 +401,6 @@ export function start(root = document) {
         }
       });
       io.observe(el);
-    } else if (on === "visible") activate(el);
-  }
-  for (const type of ["click", "input", "submit", "keydown", "focusin"]) {
-    root.addEventListener(
-      type,
-      (ev) => {
-        const owner = ev.target.closest && ev.target.closest("[data-island]");
-        if (!owner || active.has(owner)) return;
-        ev.stopImmediatePropagation();
-        ev.preventDefault();
-        pending.push([owner, ev]);
-        queueMicrotask(() => activate(owner));
-      },
-      true,
-    );
+    }
   }
 }
