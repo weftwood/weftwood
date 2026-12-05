@@ -1,0 +1,34 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go build ./...
+
+  runtime:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm test
+      - name: Report runtime size
+        run: |
+          npx --yes esbuild@0.28.2 src/index.js --bundle --minify --format=esm --outfile=/tmp/rt.js
+          echo "runtime: $(wc -c < /tmp/rt.js) B min, $(gzip -9c /tmp/rt.js | wc -c) B min+gzip"

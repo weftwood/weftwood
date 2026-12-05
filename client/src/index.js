@@ -1,0 +1,274 @@
+// Weftwood browser runtime ("bark").
+//
+// Fine-grained signals, island activation over Go-rendered HTML, keyed list
+// reconciliation, and replay of events that arrive before an island is active.
+//
+// Islands are ordinary elements marked with data-island, so they never change
+// the HTML content model (a <tbody> or <li> can be an island):
+//
+//   <div data-island="Counter" data-on="load" data-state='{"start":3}'>...</div>
+
+// ---------- signals ----------
+
+let current = null;
+const queue = new Set();
+let scheduled = false;
+
+function track(subs) {
+  if (current) {
+    subs.add(current);
+    current.deps.add(subs);
+  }
+}
+
+function cleanup(node) {
+  for (const d of node.deps) d.delete(node);
+  node.deps.clear();
+}
+
+function schedule(node) {
+  if (node.mark) return node.mark(); // computed: mark dirty and propagate
+  queue.add(node);
+  if (!scheduled) {
+    scheduled = true;
+    queueMicrotask(flush);
+  }
+}
+
+/** Run all pending effects now. Normally effects flush in a microtask. */
+export function flush() {
+  scheduled = false;
+  const q = [...queue];
+  queue.clear();
+  for (const e of q) if (!e.dead) run(e);
+}
+
+function run(e) {
+  cleanup(e);
+  const prev = current;
+  current = e;
+  try {
+    e.fn();
+  } finally {
+    current = prev;
+  }
+}
+
+/** A writable reactive value. Call it to read (and track); .set/.update to write. */
+export function signal(value) {
+  const subs = new Set();
+  const s = () => {
+    track(subs);
+    return value;
+  };
+  s.set = (next) => {
+    if (Object.is(next, value)) return;
+    value = next;
+    for (const x of [...subs]) schedule(x);
+  };
+  s.update = (f) => s.set(f(value));
+  s.peek = () => value;
+  return s;
+}
+
+/** A lazily recomputed derived value. */
+export function computed(fn) {
+  let value;
+  let dirty = true;
+  const subs = new Set();
+  const node = {
+    deps: new Set(),
+    mark() {
+      if (!dirty) {
+        dirty = true;
+        for (const x of [...subs]) schedule(x);
+      }
+    },
+  };
+  return () => {
+    if (dirty) {
+      cleanup(node);
+      const prev = current;
+      current = node;
+      try {
+        value = fn();
+      } finally {
+        current = prev;
+      }
+      dirty = false;
+    }
+    track(subs);
+    return value;
+  };
+}
+
+/** Run fn now and again whenever a signal it read changes. Returns a disposer. */
+export function effect(fn) {
+  const e = { fn, deps: new Set(), dead: false };
+  run(e);
+  return () => {
+    e.dead = true;
+    cleanup(e);
+  };
+}
+
+// ---------- templates (the compiler hoists static markup into these) ----------
+
+/** Returns a factory that clones a parsed HTML fragment's first element. */
+export function tpl(html) {
+  let t;
+  return () => {
+    if (!t) {
+      t = document.createElement("template");
+      t.innerHTML = html;
+    }
+    return t.content.firstElementChild.cloneNode(true);
+  };
+}
+
+// ---------- keyed lists ----------
+
+const move =
+  typeof Element !== "undefined" && "moveBefore" in Element.prototype
+    ? (parent, node, ref) => (node.isConnected ? parent.moveBefore(node, ref) : parent.insertBefore(node, ref))
+    : (parent, node, ref) => parent.insertBefore(node, ref);
+
+/**
+ * Keep parent's children in sync with items(), keyed by key(item).
+ * Server-rendered rows (data-k attributes) are adopted, not re-rendered.
+ * row(itemSignal, existingNodeOrNull) must return the row element.
+ */
+export function list(parent, items, key, row) {
+  let rows = new Map();
+  for (const n of [...parent.children]) {
+    const k = n.getAttribute("data-k");
+    if (k != null) rows.set(k, { node: n, s: null, adopt: true });
+  }
+  effect(() => {
+    const arr = items();
+    const next = new Map();
+    const nodes = new Array(arr.length);
+    for (let i = 0; i < arr.length; i++) {
+      const item = arr[i];
+      const k = String(key(item));
+      if (next.has(k)) throw new Error(`weftwood: duplicate list key "${k}"`);
+      let r = rows.get(k);
+      if (r && r.adopt) {
+        r.s = signal(item);
+        r.node = row(r.s, r.node);
+        r.adopt = false;
+      } else if (r) {
+        r.s.set(item);
+      } else {
+        const s = signal(item);
+        r = { node: row(s, null), s };
+        r.node.setAttribute("data-k", k);
+      }
+      next.set(k, r);
+      nodes[i] = r.node;
+    }
+    for (const [k, r] of rows) if (!next.has(k)) r.node.remove();
+    reorder(parent, nodes);
+    rows = next;
+  });
+}
+
+// Move only the nodes outside the longest increasing subsequence of current positions.
+function reorder(parent, nodes) {
+  const pos = new Map([...parent.children].map((n, i) => [n, i]));
+  const keep = lis(nodes.map((n) => (pos.has(n) ? pos.get(n) : -1)));
+  let anchor = null;
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const n = nodes[i];
+    if (!keep.has(i)) move(parent, n, anchor);
+    anchor = n;
+  }
+}
+
+function lis(a) {
+  const prev = new Array(a.length);
+  const tails = [];
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] < 0) continue;
+    let lo = 0;
+    let hi = tails.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (a[tails[mid]] < a[i]) lo = mid + 1;
+      else hi = mid;
+    }
+    prev[i] = lo > 0 ? tails[lo - 1] : -1;
+    tails[lo] = i;
+  }
+  const out = new Set();
+  for (let i = tails.length ? tails[tails.length - 1] : -1; i >= 0; i = prev[i]) out.add(i);
+  return out;
+}
+
+// ---------- islands ----------
+
+const defs = Object.create(null);
+const pending = [];
+const active = new WeakSet();
+
+/** Register an island's setup function: setup(rootElement, state). */
+export function island(name, setup) {
+  defs[name] = setup;
+}
+
+/** True once the island element has been activated. */
+export function isActive(el) {
+  return active.has(el);
+}
+
+/** Activate one island element (idempotent), then replay any early events. */
+export function activate(el) {
+  if (active.has(el)) return;
+  const setup = defs[el.getAttribute("data-island")];
+  if (!setup) return;
+  active.add(el);
+  setup(el, JSON.parse(el.getAttribute("data-state") || "{}"));
+  for (let i = 0; i < pending.length; i++) {
+    const [owner, ev] = pending[i];
+    if (owner !== el) continue;
+    pending.splice(i--, 1);
+    ev.target.dispatchEvent(new ev.constructor(ev.type, ev));
+  }
+}
+
+/**
+ * Activate islands under root according to data-on:
+ *   load (default) | idle | visible | interaction
+ * "interaction" islands run no JS until their first event, which is replayed.
+ * Prefer "load" for anything with default actions (forms, links).
+ */
+export function start(root = document) {
+  for (const el of root.querySelectorAll("[data-island]")) {
+    const on = el.getAttribute("data-on") || "load";
+    if (on === "load") activate(el);
+    else if (on === "idle") (globalThis.requestIdleCallback || setTimeout)(() => activate(el));
+    else if (on === "visible" && globalThis.IntersectionObserver) {
+      const io = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          io.disconnect();
+          activate(el);
+        }
+      });
+      io.observe(el);
+    } else if (on === "visible") activate(el);
+  }
+  for (const type of ["click", "input", "submit", "keydown", "focusin"]) {
+    root.addEventListener(
+      type,
+      (ev) => {
+        const owner = ev.target.closest && ev.target.closest("[data-island]");
+        if (!owner || active.has(owner)) return;
+        ev.stopImmediatePropagation();
+        ev.preventDefault();
+        pending.push([owner, ev]);
+        queueMicrotask(() => activate(owner));
+      },
+      true,
+    );
+  }
+}

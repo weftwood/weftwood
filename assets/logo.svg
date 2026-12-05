@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Weftwood logo">
+<title>Weftwood</title>
+<rect width="512" height="512" rx="112" fill="#2B2118"/>
+<rect x="112.0" y="76" width="72" height="360" rx="18" fill="#D29B5E"/>
+<rect x="220.0" y="76" width="72" height="360" rx="18" fill="#D29B5E"/>
+<rect x="328.0" y="76" width="72" height="360" rx="18" fill="#D29B5E"/>
+<rect x="76" y="112.0" width="360" height="72" rx="18" fill="#7DB36F" stroke="#2B2118" stroke-width="20" paint-order="stroke"/>
+<rect x="76" y="220.0" width="360" height="72" rx="18" fill="#7DB36F" stroke="#2B2118" stroke-width="20" paint-order="stroke"/>
+<rect x="76" y="328.0" width="360" height="72" rx="18" fill="#7DB36F" stroke="#2B2118" stroke-width="20" paint-order="stroke"/>
+<rect x="102.0" y="102.0" width="92" height="92" fill="#2B2118"/>
+<rect x="112.0" y="101.0" width="72" height="94" fill="#D29B5E"/>
+<rect x="96.0" y="112.0" width="6" height="72" fill="#5F9653"/>
+<rect x="194.0" y="112.0" width="6" height="72" fill="#5F9653"/>
+<rect x="112.0" y="204.0" width="72" height="6" fill="#B97F44"/>
+<rect x="112.0" y="302.0" width="72" height="6" fill="#B97F44"/>
+<rect x="102.0" y="318.0" width="92" height="92" fill="#2B2118"/>
+<rect x="112.0" y="317.0" width="72" height="94" fill="#D29B5E"/>
+<rect x="96.0" y="328.0" width="6" height="72" fill="#5F9653"/>
+<rect x="194.0" y="328.0" width="6" height="72" fill="#5F9653"/>
+<rect x="220.0" y="96.0" width="72" height="6" fill="#B97F44"/>
+<rect x="220.0" y="194.0" width="72" height="6" fill="#B97F44"/>
+<rect x="210.0" y="210.0" width="92" height="92" fill="#2B2118"/>
+<rect x="220.0" y="209.0" width="72" height="94" fill="#D29B5E"/>
+<rect x="204.0" y="220.0" width="6" height="72" fill="#5F9653"/>
+<rect x="302.0" y="220.0" width="6" height="72" fill="#5F9653"/>
+<rect x="220.0" y="312.0" width="72" height="6" fill="#B97F44"/>
+<rect x="220.0" y="410.0" width="72" height="6" fill="#B97F44"/>
+<rect x="318.0" y="102.0" width="92" height="92" fill="#2B2118"/>
+<rect x="328.0" y="101.0" width="72" height="94" fill="#D29B5E"/>
+<rect x="312.0" y="112.0" width="6" height="72" fill="#5F9653"/>
+<rect x="410.0" y="112.0" width="6" height="72" fill="#5F9653"/>
+<rect x="328.0" y="204.0" width="72" height="6" fill="#B97F44"/>
+<rect x="328.0" y="302.0" width="72" height="6" fill="#B97F44"/>
+<rect x="318.0" y="318.0" width="92" height="92" fill="#2B2118"/>
+<rect x="328.0" y="317.0" width="72" height="94" fill="#D29B5E"/>
+<rect x="312.0" y="328.0" width="6" height="72" fill="#5F9653"/>
+<rect x="410.0" y="328.0" width="6" height="72" fill="#5F9653"/>
+</svg>
