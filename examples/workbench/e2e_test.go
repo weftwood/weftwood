@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -97,7 +98,7 @@ func TestE2ENoJS(t *testing.T) {
 	body = request("GET", "/", nil, false, 200)
 	contains(body, `data-title>&lt;img src=x onerror=alert(1)&gt; &amp; &#34;notes&#34;</strong>`,
 		`<span data-assignee>Maya</span>`, `action="/tasks/4/toggle"`, `action="/tasks/4/rename"`,
-		`action="/tasks/4/delete"`, `list="assignee-suggestions"`)
+		`action="/tasks/4/delete"`, `list="assignee-suggestions"`, `&#34;id&#34;:&#34;4&#34;`)
 	if strings.Contains(body, xssTitle) || strings.Contains(body, "internal-team") || strings.Contains(body, `data-k="5"`) {
 		t.Fatal("HTML contains executable markup, private state, or an extra task")
 	}
@@ -134,6 +135,24 @@ func chromePath() string {
 	return ""
 }
 
+func chromeContext(t *testing.T, path string) context.Context {
+	t.Helper()
+	opts := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
+	opts = append(opts, chromedp.ExecPath(path), chromedp.WindowSize(1200, 900))
+	alloc, cancel := chromedp.NewExecAllocator(context.Background(), opts...)
+	t.Cleanup(cancel)
+	browser, cancelBrowser := chromedp.NewContext(alloc)
+	t.Cleanup(cancelBrowser)
+	ctx, cancelTimeout := context.WithTimeout(browser, 60*time.Second)
+	t.Cleanup(cancelTimeout)
+
+	return ctx
+}
+
+func isComboboxAsset(path string) bool {
+	return strings.HasPrefix(path, "/assets/combobox-")
+}
+
 func TestE2EChrome(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Chrome E2E is skipped in short mode")
@@ -146,13 +165,22 @@ func TestE2EChrome(t *testing.T) {
 
 	handler := e2eHandler(t)
 	bundleGate := make(chan struct{})
+	comboGate := make(chan struct{})
 	postGate := make(chan struct{})
-	var releaseBundle, releasePost sync.Once
+	var releaseBundle, releaseCombo, releasePost sync.Once
 	var holdCreate atomic.Bool
-	var creates atomic.Int32
+	var creates, comboRequests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/app.js" {
+		if strings.HasPrefix(r.URL.Path, "/assets/workbench-") {
 			<-bundleGate
+		}
+		if isComboboxAsset(r.URL.Path) {
+			comboRequests.Add(1)
+			select {
+			case <-comboGate:
+			case <-r.Context().Done():
+				return
+			}
 		}
 		if r.Method == "POST" && r.URL.Path == "/tasks" {
 			creates.Add(1)
@@ -164,16 +192,10 @@ func TestE2EChrome(t *testing.T) {
 	}))
 	defer server.Close()
 	defer releaseBundle.Do(func() { close(bundleGate) })
+	defer releaseCombo.Do(func() { close(comboGate) })
 	defer releasePost.Do(func() { close(postGate) })
 
-	opts := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
-	opts = append(opts, chromedp.ExecPath(path), chromedp.WindowSize(1200, 900))
-	alloc, cancel := chromedp.NewExecAllocator(context.Background(), opts...)
-	defer cancel()
-	browser, cancelBrowser := chromedp.NewContext(alloc)
-	defer cancelBrowser()
-	ctx, cancelTimeout := context.WithTimeout(browser, 60*time.Second)
-	defer cancelTimeout()
+	ctx := chromeContext(t, path)
 
 	var problemMu sync.Mutex
 	var problems []string
@@ -288,6 +310,9 @@ func TestE2EChrome(t *testing.T) {
 	var widgetUnchanged bool
 	run("compare widget attributes and value",
 		chromedp.Evaluate(`JSON.stringify(attributes(combo)) === initialWidget && comboInput.value === initialInput`, &widgetUnchanged))
+	if comboRequests.Load() != 0 {
+		t.Fatalf("initial document requested the combobox %d times", comboRequests.Load())
+	}
 	if !widgetUnchanged {
 		t.Fatal("activation changed the combobox's attributes or value")
 	}
@@ -325,10 +350,29 @@ func TestE2EChrome(t *testing.T) {
 			document.querySelector("#title").value === "x" && window.marker === "same document"`))
 
 	const assigneeInput = ".assignee input"
-	run("filter assignees and move the highlight with the keyboard",
+	run("request the combobox on first focus and type while its response is held",
+		chromedp.ActionFunc(func(ctx context.Context) error { return page.BringToFront().Do(ctx) }),
+		eval(`comboInput.focus()`))
+	deadline := time.After(5 * time.Second)
+	poll := time.NewTicker(10 * time.Millisecond)
+	defer poll.Stop()
+	for comboRequests.Load() == 0 {
+		select {
+		case <-poll.C:
+		case <-deadline:
+			t.Fatal("focusing the assignee field did not request the combobox")
+		}
+	}
+	run("type while the combobox response is held",
 		chromedp.SendKeys(assigneeInput, "Ma", chromedp.ByQuery),
-		wait(`comboInput.getAttribute("aria-expanded") === "true" &&
+		wait(`document.activeElement === comboInput && comboInput.value === "Ma" &&
+			comboInput.list.id === "assignee-suggestions" && comboInput.getAttribute("aria-expanded") === "false"`))
+	releaseCombo.Do(func() { close(comboGate) })
+	run("adopt the typed value and focus and filter assignees",
+		wait(`document.activeElement === comboInput && comboInput.value === "Ma" &&
+			!comboInput.hasAttribute("list") && comboInput.getAttribute("aria-expanded") === "true" &&
 			[...combo.querySelectorAll('[role="option"]:not([hidden])')].map(n => n.textContent).join() === "Mateo,Maya"`))
+
 	run("move from no highlight to Mateo",
 		chromedp.SendKeys(assigneeInput, kb.ArrowDown, chromedp.ByQuery),
 		wait(`comboInput.getAttribute("aria-activedescendant") === "combobox:assignee:option:Mateo"`))
@@ -413,7 +457,140 @@ func TestE2EChrome(t *testing.T) {
 	run("check browser security",
 		chromedp.Evaluate(`window.violations`, &violations),
 		chromedp.Evaluate(`window.inlineNodes`, &inlineNodes))
+	if got := comboRequests.Load(); got != 1 {
+		t.Errorf("combobox requests = %d, want exactly one", got)
+	}
 	if len(violations) > 0 || len(inlineNodes) > 0 {
 		t.Fatalf("CSP violations: %v, inline script/style nodes: %v", violations, inlineNodes)
 	}
+}
+
+func TestE2EChromeComboboxFallback(t *testing.T) {
+	handler := e2eHandler(t)
+	path := chromePath()
+	if path == "" {
+		t.Skip("Chrome executable unavailable; set CHROME_PATH to run the browser E2E")
+	}
+
+	var requests, posts atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isComboboxAsset(r.URL.Path) {
+			requests.Add(1)
+			http.Error(w, "combobox unavailable", http.StatusInternalServerError)
+			return
+		}
+		if r.Method == "POST" && r.URL.Path == "/tasks" {
+			posts.Add(1)
+		}
+		handler.ServeHTTP(w, r)
+	}))
+	defer server.Close()
+
+	ctx := chromeContext(t, path)
+	var exceptionMu sync.Mutex
+	var exceptions []string
+	chromedp.ListenTarget(ctx, func(event any) {
+		if event, ok := event.(*runtime.EventExceptionThrown); ok {
+			exceptionMu.Lock()
+			exceptions = append(exceptions, event.ExceptionDetails.Error())
+			exceptionMu.Unlock()
+		}
+	})
+	defer func() {
+		exceptionMu.Lock()
+		defer exceptionMu.Unlock()
+		if len(exceptions) > 0 {
+			t.Errorf("uncaught browser exceptions: %v", exceptions)
+		}
+	}()
+	poll := func(expression string) chromedp.Action {
+		return chromedp.Poll(expression, nil, chromedp.WithPollingTimeout(5*time.Second))
+	}
+	if err := chromedp.Run(ctx,
+		runtime.Enable(),
+		chromedp.ActionFunc(func(ctx context.Context) error {
+			_, err := page.AddScriptToEvaluateOnNewDocument(`
+				window.islandErrors = [];
+				window.focusEvents = [];
+				addEventListener("focusin", e => focusEvents.push(e.target.id));
+				window.violations = [];
+				addEventListener("weftwood:island-error", e => islandErrors.push(e.target.dataset.island));
+				addEventListener("securitypolicyviolation", e => violations.push(e.blockedURI));
+			`).Do(ctx)
+			return err
+		}),
+		chromedp.Navigate(server.URL),
+		chromedp.ActionFunc(func(ctx context.Context) error { return page.BringToFront().Do(ctx) }),
+		poll(`!document.querySelector('[data-island="Sort"] button').hidden`),
+		chromedp.Evaluate(`window.nativeInput = document.querySelector(".assignee input"); nativeInput.focus()`, nil),
+		poll(`islandErrors.join() === "Assignee"`),
+		chromedp.SendKeys(".assignee input", "Maya", chromedp.ByQuery),
+		poll(`nativeInput === document.querySelector(".assignee input") &&
+			document.activeElement === nativeInput && nativeInput.value === "Maya" &&
+			nativeInput.list.id === "assignee-suggestions" &&
+			[...nativeInput.list.options].some(option => option.value === nativeInput.value)`),
+		chromedp.SendKeys("#title", "Created with fallback", chromedp.ByQuery),
+		chromedp.Click("#create-task button", chromedp.ByQuery),
+		poll(`[...document.querySelectorAll("#tasks li")].some(row =>
+			row.querySelector("[data-title]").textContent === "Created with fallback" &&
+			row.querySelector("[data-assignee]").textContent === "Maya") && violations.length === 0`),
+	); err != nil {
+		var state string
+		chromedp.Run(ctx, chromedp.Evaluate(`JSON.stringify({
+			errors: window.islandErrors, violations: window.violations,
+			focusEvents: window.focusEvents, hasFocus: document.hasFocus(),
+			value: window.nativeInput?.value, focused: document.activeElement?.id,
+			title: document.querySelector("#title")?.value,
+			row: document.querySelector("#tasks > li")?.textContent,
+			message: document.querySelector("#assignee-error")?.textContent,
+		})`, &state))
+		t.Fatalf("%v\n%s\ncombobox requests = %d, POSTs = %d", err, state, requests.Load(), posts.Load())
+	}
+	if requests.Load() < 2 || posts.Load() != 1 {
+		t.Fatalf("combobox requests = %d (expected a retry), create POSTs = %d (expected one)", requests.Load(), posts.Load())
+	}
+}
+
+func TestE2EAssetCache(t *testing.T) {
+	server := httptest.NewServer(e2eHandler(t))
+	defer server.Close()
+	get := func(path string, status int, contentType, cache string) string {
+		t.Helper()
+		res, err := server.Client().Get(server.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		if res.StatusCode != status || res.Header.Get("Cache-Control") != cache ||
+			!strings.HasPrefix(res.Header.Get("Content-Type"), contentType) {
+			t.Fatalf("GET %s: status %d, content type %q, cache %q", path, res.StatusCode,
+				res.Header.Get("Content-Type"), res.Header.Get("Cache-Control"))
+		}
+		body, err := io.ReadAll(res.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(body)
+	}
+	html := get("/", 200, "text/html", "no-store")
+	entries := regexp.MustCompile(`(?:src|data-module)="(/assets/[\w-]+\.js)"`).FindAllStringSubmatch(html, -1)
+	if len(entries) != 3 {
+		t.Fatalf("expected two eager entries and one module marker: %v", entries)
+	}
+	chunks := regexp.MustCompile(`"\./(chunks/[\w-]+\.js)"`)
+	const immutable = "public, max-age=31536000, immutable"
+	seen := make(map[string]bool)
+	for _, match := range entries {
+		js := get(match[1], 200, "text/javascript", immutable)
+		for _, dependency := range chunks.FindAllStringSubmatch(js, -1) {
+			seen[dependency[1]] = true
+		}
+	}
+	if len(seen) != 1 {
+		t.Fatalf("expected one shared chunk: %v", seen)
+	}
+	for file := range seen {
+		get("/assets/"+file, 200, "text/javascript", immutable)
+	}
+	get("/assets/missing-ABCDEFGH.js", 404, "text/plain", "")
 }

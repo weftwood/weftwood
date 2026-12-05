@@ -16,9 +16,16 @@ type boardWire struct {
 func (a app) page(w http.ResponseWriter, status int, state pageState) {
 	var b strings.Builder
 	tasks := a.tasks.snapshot()
-	b.WriteString(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Team tasks</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/app.css"><script type="module" src="/app.js"></script></head><body><main><h1>Team tasks</h1>`)
+	b.WriteString(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Team tasks</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/app.css">`)
+	// Module scripts execute in document order. Sort registers before start().
+	for _, entry := range []string{"sort", "workbench"} {
+		b.WriteString(`<script type="module" src="`)
+		render.Text(&b, a.manifest[entry])
+		b.WriteString(`"></script>`)
+	}
+	b.WriteString(`</head><body><main><h1>Team tasks</h1>`)
 	render.IslandOpen(&b, "div", "Workbench", render.OnLoad, boardWire{tasks})
-	createForm(&b, state)
+	createForm(&b, state, a.manifest["combobox"])
 	b.WriteString(`<section class="board" aria-labelledby="task-heading"><header><h2 id="task-heading">Task list</h2>`)
 	render.IslandOpen(&b, "div", "Sort", render.OnInteraction, nil)
 	b.WriteString(`<button type="button" aria-pressed="false" hidden>Sort by priority</button>`)
@@ -36,7 +43,7 @@ func (a app) page(w http.ResponseWriter, status int, state pageState) {
 	w.Write([]byte(b.String()))
 }
 
-func createForm(b *strings.Builder, state pageState) {
+func createForm(b *strings.Builder, state pageState, module string) {
 	in, errs := state.input, state.errors
 	if state.rowID != "" {
 		in, errs = taskInput{Priority: "low"}, nil
@@ -59,7 +66,7 @@ func createForm(b *strings.Builder, state pageState) {
 	b.WriteString(`</select>`)
 	fieldError(b, "priority-error", errs["priority"])
 	b.WriteString(`</div>`)
-	assigneeWidget(b, in.Assignee, errs["assignee"])
+	assigneeWidget(b, in.Assignee, errs["assignee"], module)
 	b.WriteString(`<button type="submit">Create task</button><p data-create-error role="status"></p></form></section>`)
 }
 
@@ -88,8 +95,9 @@ func fieldError(b *strings.Builder, id, message string) {
 }
 
 // The closed widget attributes match the pinned Zag connect output.
-func assigneeWidget(b *strings.Builder, value, message string) {
+func assigneeWidget(b *strings.Builder, value, message, module string) {
 	b.WriteString(`<div id="combobox:assignee" class="assignee" data-scope="combobox" data-part="root"`)
+	render.IslandAttrs(b, "Assignee", render.OnInteraction, nil, module)
 	zagInvalidAttr(b, message)
 	b.WriteString(`><label id="combobox:assignee:label" for="combobox:assignee:input" data-scope="combobox" data-part="label"`)
 	zagInvalidAttr(b, message)

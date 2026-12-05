@@ -43,9 +43,12 @@ type pageState struct {
 	rowID  string
 }
 
-type app struct{ tasks *store }
+type app struct {
+	tasks    *store
+	manifest map[string]string
+}
 
-func newHandler() (http.Handler, error) {
+func buildAssets() (*bundle.App, error) {
 	_, here, _, _ := runtime.Caller(0)
 	dir := filepath.Dir(here)
 	for _, pkg := range []string{"combobox", "vanilla"} {
@@ -53,17 +56,25 @@ func newHandler() (http.Handler, error) {
 			return nil, fmt.Errorf("workbench requires its npm dependencies: run (cd examples/workbench && npm ci): %w", err)
 		}
 	}
-	js, err := bundle.Build(filepath.Join(dir, "client", "entry.js"), bundle.Options{Minify: true})
+	return bundle.BuildApp(map[string]string{
+		"workbench": filepath.Join(dir, "client", "entry.js"),
+		"sort":      filepath.Join(dir, "client", "sort.js"),
+		"combobox":  filepath.Join(dir, "client", "combobox.js"),
+	}, bundle.Options{Minify: true})
+}
+
+func newHandler() (http.Handler, error) {
+	assets, err := buildAssets()
 	if err != nil {
 		return nil, fmt.Errorf("bundle workbench: %w", err)
 	}
 
-	app := app{tasks: newStore()}
+	app := app{tasks: newStore(), manifest: assets.Manifest}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		app.page(w, http.StatusOK, pageState{input: taskInput{Priority: "low"}})
 	})
-	mux.HandleFunc("GET /app.js", asset("text/javascript; charset=utf-8", js))
+	mux.Handle("GET "+bundle.AssetPrefix, assets)
 	mux.HandleFunc("GET /app.css", asset("text/css; charset=utf-8", css))
 	mux.HandleFunc("POST /tasks", app.create)
 	mux.HandleFunc("POST /tasks/{id}/{action}", app.edit)

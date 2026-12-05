@@ -1,5 +1,4 @@
 import { computed, effect, island, list, onCleanup, signal, start, tpl } from "@weftwood/runtime";
-import { mountAssignee } from "./combobox.js";
 
 // The compiler will emit this fragment and the matching Go taskRow together.
 const taskTemplate = tpl('<li><div class="summary"><strong data-title></strong><span data-priority></span><span data-assignee></span></div><div class="actions"><form method="post" data-action="toggle"><label><input type="checkbox" name="done" value="true"> Done</label><button type="submit">Save status</button></form><form method="post" data-action="rename"><label><span class="visually-hidden">New title</span><input name="title" required></label><button type="submit">Rename</button></form><form method="post" data-action="delete"><button type="submit">Delete</button></form></div><p class="error" role="status"></p></li>');
@@ -33,13 +32,13 @@ function fieldError(input, message) {
 
 function mountCreate(form, add) {
   const signal = lifetime();
-  const widget = mountAssignee(form.querySelector(".assignee"), signal);
+  const assignee = form.elements.assignee;
   const button = form.querySelector("button");
   onCleanup(() => (button.disabled = false));
   const error = form.querySelector("[data-create-error]");
   function showErrors(errors = {}) {
-    widget.setInvalid(Boolean(errors.assignee));
     for (const field of ["title", "priority", "assignee"]) fieldError(form.elements[field], errors[field]);
+    assignee.dispatchEvent(new Event("assignee-invalid"));
   }
 
   form.addEventListener("submit", async (event) => {
@@ -59,7 +58,8 @@ function mountCreate(form, add) {
       add(result);
       form.elements.title.value = "";
       form.elements.priority.value = "low";
-      widget.clear();
+      assignee.value = "";
+      assignee.dispatchEvent(new Event("assignee-reset"));
     } catch {
       if (!signal.aborted) error.textContent = "Could not create the task. Try again.";
     } finally {
@@ -160,15 +160,6 @@ island("Workbench", (el, state) => {
   }, { signal: scope });
   sortButton.hidden = false;
   onCleanup(() => (sortButton.hidden = true));
-});
-
-island("Sort", (el) => {
-  const button = el.querySelector("button");
-  button.addEventListener("click", () => {
-    const pressed = button.getAttribute("aria-pressed") === "false";
-    button.setAttribute("aria-pressed", pressed);
-    el.dispatchEvent(new CustomEvent("task-sort", { detail: pressed, bubbles: true }));
-  }, { signal: lifetime() });
 });
 
 start();

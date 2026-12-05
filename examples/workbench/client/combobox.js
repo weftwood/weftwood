@@ -1,6 +1,6 @@
 import * as combobox from "@zag-js/combobox";
 import { VanillaMachine, normalizeProps, spreadProps } from "@zag-js/vanilla";
-import { onCleanup } from "@weftwood/runtime";
+import { island, onCleanup } from "@weftwood/runtime";
 
 function announcements(el) {
   let timer;
@@ -44,9 +44,15 @@ const machine = {
   },
 };
 
-export function mountAssignee(widget, lifetime) {
+island("Assignee", (widget) => {
+  const controller = new AbortController();
+  const lifetime = controller.signal;
+  onCleanup(() => controller.abort());
   const part = (name) => widget.querySelector(`[data-part="${name}"]`);
   const input = part("input");
+  const focused = input.ownerDocument.activeElement === input;
+  const draft = input.value;
+  const edited = draft !== input.defaultValue;
   const options = [...widget.querySelectorAll('[role="option"]')];
   const names = options.map((option) => option.dataset.value);
   let collection = combobox.collection({ items: names });
@@ -59,8 +65,8 @@ export function mountAssignee(widget, lifetime) {
       content: part("content").id, item: (name) => `${id}:option:${name}` },
     name: input.name,
     collection,
-    defaultInputValue: input.value,
-    defaultValue: names.includes(input.value) ? [input.value] : [],
+    defaultInputValue: draft,
+    defaultValue: names.includes(draft) ? [draft] : [],
     invalid,
     allowCustomValue: true, // Keep invalid typed values for server validation.
     disableLayer: true,
@@ -92,10 +98,14 @@ export function mountAssignee(widget, lifetime) {
     for (const [el, attrs] of props) cleanups.set(el, spreadProps(el, attrs));
   }
 
-  // Switch from the native datalist at first focus, before typing can open it.
-  const enhanceInput = () => input.removeAttribute("list");
-  if (document.activeElement === input) enhanceInput();
-  input.addEventListener("focus", enhanceInput, { once: true, signal: lifetime });
+  input.addEventListener("assignee-invalid", () => {
+    const next = input.hasAttribute("aria-invalid");
+    if (invalid !== next) {
+      invalid = next;
+      machineInstance.updateProps({ invalid });
+    }
+  }, { signal: lifetime });
+  input.addEventListener("assignee-reset", () => connect().setValue([]), { signal: lifetime });
   input.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || !connect().open || event.isComposing) return;
     event.preventDefault();
@@ -111,23 +121,23 @@ export function mountAssignee(widget, lifetime) {
   }
 
   const unsubscribe = machineInstance.subscribe(patch);
-  machineInstance.start();
-  patch();
   onCleanup(() => {
     unsubscribe();
     machineInstance.stop();
     for (const cleanup of cleanups.values()) cleanup();
     input.setAttribute("list", datalist);
   });
-  return {
-    setInvalid(next) {
-      if (invalid !== next) {
-        invalid = next;
-        machineInstance.updateProps({ invalid });
-      }
-    },
-    clear() {
-      connect().setValue([]);
-    },
-  };
-}
+
+  machineInstance.start();
+  patch();
+  input.removeAttribute("list");
+  // Native focus and edits have already happened. Adopt them in the machine
+  // without blurring, refocusing, or replaying browser editing events.
+  if (focused) {
+    machineInstance.service.send({ type: "INPUT.FOCUS" });
+    if (edited) {
+      filter(draft);
+      machineInstance.service.send({ type: "INPUT.CHANGE", value: draft });
+    }
+  }
+});
