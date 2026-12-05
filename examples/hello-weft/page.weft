@@ -1,0 +1,39 @@
+package main
+
+type Message struct {
+	Text string
+	New  bool
+}
+
+component Layout(title string) {
+	<!doctype html>
+	<html lang="en">
+		<head><meta charset="utf-8"><title>{title}</title></head>
+		<body><main>
+			<h1>{title}</h1>
+			{children}
+		</main></body>
+	</html>
+}
+
+component Badge(kind string) {
+	<strong class={kind}>{children}</strong>
+}
+
+component Page(messages []Message) {
+	<Layout title="Hello, Weftwood">
+		if len(messages) == 0 {
+			<p>No messages yet.</p>
+		} else {
+			<ul>
+				for _, message := range messages {
+					<li>{message.Text}
+						if message.New {
+							&#32;<Badge kind="new">New</Badge>
+						}
+					</li>
+				}
+			</ul>
+		}
+	</Layout>
+}
