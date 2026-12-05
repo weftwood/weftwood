@@ -23,11 +23,11 @@ func TestIslandStateIsEscaped(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := b.String()
-	if strings.Count(got, `"`) != 6 || strings.Contains(got, "<img") {
+	if strings.Count(got, `"`) != 8 || strings.Contains(got, "<img") {
 		t.Fatalf("state broke out of its attribute: %s", got)
 	}
-	if !strings.Contains(got, `data-on="load"`) {
-		t.Fatalf("default activation missing: %s", got)
+	if !strings.Contains(got, `data-on="load"`) || !strings.Contains(got, `data-weft="`+ABIVersion+`"`) {
+		t.Fatalf("default activation or ABI missing: %s", got)
 	}
 }
 
@@ -35,5 +35,16 @@ func TestIslandRejectsBadNames(t *testing.T) {
 	var b strings.Builder
 	if err := IslandOpen(&b, `div onclick="x"`, "Card", OnLoad, nil); err == nil {
 		t.Fatal("expected error for attribute injection via tag")
+	}
+}
+
+func TestIslandModuleAttrsEscape(t *testing.T) {
+	var b strings.Builder
+	if err := IslandAttrs(&b, "Card", OnInteraction, nil, `/assets/card-XYZ.js?q="x"&y=2`); err != nil {
+		t.Fatal(err)
+	}
+	want := ` data-island="Card" data-on="interaction" data-state="null" data-weft="0" data-module="/assets/card-XYZ.js?q=&#34;x&#34;&amp;y=2"`
+	if b.String() != want {
+		t.Fatalf("got %s, want %s", &b, want)
 	}
 }

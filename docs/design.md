@@ -52,25 +52,73 @@ rename input, its draft, and its selection. Pointer sorting keeps focus in the e
 first click is replayed if it reaches the sort island before activation. Replay starts when the
 runtime installs its listeners.
 
-The assignee field uses a native text input and datalist with JS disabled. The pinned Zag
-adapter adopts the same field and removes the datalist association on first focus, or during
-activation if the field already has focus. Chrome measured zero net widget attribute changes
-on activation of the unfocused page. The popup sits in normal document flow and the
-announcements use server-rendered live regions styled by the external stylesheet. The adapter
-uses Zag's machine effects and dismissal events to avoid inline styles and needs re-verification
-when Zag is upgraded.
+The assignee island imports Zag on first focus, pointer or keyboard interaction.
+The input and datalist work natively during the import. The adapter preserves
+the live value and focus, switches away from the datalist at setup, and opens
+filtered suggestions when the user has typed while waiting. The popup sits
+in normal document flow and announcements use server-rendered live regions.
+The adapter uses Zag's machine effects and dismissal events to avoid inline
+styles and needs re-verification when Zag is upgraded.
 
-| JavaScript entry | Minified bytes | Minified + gzip bytes |
+The eager workbench and sort entries share a runtime chunk with the combobox.
+Regular module scripts discover the eager entries directly. The page omits
+`modulepreload` since the eager graph is small, and preloading the combobox
+would incur its network cost on every visit. The asset handler lives in
+`bundle` so the manifest, emitted files and cache policy share an API.
+See [Spec v0](spec.md) for the marker, event, ownership and caching contracts.
+
+| JavaScript | Minified bytes | Minified + gzip bytes |
 | --- | ---: | ---: |
-| Runtime before ownership | 3,122 | 1,569 |
-| Runtime with ownership | 3,799 | 1,846 |
-| Workbench page, `/app.js` | 117,092 | 38,544 |
-| Assignee island adapter and dependencies, bundled alone | 109,564 | 35,687 |
+| Standalone runtime, before lazy islands | 3,799 | 1,846 |
+| Standalone runtime, current | 5,136 | 2,385 |
+| Workbench before splitting, `/app.js` | 117,092 | 38,544 |
+| Workbench entry | 4,020 | 1,761 |
+| Sort entry | 345 | 261 |
+| Shared runtime chunk | 4,954 | 2,298 |
+| **Initial eager total** | **9,319** | **4,320** |
+| Combobox entry, deferred | 109,557 | 35,675 |
 
-Measured with esbuild 0.28.2 through `go run ./cmd/weft bundle -minify -o /dev/stdout ENTRY`,
-piped to `gzip -9 | wc -c` for compressed bytes. The assignee measurement is a standalone
-bundle. The served page includes it in `/app.js`. An interaction island defers setup in this
-example. All modules are fetched together.
+Measurements use esbuild 0.28.2. For the standalone runtime, run
+`go run ./cmd/weft bundle -minify client/src/index.js` and count raw bytes with
+`wc -c` or gzip bytes with `gzip -9c | wc -c`. The previous sizes use the
+same command against the original runtime and workbench client entries.
+
+For the split build, start `go run ./examples/workbench -addr 127.0.0.1:18080`
+with the workbench's pinned npm dependencies installed. Run the following
+from another terminal. It counts each eager file once and compresses each
+response individually with `gzip -9c`.
+
+```sh
+python3 - <<'PYTHON'
+import re
+import subprocess
+from urllib.parse import urljoin
+from urllib.request import urlopen
+
+base = "http://127.0.0.1:18080"
+html = urlopen(base).read().decode()
+eager_paths = re.findall(r'<script type="module" src="([^"]+)"', html)
+lazy_paths = re.findall(r'data-module="([^"]+)"', html)
+sizes = {}
+
+def measure(path):
+    if path in sizes:
+        return
+    js = urlopen(base + path).read()
+    sizes[path] = len(js), len(subprocess.check_output(["gzip", "-9c"], input=js))
+    for dep in re.findall(rb'"(\./chunks/[^"]+)"', js):
+        measure(urljoin(path, dep.decode()))
+
+for path in eager_paths:
+    measure(path)
+eager = tuple(map(sum, zip(*sizes.values())))
+for path in lazy_paths:
+    measure(path)
+for path, size in sorted(sizes.items()):
+    print(path, *size)
+print("eager total", *eager)
+PYTHON
+```
 
 Browser checks cover Chrome 158.0.8127.108 on macOS. Firefox, Safari, assistive technology,
 and IME were outside this test. Browsers without `moveBefore` use `insertBefore`, which can

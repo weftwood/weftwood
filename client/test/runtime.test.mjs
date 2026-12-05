@@ -1,4 +1,5 @@
 import { test, before, after } from "node:test";
+import { registerHooks } from "node:module";
 import assert from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 
@@ -182,4 +183,265 @@ test("ownership: deactivation cleans up an island and allows reactivation", asyn
   assert.equal(el.textContent, "2");
   deactivate(el);
   assert.equal(cleanups, 2);
+});
+
+const runtimeURL = new URL("../src/index.js", import.meta.url).href;
+
+// Resolve same-origin browser URLs to real ESM test modules in Node.
+function moduleHook(t, filename, source) {
+  const requests = [];
+  const hook = registerHooks({
+    resolve(specifier, context, next) {
+      const url = new URL(specifier, context.parentURL);
+      if (url.pathname !== "/assets/" + filename) return next(specifier, context);
+      requests.push(url.href);
+      const js = source(url);
+      return { url: "data:text/javascript," + encodeURIComponent(js), shortCircuit: true };
+    },
+  });
+  t.after(() => hook.deregister());
+  return requests;
+}
+
+const eventually = async (predicate) => {
+  for (let i = 0; i < 100 && !predicate(); i++) await tick();
+  assert.ok(predicate(), "condition did not become true");
+};
+
+test("lazy islands import once, dedupe across elements and replay captured clicks in order", async (t) => {
+  let release;
+  globalThis.testIslandGate = new Promise((resolve) => (release = resolve));
+  t.after(() => delete globalThis.testIslandGate);
+  const requests = moduleHook(t, "shared.js", () => `
+    import { island } from ${JSON.stringify(runtimeURL)};
+    await globalThis.testIslandGate;
+    island("Shared", (el, { start }) => {
+      el.dataset.seen = start;
+      el.addEventListener("click", (event) => el.dataset.seen += event.target.textContent);
+    });
+  `);
+  document.body.innerHTML = Array.from({ length: 2 }, () =>
+    '<div data-island="Shared" data-on="interaction" data-module="/assets/shared.js" data-state=\'{"start":"seen:"}\'>' +
+      '<button type="button">a</button><button type="button">b</button></div>').join("");
+  const [first, second] = document.body.children;
+  rt.start();
+  await tick();
+  assert.deepEqual(requests, []);
+  first.children[1].click();
+  first.children[0].click();
+  second.children[0].click();
+  await eventually(() => requests.length > 0);
+  assert.equal(rt.isActive(first), false);
+  assert.equal(requests.length, 1);
+  release();
+  await eventually(() => rt.isActive(first) && rt.isActive(second));
+  assert.equal(first.dataset.seen, "seen:ba");
+  assert.equal(second.dataset.seen, "seen:a");
+  assert.equal(requests.length, 1);
+  second.children[1].click();
+  assert.equal(second.dataset.seen, "seen:ab");
+});
+
+test("lazy import failure reports once, preserves SSR and drops events before retry", async (t) => {
+  const requests = moduleHook(t, "retry.js", (url) => url.search
+    ? `import { island } from ${JSON.stringify(runtimeURL)};
+       island("Retry", (el) => el.addEventListener("click", () => el.dataset.clicks++));`
+    : 'throw new Error("test module failure");');
+  document.body.innerHTML = '<div data-island="Retry" data-on="interaction" data-module="/assets/retry.js" data-clicks="0">' +
+    '<button type="button">SSR</button></div>';
+  const el = document.body.firstElementChild;
+  const button = el.firstElementChild;
+  const errors = [];
+  el.addEventListener("weftwood:island-error", (event) => errors.push(event.detail.message));
+  rt.start();
+  button.click();
+  button.click();
+  await eventually(() => errors.length > 0);
+  assert.deepEqual(errors, ["test module failure"]);
+  assert.equal(rt.isActive(el), false);
+  assert.equal(el.firstElementChild, button);
+  assert.equal(el.textContent, "SSR");
+  button.click();
+  await eventually(() => rt.isActive(el));
+  assert.equal(el.dataset.clicks, "1");
+  assert.deepEqual(requests, ["http://localhost/assets/retry.js", "http://localhost/assets/retry.js?_weft_retry=1"]);
+});
+
+test("lazy text fields keep native events and setup sees the live value and focus", async (t) => {
+  let release;
+  globalThis.testInputGate = new Promise((resolve) => (release = resolve));
+  t.after(() => delete globalThis.testInputGate);
+  const requests = moduleHook(t, "input.js", () => `
+    import { island } from ${JSON.stringify(runtimeURL)};
+    await globalThis.testInputGate;
+    island("NativeInput", (el) => {
+      const field = el.querySelector("input");
+      el.dataset.value = field.value;
+      el.dataset.focused = String(document.activeElement === field);
+    });
+  `);
+  document.body.innerHTML = '<form data-island="NativeInput" data-on="interaction" data-module="/assets/input.js">' +
+    '<input value="a"><button type="submit">Submit</button></form>';
+  const el = document.body.firstElementChild;
+  const [field, submit] = el.children;
+  const received = [];
+  const events = ["pointerdown", "focusin", "keydown", "beforeinput", "input", "click", "submit"];
+  for (const type of events) el.addEventListener(type, (event) => received.push([type, event.defaultPrevented]));
+  rt.start();
+  field.dispatchEvent(new Event("pointerdown", { bubbles: true, cancelable: true }));
+  field.focus();
+  field.dispatchEvent(new KeyboardEvent("keydown", { key: "b", bubbles: true, cancelable: true }));
+  field.dispatchEvent(new InputEvent("beforeinput", { data: "b", bubbles: true, cancelable: true }));
+  field.value = "ab"; // Happy DOM does not implement the browser's native text editing.
+  field.dispatchEvent(new InputEvent("input", { data: "b", bubbles: true }));
+  submit.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  await eventually(() => requests.length > 0);
+  assert.equal(rt.isActive(el), false);
+  release();
+  await eventually(() => rt.isActive(el));
+  assert.deepEqual(received, events.map((type) => [type, false]));
+  assert.equal(el.dataset.value, "ab");
+  assert.equal(el.dataset.focused, "true");
+});
+
+test("ABI mismatch reports and leaves events alone", async () => {
+  assert.equal(rt.ABI_VERSION, "0");
+  document.body.innerHTML = '<div data-island="WrongABI" data-weft="999"><button>SSR</button></div>';
+  const el = document.body.firstElementChild;
+  let setups = 0, clicks = 0, errors = 0;
+  rt.island("WrongABI", () => setups++);
+  el.addEventListener("weftwood:island-error", (event) => {
+    assert.match(event.detail.message, /incompatible island ABI/);
+    errors++;
+  });
+  el.addEventListener("click", () => clicks++);
+  rt.start();
+  el.firstElementChild.click();
+  rt.activate(el);
+  await tick();
+  assert.deepEqual([setups, clicks, errors], [0, 1, 1]);
+});
+
+test("module markers accept only same-origin HTTP URLs", async () => {
+  for (const url of ["//other.example/foreign.js", "data:text/javascript,throw%200", "blob:http://localhost/test"]) {
+    const el = document.createElement("div");
+    el.dataset.island = "Foreign";
+    el.dataset.module = url;
+    let error;
+    el.addEventListener("weftwood:island-error", (event) => (error = event.detail));
+    rt.activate(el);
+    assert.match(error.message, /same-origin module URL/);
+    assert.equal(rt.isActive(el), false);
+  }
+});
+
+test("idle and visible islands wait for their scheduler, with a visibility fallback", (t) => {
+  const originalIdle = globalThis.requestIdleCallback;
+  const originalObserver = globalThis.IntersectionObserver;
+  t.after(() => {
+    globalThis.requestIdleCallback = originalIdle;
+    globalThis.IntersectionObserver = originalObserver;
+  });
+  let idle, intersect, observed;
+  let disconnected = false;
+  globalThis.requestIdleCallback = (callback) => (idle = callback);
+  globalThis.IntersectionObserver = class {
+    constructor(callback) { intersect = callback; }
+    observe(el) { observed = el; }
+    disconnect() { disconnected = true; }
+  };
+  document.body.innerHTML = '<div data-island="Modes" data-on="idle"></div><div data-island="Modes" data-on="visible"></div>';
+  rt.island("Modes", () => {});
+  const [idleIsland, visibleIsland] = document.body.children;
+  rt.start();
+  assert.equal(observed, visibleIsland);
+  assert.equal(rt.isActive(idleIsland), false);
+  assert.equal(rt.isActive(visibleIsland), false);
+  intersect([{ isIntersecting: false }]);
+  assert.equal(rt.isActive(visibleIsland), false);
+  idle();
+  intersect([{ isIntersecting: true }]);
+  assert.equal(disconnected, true);
+  assert.equal(rt.isActive(idleIsland), true);
+  assert.equal(rt.isActive(visibleIsland), true);
+
+  globalThis.IntersectionObserver = undefined;
+  document.body.innerHTML = '<div data-island="Modes" data-on="visible"></div>';
+  rt.start(document.body);
+  assert.equal(rt.isActive(document.body.firstElementChild), true);
+});
+
+test("writes batch effects, use Object.is and retrack dynamic computed dependencies", async () => {
+  const pickA = rt.signal(true);
+  const a = rt.signal(NaN);
+  const b = rt.signal(1);
+  const value = rt.computed(() => pickA() ? a() : b());
+  const seen = [];
+  const dispose = rt.effect(() => seen.push(value()));
+  a.set(NaN);
+  await tick();
+  assert.deepEqual(seen, [NaN]);
+  a.set(-0);
+  a.set(0);
+  assert.deepEqual(seen, [NaN]);
+  rt.flush();
+  assert.deepEqual(seen, [NaN, 0]);
+  a.set(-0);
+  await tick();
+  assert.deepEqual(seen, [NaN, 0, -0]);
+  pickA.set(false);
+  b.set(2);
+  await tick();
+  a.set(7);
+  await tick();
+  assert.deepEqual(seen, [NaN, 0, -0, 2]);
+  dispose();
+});
+
+test("throwing setup disposes children before callbacks and clears active state", () => {
+  const el = document.createElement("div");
+  el.dataset.island = "FailingSetup";
+  const cleaned = [];
+  rt.island("FailingSetup", () => {
+    rt.onCleanup(() => cleaned.push("first"));
+    rt.effect(() => rt.onCleanup(() => cleaned.push("child")));
+    rt.onCleanup(() => cleaned.push("last"));
+    throw new Error("setup error");
+  });
+  assert.throws(() => rt.activate(el), /setup error/);
+  assert.deepEqual(cleaned, ["child", "first", "last"]);
+  assert.equal(rt.isActive(el), false);
+  assert.throws(() => rt.onCleanup(() => {}), /requires an owner/);
+});
+
+test("list rejects duplicate server keys and collisions after string conversion", () => {
+  const ul = document.createElement("ul");
+  ul.innerHTML = '<li data-k="1"></li><li data-k="1"></li>';
+  const items = rt.signal([]);
+  const row = (_, existing) => existing || document.createElement("li");
+  assert.throws(() => rt.list(ul, items, (key) => key, row), /duplicate list key "1"/);
+  ul.lastElementChild.remove();
+  items.set([1, "1"]);
+  assert.throws(() => rt.list(ul, items, (key) => key, row), /duplicate list key "1"/);
+});
+
+test("load mode imports a deferred entry and reports its throwing setup", async (t) => {
+  const requests = moduleHook(t, "throwing-setup.js", () => `
+    import { island, onCleanup } from ${JSON.stringify(runtimeURL)};
+    island("ThrowingLazy", (el) => {
+      onCleanup(() => el.dataset.cleaned = "yes");
+      throw new Error("lazy setup error");
+    });
+  `);
+  document.body.innerHTML = '<div data-island="ThrowingLazy" data-on="load" data-module="/assets/throwing-setup.js">SSR</div>';
+  const el = document.body.firstElementChild;
+  const errors = [];
+  el.addEventListener("weftwood:island-error", (event) => errors.push(event.detail.message));
+  rt.start();
+  await eventually(() => errors.length > 0);
+  assert.deepEqual(errors, ["lazy setup error"]);
+  assert.equal(requests.length, 1);
+  assert.equal(el.dataset.cleaned, "yes");
+  assert.equal(el.textContent, "SSR");
+  assert.equal(rt.isActive(el), false);
 });

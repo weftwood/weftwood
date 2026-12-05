@@ -96,6 +96,7 @@ func page(w http.ResponseWriter, r *http.Request) {
 	todoList(&b, todos)
 	b.WriteString(`</body></html>`)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
 	w.Write([]byte(b.String()))
 }
 

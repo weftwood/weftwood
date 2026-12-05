@@ -1,8 +1,12 @@
 package bundle
 
 import (
+	"bytes"
 	"os"
+	"path"
 	"path/filepath"
+	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -30,5 +34,93 @@ func TestBuildReportsErrors(t *testing.T) {
 	os.WriteFile(entry, []byte(`import x from "./missing.js"; x()`), 0o644)
 	if _, err := Build(entry, Options{}); err == nil {
 		t.Fatal("expected an error for a missing import")
+	}
+}
+
+func TestBuildAppSharesRuntimeAndHashesOutputs(t *testing.T) {
+	dir := t.TempDir()
+	entries := map[string]string{"first": filepath.Join(dir, "a.js"), "second-entry": filepath.Join(dir, "b.js")}
+	write := func(name, source string) {
+		t.Helper()
+		if err := os.WriteFile(entries[name], []byte(source), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("first", `import { island, start } from "@weftwood/runtime"; island("First", () => {}); start();`)
+	write("second-entry", `import { island } from "@weftwood/runtime"; island("Second", () => {});`)
+	build := func() *App {
+		t.Helper()
+		app, err := BuildApp(entries, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return app
+	}
+	app := build()
+	if len(app.Files) != 3 || len(app.Manifest) != 2 {
+		t.Fatalf("expected two entries and one shared chunk: %v, %d files", app.Manifest, len(app.Files))
+	}
+	var runtime string
+	hashed := regexp.MustCompile(`^/assets/(chunks/)?[\w-]+-[A-Z0-9]{8}\.js$`)
+	for url, js := range app.Files {
+		if !hashed.MatchString(url) {
+			t.Errorf("unexpected asset name %q", url)
+		}
+		if bytes.Contains(js, []byte("function island(")) {
+			if runtime != "" {
+				t.Fatal("runtime definition is duplicated")
+			}
+			runtime = url
+		}
+	}
+	if !strings.HasPrefix(runtime, "/assets/chunks/") {
+		t.Fatalf("runtime was not emitted as a shared chunk: %q", runtime)
+	}
+	for name, url := range app.Manifest {
+		if !strings.HasPrefix(url, "/assets/"+name+"-") ||
+			!bytes.Contains(app.Files[url], []byte("./chunks/"+path.Base(runtime))) {
+			t.Errorf("entry %q at %q does not import %q", name, url, runtime)
+		}
+	}
+	if identical := build(); !reflect.DeepEqual(app, identical) {
+		t.Fatal("identical inputs changed the manifest or output files")
+	}
+	write("first", `import { island, start } from "@weftwood/runtime"; island("Updated", () => {}); start();`)
+	updated := build()
+	if updated.Manifest["first"] == app.Manifest["first"] {
+		t.Fatal("changing entry content did not change its hash")
+	}
+	if updated.Manifest["second-entry"] != app.Manifest["second-entry"] {
+		t.Fatal("unrelated entry changed URL")
+	}
+}
+
+func TestBuildAppReportsErrors(t *testing.T) {
+	entry := filepath.Join(t.TempDir(), "broken.js")
+	if err := os.WriteFile(entry, []byte(`import "./missing.js";`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := BuildApp(map[string]string{"broken": entry}, Options{}); err == nil || !strings.Contains(err.Error(), "missing.js") {
+		t.Fatalf("expected an error naming the missing import, got %v", err)
+	}
+}
+
+func TestBuildAppManifestContainsOnlyNamedEntries(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{
+		"main.js":  `globalThis.load = () => import("./extra.js");`,
+		"extra.js": `export const extra = 1;`,
+	}
+	for name, source := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(source), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	app, err := BuildApp(map[string]string{"main": filepath.Join(dir, "main.js")}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(app.Manifest) != 1 || app.Manifest["main"] == "" || len(app.Files) != 2 {
+		t.Fatalf("want one named entry and two files, got %v, %d files", app.Manifest, len(app.Files))
 	}
 }
