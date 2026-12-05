@@ -1,0 +1,9 @@
+package bench
+
+component ListPage(items []string) {
+	<main><h1>Tasks</h1><ul>
+		for _, item := range items {
+			<li>{item}</li>
+		}
+	</ul></main>
+}

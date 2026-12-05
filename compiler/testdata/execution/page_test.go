@@ -1,0 +1,79 @@
+package fixture
+
+import (
+	"errors"
+	"io"
+	"strings"
+	"testing"
+)
+
+func TestPage(t *testing.T) {
+	const hostile = title(`<img src=x onerror="oops"> & 'x'`)
+	const escaped = "&lt;img src=x onerror=&#34;oops&#34;&gt; &amp; &#39;x&#39;"
+	const heading = "&lt;IMG SRC=X ONERROR=&#34;OOPS&#34;&gt; &amp; &#39;X&#39;"
+	const suffix = `<p>Hello <em>world</em> © next line</p><p>{inside Go}</p></section>`
+	for _, tt := range []struct {
+		name, url, safe, disabled, middle string
+		count                             int
+	}{
+		{"empty", "JaVaScRiPt:blocked", "#ZgotmplZ", " disabled", "<p>Empty</p>", 0},
+		{"one", "/q?a=1&b=\"hi\"", "/q?a=1&amp;b=&#34;hi&#34;", "", "<p>One (1)</p>", 1},
+		{"many", "data:image/png;base64,example", "#ZgotmplZ", "", `<ul><li data-k="0">2 &amp; done</li><li data-k="1">3 &amp; done</li></ul>`, 2},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var b strings.Builder
+			if err := Page(&b, PageProps{title: hostile, url: tt.url, count: tt.count}, nil); err != nil {
+				t.Fatal(err)
+			}
+			want := `<!-- retained --><section title="` + heading + `"><h1>` + heading + `</h1>` +
+				`<img src="` + tt.safe + `" alt="a &#34;quote&#34; &amp; a ♥">` +
+				`<a href="#ZgotmplZ" data-title="` + escaped + `">Go &amp; see</a>` +
+				`<a href="` + tt.safe + `" title="` + escaped + `">link</a>` +
+				`<button` + tt.disabled + ` hidden>OK</button><input type="text" value="` + escaped + `">` +
+				`<span data-label="self closing"></span><style>p { color: red; }</style><textarea>` + escaped + `</textarea>` +
+				tt.middle + suffix
+			if b.String() != want {
+				t.Fatalf("got  %s\nwant %s", b.String(), want)
+			}
+		})
+	}
+}
+
+var writeFailure = errors.New("writer rejected output")
+
+type failingWriter struct {
+	remaining int
+	failed    bool
+	t         *testing.T
+}
+
+func (w *failingWriter) Write(p []byte) (int, error) {
+	return w.WriteString(string(p))
+}
+
+func (w *failingWriter) WriteString(s string) (int, error) {
+	if w.failed {
+		w.t.Fatal("write after error")
+	}
+	if len(s) > w.remaining {
+		w.failed = true
+		return 0, writeFailure
+	}
+	w.remaining -= len(s)
+	return len(s), nil
+}
+
+func TestWriteErrors(t *testing.T) {
+	for _, remaining := range []int{0, 17, 40, 120, 480} {
+		w := &failingWriter{remaining: remaining, t: t}
+		props := PageProps{title: "title", url: "/path", count: 2}
+		if err := Page(w, props, nil); !errors.Is(err, writeFailure) {
+			t.Fatalf("remaining=%d: got %v, want %v", remaining, err, writeFailure)
+		}
+	}
+	if err := Layout(io.Discard, LayoutProps{}, func(io.Writer) error {
+		return writeFailure
+	}); !errors.Is(err, writeFailure) {
+		t.Fatalf("child callback error: %v", err)
+	}
+}

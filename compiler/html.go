@@ -1,0 +1,279 @@
+package compiler
+
+import (
+	"go/token"
+	"html"
+	"slices"
+	"strings"
+)
+
+var voidTags = words("area base br col embed hr img input link meta param source track wbr")
+var rawTags = words("script style iframe xmp noembed noframes noscript")
+var paragraphClosers = words("address article aside blockquote center details dialog dir div dl fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr li listing main menu nav ol p plaintext pre search section summary table ul xmp")
+var buttonContent = words("a audio button details embed iframe input label select textarea video object")
+var booleanAttrs = words("allowfullscreen async autofocus autoplay checked controls default defer disabled formnovalidate hidden inert ismap itemscope loop multiple muted nomodule novalidate open playsinline readonly required reversed selected")
+var urlAttrs = words("action background cite classid codebase data dynsrc formaction href icon itemid longdesc lowsrc manifest poster profile src usemap")
+var specializedAttrs = words("archive attributionsrc imagesrcset itemtype ping srcdoc srcset style")
+
+func words(s string) map[string]bool {
+	set := make(map[string]bool)
+	for word := range strings.FieldsSeq(s) {
+		set[word] = true
+	}
+	return set
+}
+
+func (p *parser) parseElement() (element, bool) {
+	start := p.i
+	p.i++ // <
+	name := p.name()
+	el := element{name: name, call: upperStart(name.text)}
+	if name.text == "" || !letter(name.text[0]) || strings.Contains(name.text, ":") {
+		p.error(start, syntaxError, "expected an HTML tag or component name after <")
+		return el, false
+	}
+	if el.call {
+		if !token.IsIdentifier(name.text) {
+			p.error(name.at, componentError, "invalid component name %q", name.text)
+		}
+	} else {
+		el.name.text = strings.ToLower(name.text)
+		el.void = voidTags[el.name.text]
+	}
+
+	var selfClosing bool
+	seen := make(map[string]bool)
+	for {
+		before := p.i
+		p.skipSpace()
+		if p.take("/>") {
+			selfClosing = true
+			break
+		}
+		if p.take(">") {
+			break
+		}
+		if p.eof() || p.has("<") || p.has("}") {
+			p.error(p.i, syntaxError, "expected > after <%s", name.text)
+			return el, false
+		}
+		if before == p.i {
+			p.error(p.i, syntaxError, "expected whitespace before attribute")
+		}
+		attr, ok := p.parseAttr(el)
+		if !ok {
+			continue
+		}
+		if seen[attr.name.text] {
+			p.error(attr.name.at, duplicateAttr, "duplicate attribute %q", attr.name.text)
+		}
+		seen[attr.name.text] = true
+		el.attrs = append(el.attrs, attr)
+	}
+
+	if !el.call {
+		p.validateElement(el, seen)
+		if el.name.text == "img" && !seen["alt"] {
+			p.report(start, imgAltWarning, "warning", "<img> is missing an alt attribute")
+		}
+	}
+	if el.void || selfClosing {
+		if !el.void && !el.call {
+			p.error(start, tagError, "<%s> requires an explicit closing tag", el.name.text)
+		}
+		return el, true
+	}
+
+	if !el.call {
+		p.ancestors = append(p.ancestors, el.name.text)
+	}
+	switch {
+	case !el.call && rawTags[el.name.text]:
+		el.body = p.rawBody(el.name.text)
+	case !el.call && (el.name.text == "title" || el.name.text == "textarea"):
+		el.body = p.textBody(el.name.text)
+	default:
+		el.body = p.sequence(true)
+	}
+	if !el.call {
+		p.ancestors = p.ancestors[:len(p.ancestors)-1]
+	}
+	if !p.has("</") {
+		p.error(start, tagError, "unclosed <%s>", name.text)
+		return el, true
+	}
+
+	closeAt := p.i
+	closeName := p.closeTag()
+	if closeName.text != el.name.text {
+		p.error(closeName.at, tagError, "expected </%s>, found </%s>", el.name.text, closeName.text)
+		// Reuse the closing tag if it belongs to an enclosing element.
+		if slices.Contains(p.ancestors, closeName.text) {
+			p.i = closeAt
+		}
+	}
+	return el, true
+}
+
+func (p *parser) parseAttr(el element) (attribute, bool) {
+	name := p.name()
+	if name.text == "" {
+		p.error(p.i, syntaxError, "expected a static attribute name")
+		if p.take("{") {
+			p.balanced(token.RBRACE)
+		} else {
+			p.i++
+		}
+		return attribute{}, false
+	}
+	if strings.HasPrefix(strings.ToLower(name.text), "on:") {
+		p.client(name.at)
+	} else if strings.Contains(name.text, ":") || (el.call && !token.IsIdentifier(name.text)) {
+		p.error(name.at, syntaxError, "invalid attribute name %q", name.text)
+	}
+	if !el.call {
+		name.text = strings.ToLower(name.text)
+	}
+	a := attribute{name: name}
+	end := p.i
+	p.skipSpace()
+	if !p.take("=") {
+		p.i = end
+		a.bare = true
+		if !el.call && !booleanAttrs[name.text] {
+			p.error(name.at, syntaxError, "attribute %q needs a quoted or dynamic value", name.text)
+		}
+		return a, true
+	}
+	p.skipSpace()
+	if p.take("{") {
+		a.dynamic = true
+		a.value = p.expression()
+		if !el.call && unsafeDynamic(el.name.text, name.text) {
+			p.error(name.at, unsafeContext, "dynamic %q on <%s> is not supported", name.text, el.name.text)
+		}
+		return a, true
+	}
+	if p.take("\"") || p.take("'") {
+		quote := p.src[p.i-1]
+		i := strings.IndexByte(p.src[p.i:], quote)
+		if i < 0 {
+			p.error(p.i-1, syntaxError, "unclosed quoted attribute")
+			p.i = len(p.src)
+		} else {
+			a.value = fragment{html.UnescapeString(p.src[p.i : p.i+i]), p.i}
+			p.i += i + 1
+		}
+		return a, true
+	}
+	p.error(p.i, syntaxError, "expected a quoted value or {Go expression}")
+	for !p.eof() && !space(p.src[p.i]) && !strings.ContainsRune("<>}", rune(p.src[p.i])) && !p.has("/>") {
+		p.i++
+	}
+	return a, false
+}
+
+func unsafeDynamic(tag, attr string) bool {
+	return strings.HasPrefix(attr, "on") || specializedAttrs[attr] ||
+		(tag == "script" && attr == "src") ||
+		(tag == "meta" && (attr == "content" || attr == "http-equiv")) ||
+		(tag == "param" && attr == "value")
+}
+
+func (p *parser) closeTag() fragment {
+	start := p.i
+	p.i += 2
+	name := p.name()
+	if !upperStart(name.text) {
+		name.text = strings.ToLower(name.text)
+	}
+	p.skipSpace()
+	if name.text == "" || !p.take(">") {
+		p.error(start, tagError, "malformed closing tag")
+	}
+	return name
+}
+
+func (p *parser) unexpectedClose(name fragment) {
+	if voidTags[name.text] {
+		p.error(name.at, voidError, "void <%s> cannot have content or a closing tag", name.text)
+	} else {
+		p.error(name.at, tagError, "unexpected closing tag </%s>", name.text)
+	}
+}
+
+func (p *parser) rawBody(tag string) []node {
+	start := p.i
+	var contents strings.Builder
+	for !p.eof() && !p.rawClose(tag) {
+		if p.take("{{") {
+			contents.WriteString(p.src[start : p.i-1])
+			start = p.i
+			continue
+		}
+		if p.has("{") || (tag == "script" && p.has("<!--")) {
+			p.error(p.i, unsafeContext, "dynamic or ambiguous raw text in <%s> is not supported", tag)
+			p.i++
+			for !p.eof() && !p.rawClose(tag) {
+				p.i++
+			}
+			break
+		}
+		p.i++
+	}
+	contents.WriteString(p.src[start:p.i])
+	return []node{literal(contents.String())}
+}
+
+func (p *parser) rawClose(tag string) bool {
+	end := p.i + 2 + len(tag)
+	return p.has("</") && end < len(p.src) && p.src[p.i+2:end] == tag &&
+		(p.src[end] == '>' || space(p.src[end]))
+}
+
+func (p *parser) textBody(tag string) []node {
+	var nodes []node
+	for !p.eof() && !p.has("}") && !p.rawClose(tag) {
+		switch {
+		case p.take("{/*"):
+			p.templateComment()
+		case p.take("{"):
+			nodes = append(nodes, interpolation{p.expression()})
+		case p.take("<"):
+			p.error(p.i-1, nestingError, "<%s> accepts text and interpolation only", tag)
+		default:
+			start := p.i
+			for !p.eof() && !strings.ContainsRune("<{}", rune(p.src[p.i])) {
+				p.i++
+			}
+			nodes = append(nodes, literal(html.EscapeString(html.UnescapeString(p.src[start:p.i]))))
+		}
+	}
+	return nodes
+}
+
+func (p *parser) validateElement(el element, attrs map[string]bool) {
+	tag := el.name.text
+	var parent string
+	if len(p.ancestors) > 0 {
+		parent = p.ancestors[len(p.ancestors)-1]
+	}
+	switch {
+	case tag == "svg" || tag == "math" || tag == "plaintext":
+		p.error(el.name.at, unsafeContext, "<%s> is not supported in compiler v0", tag)
+	case paragraphClosers[tag] && slices.Contains(p.ancestors, "p"):
+		p.error(el.name.at, nestingError, "<%s> cannot occur inside <p>", tag)
+	case tag == "a" && slices.Contains(p.ancestors, "a"):
+		p.error(el.name.at, nestingError, "<a> cannot occur inside <a>")
+	case (buttonContent[tag] || attrs["tabindex"]) && slices.Contains(p.ancestors, "button"):
+		p.error(el.name.at, nestingError, "interactive <%s> cannot occur inside <button>", tag)
+	case tag == "form" && slices.Contains(p.ancestors, "form"):
+		p.error(el.name.at, nestingError, "<form> cannot occur inside <form>")
+	case tag == "li" && parent != "ul" && parent != "ol" && parent != "menu":
+		p.error(el.name.at, nestingError, "<li> must be a direct child of <ul>, <ol>, or <menu>")
+	case tag == "tr" && parent != "tbody" && parent != "thead" && parent != "tfoot":
+		p.error(el.name.at, nestingError, "<tr> must be inside an explicit <thead>, <tbody>, or <tfoot>")
+	case (tag == "td" || tag == "th") && parent != "tr":
+		p.error(el.name.at, nestingError, "<%s> must be a direct child of <tr>", tag)
+	}
+}
