@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "@zag-js/combobox": "1.49.0",
+    "@zag-js/vanilla": "1.49.0"
+  }
+}
