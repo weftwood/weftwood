@@ -1,0 +1,124 @@
+# Weftwood Spec v0
+
+## Markers and wire data
+
+- Put `data-island` on the existing HTML root element. Its case-sensitive
+  name selects the setup registered with `island(name, setup)`. Setup receives
+  that element and the parsed `data-state` JSON. An absent or empty attribute
+  supplies `{}`. Go's `nil` state serializes as JSON `null`.
+  [Render tests](../render/render_test.go#L17), [activation test](../client/test/runtime.test.mjs#L32).
+- Go emits `data-weft="0"` per island, matching the runtime's `ABI_VERSION`.
+  Unversioned markup is accepted as v0. A different version prevents activation
+  and event interception for that element and emits one bubbling
+  `weftwood:island-error` with an `Error` in `detail`.
+  [Render test](../render/render_test.go#L17), [ABI test](../client/test/runtime.test.mjs#L307).
+- `data-on` selects scheduling. `data-module` is optional and contains a trusted,
+  same-origin HTTP(S) module URL from the manifest, resolved against the document
+  URL. The module registers the island as a side effect. `data-k` is a keyed
+  row's string identity among its parent's children.
+  [Marker test](../render/render_test.go#L41), [module test](../client/test/runtime.test.mjs#L211),
+  [origin test](../client/test/runtime.test.mjs#L325), [list test](../client/test/runtime.test.mjs#L59).
+- Use dedicated public wire types for state and JSON responses. IDs cross the
+  boundary as strings. Database models and private fields are forbidden. Server
+  text and quoted attributes use HTML escaping, and JSON in an attribute also
+  uses HTML-safe JSON encoding. Insert client text with `textContent` and set
+  known attributes or DOM properties for their intended contexts. Raw dynamic
+  HTML, dynamic attribute names, and passing data into executable attributes,
+  script or style are forbidden. `tpl` takes trusted static HTML. Callers
+  enforce the wire projection and safe sinks in v0.
+  [Escaping tests](../render/render_test.go#L8), [HTTP wire and fallback test](../examples/workbench/e2e_test.go#L41),
+  [Chrome DOM parity and CSP test](../examples/workbench/e2e_test.go#L156).
+
+## Activation
+
+- `start(root)` installs capture listeners and schedules marked descendants.
+  `load` (the default) activates immediately, `idle` uses
+  `requestIdleCallback` or a timer, `visible` waits for intersection or
+  activates immediately without `IntersectionObserver`, and `interaction`
+  waits for a captured trigger. A trigger can bring forward any scheduled mode.
+  [Activation test](../client/test/runtime.test.mjs#L32), [scheduler test](../client/test/runtime.test.mjs#L338).
+- From listener installation onward, `click`, `submit`, `focusin`,
+  `keydown` and `input` trigger activation of the nearest inactive island
+  in a microtask. `pointerdown` also triggers islands with `data-module`.
+  For a registered island without a module marker, capture stops and cancels
+  `click` and `submit`. For an island with a module marker, capture stops
+  and cancels only clicks on explicit `button[type="button"]` within that
+  island. After successful setup, dispatch one synthetic copy of each captured
+  event in arrival order to its original target if still inside the island.
+  [Eager replay test](../client/test/runtime.test.mjs#L32),
+  [lazy replay test](../client/test/runtime.test.mjs#L211), [Chrome sort test](../examples/workbench/e2e_test.go#L156).
+- Focus, pointer and editing events pass through. Keyboard input, IME events
+  and native editing retain browser handling throughout loading. A loading
+  island's field clicks and form submission also keep their native defaults.
+  A field adapter reads the live value and focus at setup. The workbench
+  switches from its datalist only when the adapter mounts.
+  [Pass-through test](../client/test/runtime.test.mjs#L270),
+  [gated Chrome test](../examples/workbench/e2e_test.go#L156),
+  [HTTP 500 fallback test](../examples/workbench/e2e_test.go#L468).
+- Concurrent imports of the same resolved URL share a request. A failed import
+  leaves SSR in place, drops queued replays and emits `weftwood:island-error`
+  on each affected element. The next trigger can retry with a fresh query
+  parameter because browsers can remember the failed entry URL. Successful
+  setup is idempotent until `deactivate(el)` disposes its scope and leaves
+  the DOM in place.
+  [Dedupe test](../client/test/runtime.test.mjs#L211), [retry test](../client/test/runtime.test.mjs#L245),
+  [Chrome fallback and retry](../examples/workbench/e2e_test.go#L468),
+  [deactivation test](../client/test/runtime.test.mjs#L165).
+
+## Signals and lists
+
+- A signal updates immediately and uses `Object.is` to suppress equal writes.
+  Reads track the current observer, and `peek()` reads untracked. A computed
+  caches until a dependency invalidates it, then recomputes on read and tracks
+  the dependencies read during that run. Invalidation may rerun a consumer
+  even when the computed result is equal. An effect runs synchronously on
+  creation. Changes queue effects once per flush, normally in a microtask.
+  `flush()` runs the current queue synchronously. Work queued while flushing
+  runs in a subsequent flush.
+  [Signals test](../client/test/runtime.test.mjs#L15), [batching test](../client/test/runtime.test.mjs#L374).
+- Island setup and `root` run untracked in an owner scope. Effects and
+  computeds own nested scopes. On rerun or disposal, clear dependencies and
+  dispose children before running the owner's `onCleanup` callbacks in
+  registration order. `onCleanup` requires a current owner. Disposal is
+  idempotent and skips queued effects. A thrown setup error disposes its scope
+  and propagates to the caller for synchronous setup. A module-backed activation
+  reports an asynchronous setup error with `weftwood:island-error`.
+  [Ownership test](../client/test/runtime.test.mjs#L102),
+  [synchronous setup error](../client/test/runtime.test.mjs#L401),
+  [lazy setup error](../client/test/runtime.test.mjs#L429).
+- Convert list keys to strings. Duplicate input keys after conversion and
+  duplicate server `data-k` values throw. The row factory receives an item signal
+  and the matching server element or `null`. Return the server element when
+  adopting it. Retained keys update their item signal and reuse their node.
+  Reordering preserves a longest increasing subsequence and uses `moveBefore`
+  for connected nodes where supported, otherwise `insertBefore`. A removed row
+  is disposed before its node is removed.
+  [List model test](../client/test/runtime.test.mjs#L59),
+  [duplicate key test](../client/test/runtime.test.mjs#L417),
+  [removal test](../client/test/runtime.test.mjs#L131),
+  [Chrome focus and selection test](../examples/workbench/e2e_test.go#L156).
+
+## Assets
+
+- `bundle.BuildApp` produces in-memory ESM entries and shared chunks.
+  Its manifest maps logical entry names to content-hashed `/assets/` URLs.
+  Identical inputs keep the same names. Entries importing the embedded runtime
+  share a single runtime module. Render the current manifest into HTML as
+  script URLs for eager entries and `data-module` for deferred entries.
+  [Split build tests](../bundle/bundle_test.go#L40), [asset HTTP test](../examples/workbench/e2e_test.go#L554).
+- Serve built files with the matching content type and
+  `Cache-Control: public, max-age=31536000, immutable`. Unknown paths return
+  404. Serve HTML with `no-cache` or `no-store` so navigation can pick up new
+  hashes. The workbench CSP permits script loading from its own origin.
+  [Asset HTTP test](../examples/workbench/e2e_test.go#L554), [Chrome CSP test](../examples/workbench/e2e_test.go#L156).
+
+## Open
+
+- Wire and marker generation could share one schema or use generated Go and JS
+  constants plus conformance tests. The compiler still needs to define allowed
+  URL contexts and diagnostics for invalid markup and wire types.
+- Rolling deploys could retain prior asset generations or require old documents
+  to reload. Entry retry changes the entry URL, while failed static dependencies
+  can keep their original failed URL in the browser's module map.
+- Cleanup callback exceptions currently propagate. Options include documenting
+  callbacks as non-throwing or completing disposal and reporting accumulated errors.

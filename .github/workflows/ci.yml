@@ -28,10 +28,12 @@ jobs:
           node-version: "24"
       - run: npm ci
       - run: npm test
-      - name: Report runtime size
+      - name: Check runtime size
         run: |
-          npx --yes esbuild@0.28.2 src/index.js --bundle --minify --format=esm --outfile=/tmp/rt.js
-          echo "runtime: $(wc -c < /tmp/rt.js) B min, $(gzip -9c /tmp/rt.js | wc -c) B min+gzip"
+          npx --yes esbuild@0.28.2 src/index.js --bundle --minify --format=esm --target=es2020 --outfile=/tmp/rt.js
+          runtime_bytes=$(gzip -9c < /tmp/rt.js | wc -c)
+          echo "runtime: $(wc -c < /tmp/rt.js) B min, $runtime_bytes B min+gzip"
+          test "$runtime_bytes" -le 2500
 
   workbench:
     runs-on: ubuntu-latest

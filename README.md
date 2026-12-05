@@ -16,7 +16,7 @@ needs no Node.js to build or run.
 
 - **Go-speed rendering.** Server HTML comes from plain Go functions (~12 µs for a 200-item page in
   our tests), not a JavaScript engine.
-- **Tiny client.** The runtime is 1.85 KB minified and gzipped. Static parts of a page ship zero JS.
+- **Tiny client.** The standalone runtime is 2,385 bytes minified and gzipped. Static parts of a page ship zero JS.
 - **One binary.** esbuild runs in-process, so `go build` gives you the whole app.
 - **Safety by construction.** Only explicit public types reach the browser; output is escaped.
 - **Real look and feel.** Tailwind v4 works as-is (standalone binary, no Node), and accessible
@@ -34,7 +34,9 @@ The second counter stays inert until you click it, and that first click is not l
 
 The workbench is a Team tasks page with a progressively enhanced create form, an editable
 keyed list, and a Zag.js assignee combobox. Once its pinned npm packages are installed, Go
-bundles the browser code at startup.
+bundles the browser code at startup. The initial page loads **4,320 gzip bytes**
+of JavaScript. The assignee combobox loads **35,675 gzip bytes** on first
+interaction, using the native input and datalist until it activates. [Size measurements](docs/design.md#what-the-first-real-screen-proved).
 
 ```sh
 cd examples/workbench && npm ci && cd ../.. && go run ./examples/workbench
@@ -75,8 +77,8 @@ component Counter(start int) {
 }
 ```
 
-See [docs/design.md](docs/design.md) for decisions and the roadmap, and
-[docs/research](docs/research) for the research and experiments behind them.
+See [Spec v0](docs/spec.md) for the current runtime contract,
+[design notes](docs/design.md) for the roadmap, and [research](docs/research) for the experiments.
 
 ## Contributing
 
