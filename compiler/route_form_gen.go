@@ -1,0 +1,302 @@
+package compiler
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
+
+func writeRouteActions(b *strings.Builder, src *routeSource, prefix string) string {
+	fmt.Fprintf(b, "func %sParamsFor(r *%sHTTP.Request) Params { return ", src.prefix(), prefix)
+	writeRouteParams(b, src, prefix)
+	b.WriteString("}\n")
+
+	number, pattern, repeated := false, false, false
+	for _, action := range src.actions {
+		for _, field := range action.fields {
+			number = number || field.number()
+			pattern = pattern || field.pattern != ""
+			repeated = repeated || field.kind == "list"
+		}
+		writeRouteForm(b, src, action, prefix)
+	}
+	var imports strings.Builder
+	fmt.Fprintf(&imports, "import (\n%sURL %q\n", prefix, "net/url")
+	if number {
+		fmt.Fprintf(&imports, "%sStrconv %q\n", prefix, "strconv")
+	}
+	if pattern {
+		fmt.Fprintf(&imports, "%sRegexp %q\n", prefix, "regexp")
+	}
+	if repeated {
+		fmt.Fprintf(&imports, "%sSlices %q\n", prefix, "slices")
+	}
+	imports.WriteString(")\n")
+	return imports.String()
+}
+
+func writeRouteForm(b *strings.Builder, src *routeSource, a routeAction, prefix string) {
+	base := src.prefix() + a.form
+	fmt.Fprintf(b, "type %s struct {\n", a.fieldsType)
+	for _, f := range a.fields {
+		fmt.Fprintf(b, "%s %sRender.FormField\n", f.name, prefix)
+	}
+	fmt.Fprintf(b, "}\ntype %s struct {\nFields %s\nValues %s\nURL string\nError string\nSubmitted bool\n}\n",
+		a.state, a.fieldsType, a.form)
+	for _, field := range a.fields {
+		writeFormFieldSpec(b, src, a, field, prefix)
+	}
+	fmt.Fprintf(b, "func (s %s) WithInitial(values %s) %s {\nif s.Submitted { return s }\ns.Values = values\n", a.state, a.form, a.state)
+	for _, field := range a.fields {
+		writeInitialFormField(b, base, field, prefix)
+	}
+	writeRedactedForm(b, a, "s.Values")
+	b.WriteString("return s\n}\n")
+
+	fmt.Fprintf(b, "func %sForPage(r *%sHTTP.Request) %s {\n", base, prefix, a.state)
+	fmt.Fprintf(b, "s, submitted := %sRoute.SubmittedForm[%s](r)\nif !submitted {\ns.Fields = %s{\n", prefix, a.state, a.fieldsType)
+	for _, field := range a.fields {
+		fmt.Fprintf(b, "%s: %sRender.NewFormField(&%s_%sSpec, nil, \"\"),\n", field.name, prefix, base, field.name)
+	}
+	b.WriteString("}\n}\n")
+
+	var args []string
+	for _, segment := range src.node.segments {
+		if segment.param != "" {
+			expr := "params." + segment.field
+			if segment.multi {
+				expr += "..."
+			}
+			args = append(args, expr)
+		}
+	}
+	if len(args) != 0 {
+		fmt.Fprintf(b, "params := %sParamsFor(r)\n", src.prefix())
+	}
+	fmt.Fprintf(b, "s.URL = Action.%s(%s).%s()\nreturn s\n}\n",
+		pathMethod(src.node.segments), strings.Join(args, ", "), a.method)
+
+	fmt.Fprintf(b, "func %sSubmit(r *%sHTTP.Request, input %sURL.Values) (any, error) {\nvar values %s\nvar errs %sRoute.FormErrors\n",
+		base, prefix, prefix, a.form, prefix)
+	for _, field := range a.fields {
+		writeFormFieldParser(b, base, field, prefix)
+	}
+	if a.validate {
+		b.WriteString("if !errs.Any() { values.Validate(&errs) }\n")
+	}
+	fmt.Fprintf(b, "if !errs.Any() {\nif err := %s(r, %sParamsFor(r), values, &errs); err != nil { return nil, err }\n}\n",
+		a.function, src.prefix())
+	b.WriteString("if !errs.Any() { return nil, nil }\n")
+	writeRedactedForm(b, a, "values")
+	fmt.Fprintf(b, "return %s{Values: values, Submitted: true, Error: errs.Form(), Fields: %s{\n", a.state, a.fieldsType)
+	for _, field := range a.fields {
+		raw := fmt.Sprintf("input[%q]", field.key)
+		if field.secret {
+			raw = "nil"
+		}
+		fmt.Fprintf(b, "%s: %sRender.NewFormField(&%s_%sSpec, %s, errs.Field(%q)),\n",
+			field.name, prefix, base, field.name, raw, field.key)
+	}
+	b.WriteString("}}, nil\n}\n")
+}
+
+func writeRedactedForm(b *strings.Builder, a routeAction, target string) {
+	declared := false
+	for _, f := range a.fields {
+		if f.secret {
+			if !declared {
+				fmt.Fprintf(b, "var redacted %s\n", a.form)
+				declared = true
+			}
+			fmt.Fprintf(b, "%s.%s = redacted.%s\n", target, f.name, f.name)
+		}
+	}
+}
+
+func writeFormFieldSpec(b *strings.Builder, src *routeSource, a routeAction, f formField, prefix string) {
+	base := src.prefix() + a.form + "_" + f.name
+	id := "weft-" + src.id + "-" + a.method + "-" + f.name
+	fmt.Fprintf(b, "var %sSpec = %sRender.FormFieldSpec{Name:%q, ID:%q,\n", base, prefix, f.key, id)
+	inputType, step := f.inputType, f.step
+	switch {
+	case f.number():
+		inputType = "number"
+		if step == "" && f.kind == "float64" {
+			step = "any"
+		}
+	case f.kind == "bool":
+		inputType = "checkbox"
+	case f.kind == "string" || f.kind == "text":
+		if f.secret && inputType == "" {
+			inputType = "password"
+		}
+	}
+	for _, attr := range []struct{ field, value string }{
+		{"Type", inputType}, {"Min", f.min}, {"Max", f.max}, {"Step", step}, {"Pattern", f.htmlPattern},
+		{"MinLength", formLength(f.minLength)}, {"MaxLength", formLength(f.maxLength)},
+	} {
+		if attr.value != "" {
+			fmt.Fprintf(b, "%s:%q,\n", attr.field, attr.value)
+		}
+	}
+	if f.required {
+		b.WriteString("Required:true,\n")
+	}
+	if f.secret {
+		b.WriteString("Secret:true,\n")
+	}
+	if f.kind == "list" {
+		b.WriteString("Multiple:true,\n")
+	}
+	b.WriteString("}\n")
+	if f.pattern != "" {
+		fmt.Fprintf(b, "var %sPattern = %sRegexp.MustCompile(%q)\n", base, prefix, f.pattern)
+	}
+	if f.hasNumberRule() {
+		if step == "" {
+			step = "1"
+		}
+		fmt.Fprintf(b, "var %sNumber = %sRoute.NewFormNumberRule(%q, %q, %q)\n", base, prefix, f.min, f.max, step)
+	}
+}
+
+func formLength(n int) string {
+	if n < 0 {
+		return ""
+	}
+	return strconv.Itoa(n)
+}
+
+func (f formField) hasNumberRule() bool {
+	return f.min != "" || f.max != "" || (f.step != "" && f.step != "any")
+}
+
+func writeInitialFormField(b *strings.Builder, base string, f formField, prefix string) {
+	spec := "&" + base + "_" + f.name + "Spec"
+	dst, value := "s.Fields."+f.name, "values."+f.name
+	if f.secret {
+		fmt.Fprintf(b, "%s = %sRender.NewFormField(%s, nil, \"\")\n", dst, prefix, spec)
+		return
+	}
+	if f.kind == "list" {
+		fmt.Fprintf(b, "%s = %sRender.NewFormField(%s, %s, \"\")\n", dst, prefix, spec, value)
+		return
+	}
+	if f.optional || f.kind == "bool" {
+		fmt.Fprintf(b, "%s = %sRender.NewFormField(%s, nil, \"\")\n", dst, prefix, spec)
+		if f.optional {
+			fmt.Fprintf(b, "if %s != nil {\n", value)
+		} else {
+			fmt.Fprintf(b, "if %s {\n", value)
+		}
+	}
+	expr := value
+	if f.optional {
+		expr = "*" + value
+	}
+	switch f.kind {
+	case "int", "int64":
+		expr = fmt.Sprintf("%sStrconv.FormatInt(int64(%s), 10)", prefix, expr)
+	case "uint":
+		expr = fmt.Sprintf("%sStrconv.FormatUint(uint64(%s), 10)", prefix, expr)
+	case "float64":
+		expr = fmt.Sprintf("%sStrconv.FormatFloat(%s, 'g', -1, 64)", prefix, expr)
+	case "text":
+		if !f.optional {
+			value = "&" + value
+		}
+		expr = fmt.Sprintf("%sRoute.InitialFormText(%s)", prefix, value)
+	case "bool":
+		expr = `"on"`
+	}
+	fmt.Fprintf(b, "%s = %sRender.InitialFormField(%s, %s)\n", dst, prefix, spec, expr)
+	if f.optional || f.kind == "bool" {
+		b.WriteString("}\n")
+	}
+}
+
+func writeFormFieldParser(b *strings.Builder, base string, f formField, prefix string) {
+	dst := "values." + f.name
+	if f.kind == "list" {
+		fmt.Fprintf(b, "%s = %sSlices.Clone(input[%q])\n%sRoute.CheckFormList(%s, %t, &errs, %q)\n", dst, prefix, f.key, prefix, dst, f.required, f.key)
+		return
+	}
+	raw := "raw"
+	if f.kind == "bool" {
+		raw = "_"
+	}
+	fmt.Fprintf(b, "if %s, ok := %sRoute.ScalarFormValue(input[%q], %t, %t, &errs, %q); ok {\n",
+		raw, prefix, f.key, f.required, f.kind == "bool", f.key)
+	checkText := func() {
+		if f.minLength >= 0 || f.maxLength >= 0 || f.pattern != "" || f.inputType == "email" || f.inputType == "url" {
+			pattern := "nil"
+			if f.pattern != "" {
+				pattern = base + "_" + f.name + "Pattern"
+			}
+			fmt.Fprintf(b, "errs.SetField(%q, %sRoute.CheckFormText(raw, %d, %d, %s, %q))\n",
+				f.key, prefix, f.minLength, f.maxLength, pattern, f.inputType)
+		}
+	}
+	switch {
+	case f.kind == "bool":
+		fmt.Fprintf(b, "%s = true\n", dst)
+	case f.kind == "string":
+		fmt.Fprintf(b, "%s = raw\n", dst)
+		checkText()
+	case f.kind == "text":
+		fn := "ParseOptionalFormText"
+		if !f.optional {
+			fn = "ParseFormText"
+			fmt.Fprintf(b, "parsed := %s\n", dst)
+		}
+		target := dst
+		if !f.optional {
+			target = "parsed"
+		}
+		fmt.Fprintf(b, "if !%sRoute.%s(&%s, raw) {\nerrs.InvalidFormValue(%q)\n} else {\n", prefix, fn, target, f.key)
+		if !f.optional {
+			fmt.Fprintf(b, "%s = parsed\n", dst)
+		}
+		checkText()
+		b.WriteString("}\n")
+	case f.number():
+		writeFormNumberParser(b, base, dst, f, prefix)
+	}
+	b.WriteString("}\n")
+}
+
+func writeFormNumberParser(b *strings.Builder, base, dst string, f formField, prefix string) {
+	if f.kind == "float64" {
+		fmt.Fprintf(b, "parsed, valid := %sRoute.ParseFormFloat(raw)\n", prefix)
+	} else {
+		fmt.Fprintf(b, "integer, valid := %sRoute.ParseFormInteger(raw)\n", prefix)
+		switch f.kind {
+		case "int":
+			fmt.Fprintf(b, "parsed, err := %sStrconv.Atoi(integer)\n", prefix)
+		case "int64":
+			fmt.Fprintf(b, "parsed, err := %sStrconv.ParseInt(integer, 10, 64)\n", prefix)
+		case "uint":
+			fmt.Fprintf(b, "number, err := %sStrconv.ParseUint(integer, 10, %sStrconv.IntSize)\nparsed := uint(number)\n", prefix, prefix)
+		}
+		b.WriteString("valid = valid && err == nil\n")
+	}
+	fmt.Fprintf(b, "if !valid {\nerrs.InvalidFormValue(%q)\n} else {\n", f.key)
+	value := "parsed"
+	if f.optional {
+		value = "&parsed"
+	}
+	fmt.Fprintf(b, "%s = %s\n", dst, value)
+	if f.hasNumberRule() {
+		var canonical string
+		switch f.kind {
+		case "int", "int64":
+			canonical = fmt.Sprintf("%sStrconv.FormatInt(int64(parsed), 10)", prefix)
+		case "uint":
+			canonical = fmt.Sprintf("%sStrconv.FormatUint(uint64(parsed), 10)", prefix)
+		case "float64":
+			canonical = fmt.Sprintf("%sStrconv.FormatFloat(parsed, 'g', -1, 64)", prefix)
+		}
+		fmt.Fprintf(b, "errs.SetField(%q, %s_%sNumber.Check(%s))\n", f.key, base, f.name, canonical)
+	}
+	b.WriteString("}\n")
+}

@@ -68,6 +68,7 @@ type routeSource struct {
 	kind          routeKind
 	node          *routeNode
 	entry         string
+	actions       []routeAction
 }
 
 func (s *routeSource) prefix() string { return "weftRoute" + s.id }

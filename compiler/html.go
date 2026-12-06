@@ -7,6 +7,8 @@ import (
 	"strings"
 )
 
+const formFieldAttr = "weft:field"
+
 var headings = words("h1 h2 h3 h4 h5 h6")
 
 var voidTags = words("area base br col embed hr img input link meta param source track wbr")
@@ -86,6 +88,9 @@ func (p *parser) parseElement() (element, bool) {
 		el.selfClosing = selfClosing
 	} else if !el.call {
 		p.validateElement(el, seen)
+		if seen[formFieldAttr] {
+			p.validateFormControl(el)
+		}
 		if el.name.text == "img" && !seen["alt"] {
 			p.report(start, imgAltWarning, "warning", "<img> is missing an alt attribute")
 		}
@@ -114,6 +119,14 @@ func (p *parser) parseElement() (element, bool) {
 		el.body = p.sequence(true)
 	}
 	p.svg = outerSVG
+	if !el.call && !el.svg && el.name.text == "textarea" && seen[formFieldAttr] {
+		for _, child := range el.body {
+			if text, ok := child.(literal); !ok || strings.TrimSpace(string(text)) != "" {
+				p.span(el.name, formControlError, "a textarea with weft:field={...} gets its content from the field")
+				break
+			}
+		}
+	}
 	if !el.call {
 		p.ancestors = p.ancestors[:len(p.ancestors)-1]
 	}
@@ -152,7 +165,8 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 		} else if name.text != strings.ToLower(name.text) {
 			p.span(name, scriptError, "use a lowercase event name")
 		}
-	} else if !el.svg && (strings.Contains(name.text, ":") || (el.call && !token.IsIdentifier(name.text))) {
+	} else if !el.svg && (el.call && !token.IsIdentifier(name.text) ||
+		!el.call && strings.Contains(name.text, ":") && strings.ToLower(name.text) != formFieldAttr) {
 		p.error(name.at, syntaxError, "invalid attribute name %q", name.text)
 	}
 	if !el.call && !el.svg {
@@ -164,7 +178,7 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 	if !p.take("=") {
 		p.i = end
 		a.bare = true
-		if !el.call && !el.svg && !booleanAttrs[name.text] {
+		if !el.call && !el.svg && !booleanAttrs[name.text] && name.text != formFieldAttr {
 			p.error(name.at, syntaxError, "attribute %q needs a quoted or dynamic value", name.text)
 		}
 		return a, true
@@ -316,5 +330,22 @@ func (p *parser) validateElement(el element, attrs map[string]bool) {
 		p.error(el.name.at, nestingError, "<tr> must be inside an explicit <thead>, <tbody>, or <tfoot>")
 	case !islandRoot && (tag == "td" || tag == "th") && parent != "tr":
 		p.error(el.name.at, nestingError, "<%s> must be a direct child of <tr>", tag)
+	}
+}
+
+var formControlAttrs = words("name id type value checked multiple required minlength maxlength min max step pattern aria-invalid aria-describedby")
+
+func (p *parser) validateFormControl(el element) {
+	if p.island || (el.name.text != "input" && el.name.text != "select" && el.name.text != "textarea") {
+		p.span(el.name, formControlError, "weft:field={...} is supported on server-rendered input, select, and textarea")
+		return
+	}
+	for _, attr := range el.attrs {
+		if attr.name.text == formFieldAttr && !attr.dynamic {
+			p.span(attr.name, formControlError, "use weft:field={Go expression}")
+		}
+		if formControlAttrs[attr.name.text] {
+			p.span(attr.name, formControlError, "weft:field={...} supplies the %s attribute", attr.name.text)
+		}
 	}
 }
