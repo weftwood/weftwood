@@ -15,7 +15,16 @@ import (
 const (
 	pollInterval = 35 * time.Millisecond
 	debounce     = 15 * time.Millisecond
+	// scanBudget caps idle scanning at about 1/(scanBudget+1) of a core: a
+	// scan that takes d waits at least scanBudget*d before the next one.
+	scanBudget = 8
 )
+
+// pollDelay returns the wait before the next scan. Small apps poll every
+// pollInterval; large trees back off in proportion to their scan time.
+func pollDelay(scan time.Duration) time.Duration {
+	return max(pollInterval, scanBudget*scan)
+}
 
 type change uint8
 
@@ -143,7 +152,7 @@ func (e edits) compare(prev, next map[string]stamp, output string) bool {
 // watch keeps polling during a build and hands over one accumulated batch
 // when the pipeline is ready to receive it.
 func watch(ctx context.Context, dir string, output func() string, prev map[string]stamp, out chan<- edits, report func(error)) {
-	tick := time.NewTicker(pollInterval)
+	tick := time.NewTimer(pollInterval)
 	defer tick.Stop()
 	timer := time.NewTimer(debounce)
 	defer timer.Stop()
@@ -157,7 +166,9 @@ func watch(ctx context.Context, dir string, output func() string, prev map[strin
 			return
 		case <-tick.C:
 			outputDir := output()
+			started := time.Now()
 			next, err := snapshot(ctx, dir, outputDir, prev)
+			tick.Reset(pollDelay(time.Since(started)))
 			if err != nil {
 				if ctx.Err() == nil {
 					report(err)

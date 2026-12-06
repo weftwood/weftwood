@@ -74,3 +74,12 @@ func TestSnapshotChanges(t *testing.T) {
 		t.Fatalf("unexpected pipeline actions: %+v", plan)
 	}
 }
+
+func TestPollDelayBacksOffForSlowScans(t *testing.T) {
+	if got := pollDelay(time.Millisecond); got != pollInterval {
+		t.Fatalf("fast scan delay = %v, want %v", got, pollInterval)
+	}
+	if got := pollDelay(24 * time.Millisecond); got != 192*time.Millisecond {
+		t.Fatalf("slow scan delay = %v, want 192ms", got)
+	}
+}

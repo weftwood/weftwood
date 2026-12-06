@@ -32,7 +32,10 @@ with `Build.URL` and `Build.Preloads` during page rendering.
 ## Edits and rebuilds
 
 The source watcher scans the app directory every 35 ms and groups changes with
-a 15 ms debounce. It checks size and modification time before hashing a file.
+a 15 ms debounce. Large trees back off: after a scan that took `d`, the next
+waits at least `8×d`, so idle scanning stays near a ninth of one core (a
+synthetic 10,000-file tree scans in ~24 ms on an M-series Mac and is polled
+every ~190 ms). It checks size and modification time before hashing a file.
 Hidden paths, `node_modules`, vendor directories, the configured output
 directory, and generated `_weft.go` and `_weft.client.ts` files are excluded.
 
@@ -189,45 +192,35 @@ CHROME_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
   go test ./internal/dev -run '^TestE2EChromeDev$' -v -count=3
 ```
 
-### Go and template latency follow-up
+### Go and template latency
 
-On the same Mac, notes p90 fell from 693 to 637 ms for Go saves and from
-733 to 687 ms for template saves with the shorter source polling interval
-and debounce. The watcher now scans more often while dev is idle. The
-Tailwind controls did not account for the earlier 100 ms increase, and the
-largest Go spikes were in compilation or waiting for the new child to
-accept connections. The faster polling reduces the time before these steps.
+Measured on an M-series Mac with Chrome on `examples/notes`, 30 timed saves
+per source type after three warm-up saves, alternating builds (p50 / p90,
+ms). Each sample includes the first launch of the newly linked binary.
 
-The follow-up used 30 measured saves per source type in Chrome, after three
-warm-up saves of each type. The runs alternated quick saves with saves near
-the one-second Tailwind check. The cost of launching each newly linked Go
-child is part of every measurement. Startup, the first CLI launch, and
-Tailwind cache installation are outside the samples. Every variant used
-the same executable Tailwind cache file without changing its permissions.
+| Watcher | Go | `.weft` |
+| --- | ---: | ---: |
+| 65 ms poll, 30 ms debounce (run 1) | 620 / 670 | 672 / 1075 |
+| 35 ms poll, 15 ms debounce (run 1) | 597 / 690 | 644 / 821 |
+| 65 ms poll, 30 ms debounce (run 2) | 618 / 731 | 681 / 846 |
+| 35 ms poll, 15 ms debounce (run 2) | 604 / 838 | 701 / 872 |
 
-Notes and workbench use Tailwind only in the temporary benchmark fixtures.
-The paused-watcher variant stops the process after its first successful
-build, leaving the last CSS available and the settle check enabled. The
-settle-off variant leaves the watcher running. The pre-watch variant uses
-the dev loop from `3e1be70` with the current compiler so that the notes
-fixture's forms still build.
+The shorter poll and debounce reliably take ~15–25 ms off the median Go
+save, about what the shorter detection window predicts. The p90 is
+dominated by `go build` and the new child's first accept on macOS and
+varies by more than 100 ms between runs of the same binary, so it does not
+show a difference. Pausing the Tailwind watcher or disabling its settle
+check did not change the p90 beyond that noise either.
 
-The controls use Go source overlays in a temporary directory. Run one
-variant at a time from the repository root. The test logs each save and
-browser observation. The trace records the Go build, child launch,
-readiness, and Tailwind activity.
+To rerun, build a `weft` binary and point the opt-in harness at it:
 
 ```sh
-benchdir=$(mktemp -d)
-python3 internal/dev/latency_controls.py "$benchdir"
-export CHROME_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-for variant in main watch-paused settle-off pre-watch fixed; do
-  WEFT_DEV_LATENCY_CLI="$benchdir/$variant" \
-    WEFT_DEV_LATENCY_LOG="$benchdir/$variant.trace" \
-    go test ./internal/dev -run '^TestDevEditLatency$' -v -count=1
-done
+go build -o /tmp/weft-bench ./cmd/weft
+CHROME_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  WEFT_DEV_LATENCY_CLI=/tmp/weft-bench \
+  go test ./internal/dev -run '^TestDevEditLatency$' -v -count=1
 ```
 
-Set `WEFT_DEV_LATENCY_APP=workbench` for workbench after installing its npm
-dependencies. Set `WEFT_DEV_LATENCY_APP=counter-weft` and
-`WEFT_DEV_LATENCY_HOT_PATHS=1` to also measure Tailwind CSS swaps and JS reloads.
+`WEFT_DEV_LATENCY_APP` selects `notes` (default), `workbench` or
+`counter-weft`. With `counter-weft`, `WEFT_DEV_LATENCY_HOT_PATHS=1` also
+measures CSS swaps and JS reloads. `WEFT_DEV_LATENCY_LOG` writes a trace.
