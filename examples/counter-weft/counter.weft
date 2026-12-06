@@ -1,0 +1,28 @@
+package main
+
+island component Counter(props CounterProps) {
+    state count = props.Start
+    <script lang="ts">
+      const inc = () => count.update(n => n + 1)
+      const dec = () => count.update(n => n - 1)
+      const readInput = (event: Event) => {
+        const input = event.currentTarget as HTMLInputElement
+        if (/^-?[0-9]+$/.test(input.value)) {
+          const value = Number(input.value)
+          if (Number.isSafeInteger(value)) count.set(value)
+        }
+      }
+    </script>
+    <section aria-labelledby="counter-heading">
+        <h2 id="counter-heading">Counter</h2>
+        <button type="button" id="increment" on:click={inc}>+</button>
+        <button type="button" id="decrement" on:click={dec}>−</button>
+        <output id="count" data-count={count}>{count}</output>
+        <label>Count input <input id="count-input" value={count} disabled={count > 9} on:input={readInput}></label>
+        if count > 9 {
+            <p id="threshold">Above 9: {count}</p>
+        } else {
+            <p id="threshold">At or below 9</p>
+        }
+    </section>
+}

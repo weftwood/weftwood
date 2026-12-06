@@ -1,0 +1,59 @@
+package main
+
+island component Tasks(props TasksProps) {
+    state tasks = props.Tasks
+    state message = props.Message
+    <script lang="ts">
+      const controller = new AbortController()
+      $onCleanup(() => controller.abort())
+      let pending = false
+      const post = async (event: SubmitEvent) => {
+        event.preventDefault()
+        if (pending) return
+        pending = true
+        const form = event.currentTarget as HTMLFormElement
+        try {
+          const response = await fetch(form.action, {
+            method: "POST",
+            body: new URLSearchParams(new FormData(form) as any),
+            headers: { Accept: "application/json" },
+            signal: controller.signal,
+          })
+          if (response.status !== 422 && !response.ok) throw new Error(`HTTP ${response.status}`)
+          const result = await response.json()
+          if (controller.signal.aborted) return
+          message.set(result.message)
+          if (response.ok) {
+            tasks.set(result.tasks)
+            if (form.id === "add-task") form.reset()
+          }
+        } catch {
+          if (!controller.signal.aborted) message.set("Request failed. Try again.")
+        } finally {
+          pending = false
+        }
+      }
+    </script>
+    <section aria-labelledby="tasks-heading">
+        <h2 id="tasks-heading">Tasks</h2>
+        <form id="add-task" method="post" action="/tasks" novalidate on:submit={post}>
+            <label>Title <input name="title" required aria-describedby="task-message" value={props.Title}></label>
+            <button type="submit">Add</button>
+        </form>
+        <p id="task-message" role="status">{message}</p>
+        <form id="reverse-tasks" method="post" action="/tasks/reverse" on:submit={post}>
+            <button type="submit" on:mousedown={(event) => event.preventDefault()}>Reverse order</button>
+        </form>
+        <ul id="task-list">
+            for _, task := range tasks key={task.ID} {
+                <li>
+                    <strong>{task.Title}</strong>
+                    <label>Task title <input class="row-title" value={task.Title} readonly></label>
+                    <form method="post" action={"/tasks/" + task.ID + "/remove"} on:submit={post}>
+                        <button type="submit">Remove</button>
+                    </form>
+                </li>
+            }
+        </ul>
+    </section>
+}
