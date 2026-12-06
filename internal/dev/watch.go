@@ -13,8 +13,8 @@ import (
 )
 
 const (
-	pollInterval = 65 * time.Millisecond
-	debounce     = 30 * time.Millisecond
+	pollInterval = 35 * time.Millisecond
+	debounce     = 15 * time.Millisecond
 )
 
 type change uint8

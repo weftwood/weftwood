@@ -243,6 +243,22 @@ func TestE2EChromeDev(t *testing.T) {
 		t.Fatalf("config change Go build count: %d → %d", first, got)
 	}
 
+	// Save again while a build is in flight. Both the later Go save and the
+	// template save must reach the browser even if an intermediate child swaps.
+	first = goBuilds()
+	write("main.go", strings.ReplaceAll(main, "Counter and tasks", "Intermediate Go edit"))
+	for deadline := time.Now().Add(5 * time.Second); goBuilds() == first; {
+		if time.Now().After(deadline) {
+			t.Fatal("Go build did not start")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	write("main.go", strings.ReplaceAll(main, "Counter and tasks", "Latest Go edit"))
+	write("counter.weft", strings.Replace(view, ">Counter</h2>", ">Latest template edit</h2>", 1))
+	waitFor("queued edits reach the browser", `document.title === "Latest Go edit" &&
+		document.querySelector("#counter-heading")?.textContent === "Latest template edit" &&
+		!document.querySelector("weft-dev-overlay")`)
+
 	var beforeRestart int
 	run(chromedp.Evaluate(`window.weftNavigation`, &beforeRestart))
 	stop()

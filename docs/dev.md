@@ -31,8 +31,8 @@ with `Build.URL` and `Build.Preloads` during page rendering.
 
 ## Edits and rebuilds
 
-The source watcher scans the app directory every 65 ms and groups changes with
-a 30 ms debounce. It checks size and modification time before hashing a file.
+The source watcher scans the app directory every 35 ms and groups changes with
+a 15 ms debounce. It checks size and modification time before hashing a file.
 Hidden paths, `node_modules`, vendor directories, the configured output
 directory, and generated `_weft.go` and `_weft.client.ts` files are excluded.
 
@@ -188,3 +188,46 @@ Reproduce from the repository root.
 CHROME_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
   go test ./internal/dev -run '^TestE2EChromeDev$' -v -count=3
 ```
+
+### Go and template latency follow-up
+
+On the same Mac, notes p90 fell from 693 to 637 ms for Go saves and from
+733 to 687 ms for template saves with the shorter source polling interval
+and debounce. The watcher now scans more often while dev is idle. The
+Tailwind controls did not account for the earlier 100 ms increase, and the
+largest Go spikes were in compilation or waiting for the new child to
+accept connections. The faster polling reduces the time before these steps.
+
+The follow-up used 30 measured saves per source type in Chrome, after three
+warm-up saves of each type. The runs alternated quick saves with saves near
+the one-second Tailwind check. The cost of launching each newly linked Go
+child is part of every measurement. Startup, the first CLI launch, and
+Tailwind cache installation are outside the samples. Every variant used
+the same executable Tailwind cache file without changing its permissions.
+
+Notes and workbench use Tailwind only in the temporary benchmark fixtures.
+The paused-watcher variant stops the process after its first successful
+build, leaving the last CSS available and the settle check enabled. The
+settle-off variant leaves the watcher running. The pre-watch variant uses
+the dev loop from `3e1be70` with the current compiler so that the notes
+fixture's forms still build.
+
+The controls use Go source overlays in a temporary directory. Run one
+variant at a time from the repository root. The test logs each save and
+browser observation. The trace records the Go build, child launch,
+readiness, and Tailwind activity.
+
+```sh
+benchdir=$(mktemp -d)
+python3 internal/dev/latency_controls.py "$benchdir"
+export CHROME_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+for variant in main watch-paused settle-off pre-watch fixed; do
+  WEFT_DEV_LATENCY_CLI="$benchdir/$variant" \
+    WEFT_DEV_LATENCY_LOG="$benchdir/$variant.trace" \
+    go test ./internal/dev -run '^TestDevEditLatency$' -v -count=1
+done
+```
+
+Set `WEFT_DEV_LATENCY_APP=workbench` for workbench after installing its npm
+dependencies. Set `WEFT_DEV_LATENCY_APP=counter-weft` and
+`WEFT_DEV_LATENCY_HOT_PATHS=1` to also measure Tailwind CSS swaps and JS reloads.
