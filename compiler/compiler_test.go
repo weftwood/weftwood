@@ -117,6 +117,21 @@ func FuzzParser(f *testing.F) {
 	for _, src := range []string{
 		"package p\ntype P struct { Start int }\nisland component A(props P){\nstate n = props.Start\n<script lang=\"ts\">const inc = () => n.update(x => x + 1)</script><div><button on:click={inc}>{n}</button></div>}",
 		"package p\ntype P struct { Rows []string }\nisland component A(props P){\nstate rows = props.Rows\n<ul>\nfor _, row := range rows key={row} { <li>{row}</li> }\n</ul>}",
+		`package p
+type P struct { Rows []string }
+component Widget() { <input> }
+island component A(props P) {
+    computed rows = sortBy(props.Rows, true, label, label, "first")
+    <section>
+        <server:Widget/>
+        <ul>
+            for _, label := range rows key={label} {
+                state draft = label
+                <li><input value={draft} on:input={(event) => draft.set(event.currentTarget.value)}></li>
+            }
+        </ul>
+    </section>
+}`,
 		"package p\ntype P struct { Nested []P }\nisland component A(props P){ <div></div> }",
 		"package p\ntype P struct{}\nisland component A(props P){ <script lang=\"ts\"> ! }",
 		"", "package p", "package p\ncomponent A(){<i>{x}</i>}",

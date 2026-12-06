@@ -131,11 +131,12 @@ type node interface{ templateNode() }
 type literal string
 type interpolation struct{ fragment }
 type element struct {
-	name  fragment
-	attrs []attribute
-	body  []node
-	void  bool
-	call  bool
+	name   fragment
+	attrs  []attribute
+	body   []node
+	void   bool
+	call   bool
+	server bool
 }
 type attribute struct {
 	name    fragment
@@ -144,11 +145,12 @@ type attribute struct {
 	bare    bool
 }
 type control struct {
-	kind   string
-	header fragment
-	body   []node
-	other  *control
-	key    *fragment
+	kind    string
+	header  fragment
+	body    []node
+	other   *control
+	key     *fragment
+	prelude *islandDecl
 }
 
 type islandDecl struct {
@@ -158,8 +160,9 @@ type islandDecl struct {
 }
 
 type stateDecl struct {
-	name fragment
-	init fragment
+	name     fragment
+	init     fragment
+	computed bool
 }
 
 func (literal) templateNode()       {}

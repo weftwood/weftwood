@@ -17,9 +17,10 @@ type islandPlan struct {
 }
 
 type islandState struct {
-	name fragment
-	goID string
-	init islandExpr
+	name     fragment
+	goID     string
+	init     islandExpr
+	computed bool
 }
 
 type islandText struct {
@@ -52,12 +53,14 @@ type islandBranch struct {
 }
 
 type islandList struct {
-	id    int
-	item  string
-	goID  string
-	items islandExpr
-	key   islandExpr
-	row   islandElement
+	id     int
+	item   string
+	goID   string
+	items  islandExpr
+	key    islandExpr
+	row    islandElement
+	states []islandState
+	script *fragment
 }
 
 type islandOpaque struct {
@@ -123,20 +126,7 @@ func (p *parser) planIslands(program *program, siblings packageReader) {
 			p.span(param.typ, wireError, "use %sProps as the wire DTO or rename the conflicting declaration", c.name.text)
 			continue
 		}
-		for i, state := range c.island.states {
-			if _, exists := ctx.scope[state.name.text]; exists || state.name.text == "len" || state.name.text == "true" || state.name.text == "false" {
-				p.span(state.name, islandError, "state name %q conflicts with a shared name; choose another identifier", state.name.text)
-				continue
-			}
-			init := ctx.parse(state.init)
-			if init == nil {
-				continue
-			}
-			goID := prefix + "State" + strconv.Itoa(i)
-			plan.states = append(plan.states, islandState{state.name, goID, *init})
-			ctx.scope[state.name.text] = *ctx.ref(goID, state.name.text+"()", init.typ)
-			ctx.mutable[state.name.text] = true
-		}
+		plan.states = ctx.states(c.island.states, prefix+"State")
 		body := meaningful(c.body)
 		if len(body) != 1 {
 			p.span(c.name, islandError, "give the island exactly one real HTML root element")
@@ -150,6 +140,26 @@ func (p *parser) planIslands(program *program, siblings packageReader) {
 		plan.root = ctx.element(root, "", false, true)
 		c.island.plan = plan
 	}
+}
+
+func (ctx *islandPlanner) states(decls []stateDecl, prefix string) []islandState {
+	var states []islandState
+	for i, decl := range decls {
+		name := decl.name.text
+		if _, exists := ctx.scope[name]; exists || sharedNames[name] {
+			ctx.parser.span(decl.name, islandError, "state name %q conflicts with a shared name; choose another identifier", name)
+			continue
+		}
+		init := ctx.parse(decl.init)
+		if init == nil {
+			continue
+		}
+		goID := prefix + strconv.Itoa(i)
+		states = append(states, islandState{decl.name, goID, *init, decl.computed})
+		ctx.scope[name] = *ctx.ref(goID, name+"()", init.typ)
+		ctx.mutable[name] = true
+	}
+	return states
 }
 
 func meaningful(body []node) []node {
@@ -268,11 +278,15 @@ func (ctx *islandPlanner) checkOpaque(n node, parent string) {
 			ctx.parser.span(n.fragment, islandError, "place interpolated text inside a child element of <%s>", parent)
 		}
 	case element:
-		if n.call {
-			ctx.parser.span(n.name, islandError, "put component calls outside the island; use HTML inside it")
+		switch {
+		case !n.call:
+			ctx.checkElement(n, parent, false)
+		case !n.server:
+			ctx.parser.span(n.name, islandError, "use <server:Component .../> for a fixed server-only component call inside an island")
 			return
+		case restrictedChildren[parent] != nil:
+			ctx.parser.span(n.name, islandError, "put server component calls outside <%s>, which restricts its children", parent)
 		}
-		ctx.checkElement(n, parent, false)
 		for _, a := range n.attrs {
 			if strings.HasPrefix(a.name.text, "on:") {
 				ctx.parser.span(a.name, islandError, "move event bindings out of Go-only markup")
@@ -379,7 +393,7 @@ func (ctx *islandPlanner) list(c control, parent string) *islandList {
 		ctx.parser.span(c.header, islandError, "a keyed range needs exactly one real HTML row element")
 		return nil
 	}
-	if _, shadowed := ctx.scope[item.Name]; shadowed || item.Name == "len" {
+	if _, shadowed := ctx.scope[item.Name]; shadowed || sharedNames[item.Name] {
 		ctx.parser.span(c.header, islandError, "the row item shadows a shared name; choose another identifier")
 		return nil
 	}
@@ -392,22 +406,35 @@ func (ctx *islandPlanner) list(c control, parent string) *islandList {
 		ctx.parser.span(*c.key, exprError, "use a string or integer row key")
 		key = nil
 	}
-	ctx.scope[item.Name] = *ctx.ref(goID, item.Name+"()", items.typ.elem)
-	ctx.mutable[item.Name] = true
-	rowPlan := ctx.element(row, parent, true, false)
-	delete(ctx.scope, item.Name)
-	delete(ctx.mutable, item.Name)
 	if key == nil {
 		return nil
 	}
-	return &islandList{id, item.Name, goID, *items, *key, rowPlan}
+	ctx.scope[item.Name] = *ctx.ref(goID, item.Name+"()", items.typ.elem)
+	ctx.mutable[item.Name] = true
+	plan := &islandList{id: id, item: item.Name, goID: goID, items: *items, key: *key}
+	hasScript := ctx.hasScript
+	if c.prelude != nil {
+		plan.states = ctx.states(c.prelude.states, goID+"State")
+		plan.script = c.prelude.script
+		ctx.hasScript = hasScript || plan.script != nil
+	}
+	plan.row = ctx.element(row, parent, true, false)
+	ctx.hasScript = hasScript
+	for _, state := range plan.states {
+		delete(ctx.scope, state.name.text)
+		delete(ctx.mutable, state.name.text)
+	}
+	delete(ctx.scope, item.Name)
+	delete(ctx.mutable, item.Name)
+	return plan
 }
 
 var eventName = regexp.MustCompile(`^[a-z][a-z0-9:_-]*$`)
 var eventHandler = regexp.MustCompile(`(?s)^(?:[$_a-zA-Z][$_a-zA-Z0-9]*|(?:async\s+)?(?:[$_a-zA-Z][$_a-zA-Z0-9]*|\([^)]*\))\s*=>.+)$`)
 
 var eventIdentifier = regexp.MustCompile(`^[$_a-zA-Z][$_a-zA-Z0-9]*$`)
-var islandBuiltins = words("bool error false int64 len make string true")
+var islandBuiltins = words("bool error false int64 len make sortBy string true")
+var sharedNames = words("false len sortBy true")
 
 func validEventHandler(s string) bool {
 	if !eventHandler.MatchString(s) {

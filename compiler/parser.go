@@ -174,17 +174,18 @@ func (p *parser) parseComponent() component {
 	return c
 }
 
-// An island prelude is a series of one-line state declarations followed by
+// An island or row prelude contains one-line declarations followed by
 // optional TypeScript. The fence is consumed before entering the HTML parser.
 func (p *parser) islandPrelude() *islandDecl {
 	d := &islandDecl{}
 	p.goSpace()
-	for p.keyword("state") {
-		p.skipSpace()
+	for p.word("state") || p.word("computed") {
+		kind := p.name()
+		p.horizontalSpace()
 		name := p.name()
-		p.skipSpace()
+		p.horizontalSpace()
 		if !token.IsIdentifier(name.text) || name.text == "_" || !p.take("=") {
-			p.error(name.at, islandError, "declare state as state name = expression on its own line")
+			p.error(name.at, islandError, "declare %s as %s name = expression on its own line", kind.text, kind.text)
 			p.skipTo("\n")
 			p.goSpace()
 			continue
@@ -194,7 +195,7 @@ func (p *parser) islandPrelude() *islandDecl {
 		raw := p.src[start:p.i]
 		text := strings.TrimSpace(raw)
 		init := fragment{text, start + strings.Index(raw, text)}
-		d.states = append(d.states, stateDecl{name, init})
+		d.states = append(d.states, stateDecl{name, init, kind.text == "computed"})
 		p.goSpace()
 	}
 	if p.take(`<script lang="ts">`) {
@@ -261,6 +262,9 @@ func (p *parser) sequence(inElement bool) []node {
 			switch kind.text {
 			case "if", "for":
 				nodes = append(nodes, p.parseControl(kind))
+			case "state", "computed":
+				p.span(kind, islandError, "declare %s before the markup of an island or keyed row", kind.text)
+				p.skipTo("\n}")
 			default:
 				p.client(kind.at)
 				// Resume at the next line or enclosing closer.
@@ -283,6 +287,9 @@ func (p *parser) parseControl(kind fragment) control {
 	c := control{kind: kind.text, header: header, key: key}
 	if !ok {
 		return c
+	}
+	if key != nil {
+		c.prelude = p.islandPrelude()
 	}
 	c.body = p.block()
 	if kind.text != "if" {
@@ -322,6 +329,9 @@ func (p *parser) controlAt(at int) bool {
 			return false
 		}
 	}
+	if p.island && p.stateDeclarationAt(at) {
+		return true
+	}
 	if p.head(at, "if") || p.head(at, "for") || p.isWordAt(at, "island") ||
 		(p.isWordAt(at, "signal") && p.followedByParen(at+len("signal"))) {
 		return true
@@ -334,6 +344,21 @@ func (p *parser) controlAt(at int) bool {
 	rhs = strings.TrimLeft(rhs, " \t")
 	return ok && strings.HasPrefix(rhs, "signal") &&
 		p.followedByParen(len(p.src)-len(rhs)+len("signal"))
+}
+
+func (p *parser) stateDeclarationAt(at int) bool {
+	for _, keyword := range []string{"state", "computed"} {
+		if !p.head(at, keyword) {
+			continue
+		}
+		rest := strings.TrimLeft(p.src[at+len(keyword):], " \t")
+		i := 0
+		for i < len(rest) && nameChar(rest[i]) {
+			i++
+		}
+		return strings.HasPrefix(strings.TrimLeft(rest[i:], " \t"), "=")
+	}
+	return false
 }
 
 func (p *parser) head(at int, word string) bool {
@@ -361,6 +386,11 @@ func (p *parser) take(s string) bool {
 	return true
 }
 func (p *parser) keyword(s string) bool { return p.word(s) && p.take(s) }
+func (p *parser) horizontalSpace() {
+	for !p.eof() && (p.src[p.i] == ' ' || p.src[p.i] == '\t') {
+		p.i++
+	}
+}
 func (p *parser) skipSpace() {
 	for !p.eof() && space(p.src[p.i]) {
 		p.i++

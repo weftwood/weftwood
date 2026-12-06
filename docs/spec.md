@@ -27,7 +27,7 @@
   script or style are forbidden. `tpl` takes trusted static HTML. Callers
   enforce the wire projection and safe sinks in v0.
   [Escaping tests](../render/render_test.go#L8), [HTTP wire and fallback test](../examples/workbench/e2e_test.go#L41),
-  [Chrome DOM parity and CSP test](../examples/workbench/e2e_test.go#L156).
+  [Chrome DOM parity and CSP test](../examples/workbench/e2e_test.go#L167).
 
 ## Compiled island bindings
 
@@ -45,9 +45,10 @@ through `@weftwood/runtime/dom`.
 | `data-k="key"` | An adopted keyed row as in the core list API. |
 
 Numbers are positive and unique within the compiled component before template
-cloning. A binding scan covers the current root or range. It skips nested
-branch and opaque ranges and keyed rows, which have their own scans. These
-attributes and comment prefixes are reserved in island source. Comment
+cloning. A binding scan covers the current root or range. Nested branch
+and row scopes scan their own markers. Opaque ranges are skipped entirely,
+including markers owned by any nested island. These attributes and comment
+prefixes are reserved in island source. Comment
 boundaries survive adjacent text merging and supply insertion points without
 adding elements to tables, lists, or selects. The compiler rejects direct
 dynamic text in containers whose HTML parser would move it elsewhere. A
@@ -59,10 +60,19 @@ server content incurs no attribute, text, or child writes. For input
 so a live edit made before activation is preserved. Later changes to the
 bound value update both the attribute and the corresponding live property.
 A retained row keeps its form values and focus when its bound values stay
-equal. Replacing a branch disposes its listeners and effects, then creates
+equal. A property write is skipped when the live input value already
+matches the new model, preserving selection when input handlers reflect
+native edits back into state. Replacing a branch disposes its listeners and effects, then creates
 the newly selected branch. Deactivation leaves the DOM in place. A
 subsequent activation initializes signals again from `data-state` and
 reconciles the current DOM with those initial values.
+
+A compiled island can render a fixed opaque server component, including a
+nested island. The parent retains the range and leaves its contents and
+activation lifecycle to the child. The nested island's own interaction
+triggers and optional module URL apply independently. Calls that require
+client creation or reactive props are compile errors.
+[Chrome nested-island test](../examples/workbench/e2e_test.go#L506).
 
 Go emits the public DTO's projected JSON with `data-state`. DTO and
 expression rules are defined in the [compiler reference](compiler.md).
@@ -99,15 +109,15 @@ SSR and client-created branches and rows keep the same compiler markers.
   island. After successful setup, dispatch one synthetic copy of each captured
   event in arrival order to its original target if still inside the island.
   [Eager replay test](../client/test/runtime.test.mjs#L32),
-  [lazy replay test](../client/test/runtime.test.mjs#L211), [Chrome sort test](../examples/workbench/e2e_test.go#L156).
+  [lazy replay test](../client/test/runtime.test.mjs#L211), [Chrome sort test](../examples/workbench/e2e_test.go#L167).
 - Focus, pointer and editing events pass through. Keyboard input, IME events
   and native editing retain browser handling throughout loading. A loading
   island's field clicks and form submission also keep their native defaults.
   A field adapter reads the live value and focus at setup. The workbench
   switches from its datalist only when the adapter mounts.
   [Pass-through test](../client/test/runtime.test.mjs#L270),
-  [gated Chrome test](../examples/workbench/e2e_test.go#L156),
-  [HTTP 500 fallback test](../examples/workbench/e2e_test.go#L468).
+  [gated Chrome test](../examples/workbench/e2e_test.go#L167),
+  [HTTP 500 fallback test](../examples/workbench/e2e_test.go#L527).
 - Concurrent imports of the same resolved URL share a request. A failed import
   leaves SSR in place, drops queued replays and emits `weftwood:island-error`
   on each affected element. The next trigger can retry with a fresh query
@@ -115,7 +125,7 @@ SSR and client-created branches and rows keep the same compiler markers.
   setup is idempotent until `deactivate(el)` disposes its scope and leaves
   the DOM in place.
   [Dedupe test](../client/test/runtime.test.mjs#L211), [retry test](../client/test/runtime.test.mjs#L245),
-  [Chrome fallback and retry](../examples/workbench/e2e_test.go#L468),
+  [Chrome fallback and retry](../examples/workbench/e2e_test.go#L527),
   [deactivation test](../client/test/runtime.test.mjs#L165).
 
 ## Signals and lists
@@ -149,7 +159,21 @@ SSR and client-created branches and rows keep the same compiler markers.
   [List model test](../client/test/runtime.test.mjs#L59),
   [duplicate key test](../client/test/runtime.test.mjs#L417),
   [removal test](../client/test/runtime.test.mjs#L131),
-  [Chrome focus and selection test](../examples/workbench/e2e_test.go#L156).
+  [Chrome focus and selection test](../examples/workbench/e2e_test.go#L167).
+- In compiled markup, keyed rows can declare writable `state` and derived
+  `computed` values. The writable initializer runs once per row scope.
+  Updating its item signal refreshes bindings that read the item and
+  invalidates dependent computeds. The update retains writable row state.
+  Removing the key disposes its bindings and cleanup callbacks. A later
+  insertion creates new state.
+  [Compiled row-scope test](../client/test/dom.test.mjs#L108).
+- The workbench row owns its rename draft, validation message, and pending
+  flag. A successful response updates the item's server-owned fields and
+  clears the responding row's validation message. A focused field or one
+  whose live value differs from the previous server title keeps its draft.
+  Keyed reordering retains the DOM node and uses `moveBefore` where
+  available to preserve focus and selection.
+  [Chrome row update test](../examples/workbench/e2e_test.go#L467).
 
 ## Assets
 
@@ -158,21 +182,18 @@ SSR and client-created branches and rows keep the same compiler markers.
   Identical inputs keep the same names. Entries importing the embedded runtime
   share a single runtime module. Render the current manifest into HTML as
   script URLs for eager entries and `data-module` for deferred entries.
-  [Split build tests](../bundle/bundle_test.go#L40), [asset HTTP test](../examples/workbench/e2e_test.go#L554).
+  [Split build tests](../bundle/bundle_test.go#L40), [asset HTTP test](../examples/workbench/e2e_test.go#L613).
 - Serve built files with the matching content type and
   `Cache-Control: public, max-age=31536000, immutable`. Unknown paths return
   404. Serve HTML with `no-cache` or `no-store` so navigation can pick up new
   hashes. The workbench CSP permits script loading from its own origin.
-  [Asset HTTP test](../examples/workbench/e2e_test.go#L554), [Chrome CSP test](../examples/workbench/e2e_test.go#L156).
+  [Asset HTTP test](../examples/workbench/e2e_test.go#L613), [Chrome CSP test](../examples/workbench/e2e_test.go#L167).
 
 ## Open
 
-- Workbench migration needs to settle ownership of in-progress rename text,
-  field errors, and validation responses when a retained row changes. Move its
-  row template first and keep the lazily imported combobox lifecycle intact.
-- Nested component calls and child slots inside compiled islands, computed
-  state declarations, TypeScript type checking and editor mappings, lists with
-  multiple nodes per row, and two-way bindings for selects and textareas remain open.
+- Client-renderable nested components and child slots inside compiled
+  islands, TypeScript type checking and editor mappings, lists with multiple
+  nodes per row, and two-way bindings for selects and textareas remain open.
 - The compiler validates common parser repairs and context-sensitive parents.
   Full HTML content-model validation and cross-component parent validation
   remain open.
