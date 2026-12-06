@@ -25,6 +25,9 @@ jobs:
         working-directory: client
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -53,3 +56,4 @@ jobs:
         working-directory: examples/workbench
       - run: test -x "$CHROME_PATH"
       - run: go test ./examples/workbench/ -run E2E -v
+      - run: go test ./examples/counter-weft/ -run E2E -v

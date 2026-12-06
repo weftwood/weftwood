@@ -22,10 +22,7 @@ type generator struct {
 }
 
 func generate(p parser, program program) ([]byte, error) {
-	prefix := "__weft"
-	for strings.Contains(p.src, prefix) {
-		prefix += "_"
-	}
+	prefix := compilerPrefix(p.src)
 	g := generator{parser: p, fileName: filepath.Base(p.file.Name()), prefix: prefix}
 	g.emit("%s\n%s\n", generatedHeader, program.header.text)
 	if len(program.components) > 0 {
@@ -40,7 +37,11 @@ func generate(p parser, program program) ([]byte, error) {
 		g.emit("\n//line %s:%d:%d\n%s\n", g.fileName, pos.Line, pos.Column, text)
 	}
 	for _, c := range program.components {
-		g.component(c)
+		if c.island != nil {
+			g.island(c)
+		} else {
+			g.component(c)
+		}
 	}
 	return format.Source([]byte(g.code.String()))
 }

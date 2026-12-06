@@ -1,0 +1,233 @@
+package compiler
+
+import (
+	"encoding/json"
+	"fmt"
+	"go/ast"
+	"go/constant"
+	goparser "go/parser"
+	"go/token"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+)
+
+const maxWireInt = 1<<53 - 1
+
+type islandExpr struct {
+	goCode string
+	jsCode string
+	typ    *wireType
+	at     int
+}
+
+type exprScope map[string]islandExpr
+
+type exprCompiler struct {
+	parser *parser
+	prefix string
+	scope  exprScope
+}
+
+func (x exprCompiler) parse(f fragment) *islandExpr {
+	n, err := goparser.ParseExpr(f.text)
+	if err != nil {
+		x.parser.span(f, exprError, "expected a shared expression: %v", err)
+		return nil
+	}
+	out := x.lower(f, n, 0)
+	if out != nil {
+		out.at = f.at
+	}
+	return out
+}
+
+func subexpr(f fragment, n ast.Node) fragment {
+	start, end := int(n.Pos())-1, int(n.End())-1
+	return fragment{f.text[start:end], f.at + start}
+}
+
+func (x exprCompiler) bad(f fragment, n ast.Expr, msg string) *islandExpr {
+	x.parser.span(subexpr(f, n), exprError, "%s; use a shared literal, wire field, state value, operator, or len", msg)
+	return nil
+}
+
+func (x exprCompiler) lower(f fragment, n ast.Expr, depth int) *islandExpr {
+	if depth == maxDepth {
+		return x.bad(f, n, "shared expression is too deeply nested")
+	}
+	recurse := func(n ast.Expr) *islandExpr { return x.lower(f, n, depth+1) }
+	switch n := n.(type) {
+	case *ast.ParenExpr:
+		return recurse(n.X)
+	case *ast.Ident:
+		if ref, ok := x.scope[n.Name]; ok {
+			return &ref
+		}
+		if n.Name == "true" || n.Name == "false" {
+			return &islandExpr{n.Name, n.Name, boolWire, 0}
+		}
+		return x.bad(f, n, "unknown shared name "+n.Name)
+	case *ast.BasicLit:
+		switch n.Kind {
+		case token.INT:
+			value, ok := constant.Int64Val(constant.MakeFromLiteral(n.Value, token.INT, 0))
+			if ok && value >= 0 && value <= maxWireInt {
+				dec := strconv.FormatInt(value, 10)
+				return &islandExpr{"int64(" + dec + ")", dec, intWire, 0}
+			}
+		case token.STRING:
+			value, err := strconv.Unquote(n.Value)
+			if err == nil && utf8.ValidString(value) {
+				return &islandExpr{strconv.Quote(value), jsQuote(value), stringWire, 0}
+			}
+		}
+		return x.bad(f, n, "literal must be a valid UTF-8 string or an integer within ±(2^53-1)")
+	case *ast.SelectorExpr:
+		base := recurse(n.X)
+		if base == nil {
+			return nil
+		}
+		field, ok := base.typ.fields[n.Sel.Name]
+		if !ok {
+			return x.bad(f, n, "field must be declared on a public wire struct")
+		}
+		return x.ref(base.goCode+"."+n.Sel.Name, base.jsCode+"["+jsQuote(field.json)+"]", field.typ)
+	case *ast.UnaryExpr:
+		arg := recurse(n.X)
+		if arg == nil {
+			return nil
+		}
+		switch {
+		case n.Op == token.NOT && arg.typ.kind == wireBool:
+			return &islandExpr{"(!" + arg.goCode + ")", "(!" + arg.jsCode + ")", boolWire, 0}
+		case n.Op == token.ADD && arg.typ.kind == wireInt:
+			return arg
+		case n.Op == token.SUB && arg.typ.kind == wireInt:
+			return &islandExpr{"(-" + arg.goCode + ")", x.jsHelper("integerOp") + "('-',0," + arg.jsCode + ")", intWire, 0}
+		}
+		return x.bad(f, n, "unsupported unary operator or operand type")
+	case *ast.BinaryExpr:
+		left, right := recurse(n.X), recurse(n.Y)
+		if left == nil || right == nil {
+			return nil
+		}
+		return x.binary(f, n, left, right)
+	case *ast.CallExpr:
+		name, ok := n.Fun.(*ast.Ident)
+		if !ok || name.Name != "len" || len(n.Args) != 1 || n.Ellipsis.IsValid() {
+			return x.bad(f, n, "only len(stringOrSlice) can be called in a shared expression")
+		}
+		arg := recurse(n.Args[0])
+		if arg == nil {
+			return nil
+		}
+		switch arg.typ.kind {
+		case wireString:
+			return &islandExpr{"int64(len(" + arg.goCode + "))", x.jsHelper("byteLength") + "(" + arg.jsCode + ")", intWire, 0}
+		case wireSlice:
+			return &islandExpr{"int64(len(" + arg.goCode + "))", arg.jsCode + ".length", intWire, 0}
+		}
+		return x.bad(f, n, "len requires a string or slice")
+	}
+	return x.bad(f, n, "this expression cannot be evaluated in both Go and the browser")
+}
+
+func (x exprCompiler) binary(f fragment, n *ast.BinaryExpr, left, right *islandExpr) *islandExpr {
+	kind := left.typ.kind
+	if kind != right.typ.kind || kind > wireInt {
+		return x.bad(f, n, "operator operands must have matching scalar types")
+	}
+	op := n.Op.String()
+	jsOp := op
+	result := boolWire
+	switch n.Op {
+	case token.ADD, token.SUB, token.MUL, token.QUO, token.REM:
+		if kind == wireInt {
+			return &islandExpr{
+				fmt.Sprintf("%sRender.IntegerOp(%q, %s, %s)", x.prefix, op, left.goCode, right.goCode),
+				fmt.Sprintf("%s(%q,%s,%s)", x.jsHelper("integerOp"), op, left.jsCode, right.jsCode),
+				intWire,
+				0,
+			}
+		}
+		if n.Op != token.ADD || kind != wireString {
+			return x.bad(f, n, "arithmetic requires integers, or strings for concatenation")
+		}
+		result = stringWire
+	case token.LAND, token.LOR:
+		if kind != wireBool {
+			return x.bad(f, n, "logical operators require booleans")
+		}
+	case token.EQL, token.NEQ:
+		jsOp += "="
+	case token.LSS, token.LEQ, token.GTR, token.GEQ:
+		if kind == wireBool {
+			return x.bad(f, n, "ordered comparison requires strings or integers")
+		}
+		if kind == wireString {
+			return &islandExpr{
+				fmt.Sprintf("(%s %s %s)", left.goCode, op, right.goCode),
+				fmt.Sprintf("(%s(%s,%s)%s0)", x.jsHelper("compareString"), left.jsCode, right.jsCode, op),
+				boolWire,
+				0,
+			}
+		}
+	default:
+		return x.bad(f, n, "unsupported shared operator")
+	}
+	return &islandExpr{
+		fmt.Sprintf("(%s %s %s)", left.goCode, op, right.goCode),
+		fmt.Sprintf("(%s %s %s)", left.jsCode, jsOp, right.jsCode),
+		result,
+		0,
+	}
+}
+
+func (x exprCompiler) ref(goCode, jsCode string, typ *wireType) *islandExpr {
+	switch typ.kind {
+	case wireInt:
+		goCode = "int64(" + goCode + ")"
+		jsCode = x.jsHelper("safeInteger") + "(" + jsCode + ")"
+	case wireString:
+		goCode = "string(" + goCode + ")"
+		jsCode = x.jsHelper("wireString") + "(" + jsCode + ")"
+	case wireBool:
+		goCode = "bool(" + goCode + ")"
+		jsCode = x.jsHelper("wireBool") + "(" + jsCode + ")"
+	}
+	return &islandExpr{goCode, jsCode, typ, 0}
+}
+
+func (x exprCompiler) jsHelper(name string) string { return x.prefix + "DOM." + name }
+
+func jsQuote(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
+}
+
+func nameIn(f fragment, names map[string]bool) bool {
+	p := newParser("", []byte(f.text))
+	next := p.goScanner(0)
+	var previous token.Token
+	for t := next(); t.kind != token.EOF; t = next() {
+		if t.kind == token.COMMENT {
+			continue
+		}
+		if t.kind == token.IDENT && previous != token.PERIOD && names[t.text] {
+			return true
+		}
+		previous = t.kind
+	}
+	return false
+}
+
+func scalar(v *islandExpr) bool { return v != nil && v.typ.kind <= wireInt }
+
+func compilerPrefix(src string) string {
+	prefix := "__weft"
+	for strings.Contains(src, prefix) {
+		prefix += "_"
+	}
+	return prefix
+}

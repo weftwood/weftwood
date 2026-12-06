@@ -1,0 +1,280 @@
+package compiler
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"unicode/utf16"
+
+	"github.com/evanw/esbuild/pkg/api"
+	"github.com/weftwood/weftwood/client"
+)
+
+type clientGenerator struct {
+	parser *parser
+	prefix string
+	name   string
+	code   strings.Builder
+	setup  strings.Builder
+	mapped []clientMapping
+}
+
+type clientMapping struct {
+	generated int
+	source    fragment
+}
+
+func (p *parser) generateClient(program program) []byte {
+	g := clientGenerator{parser: p, prefix: compilerPrefix(p.src)}
+	for _, c := range program.components {
+		if c.island == nil {
+			continue
+		}
+		if g.code.Len() == 0 {
+			fmt.Fprintf(&g.code, "%simport * as %sRuntime from %q;\nimport * as %sDOM from %q;\n",
+				generatedHeader, g.prefix, client.ImportPath, g.prefix, client.DOMImportPath)
+		}
+		g.name = c.name.text
+		g.island(c)
+	}
+	if g.code.Len() == 0 {
+		return nil
+	}
+	text := g.code.String()
+	result := api.Transform(text, api.TransformOptions{Loader: api.LoaderTS, Format: api.FormatESModule, LogLevel: api.LogLevelSilent})
+	for _, e := range result.Errors {
+		at := 0
+		if e.Location != nil {
+			offset := lineOffset(text, e.Location.Line, e.Location.Column)
+			for _, m := range g.mapped {
+				if m.generated > offset {
+					break
+				}
+				at = m.source.at + min(offset-m.generated, len(m.source.text))
+			}
+		}
+		p.error(at, scriptError, "invalid island TypeScript: %s", e.Text)
+	}
+	if p.failed() {
+		return nil
+	}
+	return []byte(text + g.sourceMap(text))
+}
+
+func lineOffset(text string, line, column int) int {
+	at := 0
+	for i := 1; i < line; i++ {
+		end := strings.IndexByte(text[at:], '\n')
+		if end < 0 {
+			return len(text)
+		}
+		at += end + 1
+	}
+	return min(len(text), at+column)
+}
+
+func (g *clientGenerator) emit(format string, args ...any) {
+	fmt.Fprintf(&g.setup, format, args...)
+}
+
+func (g *clientGenerator) copy(f fragment) {
+	g.mapped = append(g.mapped, clientMapping{g.setup.Len(), f})
+	g.setup.WriteString(f.text)
+}
+
+func (g *clientGenerator) island(c component) {
+	startMappings := len(g.mapped)
+	g.emit("\n%sRuntime.island(%q, (%sRoot, ", g.prefix, c.name.text, g.prefix)
+	g.copy(c.params[0].name)
+	g.emit(") => {\n")
+	for _, s := range c.island.plan.states {
+		g.emit("  const ")
+		g.copy(s.name)
+		g.emit(" = %sRuntime.signal(%s);\n", g.prefix, s.init.jsCode)
+	}
+	if c.island.script != nil {
+		g.emit("  const $root = %sRoot, $onCleanup = %sRuntime.onCleanup;\n", g.prefix, g.prefix)
+		script := *c.island.script
+		script.text = strings.TrimRight(script.text, " \t\r\n")
+		g.copy(script)
+		g.emit("\n")
+	}
+	sites := g.prefix + "Sites"
+	g.emit("  const %s = %sDOM.sites(%sRoot);\n", sites, g.prefix, g.prefix)
+	g.element(c.island.plan.root, sites, "  ")
+	g.emit("});\n")
+	// Clone factories are hoisted while generating setup. The mapping offsets
+	// for copied TypeScript start after this island's last hoisted factory.
+	for i := startMappings; i < len(g.mapped); i++ {
+		g.mapped[i].generated += g.code.Len()
+	}
+	g.code.WriteString(g.setup.String())
+	g.setup.Reset()
+}
+
+func (g *clientGenerator) element(el islandElement, sites, indent string) {
+	ref := sites + ".element(" + strconv.Itoa(el.id) + ")"
+	for _, a := range el.attrs {
+		name := a.name.text
+		switch {
+		case a.event != "":
+			g.emit("%s%sDOM.listen(%s, %q, (", indent, g.prefix, ref, a.event)
+			g.copy(a.attribute.value)
+			g.emit("));\n")
+		case a.value != nil:
+			g.emit("%s%sDOM.attribute(%s, %q, () => %s, %q);\n", indent, g.prefix, ref, name, a.value.jsCode, a.mode)
+		}
+	}
+	if el.list != nil {
+		g.list(*el.list, ref, indent)
+	}
+	g.nodes(el.body, sites, indent)
+}
+
+func (g *clientGenerator) nodes(nodes []islandNode, sites, indent string) {
+	for _, n := range nodes {
+		switch n := n.(type) {
+		case islandElement:
+			g.element(n, sites, indent)
+		case islandText:
+			g.emit("%s%sDOM.text(%s.range(\"t%d\"), () => %s);\n", indent, g.prefix, sites, n.id, n.value.jsCode)
+		case islandBranch:
+			g.branch(n, sites, indent)
+		}
+	}
+}
+
+func (g *clientGenerator) branch(n islandBranch, sites, indent string) {
+	ref := fmt.Sprintf("%s.range(\"b%d\")", sites, n.id)
+	if n.adoptOnly {
+		g.emit("%s%sDOM.adoptBranch(%s, [\n", indent, g.prefix, ref)
+	} else {
+		g.emit("%s%sDOM.branch(%s, () => %s, [\n", indent, g.prefix, ref, n.condition.jsCode)
+	}
+	for i, nodes := range [][]islandNode{n.no, n.yes} {
+		inner := g.prefix + "Sites" + strconv.Itoa(n.id)
+		if n.adoptOnly {
+			g.emit("%s  (%s) => {\n", indent, inner)
+		} else {
+			name := g.hoist(n.id, strconv.Itoa(i), nodes)
+			g.emit("%s  [%s, (%s) => {\n", indent, name, inner)
+		}
+		g.nodes(nodes, inner, indent+"    ")
+		if n.adoptOnly {
+			g.emit("%s  },\n", indent)
+		} else {
+			g.emit("%s  }],\n", indent)
+		}
+	}
+	g.emit("%s]);\n", indent)
+}
+
+func (g *clientGenerator) list(n islandList, parent, indent string) {
+	template := g.hoist(n.id, "", []islandNode{n.row})
+	sites := g.prefix + "Sites" + strconv.Itoa(n.id)
+	signal := g.prefix + "RowSignal" + strconv.Itoa(n.id)
+	g.emit("%s%sDOM.rows(%s, () => %s, (%s) => %s, %s, (%s, %s) => {\n",
+		indent, g.prefix, parent, n.items.jsCode, n.item, n.key.jsCode, template, sites, signal)
+	g.emit("%s  const %s = () => %s();\n", indent, n.item, signal)
+	g.element(n.row, sites, indent+"  ")
+	g.emit("%s});\n", indent)
+}
+
+func (g *clientGenerator) hoist(id int, suffix string, nodes []islandNode) string {
+	name := fmt.Sprintf("%sTemplate%s_%d_%s", g.prefix, g.name, id, suffix)
+	var html strings.Builder
+	templateNodes(&html, nodes)
+	fmt.Fprintf(&g.code, "const %s = %sDOM.template(%s);\n", name, g.prefix, jsQuote(html.String()))
+	return name
+}
+
+func templateNodes(html *strings.Builder, nodes []islandNode) {
+	for _, n := range nodes {
+		switch n := n.(type) {
+		case literal:
+			html.WriteString(string(n))
+		case islandText:
+			html.WriteString(marker("w:t", n.id) + marker("/w:t", n.id))
+		case islandBranch:
+			html.WriteString(marker("w:b", n.id) + marker("/w:b", n.id))
+		case islandElement:
+			html.WriteString(startElement(n))
+			for _, a := range n.attrs {
+				if a.event == "" && a.value == nil {
+					html.WriteString(staticIslandAttr(a))
+				}
+			}
+			html.WriteByte('>')
+			templateNodes(html, n.body)
+			if !n.void {
+				html.WriteString("</" + n.tag + ">")
+			}
+		}
+	}
+}
+
+// Source maps refer to the .weft filename and never embed its Go source.
+func (g *clientGenerator) sourceMap(code string) string {
+	if len(g.mapped) == 0 {
+		return ""
+	}
+	var out strings.Builder
+	prevGenCol, prevSrcLine, prevSrcCol := 0, 0, 0
+	hasSegment := false
+	prevOffset := 0
+	lineStart := 0
+	for _, mapping := range g.mapped {
+		offset, source := mapping.generated, mapping.source.at
+		for part := range strings.SplitSeq(mapping.source.text, "\n") {
+			for i := prevOffset; i < offset; i++ {
+				if code[i] == '\n' {
+					out.WriteByte(';')
+					lineStart = i + 1
+					prevGenCol = 0
+					hasSegment = false
+				}
+			}
+			genCol := utf16Len(code[lineStart:offset])
+			pos := g.parser.position(source)
+			srcLine := pos.Line - 1
+			start := source - pos.Column + 1
+			srcCol := utf16Len(g.parser.src[start:source])
+			if hasSegment {
+				out.WriteByte(',')
+			}
+			writeVLQ(&out, genCol-prevGenCol, 0, srcLine-prevSrcLine, srcCol-prevSrcCol)
+			hasSegment = true
+			prevGenCol, prevSrcLine, prevSrcCol = genCol, srcLine, srcCol
+			prevOffset = offset
+			offset += len(part) + 1
+			source += len(part) + 1
+		}
+	}
+	data, _ := json.Marshal(struct {
+		Version  int      `json:"version"`
+		Sources  []string `json:"sources"`
+		Names    []string `json:"names"`
+		Mappings string   `json:"mappings"`
+	}{3, []string{filepath.Base(g.parser.file.Name())}, []string{}, out.String()})
+	return "//# sourceMappingURL=data:application/json;base64," + base64.StdEncoding.EncodeToString(data) + "\n"
+}
+
+func utf16Len(s string) int { return len(utf16.Encode([]rune(s))) }
+
+func writeVLQ(out *strings.Builder, values ...int) {
+	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+	for _, value := range values {
+		digit := value << 1
+		if value < 0 {
+			digit = (-value << 1) | 1
+		}
+		for digit >= 32 {
+			out.WriteByte(alphabet[(digit&31)|32])
+			digit >>= 5
+		}
+		out.WriteByte(alphabet[digit])
+	}
+}

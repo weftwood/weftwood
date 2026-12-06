@@ -119,7 +119,11 @@ func buildError(r api.BuildResult) error {
 	for _, e := range r.Errors {
 		loc := ""
 		if e.Location != nil {
-			loc = fmt.Sprintf("%s:%d:%d: ", e.Location.File, e.Location.Line, e.Location.Column)
+			if file, line, column, ok := weftLocation(*e.Location); ok {
+				loc = fmt.Sprintf("%s:%d:%d: ", file, line, column)
+			} else {
+				loc = fmt.Sprintf("%s:%d:%d: ", e.Location.File, e.Location.Line, e.Location.Column)
+			}
 		}
 		msgs = append(msgs, loc+e.Text)
 	}
@@ -129,13 +133,22 @@ func buildError(r api.BuildResult) error {
 var runtimePlugin = api.Plugin{
 	Name: "weftwood-runtime",
 	Setup: func(b api.PluginBuild) {
-		b.OnResolve(api.OnResolveOptions{Filter: "^" + strings.ReplaceAll(client.ImportPath, "/", "\\/") + "$"},
-			func(api.OnResolveArgs) (api.OnResolveResult, error) {
-				return api.OnResolveResult{Path: "runtime.js", Namespace: "weftwood"}, nil
+		b.OnResolve(api.OnResolveOptions{Filter: `^(@weftwood/runtime(/dom)?|\./index\.js)$`},
+			func(args api.OnResolveArgs) (api.OnResolveResult, error) {
+				switch {
+				case args.Path == client.DOMImportPath:
+					return api.OnResolveResult{Path: "dom.js", Namespace: "weftwood"}, nil
+				case args.Path == client.ImportPath || args.Namespace == "weftwood":
+					return api.OnResolveResult{Path: "runtime.js", Namespace: "weftwood"}, nil
+				}
+				return api.OnResolveResult{}, nil
 			})
 		b.OnLoad(api.OnLoadOptions{Filter: ".*", Namespace: "weftwood"},
-			func(api.OnLoadArgs) (api.OnLoadResult, error) {
+			func(args api.OnLoadArgs) (api.OnLoadResult, error) {
 				src := client.Source
+				if args.Path == "dom.js" {
+					src = client.DOMSource
+				}
 				return api.OnLoadResult{Contents: &src, Loader: api.LoaderJS}, nil
 			})
 	},
