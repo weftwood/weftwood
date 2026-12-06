@@ -73,3 +73,4 @@ jobs:
       - run: test -x "$CHROME_PATH"
       - run: go test ./examples/workbench/ -run E2E -v
       - run: go test ./examples/counter-weft/ -run E2E -v
+      - run: go test ./internal/dev -run '^TestE2EChromeDev$' -v

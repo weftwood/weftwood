@@ -179,7 +179,9 @@ SSR and client-created branches and rows keep the same compiler markers.
 
 - `weft build` emits content-hashed ESM entries, shared chunks and CSS under
   `/assets/`. Entry names resolve through a generated manifest embedded in the
-  Go binary. Entries importing the runtime share one module instance. Use
+  production Go binary. The `weftdev` build tag selects a generated package that
+  reads the live asset tree for [the development proxy](dev.md).
+  Entries importing the runtime share one module instance. Use
   manifest URLs for eager scripts, stylesheet links and deferred `data-module`
   markers. [Build guide](build.md).
 - The manifest lists the transitive static module imports of each eager

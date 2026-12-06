@@ -28,6 +28,7 @@ the browser's reactive threads are the weft.
 | Activation | `load` by default; `idle`/`visible`/`interaction` opt-in | Replaying early events is risky for forms and links |
 | Lists | Keyed, adopt server rows, minimal moves (LIS), `moveBefore` when available | Keeps focus, inputs and iframes intact |
 | Styling | Tailwind v4 standalone first-class, plain CSS always works | Identical CSS to React/Next.js projects, no Node |
+| Development | Stable local proxy, ready-child swaps, live disk assets | Go builds leave the active app serving. Browser-only edits reuse the production asset generator without relinking Go. [Dev guide](dev.md) |
 | Accessible widgets | Native HTML first (dialog, popover, invoker commands); Zag.js for hard ones | Zag is framework-agnostic and attaches cleanly over SSR |
 | Ecosystem ports | Hand-port first; record upstream commit, license and behavior tests | Ports are maintained code, not one-off copies |
 | Editor support | gopls proxy for Go regions (templ's approach) + TS content mappers | Avoid writing language servers from scratch |
