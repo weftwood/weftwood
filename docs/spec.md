@@ -29,6 +29,59 @@
   [Escaping tests](../render/render_test.go#L8), [HTTP wire and fallback test](../examples/workbench/e2e_test.go#L41),
   [Chrome DOM parity and CSP test](../examples/workbench/e2e_test.go#L156).
 
+## Compiled island bindings
+
+The compiler adds an opt-in layout to marker ABI `0`. The core runtime's
+registration, scheduling, list, and version-mismatch contracts apply
+unchanged. The module registered for a compiled island owns these markers
+through `@weftwood/runtime/dom`.
+
+| Markup | Meaning |
+| --- | --- |
+| `data-w-b="N"` | Element binding, listener, or keyed-list container. |
+| `<!--w:tN-->` and `<!--/w:tN-->` | A text range with zero or one text node. |
+| `<!--w:bN:0-->` or `<!--w:bN:1-->`, paired with `<!--/w:bN-->` | The active branch, with `0` for false and `1` for true. In a client template the initial marker has no suffix until the first branch is selected. |
+| `<!--w:oN-->` and `<!--/w:oN-->` | Go-only markup, opaque to the client. |
+| `data-k="key"` | An adopted keyed row as in the core list API. |
+
+Numbers are positive and unique within the compiled component before template
+cloning. A binding scan covers the current root or range. It skips nested
+branch and opaque ranges and keyed rows, which have their own scans. These
+attributes and comment prefixes are reserved in island source. Comment
+boundaries survive adjacent text merging and supply insertion points without
+adding elements to tables, lists, or selects. The compiler rejects direct
+dynamic text in containers whose HTML parser would move it elsewhere. A
+required marker missing or duplicated within its scope is an activation error.
+
+Initial setup attaches listeners and observes bindings in place. Matching
+server content incurs no attribute, text, or child writes. For input
+`value` and `checked` the first binding pass compares the HTML attribute
+so a live edit made before activation is preserved. Later changes to the
+bound value update both the attribute and the corresponding live property.
+A retained row keeps its form values and focus when its bound values stay
+equal. Replacing a branch disposes its listeners and effects, then creates
+the newly selected branch. Deactivation leaves the DOM in place. A
+subsequent activation initializes signals again from `data-state` and
+reconciles the current DOM with those initial values.
+
+Go emits the public DTO's projected JSON with `data-state`. DTO and
+expression rules are defined in the [compiler reference](compiler.md).
+Dynamic strings use UTF-8 on the server and Unicode scalar values in the
+browser. Both sinks replace NUL with U+FFFD. Go emits carriage returns as
+character references to preserve the original characters through HTML
+parsing. Single-line input values remove CR and LF. URL values go through
+the same SafeURL policy before HTML escaping or setting the DOM attribute.
+Key identities use the same NUL substitution and decimal integer spelling.
+Duplicate keys fail during SSR and before browser reconciliation of the
+new input.
+
+DOM parity compares node types, sibling order, text, comments, attributes,
+and the bound live input properties. Attribute order is immaterial. The
+initial `data-state` attribute and opaque Go-only ranges remain static
+after setup and are excluded when comparing an updated island with a new
+SSR snapshot. Native live edits and focus can differ by user interaction.
+SSR and client-created branches and rows keep the same compiler markers.
+
 ## Activation
 
 - `start(root)` installs capture listeners and schedules marked descendants.
@@ -114,9 +167,15 @@
 
 ## Open
 
-- Wire and marker generation could share one schema or use generated Go and JS
-  constants plus conformance tests. The compiler still needs to define allowed
-  URL contexts and diagnostics for invalid markup and wire types.
+- Workbench migration needs to settle ownership of in-progress rename text,
+  field errors, and validation responses when a retained row changes. Move its
+  row template first and keep the lazily imported combobox lifecycle intact.
+- Nested component calls and child slots inside compiled islands, computed
+  state declarations, TypeScript type checking and editor mappings, lists with
+  multiple nodes per row, and two-way bindings for selects and textareas remain open.
+- The compiler validates common parser repairs and context-sensitive parents.
+  Full HTML content-model validation and cross-component parent validation
+  remain open.
 - Rolling deploys could retain prior asset generations or require old documents
   to reload. Entry retry changes the entry URL, while failed static dependencies
   can keep their original failed URL in the browser's module map.

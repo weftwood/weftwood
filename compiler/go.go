@@ -145,7 +145,7 @@ func (p *parser) goFragment(f fragment) fragment {
 	if start < 0 {
 		return fragment{"", f.at}
 	}
-	return fragment{p.src[start:end], start}
+	return fragment{p.src[start:min(end, f.at+len(f.text))], start}
 }
 
 func (p *parser) rejectSignal(f fragment) {
@@ -174,7 +174,9 @@ func (p *parser) expression() fragment {
 	if !ok {
 		return raw
 	}
-	p.rejectSignal(raw)
+	if !p.island {
+		p.rejectSignal(raw)
+	}
 	_, err := goparser.ParseExprFrom(token.NewFileSet(), "", raw.text,
 		goparser.AllErrors|goparser.SkipObjectResolution)
 	if err != nil {
@@ -184,54 +186,89 @@ func (p *parser) expression() fragment {
 	return p.goFragment(raw)
 }
 
-func (p *parser) controlHeader(kind string, keywordAt int) (fragment, bool) {
+func (p *parser) controlHeader(kind string, keywordAt int) (fragment, *fragment, bool) {
 	start := p.i
 	next := p.goScanner(start)
 	depth := 0
+	var previous, before goToken
 	for {
 		t := next()
 		if t.kind == token.LBRACE && depth == 0 {
 			p.i = t.at + 1
-			raw := fragment{p.src[start:t.at], start}
-			p.rejectSignal(raw)
-			const prefix = "package p\nfunc f(){"
-			tree, err := goparser.ParseFile(token.NewFileSet(), "", prefix+kind+raw.text+"{}}",
-				goparser.AllErrors|goparser.SkipObjectResolution)
-			if err != nil {
-				p.goErrors(start-len(prefix)-len(kind), err)
-				return raw, true
-			}
-			stmts := tree.Decls[0].(*ast.FuncDecl).Body.List
-			if kind == "for" {
-				isRange := false
-				if len(stmts) == 1 {
-					_, isRange = stmts[0].(*ast.RangeStmt)
+			end := t.at
+			var key *fragment
+			if p.island && kind == "for" && previous.kind == token.ASSIGN && before.text == "key" {
+				end = before.at
+				value := p.expression()
+				key = &value
+				p.goSpace()
+				if !p.take("{") {
+					p.error(p.i, syntaxError, "expected { after list key")
+					return fragment{}, nil, false
 				}
-				if !isRange {
+			}
+			raw := fragment{p.src[start:end], start}
+			if !p.island {
+				p.rejectSignal(raw)
+			}
+			if stmt := parseControlStmt(kind, raw.text); stmt == nil {
+				_, err := goparser.ParseFile(token.NewFileSet(), "", controlPrefix+kind+raw.text+"{}}",
+					goparser.AllErrors|goparser.SkipObjectResolution)
+				if err != nil {
+					p.goErrors(start-len(controlPrefix)-len(kind), err)
+				} else if kind == "for" {
 					p.error(keywordAt, goSyntaxError, "expected a Go for ... range header")
+				} else {
+					p.error(keywordAt, goSyntaxError, "expected a Go if header")
 				}
-			} else if len(stmts) != 1 {
-				p.error(keywordAt, goSyntaxError, "expected a single Go if header")
-			} else if _, ok := stmts[0].(*ast.IfStmt); !ok {
-				p.error(keywordAt, goSyntaxError, "expected a Go if header")
+				return raw, key, true
 			}
-			return p.goFragment(raw), true
+			return p.goFragment(raw), key, true
 		}
 		switch t.kind {
 		case token.RBRACE:
 			if depth > 0 {
 				depth--
-				continue
+				break
 			}
 			fallthrough
 		case token.EOF:
 			p.i = t.at
 			p.error(keywordAt, goSyntaxError, "expected { after %s header", kind)
-			return fragment{}, false
+			return fragment{}, nil, false
 		case token.LPAREN, token.LBRACK, token.LBRACE:
 			depth++
 		case token.RPAREN, token.RBRACK:
 			depth--
 		}
+		if t.kind != token.COMMENT {
+			before, previous = previous, t
+		}
 	}
+}
+
+const controlPrefix = "package p\nfunc f(){"
+
+func parseControlStmt(kind, header string) ast.Stmt {
+	tree, err := goparser.ParseFile(token.NewFileSet(), "", controlPrefix+kind+header+"{}}",
+		goparser.AllErrors|goparser.SkipObjectResolution)
+	if err != nil || len(tree.Decls) != 1 {
+		return nil
+	}
+	fn, ok := tree.Decls[0].(*ast.FuncDecl)
+	if !ok || len(fn.Body.List) != 1 {
+		return nil
+	}
+	stmt := fn.Body.List[0]
+	switch stmt.(type) {
+	case *ast.RangeStmt:
+		if kind == "for" {
+			return stmt
+		}
+	case *ast.IfStmt:
+		if kind == "if" {
+			return stmt
+		}
+	}
+	return nil
 }

@@ -1,0 +1,89 @@
+package main
+
+type FixtureProps struct {
+    Start int64 `json:"start"`
+    Divisor int `json:"divisor"`
+    Rows []Row `json:"rows"`
+    Text string `json:"text"`
+    URL string `json:"url"`
+    Bytes []byte `json:"bytes"`
+    Enabled bool
+}
+
+type Row struct {
+    ID string `json:"id"`
+    Title string `json:"title"`
+    Checked bool `json:"checked"`
+}
+
+func showServer(x bool) bool { return x }
+func serverClass() string { return "kept" }
+func goOnlyValues(enabled bool) []string {
+    if enabled {
+        return []string{"Go-only markup"}
+    }
+    return nil
+}
+
+island component Fixture(props FixtureProps) {
+    state n = props.Start
+    state rows = props.Rows
+    state url = props.URL
+    state text = props.Text
+    state enabled = props.Enabled
+    <script lang="ts">
+      const refresh = (event: CustomEvent) => {
+        const input = event.detail
+        n.set(input.start)
+        rows.set(input.rows)
+        url.set(input.url)
+        text.set(input.text)
+        enabled.set(input.Enabled)
+      }
+    </script>
+    <section on:weft-update={refresh}>
+        <output id="expr">{n / props.Divisor}|{n % props.Divisor}|{(-n + 7 - 3) * 2}|{len(text)}|{len(rows)}|{len(props.Bytes)}|{text > "😀"}|{n > 1 && !enabled || n == -9}|{"prefix:" + text}</output>
+        <a id="url" href={url} title={text}>{text}</a>
+        <input id="control" value={text} disabled={!enabled}>
+        <input id="check" type="checkbox" checked={enabled}>
+        <p id="adjacent">before{text}{n}after</p>
+        for _, label := range goOnlyValues(props.Enabled) {
+            <aside>{label}</aside>
+        }
+        if showServer(props.Divisor > 0) {
+            <div id="fixed-branch" class={serverClass()}>{n}</div>
+        }
+        <table><tbody>
+            if n > 0 {
+                <tr><td>
+                    if enabled {
+                        <b id="nested">{text}</b>
+                    } else {
+                        <i id="nested">{text}</i>
+                    }
+                </td></tr>
+            }
+        </tbody></table>
+        <select id="options">
+            if n > 0 {
+                <option value={text}>{text}</option>
+            } else {
+                <option value="empty">Empty</option>
+            }
+        </select>
+        <table><tbody id="rows">
+            for _, row := range rows key={row.ID} {
+                <tr>
+                    <td><input type="checkbox" checked={row.Checked}></td>
+                    <td><input value={row.Title}></td>
+                    <td>{row.Title}</td>
+                    <td>
+                        if row.Checked {
+                            <span>Checked</span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody></table>
+    </section>
+}

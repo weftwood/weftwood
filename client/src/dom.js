@@ -145,7 +145,13 @@ export function attribute(el, name, read, mode) {
   effect(() => {
     const raw = read();
     const presence = mode === "boolean" || mode === "checked";
-    const value = presence ? (raw ? "" : null) : mode === "url" ? safeURL(raw) : domString(raw);
+    let value;
+    if (presence) value = raw ? "" : null;
+    else if (mode === "url") value = safeURL(raw);
+    else {
+      value = domString(raw);
+      if (mode === "input-text") value = value.replace(/[\r\n]/g, "");
+    }
     const current = el.getAttribute(name);
     if (current !== value) {
       if (value === null) el.removeAttribute(name);
@@ -155,7 +161,7 @@ export function attribute(el, name, read, mode) {
     // updates to a retained row. A change to the bound model wins.
     if (initial ? current !== value : previous !== value) {
       if (mode === "checked") el.checked = raw;
-      if (mode === "value") el.value = value;
+      if (mode === "value" || mode === "input-text") el.value = value;
     }
     previous = value;
     initial = false;
@@ -166,6 +172,12 @@ export function listen(el, name, handler) {
   if (typeof handler !== "function") throw new TypeError(`weftwood: on:${name} requires an event handler`);
   el.addEventListener(name, handler);
   onCleanup(() => el.removeEventListener(name, handler));
+}
+
+export function adoptBranch([first, last], attach) {
+  const chosen = /:([01])$/.exec(first.data);
+  if (!chosen) mismatch(first.data);
+  attach[Number(chosen[1])](sites(first, last));
 }
 
 export function branch([first, last], read, alternatives) {

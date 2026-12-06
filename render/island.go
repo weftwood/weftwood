@@ -48,9 +48,12 @@ func projectWire(v reflect.Value) (any, error) {
 		obj := make(map[string]any, v.NumField())
 		for i := range v.NumField() {
 			field := v.Type().Field(i)
-			key, ok := field.Tag.Lookup("json")
-			if !ok {
-				key = field.Name
+			if !field.IsExported() || field.Anonymous {
+				return nil, fmt.Errorf("weftwood: wire field %s must be exported and explicitly named", field.Name)
+			}
+			key, ok := WireKey(field.Name, string(field.Tag))
+			if _, duplicate := obj[key]; !ok || duplicate {
+				return nil, fmt.Errorf("weftwood: invalid or duplicate JSON key on wire field %s", field.Name)
 			}
 			val, err := projectWire(v.Field(i))
 			if err != nil {
@@ -75,9 +78,30 @@ func projectWire(v reflect.Value) (any, error) {
 	return nil, fmt.Errorf("weftwood: wire integer exceeds ±(2^53-1)")
 }
 
+// WireKey returns the public wire name of a Go struct field.
+func WireKey(field, tag string) (string, bool) {
+	name, tagged := reflect.StructTag(tag).Lookup("json")
+	if !tagged {
+		name = field
+	}
+	if name == "" {
+		return "", false
+	}
+	for i, c := range name {
+		if c == '_' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || i > 0 && c >= '0' && c <= '9' {
+			continue
+		}
+		return "", false
+	}
+	return name, true
+}
+
 // GeneratedIslandAttrs writes compiler-generated island markers. An optional
 // configuration sets the activation mode and a trusted manifest module URL.
-func GeneratedIslandAttrs(w io.Writer, name string, state any, config []IslandOptions) error {
+func GeneratedIslandAttrs(w io.Writer, name string, state any, children Children, config []IslandOptions) error {
+	if children != nil {
+		return fmt.Errorf("weftwood: island %s does not accept children", name)
+	}
 	var options IslandOptions
 	switch len(config) {
 	case 0:
@@ -106,6 +130,16 @@ func IslandValue[T string | bool | int64](w io.Writer, value T) error {
 		return err
 	}
 	panic("unreachable island value type")
+}
+
+var inputLineBreaks = strings.NewReplacer("\r", "", "\n", "")
+
+// IslandInputValue writes the canonical value of a single-line text input.
+func IslandInputValue[T string | bool | int64](w io.Writer, value T) error {
+	if text, ok := any(value).(string); ok {
+		return IslandValue(w, inputLineBreaks.Replace(text))
+	}
+	return IslandValue(w, value)
 }
 
 // IslandKey returns the DOM identity used by both the SSR and browser list.

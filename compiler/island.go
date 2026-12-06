@@ -1,0 +1,547 @@
+package compiler
+
+import (
+	"go/ast"
+	"go/token"
+	"html"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+type islandPlan struct {
+	root       islandElement
+	states     []islandState
+	propsAlias bool
+}
+
+type islandState struct {
+	name fragment
+	goID string
+	init islandExpr
+}
+
+type islandText struct {
+	id    int
+	value islandExpr
+}
+
+type islandElement struct {
+	tag   string
+	id    int
+	void  bool
+	attrs []islandAttr
+	body  []islandNode
+	list  *islandList
+}
+
+type islandAttr struct {
+	attribute
+	value *islandExpr
+	event string
+	mode  string
+}
+
+type islandBranch struct {
+	id        int
+	condition *islandExpr
+	header    fragment
+	adoptOnly bool
+	yes, no   []islandNode
+}
+
+type islandList struct {
+	id    int
+	item  string
+	goID  string
+	items islandExpr
+	key   islandExpr
+	row   islandElement
+}
+
+type islandOpaque struct {
+	id   int
+	node node
+}
+
+type islandNode interface{ islandNode() }
+
+func (literal) islandNode()       {}
+func (islandText) islandNode()    {}
+func (islandElement) islandNode() {}
+func (islandBranch) islandNode()  {}
+func (islandOpaque) islandNode()  {}
+
+type islandPlanner struct {
+	exprCompiler
+	nextID    int
+	mutable   map[string]bool
+	hasScript bool
+}
+
+func (p *parser) planIslands(program *program, siblings packageReader) {
+	if !slices.ContainsFunc(program.components, func(c component) bool { return c.island != nil }) {
+		return
+	}
+	pkg, fs := p.wirePackage(siblings)
+	prefix := compilerPrefix(p.src)
+	for i := range program.components {
+		c := &program.components[i]
+		if c.island == nil {
+			continue
+		}
+		if len(c.params) != 1 {
+			p.span(c.name, wireError, "island component requires exactly one named wire struct parameter")
+			continue
+		}
+		param := c.params[0]
+		if islandBuiltins[param.name.text] {
+			p.span(param.name, islandError, "props name %q is reserved; choose another identifier", param.name.text)
+			continue
+		}
+		for _, name := range []string{"bool", "error", "false", "int64", "len", "make", "string", "true"} {
+			if pkg.Scope().Lookup(name) != nil {
+				p.span(c.name, islandError, "package declaration %q shadows a Go builtin used by islands; rename it", name)
+			}
+		}
+		wire := p.propsType(param, pkg, fs)
+		if wire == nil {
+			continue
+		}
+		if pkg.Scope().Lookup(c.name.text) != nil {
+			p.span(c.name, islandError, "island name conflicts with a package declaration; rename the component")
+			continue
+		}
+		ctx := islandPlanner{
+			exprCompiler: exprCompiler{p, prefix, exprScope{param.name.text: {goCode: param.name.text, jsCode: param.name.text, typ: wire}}},
+			mutable:      make(map[string]bool),
+			hasScript:    c.island.script != nil,
+		}
+		plan := &islandPlan{propsAlias: param.typ.text != c.name.text+"Props"}
+		if plan.propsAlias && pkg.Scope().Lookup(c.name.text+"Props") != nil {
+			p.span(param.typ, wireError, "use %sProps as the wire DTO or rename the conflicting declaration", c.name.text)
+			continue
+		}
+		for i, state := range c.island.states {
+			if _, exists := ctx.scope[state.name.text]; exists || state.name.text == "len" || state.name.text == "true" || state.name.text == "false" {
+				p.span(state.name, islandError, "state name %q conflicts with a shared name; choose another identifier", state.name.text)
+				continue
+			}
+			init := ctx.parse(state.init)
+			if init == nil {
+				continue
+			}
+			goID := prefix + "State" + strconv.Itoa(i)
+			plan.states = append(plan.states, islandState{state.name, goID, *init})
+			ctx.scope[state.name.text] = *ctx.ref(goID, state.name.text+"()", init.typ)
+			ctx.mutable[state.name.text] = true
+		}
+		body := meaningful(c.body)
+		if len(body) != 1 {
+			p.span(c.name, islandError, "give the island exactly one real HTML root element")
+			continue
+		}
+		root, ok := body[0].(element)
+		if !ok || root.call {
+			p.span(c.name, islandError, "give the island exactly one real HTML root element")
+			continue
+		}
+		plan.root = ctx.element(root, "", false, true)
+		c.island.plan = plan
+	}
+}
+
+func meaningful(body []node) []node {
+	return slices.DeleteFunc(slices.Clone(body), func(n node) bool {
+		lit, ok := n.(literal)
+		return ok && strings.Trim(string(lit), " \t\r\n\f") == ""
+	})
+}
+
+func (ctx *islandPlanner) id() int {
+	ctx.nextID++
+	return ctx.nextID
+}
+
+func (ctx *islandPlanner) nodes(body []node, parent string, recreate bool) []islandNode {
+	var out []islandNode
+	for _, n := range body {
+		switch n := n.(type) {
+		case literal:
+			ctx.checkLiteral(n, parent)
+			out = append(out, n)
+		case element:
+			if n.call {
+				out = append(out, ctx.opaque(n, n.name, parent, recreate))
+			} else {
+				out = append(out, ctx.element(n, parent, recreate, false))
+			}
+		case interpolation:
+			if textContainer(parent) {
+				ctx.parser.span(n.fragment, islandError, "interpolate text inside an element instead of directly inside <%s>", parent)
+				continue
+			}
+			v := ctx.tryExpr(n.fragment)
+			if v == nil && !recreate && !nameIn(n.fragment, ctx.mutable) && n.text != "children" {
+				out = append(out, ctx.opaque(n, n.fragment, parent, false))
+				continue
+			}
+			if v == nil {
+				v = ctx.parse(n.fragment)
+			}
+			if scalar(v) {
+				out = append(out, islandText{ctx.id(), *v})
+			} else if v != nil {
+				ctx.parser.span(n.fragment, exprError, "interpolate a string, boolean, or integer field")
+			}
+		case control:
+			if n.key != nil {
+				ctx.parser.span(*n.key, islandError, "put a keyed range directly inside a parent dedicated to its rows")
+				continue
+			}
+			out = append(out, ctx.control(n, parent, recreate))
+		}
+	}
+	return out
+}
+
+func (ctx *islandPlanner) tryExpr(f fragment) *islandExpr {
+	preview := *ctx.parser
+	preview.diagnostics = nil
+	probe := ctx.exprCompiler
+	probe.parser = &preview
+	return probe.parse(f)
+}
+
+func (ctx *islandPlanner) control(n control, parent string, recreate bool) islandNode {
+	if n.kind != "if" {
+		return ctx.opaque(n, n.header, parent, recreate)
+	}
+	adoptOnly := !recreate && !nameIn(n.header, ctx.mutable)
+	cond := ctx.tryExpr(n.header)
+	if cond == nil && !adoptOnly {
+		cond = ctx.parse(n.header)
+		if cond == nil {
+			return literal("")
+		}
+	}
+	if cond != nil && cond.typ.kind != wireBool {
+		ctx.parser.span(n.header, exprError, "an island if condition must be boolean")
+		return literal("")
+	}
+	branch := islandBranch{
+		id: ctx.id(), condition: cond, header: n.header, adoptOnly: adoptOnly,
+		yes: ctx.nodes(n.body, parent, !adoptOnly),
+	}
+	if n.other != nil {
+		if n.other.kind == "else" {
+			branch.no = ctx.nodes(n.other.body, parent, !adoptOnly)
+		} else {
+			branch.no = []islandNode{ctx.control(*n.other, parent, !adoptOnly)}
+		}
+	}
+	return branch
+}
+
+func (ctx *islandPlanner) opaque(n node, at fragment, parent string, recreate bool) islandOpaque {
+	if recreate {
+		ctx.parser.span(at, islandError, "browser-created branches and rows need shared markup; move Go-only markup outside this range")
+		return islandOpaque{}
+	}
+	ctx.checkOpaque(n, parent)
+	return islandOpaque{ctx.id(), n}
+}
+
+func (ctx *islandPlanner) checkOpaque(n node, parent string) {
+	check := func(f fragment) {
+		if f.text == "children" || nameIn(f, ctx.mutable) {
+			ctx.parser.span(f, islandError, "Go-only markup cannot reference state or children; use shared markup or move the expression outside the island")
+		}
+	}
+	switch n := n.(type) {
+	case literal:
+		ctx.checkLiteral(n, parent)
+	case interpolation:
+		check(n.fragment)
+		if textContainer(parent) {
+			ctx.parser.span(n.fragment, islandError, "place interpolated text inside a child element of <%s>", parent)
+		}
+	case element:
+		if n.call {
+			ctx.parser.span(n.name, islandError, "put component calls outside the island; use HTML inside it")
+			return
+		}
+		ctx.checkElement(n, parent, false)
+		for _, a := range n.attrs {
+			if strings.HasPrefix(a.name.text, "on:") {
+				ctx.parser.span(a.name, islandError, "move event bindings out of Go-only markup")
+			}
+			if a.dynamic {
+				check(a.value)
+			}
+		}
+		for _, child := range n.body {
+			ctx.checkOpaque(child, n.name.text)
+		}
+	case control:
+		check(n.header)
+		if n.key != nil {
+			ctx.parser.span(*n.key, islandError, "move keyed ranges out of Go-only markup")
+		}
+		for _, child := range n.body {
+			ctx.checkOpaque(child, parent)
+		}
+		if n.other != nil {
+			ctx.checkOpaque(*n.other, parent)
+		}
+	}
+}
+
+func (ctx *islandPlanner) element(n element, parent string, recreate, root bool) islandElement {
+	ctx.checkElement(n, parent, root)
+	out := islandElement{tag: n.name.text, void: n.void}
+	for _, a := range n.attrs {
+		attr := islandAttr{attribute: a}
+		if strings.HasPrefix(a.name.text, "on:") {
+			attr.event = strings.TrimPrefix(a.name.text, "on:")
+			if !a.dynamic || !eventName.MatchString(attr.event) || !validEventHandler(a.value.text) {
+				ctx.parser.span(a.name, scriptError, "use on:event={handler} with an identifier or arrow function")
+			} else if eventIdentifier.MatchString(a.value.text) && !ctx.hasScript {
+				ctx.parser.span(a.value, scriptError, "declare the event handler in a TypeScript fence or use an inline arrow")
+			}
+		} else if a.dynamic {
+			attr.mode = bindingMode(out.tag, a.name.text, inputType(n))
+			attr.value = ctx.tryExpr(a.value)
+			if attr.value == nil && (recreate || nameIn(a.value, ctx.mutable) || a.value.text == "children") {
+				attr.value = ctx.parse(a.value)
+			}
+			if attr.value != nil {
+				switch {
+				case booleanAttrs[a.name.text] && attr.value.typ.kind != wireBool:
+					ctx.parser.span(a.value, exprError, "boolean attribute %s requires a boolean", a.name.text)
+				case urlAttrs[a.name.text] && attr.value.typ.kind != wireString:
+					ctx.parser.span(a.value, exprError, "URL attribute %s requires a string", a.name.text)
+				case !scalar(attr.value):
+					ctx.parser.span(a.value, exprError, "attribute %s requires a string, boolean, or integer", a.name.text)
+				}
+			}
+		}
+		out.attrs = append(out.attrs, attr)
+		if (attr.event != "" || attr.value != nil) && out.id == 0 {
+			out.id = ctx.id()
+		}
+	}
+	body := meaningful(n.body)
+	if len(body) == 1 {
+		if c, ok := body[0].(control); ok && c.key != nil {
+			out.list = ctx.list(c, out.tag)
+			if out.id == 0 {
+				out.id = ctx.id()
+			}
+			return out
+		}
+	}
+	out.body = ctx.nodes(n.body, out.tag, recreate)
+	return out
+}
+
+func (ctx *islandPlanner) list(c control, parent string) *islandList {
+	// The Go parser already validated the range header; rebuild it with a
+	// single leading space so the expression offset maps back to .weft.
+	header := fragment{" " + c.header.text + " ", c.header.at - 1}
+	stmt, ok := parseControlStmt("for", header.text).(*ast.RangeStmt)
+	if !ok {
+		return nil
+	}
+	index, iOK := stmt.Key.(*ast.Ident)
+	item, vOK := stmt.Value.(*ast.Ident)
+	if !iOK || !vOK || index.Name != "_" || item.Name == "_" || stmt.Tok != token.DEFINE {
+		ctx.parser.span(c.header, islandError, "use for _, item := range items key={item.ID}")
+		return nil
+	}
+	offset := len(controlPrefix) + len("for")
+	f := fragment{strings.Repeat(" ", offset) + header.text, header.at - offset}
+	items := ctx.parse(subexpr(f, stmt.X))
+	if items == nil {
+		return nil
+	}
+	if items.typ.kind != wireSlice {
+		ctx.parser.span(c.header, exprError, "keyed ranges require a shared slice")
+		return nil
+	}
+	body := meaningful(c.body)
+	var row element
+	if len(body) == 1 {
+		row, ok = body[0].(element)
+	}
+	if len(body) != 1 || !ok || row.call {
+		ctx.parser.span(c.header, islandError, "a keyed range needs exactly one real HTML row element")
+		return nil
+	}
+	if _, shadowed := ctx.scope[item.Name]; shadowed || item.Name == "len" {
+		ctx.parser.span(c.header, islandError, "the row item shadows a shared name; choose another identifier")
+		return nil
+	}
+	id := ctx.id()
+	goID := ctx.prefix + "Item" + strconv.Itoa(id)
+	keyCompiler := ctx.exprCompiler
+	keyCompiler.scope = exprScope{item.Name: *ctx.ref(goID, item.Name, items.typ.elem)}
+	key := keyCompiler.parse(*c.key)
+	if key != nil && key.typ.kind != wireInt && key.typ.kind != wireString {
+		ctx.parser.span(*c.key, exprError, "use a string or integer row key")
+		key = nil
+	}
+	ctx.scope[item.Name] = *ctx.ref(goID, item.Name+"()", items.typ.elem)
+	ctx.mutable[item.Name] = true
+	rowPlan := ctx.element(row, parent, true, false)
+	delete(ctx.scope, item.Name)
+	delete(ctx.mutable, item.Name)
+	if key == nil {
+		return nil
+	}
+	return &islandList{id, item.Name, goID, *items, *key, rowPlan}
+}
+
+var eventName = regexp.MustCompile(`^[a-z][a-z0-9:_-]*$`)
+var eventHandler = regexp.MustCompile(`(?s)^(?:[$_a-zA-Z][$_a-zA-Z0-9]*|(?:async\s+)?(?:[$_a-zA-Z][$_a-zA-Z0-9]*|\([^)]*\))\s*=>.+)$`)
+
+var eventIdentifier = regexp.MustCompile(`^[$_a-zA-Z][$_a-zA-Z0-9]*$`)
+var islandBuiltins = words("bool error false int64 len make string true")
+
+func validEventHandler(s string) bool {
+	if !eventHandler.MatchString(s) {
+		return false
+	}
+	// A top-level comma would turn an arrow into a comma expression when
+	// parenthesized in the generated module. Leave TS syntax to esbuild.
+	scan := newParser("", []byte(s)).goScanner(0)
+	depth := 0
+	for t := scan(); t.kind != token.EOF; t = scan() {
+		switch t.kind {
+		case token.LPAREN, token.LBRACK, token.LBRACE:
+			depth++
+		case token.RPAREN, token.RBRACK, token.RBRACE:
+			depth--
+		case token.COMMA:
+			if depth == 0 {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+var reservedAttrs = words("data-island data-on data-state data-weft data-module data-k data-w-b")
+var unsupportedIslandTags = words("html head body base title meta link template object embed frameset frame param applet image keygen listing isindex nobr noframes noscript script style iframe xmp noembed")
+var restrictedChildren = map[string]map[string]bool{
+	"table":    words("caption colgroup thead tbody tfoot"),
+	"colgroup": words("col"),
+	"thead":    words("tr"),
+	"tbody":    words("tr"),
+	"tfoot":    words("tr"),
+	"tr":       words("td th"),
+	"select":   words("option optgroup"),
+	"optgroup": words("option"),
+	"option":   {},
+	"textarea": {},
+}
+var restrictedParents = map[string]map[string]bool{
+	"caption":  words("table"),
+	"colgroup": words("table"),
+	"col":      words("colgroup"),
+	"thead":    words("table"),
+	"tbody":    words("table"),
+	"tfoot":    words("table"),
+	"option":   words("select optgroup datalist"),
+	"optgroup": words("select"),
+	"dt":       words("dl"),
+	"dd":       words("dl"),
+	"rt":       words("ruby"),
+	"rp":       words("ruby"),
+}
+
+func textContainer(parent string) bool {
+	return restrictedChildren[parent] != nil && parent != "option" && parent != "textarea"
+}
+
+func (ctx *islandPlanner) checkLiteral(s literal, parent string) {
+	text := string(s)
+	comment := strings.HasPrefix(text, "<!--")
+	if text == "<!doctype html>" {
+		ctx.parser.error(ctx.parser.i, islandError, "put the doctype outside the island")
+	}
+	if !comment && textContainer(parent) && strings.Trim(html.UnescapeString(text), " \t\r\n\f") != "" {
+		ctx.parser.error(ctx.parser.i, islandError, "put text inside an element allowed by <%s>", parent)
+	}
+}
+
+func (ctx *islandPlanner) checkElement(n element, parent string, root bool) {
+	tag := n.name.text
+	if unsupportedIslandTags[tag] {
+		ctx.parser.span(n.name, islandError, "use a supported HTML element for island markup instead of <%s>", tag)
+	}
+	if allowed := restrictedChildren[parent]; allowed != nil && !allowed[tag] {
+		ctx.parser.span(n.name, nestingError, "<%s> is not supported directly inside <%s>", tag, parent)
+	}
+	if allowed := restrictedParents[tag]; !root && allowed != nil && !allowed[parent] {
+		ctx.parser.span(n.name, nestingError, "<%s> needs a valid explicit parent", tag)
+	}
+	typ := inputType(n)
+	for _, a := range n.attrs {
+		name := a.name.text
+		switch {
+		case reservedAttrs[name]:
+			ctx.parser.span(a.name, islandError, "%s is reserved for compiler markers; choose a different attribute", name)
+		case (strings.HasPrefix(name, "on") && !strings.HasPrefix(name, "on:")) || name == "style" || name == "srcdoc" || name == "is":
+			ctx.parser.span(a.name, unsafeContext, "attribute %s is unsupported in islands; use on:event or external CSS where applicable", name)
+		case a.dynamic && ((tag == "select" || tag == "textarea") && name == "value" || name == "selected"):
+			ctx.parser.span(a.name, islandError, "dynamic %s on <%s> is unsupported; use a supported input binding", name, tag)
+		case a.dynamic && tag == "input" && name == "value" && !inputValueTypes[typ]:
+			ctx.parser.span(a.name, islandError, "dynamic input value needs a supported static type (text, search, tel, password, checkbox, radio, or hidden)")
+		case a.dynamic && tag == "input" && name == "checked" && typ != "checkbox" && typ != "radio":
+			ctx.parser.span(a.name, islandError, "dynamic checked requires a static checkbox or radio type")
+		}
+	}
+	if tag == "textarea" {
+		for _, child := range n.body {
+			if expr, ok := child.(interpolation); ok {
+				ctx.parser.span(expr.fragment, islandError, "textarea accepts static text in islands; use an input for reactive values")
+			}
+		}
+	}
+}
+
+var inputValueTypes = words("text search tel password checkbox radio hidden")
+
+func inputType(el element) string {
+	for _, a := range el.attrs {
+		if a.name.text == "type" && !a.dynamic {
+			return strings.ToLower(a.value.text)
+		}
+		if a.name.text == "type" {
+			return ""
+		}
+	}
+	return "text"
+}
+
+func bindingMode(tag, name, typ string) string {
+	switch {
+	case tag == "input" && name == "value":
+		if inputTextTypes[typ] {
+			return "input-text"
+		}
+		return "value"
+	case tag == "input" && name == "checked":
+		return "checked"
+	case booleanAttrs[name]:
+		return "boolean"
+	case urlAttrs[name]:
+		return "url"
+	default:
+		return "attribute"
+	}
+}
+
+var inputTextTypes = words("text search tel password")

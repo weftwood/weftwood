@@ -20,7 +20,7 @@ const usage = `weft: the Weftwood toolchain (early, experimental)
 
 Usage:
   weft version                          print the version
-  weft gen [-check] [-json] [dirs...]   generate Go from .weft components
+  weft gen [-check] [-json] [dirs...]   generate Go and island TypeScript from .weft components
   weft bundle [-minify] [-o out] entry  bundle browser code with the embedded runtime (no Node.js)
 
 Coming next: weft dev, weft build, weft add

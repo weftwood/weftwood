@@ -56,8 +56,8 @@ func RunGen(args []string, stderr io.Writer) int {
 			if !entry.Type().IsRegular() || strings.HasPrefix(name, ".") {
 				return nil
 			}
-			if *check && strings.HasSuffix(name, "_weft.go") {
-				if err := checkOrphan(path); err != nil {
+			if suffix := generatedSuffix(name); *check && suffix != "" {
+				if err := checkOrphan(path, suffix); err != nil {
 					fail(err)
 				}
 			}
@@ -69,7 +69,7 @@ func RunGen(args []string, stderr io.Writer) int {
 				fail(err)
 				return nil
 			}
-			out, diags := Compile(path, src)
+			out, diags := CompileAssets(path, src)
 			for _, d := range diags {
 				if *asJSON {
 					if err := encoder.Encode(d); err != nil {
@@ -84,9 +84,17 @@ func RunGen(args []string, stderr io.Writer) int {
 					status = 1
 				}
 			}
-			if out != nil {
-				target := strings.TrimSuffix(path, ".weft") + "_weft.go"
-				if err := syncGenerated(target, out, *check); err != nil {
+			if out.Go != nil {
+				base := strings.TrimSuffix(path, ".weft")
+				if err := syncGenerated(base+"_weft.go", out.Go, *check); err != nil {
+					fail(err)
+				}
+				target := base + "_weft.client.ts"
+				if out.Client != nil {
+					if err := syncGenerated(target, out.Client, *check); err != nil {
+						fail(err)
+					}
+				} else if err := staleClient(target, *check); err != nil {
 					fail(err)
 				}
 			}
@@ -99,8 +107,28 @@ func RunGen(args []string, stderr io.Writer) int {
 	return status
 }
 
-func checkOrphan(path string) error {
-	src := strings.TrimSuffix(path, "_weft.go") + ".weft"
+func generatedSuffix(name string) string {
+	for _, suffix := range []string{"_weft.go", "_weft.client.ts"} {
+		if strings.HasSuffix(name, suffix) {
+			return suffix
+		}
+	}
+	return ""
+}
+
+func staleClient(path string, check bool) error {
+	generated, err := hasGeneratedHeader(path)
+	if err != nil || !generated {
+		return err
+	}
+	if check {
+		return fmt.Errorf("weft gen: %s is out of date (source has no islands)", path)
+	}
+	return os.Remove(path)
+}
+
+func checkOrphan(path, suffix string) error {
+	src := strings.TrimSuffix(path, suffix) + ".weft"
 	_, err := os.Stat(src)
 	if err == nil {
 		return nil
@@ -108,18 +136,33 @@ func checkOrphan(path string) error {
 	if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	f, err := os.Open(path)
+	generated, err := hasGeneratedHeader(path)
 	if err != nil {
 		return err
 	}
-	defer f.Close()
-	header := make([]byte, len(generatedHeader))
-	if _, err := io.ReadFull(f, header); err == nil && string(header) == generatedHeader {
+	if generated {
 		return fmt.Errorf("weft gen: %s is out of date (source %s is missing)", path, src)
-	} else if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
-		return err
 	}
 	return nil
+}
+
+func hasGeneratedHeader(path string) (bool, error) {
+	f, err := os.Open(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	defer f.Close()
+	header := make([]byte, len(generatedHeader))
+	if _, err := io.ReadFull(f, header); err != nil {
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			return false, nil
+		}
+		return false, err
+	}
+	return string(header) == generatedHeader, nil
 }
 
 func syncGenerated(path string, out []byte, check bool) error {

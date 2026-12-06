@@ -1,4 +1,4 @@
-// Package compiler translates server-only .weft components into Go source.
+// Package compiler translates .weft components into Go and TypeScript.
 package compiler
 
 import (
@@ -20,16 +20,22 @@ const (
 	clientSyntax   = "WEFT0009"
 	componentError = "WEFT0010"
 	limitError     = "WEFT0011"
+	wireError      = "WEFT0012"
+	exprError      = "WEFT0013"
+	islandError    = "WEFT0014"
+	scriptError    = "WEFT0015"
 )
 
 // Diagnostic describes a compiler error or warning. Columns count UTF-8 bytes.
 type Diagnostic struct {
-	File     string `json:"file"`
-	Line     int    `json:"line"`
-	Column   int    `json:"column"`
-	Code     string `json:"code"`
-	Severity string `json:"severity"`
-	Message  string `json:"message"`
+	File      string `json:"file"`
+	Line      int    `json:"line"`
+	Column    int    `json:"column"`
+	EndLine   int    `json:"endLine,omitempty"`
+	EndColumn int    `json:"endColumn,omitempty"`
+	Code      string `json:"code"`
+	Severity  string `json:"severity"`
+	Message   string `json:"message"`
 }
 
 func (d Diagnostic) String() string {
@@ -39,26 +45,62 @@ func (d Diagnostic) String() string {
 // Compile generates Go source for src. Errors prevent generation. Warnings
 // are returned alongside generated source. filename names the input .weft file.
 func Compile(filename string, src []byte) ([]byte, []Diagnostic) {
-	fset := token.NewFileSet()
-	file := fset.AddFile(filename, -1, len(src))
-	file.SetLinesForContent(src)
-	p := parser{src: string(src), bytes: src, file: file}
+	out, diags := compile(filename, src, nil)
+	return out.Go, diags
+}
+
+// CompileAssets generates Go and optional TypeScript. The filename locates
+// sibling package sources for island wire type resolution.
+func CompileAssets(filename string, src []byte) (Output, []Diagnostic) {
+	return compile(filename, src, readPackage)
+}
+
+type packageReader func(*parser, string) []goSource
+
+func compile(filename string, src []byte, siblings packageReader) (Output, []Diagnostic) {
+	p := newParser(filename, src)
 	if strings.ContainsAny(filepath.Base(filename), "\r\n") || strings.Contains(filepath.Base(filename), "*/") {
 		p.error(0, syntaxError, "file name cannot be represented in Go line directives")
-		return nil, p.diagnostics
+		return Output{}, p.diagnostics
 	}
 	program := p.parse()
-	for _, d := range p.diagnostics {
-		if d.Severity == "error" {
-			return nil, p.diagnostics
-		}
+	if !p.failed() {
+		p.planIslands(&program, siblings)
 	}
-	out, err := generate(p, program)
+	if p.failed() {
+		return Output{}, p.diagnostics
+	}
+	client := p.generateClient(program)
+	if p.failed() {
+		return Output{}, p.diagnostics
+	}
+	out, err := generate(*p, program)
 	if err != nil {
 		p.error(0, goSyntaxError, "cannot format generated Go: %v", err)
-		return nil, p.diagnostics
+		return Output{}, p.diagnostics
 	}
-	return out, p.diagnostics
+	return Output{Go: out, Client: client}, p.diagnostics
+}
+
+func newParser(filename string, src []byte) *parser {
+	file := token.NewFileSet().AddFile(filename, -1, len(src))
+	file.SetLinesForContent(src)
+	return &parser{src: string(src), bytes: src, file: file}
+}
+
+func (p *parser) failed() bool {
+	for _, d := range p.diagnostics {
+		if d.Severity == "error" {
+			return true
+		}
+	}
+	return false
+}
+
+// Output holds the artifacts for one .weft source. Client is nil for a server-only file.
+type Output struct {
+	Go     []byte
+	Client []byte
 }
 
 type fragment struct {
@@ -76,6 +118,7 @@ type component struct {
 	name   fragment
 	params []parameter
 	body   []node
+	island *islandDecl
 }
 
 type parameter struct {
@@ -105,6 +148,18 @@ type control struct {
 	header fragment
 	body   []node
 	other  *control
+	key    *fragment
+}
+
+type islandDecl struct {
+	states []stateDecl
+	script *fragment
+	plan   *islandPlan
+}
+
+type stateDecl struct {
+	name fragment
+	init fragment
 }
 
 func (literal) templateNode()       {}

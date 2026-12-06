@@ -119,7 +119,11 @@ func buildError(r api.BuildResult) error {
 	for _, e := range r.Errors {
 		loc := ""
 		if e.Location != nil {
-			loc = fmt.Sprintf("%s:%d:%d: ", e.Location.File, e.Location.Line, e.Location.Column)
+			if file, line, column, ok := weftLocation(*e.Location); ok {
+				loc = fmt.Sprintf("%s:%d:%d: ", file, line, column)
+			} else {
+				loc = fmt.Sprintf("%s:%d:%d: ", e.Location.File, e.Location.Line, e.Location.Column)
+			}
 		}
 		msgs = append(msgs, loc+e.Text)
 	}

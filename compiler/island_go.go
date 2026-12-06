@@ -1,0 +1,171 @@
+package compiler
+
+import (
+	"html"
+	"strconv"
+
+	"github.com/weftwood/weftwood/render"
+)
+
+func (g *generator) island(c component) {
+	param, plan := c.params[0], c.island.plan
+	if plan.propsAlias {
+		g.emit("\ntype %sProps = %s\n", c.name.text, g.mapped(param.typ))
+	}
+	pos := g.position(c.name.at)
+	g.emit("\n//line %s:%d:%d\n", g.fileName, pos.Line, max(1, pos.Column-len("func ")))
+	g.emit("func %[2]s(%[1]sW %[1]sIO.Writer, %[3]s %[4]s, %[1]sChildren %[1]sRender.Children, %[1]sConfig ...%[1]sRender.IslandOptions) (%[1]sResult error) {\n",
+		g.prefix, c.name.text, g.mapped(param.name), g.mapped(param.typ))
+	g.emit("var %[1]sOK error\ndefer %[1]sRender.CatchIslandExpression(&%[1]sResult)\n", g.prefix)
+	g.emit("%[1]sWire, %[1]sErr := %[1]sRender.WireState(%[2]s)\nif %[1]sErr != %[1]sOK { return %[1]sErr }\n", g.prefix, param.name.text)
+	for _, state := range plan.states {
+		g.emit("%s := %s\n_ = %s\n", state.goID, g.shared(state.init), state.goID)
+	}
+	g.islandElement(plan.root, c.name.text, "")
+	g.flush()
+	g.emit("return %sOK\n}\n", g.prefix)
+}
+
+func startElement(el islandElement) string {
+	mark := ""
+	if el.id != 0 {
+		mark = ` data-w-b="` + strconv.Itoa(el.id) + `"`
+	}
+	return "<" + el.tag + mark
+}
+
+func staticIslandAttr(a islandAttr) string {
+	name := a.name.text
+	if a.bare {
+		return " " + name
+	}
+	value := a.attribute.value.text
+	if urlAttrs[name] {
+		value = render.SafeURL(value)
+	}
+	return " " + name + `="` + html.EscapeString(value) + `"`
+}
+
+func (g *generator) islandElement(el islandElement, root, key string) {
+	g.static.WriteString(startElement(el))
+	if root != "" {
+		g.checked("%[1]sRender.GeneratedIslandAttrs(%[1]sW, %[2]q, %[1]sWire, %[1]sChildren, %[1]sConfig)", g.prefix, root)
+	}
+	if key != "" {
+		g.static.WriteString(` data-k="`)
+		g.islandValue("IslandValue", key)
+		g.static.WriteByte('"')
+	}
+	for _, a := range el.attrs {
+		if a.event != "" {
+			continue
+		}
+		name := a.name.text
+		switch {
+		case a.value == nil && !a.dynamic:
+			g.static.WriteString(staticIslandAttr(a))
+		case a.value == nil:
+			// Go-only attributes in immutable markup retain the v0 sinks.
+			if booleanAttrs[name] {
+				g.flush()
+				g.emit("if %s {\n", g.mapped(a.attribute.value))
+				g.static.WriteString(" " + name)
+				g.flush()
+				g.emit("}\n")
+			} else {
+				g.static.WriteString(" " + name + `="`)
+				helper := "Value"
+				if urlAttrs[name] {
+					helper = "URL"
+				}
+				g.value(helper, a.attribute.value)
+				g.static.WriteByte('"')
+			}
+		case booleanAttrs[name]:
+			g.flush()
+			g.emit("if %s {\n", g.shared(*a.value))
+			g.static.WriteString(" " + name)
+			g.flush()
+			g.emit("}\n")
+		default:
+			g.static.WriteString(" " + name + `="`)
+			switch a.mode {
+			case "url":
+				g.islandValue("URL", g.shared(*a.value))
+			case "input-text":
+				g.islandValue("IslandInputValue", g.shared(*a.value))
+			default:
+				g.islandValue("IslandValue", g.shared(*a.value))
+			}
+			g.static.WriteByte('"')
+		}
+	}
+	g.static.WriteByte('>')
+	if el.list != nil {
+		g.islandList(*el.list)
+	} else {
+		g.islandNodes(el.body)
+	}
+	if !el.void {
+		g.static.WriteString("</" + el.tag + ">")
+	}
+}
+
+func (g *generator) shared(expr islandExpr) string {
+	return g.mapped(fragment{expr.goCode, expr.at})
+}
+
+func (g *generator) islandValue(helper, code string) {
+	g.checked("%[1]sRender.%[2]s(%[1]sW,\n(%[3]s),\n)", g.prefix, helper, code)
+}
+
+func marker(kind string, id int) string {
+	return "<!--" + kind + strconv.Itoa(id) + "-->"
+}
+
+func (g *generator) islandNodes(nodes []islandNode) {
+	for _, n := range nodes {
+		switch n := n.(type) {
+		case literal:
+			g.static.WriteString(string(n))
+		case islandElement:
+			g.islandElement(n, "", "")
+		case islandText:
+			g.static.WriteString(marker("w:t", n.id))
+			g.islandValue("IslandValue", g.shared(n.value))
+			g.static.WriteString(marker("/w:t", n.id))
+		case islandBranch:
+			g.flush()
+			condition := g.mapped(n.header)
+			if n.condition != nil {
+				condition = g.shared(*n.condition)
+			}
+			g.emit("if %s {\n", condition)
+			g.static.WriteString("<!--w:b" + strconv.Itoa(n.id) + ":1-->")
+			g.islandNodes(n.yes)
+			g.flush()
+			g.emit("} else {\n")
+			g.static.WriteString("<!--w:b" + strconv.Itoa(n.id) + ":0-->")
+			g.islandNodes(n.no)
+			g.flush()
+			g.emit("}\n")
+			g.static.WriteString(marker("/w:b", n.id))
+		case islandOpaque:
+			g.static.WriteString(marker("w:o", n.id))
+			g.nodes([]node{n.node})
+			g.static.WriteString(marker("/w:o", n.id))
+		}
+	}
+}
+
+func (g *generator) islandList(list islandList) {
+	g.flush()
+	seen := g.prefix + "Seen" + strconv.Itoa(list.id)
+	key := g.prefix + "Key" + strconv.Itoa(list.id)
+	g.emit("%s := make(map[string]struct{})\nfor _, %s := range %s {\n", seen, list.goID, g.shared(list.items))
+	g.emit("%s := %sRender.IslandKey(\n(%s),\n)\n", key, g.prefix, g.shared(list.key))
+	g.checked("%sRender.UniqueIslandKey(%s, %s)", g.prefix, seen, key)
+	g.islandElement(list.row, "", key)
+	g.flush()
+	g.emit("}\n")
+}

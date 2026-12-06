@@ -17,6 +17,9 @@ type parser struct {
 	i           int
 	depth       int
 	ancestors   []string
+	island      bool
+	masked      []byte
+	packageName string
 	diagnostics []Diagnostic
 }
 
@@ -52,8 +55,15 @@ func (p *parser) error(at int, code, message string, args ...any) {
 	p.report(at, code, "error", message, args...)
 }
 
+func (p *parser) span(f fragment, code, message string, args ...any) {
+	p.error(f.at, code, message, args...)
+	pos := p.position(f.at + len(f.text))
+	d := &p.diagnostics[len(p.diagnostics)-1]
+	d.EndLine, d.EndColumn = pos.Line, pos.Column
+}
+
 func (p *parser) client(at int) {
-	p.error(at, clientSyntax, "client interactivity is not supported in compiler v0")
+	p.error(at, clientSyntax, "client interactivity is not supported here; use an island component with state and on:event bindings")
 }
 
 func (p *parser) parse() program {
@@ -69,16 +79,18 @@ func (p *parser) parse() program {
 			break
 		}
 		begin := p.i
-		if p.keyword("island") {
-			p.client(begin)
+		p.island = p.keyword("island")
+		if p.island {
 			p.goSpace()
 			if !p.word("component") {
+				p.client(begin)
 				p.skipTo("\n")
 				maskRegion(masked[begin:p.i])
 				continue
 			}
 		}
 		c := p.parseComponent()
+		p.island = false
 		if c.name.text != "" {
 			if seen[c.name.text] {
 				p.error(c.name.at, componentError, "duplicate component %s", c.name.text)
@@ -94,6 +106,8 @@ func (p *parser) parse() program {
 		p.goErrors(0, err)
 		return result
 	}
+	p.masked = masked
+	p.packageName = f.Name.Name
 	end := fs.PositionFor(f.Name.End(), false).Offset
 	if len(result.components) > 0 && result.components[0].name.at < end {
 		p.error(result.components[0].name.at, syntaxError, "package clause must precede components")
@@ -151,8 +165,48 @@ func (p *parser) parseComponent() component {
 		}
 		return c
 	}
+	if p.island {
+		c.island = p.islandPrelude()
+	}
 	c.body = p.block()
 	return c
+}
+
+// An island prelude is a series of one-line state declarations followed by
+// optional TypeScript. The fence is consumed before entering the HTML parser.
+func (p *parser) islandPrelude() *islandDecl {
+	d := &islandDecl{}
+	p.goSpace()
+	for p.keyword("state") {
+		p.skipSpace()
+		name := p.name()
+		p.skipSpace()
+		if !token.IsIdentifier(name.text) || name.text == "_" || !p.take("=") {
+			p.error(name.at, islandError, "declare state as state name = expression on its own line")
+			p.skipTo("\n")
+			p.goSpace()
+			continue
+		}
+		start := p.i
+		p.skipTo("\n")
+		raw := p.src[start:p.i]
+		text := strings.TrimSpace(raw)
+		init := fragment{text, start + strings.Index(raw, text)}
+		d.states = append(d.states, stateDecl{name, init})
+		p.goSpace()
+	}
+	if p.take(`<script lang="ts">`) {
+		start := p.i
+		end := strings.Index(p.src[start:], "</script>")
+		if end < 0 {
+			p.error(start, scriptError, "close the client script with </script>")
+			p.i = len(p.src)
+		} else {
+			d.script = &fragment{p.src[start : start+end], start}
+			p.i = start + end + len("</script>")
+		}
+	}
+	return d
 }
 
 func (p *parser) block() []node {
@@ -223,8 +277,8 @@ func (p *parser) sequence(inElement bool) []node {
 }
 
 func (p *parser) parseControl(kind fragment) control {
-	header, ok := p.controlHeader(kind.text, kind.at)
-	c := control{kind: kind.text, header: header}
+	header, key, ok := p.controlHeader(kind.text, kind.at)
+	c := control{kind: kind.text, header: header, key: key}
 	if !ok {
 		return c
 	}
@@ -380,6 +434,9 @@ func (p *parser) htmlComment() string {
 		return ""
 	}
 	body := p.src[start+4 : p.i-3]
+	if p.island && (strings.HasPrefix(body, "w:") || strings.HasPrefix(body, "/w:")) {
+		p.span(fragment{body, start + 4}, islandError, "choose a different comment prefix; w: and /w: are reserved for island markers")
+	}
 	if strings.HasPrefix(body, ">") || strings.HasPrefix(body, "->") ||
 		strings.Contains(body, "--") || strings.HasSuffix(body, "-") {
 		p.error(start, syntaxError, "invalid HTML comment")

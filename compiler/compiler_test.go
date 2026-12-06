@@ -13,30 +13,36 @@ import (
 var update = flag.Bool("update", false, "update generated compiler golden files")
 
 func TestGolden(t *testing.T) {
-	files, err := filepath.Glob("testdata/execution/*.weft")
+	files, err := filepath.Glob("testdata/*/*.weft")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("find fixtures: %v (%d found)", err, len(files))
 	}
 	for _, path := range files {
 		t.Run(filepath.Base(path), func(t *testing.T) {
 			src := read(t, path)
-			got, diags := Compile(path, src)
+			got, diags := compile(path, src, nil)
 			if len(diags) > 0 {
 				t.Fatalf("Compile: %v", diags)
 			}
-			formatted, err := format.Source(got)
-			if err != nil || !bytes.Equal(formatted, got) {
+			formatted, err := format.Source(got.Go)
+			if err != nil || !bytes.Equal(formatted, got.Go) {
 				t.Fatalf("generated file is not gofmt-stable: %v", err)
 			}
-			golden := strings.TrimSuffix(path, ".weft") + "_weft.go"
-			if *update {
-				write(t, golden, got)
+			base := strings.TrimSuffix(path, ".weft")
+			for suffix, output := range map[string][]byte{"_weft.go": got.Go, "_weft.client.ts": got.Client} {
+				if output == nil {
+					continue
+				}
+				golden := base + suffix
+				if *update {
+					write(t, golden, output)
+				}
+				if !bytes.Equal(output, read(t, golden)) {
+					t.Fatalf("generated file differs from %s; run go test ./compiler -run TestGolden -update", golden)
+				}
 			}
-			if !bytes.Equal(got, read(t, golden)) {
-				t.Fatalf("generated file differs from %s; run go test ./compiler -run TestGolden -update", golden)
-			}
-			other, _ := Compile(filepath.Base(path), src)
-			if !bytes.Equal(other, got) {
+			other, _ := compile(filepath.Base(path), src, nil)
+			if !bytes.Equal(other.Go, got.Go) || !bytes.Equal(other.Client, got.Client) {
 				t.Fatal("output depends on directory names")
 			}
 		})
@@ -109,6 +115,10 @@ component Second() { <li></li> }
 
 func FuzzParser(f *testing.F) {
 	for _, src := range []string{
+		"package p\ntype P struct { Start int }\nisland component A(props P){\nstate n = props.Start\n<script lang=\"ts\">const inc = () => n.update(x => x + 1)</script><div><button on:click={inc}>{n}</button></div>}",
+		"package p\ntype P struct { Rows []string }\nisland component A(props P){\nstate rows = props.Rows\n<ul>\nfor _, row := range rows key={row} { <li>{row}</li> }\n</ul>}",
+		"package p\ntype P struct { Nested []P }\nisland component A(props P){ <div></div> }",
+		"package p\ntype P struct{}\nisland component A(props P){ <script lang=\"ts\"> ! }",
 		"", "package p", "package p\ncomponent A(){<i>{x}</i>}",
 		"package p\ncomponent A(){\nfor _, x := range ([]int{1,2}) {\n<p>{x}</p>\n}\n}",
 		"package p\ncomponent A(s string){<p x={fmt.Sprintf(\"%v\", \"}\")}>{s}</p>}",
@@ -119,12 +129,12 @@ func FuzzParser(f *testing.F) {
 		f.Add(src)
 	}
 	f.Fuzz(func(t *testing.T, src string) {
-		out, diagnostics := Compile("fuzz.weft", []byte(src))
+		out, diagnostics := compile("fuzz.weft", []byte(src), nil)
 		for _, d := range diagnostics {
 			if d.Line < 1 || d.Column < 1 || d.File != "fuzz.weft" {
 				t.Fatalf("invalid diagnostic position: %+v", d)
 			}
-			if d.Severity == "error" && out != nil {
+			if d.Severity == "error" && (out.Go != nil || out.Client != nil) {
 				t.Fatalf("generated output despite error: %v", d)
 			}
 		}

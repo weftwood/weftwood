@@ -1,7 +1,8 @@
-# The .weft compiler (v0)
+# The .weft compiler
 
 A `.weft` file is a Go package file with additional `component` declarations. Each
-component renders server HTML into an `io.Writer`.
+component renders server HTML into an `io.Writer`. An island component also generates
+a browser module that adopts that HTML.
 
 ```go
 package views
@@ -53,10 +54,14 @@ missing, changed, or orphaned generated files. Remove a generated file when
 deleting or renaming its source. Compilation errors fail generation for the
 affected source while other files are still processed.
 
-Commit each generated `X_weft.go` beside its `X.weft`. Use `go build`,
-`go test`, and `go vet` normally. The source package must be able to import
-`github.com/weftwood/weftwood/render`. The compiler uses the Go standard library
-for parsing and formatting, and the repository renderer for escaping.
+Commit the generated `X_weft.go` and, for sources containing islands,
+`X_weft.client.ts` beside `X.weft`. Removing the last island makes its client
+output stale. Generation removes that artifact if it has the generated header.
+`-check` reports absent, stale, and orphaned artifacts for both targets.
+Use `go build`, `go test`, and `go vet` normally. The source package imports
+`github.com/weftwood/weftwood/render` from its generated Go. The compiler uses
+the Go standard library to parse, check wire types, and format the server target.
+The existing in-process esbuild parses TypeScript and builds browser bundles.
 
 From the repository root, `go run ./examples/hello-weft` serves the example at
 `http://localhost:8080`.
@@ -246,32 +251,177 @@ diagnostic on stderr. Filesystem and staleness messages still use plain text.
 | WEFT0006 | Error | Repeated HTML attribute or component prop |
 | WEFT0007 | Warning | Missing `alt` on an image |
 | WEFT0008 | Error | Unsupported HTML context or a dynamic value in a specialized context |
-| WEFT0009 | Error | Client interactivity is not supported in compiler v0 |
+| WEFT0009 | Error | Client syntax outside an island or unsupported client declaration |
 | WEFT0010 | Error | Invalid or duplicate component name or prop declaration |
 | WEFT0011 | Error | Markup nesting exceeded the 256-level parser limit |
+| WEFT0012 | Error | Invalid island props declaration, wire type, or JSON key |
+| WEFT0013 | Error | Expression or type outside the Go and browser subset |
+| WEFT0014 | Error | Unsupported island structure, control flow, or binding |
+| WEFT0015 | Error | Invalid TypeScript fence, syntax, or event binding |
 
-## v0 limits and v1 decisions
+Island diagnostics can include `endLine` and `endColumn` in JSON. These fields
+mark the exclusive end of the offending source span. Syntax errors from esbuild
+are reported at the copied TypeScript or handler's position in the `.weft` file.
+The client artifact includes a source map for copied TypeScript with no source
+contents. The bundler uses it for errors such as unresolved imports when the
+corresponding `.weft` source is available. Generated Go retains line directives for authored Go and shared
+expressions.
 
-v0 generates Go only. It reserves `on:*` attributes, template `island` syntax,
-and unqualified `signal(...)` in embedded expressions or template statements.
-Components are same-package calls with one default child slot. Generic component
-declarations, raw HTML values, and Go statement blocks in markup are outside
-the grammar.
+## Islands
 
-Before adding islands and signals, the spec needs to settle the shared
-contracts that Go and JavaScript code generation will depend on.
+```go
+package views
 
-- How authors declare an island and its Go/TypeScript boundary, and which
-  expressions can be lowered to both renderers.
-- Which explicit public wire types cross the boundary, including integer
-  precision, missing values, runtime validation, and schema versioning.
-- How SSR emits stable marker and binding IDs on real elements or ranges,
-  how the client adopts and disposes those ranges, and how the runtime handles
-  nested owners, mismatches, and versions.
-- Which branches and lists can be recreated in the browser, how keys and
-  duplicates work, and what happens to opaque server-rendered children.
-- How signals schedule, batch, compare, and clean up, and which layer owns a DOM
-  attribute, property, event, or widget subtree. This includes activation and
-  event replay policy.
-- How server and browser escaping stay equivalent across the supported sinks,
-  and how parity tests compare SSR DOM with client-created DOM.
+type CounterProps struct {
+    Start int `json:"start"`
+}
+
+island component Counter(props CounterProps) {
+    state count = props.Start
+    <script lang="ts">
+      const increment = () => count.update(n => n + 1)
+    </script>
+    <section>
+        <button type="button" on:click={increment}>+</button>
+        <output>{count}</output>
+        <input value={count} disabled={count > 9}>
+        if count > 9 {
+            <p>Above 9</p>
+        }
+    </section>
+}
+```
+
+The explicit `island` modifier keeps ordinary components server-only. The
+island takes one named struct declared by its Go package and has one real HTML
+root. The caller supplies any external HTML parent required by that root. A
+wire DTO can be declared in the same `.weft` file, a sibling `.weft` file, or
+an ordinary package Go file selected by the generation host's Go build context.
+`compiler.CompileAssets` reads sibling declarations and returns both targets.
+`compiler.Compile` generates Go with wire declarations from its input.
+
+The generated function accepts the writer, the explicit DTO, the usual
+children argument, and an optional `render.IslandOptions`. Pass `nil` for
+children. There are no island slots. When the DTO has another name, the
+compiler emits an alias for the usual `CounterProps` name used by component
+calls. The registration name is the component name and must be unique across
+the app's modules.
+
+### Wire data
+
+Every field must be exported and explicitly named. Types are strings,
+booleans, signed or unsigned integers within ±(2^53−1), nested wire structs,
+and slices of those types. The same rules apply to named scalar types.
+Use the field's Go spelling as its JSON key by default. A `json:"key"`
+tag overrides it. Keys must be unique within the struct and use ASCII letters,
+digits, and underscores, with a letter or underscore first. Tag options,
+embedded fields, pointers, floats, maps, interfaces, recursive types, and
+generic DTOs are outside the wire format.
+
+Before SSR, the renderer projects the value into plain JSON and checks the
+integer bound and UTF-8 validity. This projection includes every field and
+ignores Go marshaling methods. All slices serialize as arrays, including byte
+slices. A nil slice becomes an empty array. In shared expressions use the Go
+field name. In the script use its wire key, for example `props.start` for
+`props.Start`.
+
+### State, expressions, and events
+
+Write each `state name = expression` on its own line before the optional
+`<script lang="ts">` fence. A state initializer can read props and earlier
+declarations. The same initialization runs in Go and the browser. The script
+receives the parsed props object and runtime signals for the declared state.
+Read with `count()` and update with `count.set(value)` or
+`count.update(fn)`. Replace slices and objects when writing signals so the
+runtime can detect the change. Client writes must preserve the initializer's
+wire shape. `$root` is the island's root element and `$onCleanup(fn)` registers
+a disposer for the island setup.
+
+The fenced TypeScript runs inside setup. It can define handlers, closures,
+and helpers. esbuild checks syntax and removes types. Static import and export
+declarations inside the fence are unsupported. Code in the fence is trusted
+application code.
+
+Shared markup and state can use these expressions.
+
+| Expressions | Contract |
+| --- | --- |
+| String, boolean, and integer literals, parentheses, props and row fields, state names | Go literal spelling and field names. Use UTF-8 strings and safe integers. |
+| `+`, `-`, `*`, `/`, `%` on integers, unary `+` and `-` | Exact signed arithmetic. Division truncates toward zero and remainder uses the dividend's sign. Division by zero or an intermediate outside ±(2^53−1) fails. Go returns a render error and the browser raises an exception. |
+| `+` on strings | Concatenation of strings. |
+| `==`, `!=`, `<`, `<=`, `>`, `>=` | Compare equal scalar kinds. String ordering is UTF-8 byte order. Booleans support equality and inequality. |
+| `&&`, `\|\|`, `!` | Boolean operands with short-circuiting. |
+| `len(value)` | UTF-8 bytes for strings, element count for slices. |
+
+State references in markup implicitly read signals. Only the shared subset
+can run in browser-created markup. Go-only calls, indexing, method calls,
+conversions, floats, implicit coercion, and ternaries are outside it.
+The compiler reports the offending expression's source span. For any control
+whose value is browser-observed, replace arbitrary Go logic with wire fields or
+shared operations. Outside browser-created ranges, Go-only interpolations, attributes, and
+nonreactive loops can remain opaque. Opaque loops contain no state references,
+event bindings, keyed ranges, or component calls. An `if` with a Go-only
+condition can contain bindings. Its selected branch remains fixed after SSR.
+
+Use `on:click={increment}` with a client-script identifier or a simple
+inline arrow such as `on:click={() => count.update(n => n - 1)}`. Complex
+handler expressions belong in the script. Event names are lowercase. The
+compiler omits handlers from SSR. At activation it registers direct listeners
+and disposes them with the island, branch, or row that owns them. Keep script
+setup free of deliberate DOM or state writes if activation should leave the
+server DOM untouched.
+
+### Branches, lists, and sinks
+
+Shared `if` and `else` branches can contain multiple sibling nodes. SSR writes
+only the initial branch. The browser adopts it, then instantiates the alternate
+from a hoisted template when the condition changes. A keyed range is the only
+non-whitespace child of its list container and has one real HTML row root.
+
+```go
+<ul>
+    for _, task := range tasks key={task.ID} {
+        <li>{task.Title}</li>
+    }
+</ul>
+```
+
+The range expression must be a shared slice. Its key may use the row item and
+shared literals and operations, and must yield a string or integer. IDs should
+be stable through edits and reorders. A row's client inline arrows can read
+the current item by calling the row variable as a signal, for example
+`on:click={() => remove(task().id)}`. SSR and browser rows use one compiled
+template. Retained keys reuse their nodes even when their wire values change.
+Use the correct explicit parents for tables, lists, and selects.
+
+The compiler supports escaped text, ordinary quoted attributes, boolean
+presence attributes, and URL attributes using the same scheme policy in both
+targets. It manages the live `value` property of inputs with static text,
+search, tel, password, hidden, checkbox, or radio types and the `checked`
+property of static checkboxes and radios. Single-line text input values
+remove CR and LF in both the content attribute and live property.
+Early input edits survive activation and unrelated signal changes.
+Dynamic selectedness, select or textarea value bindings, raw text elements,
+inline event attributes, dynamic style and URL lists, and `srcdoc` are
+outside this island grammar. The [spec](spec.md) defines the markers and DOM
+parity rules.
+
+### Bundling
+
+Use the TypeScript artifact as an entry in `bundle.BuildApp`, or import it
+for its registration side effect in an eager entry before calling
+`start()` from `@weftwood/runtime`. Generated files do not call `start()`
+so multiple entries share one scheduler. A compiled module imports
+`@weftwood/runtime/dom` for its bindings. Bundles without compiled islands
+do not include this module.
+
+To defer a source's island module, register its generated filename as a
+separate entry, serve the resulting bundle, and pass
+`render.IslandOptions{On: render.OnInteraction, Module: assets.Manifest["counter"]}`
+when rendering the island. Render the runtime startup entry as a regular
+module script. For eager loading, render the registration entry before the
+startup entry, or import it from the startup entry.
+
+Run `go run ./examples/counter-weft` for a server with counter and keyed task
+islands. Use `/?lazy=1` for deferred counter activation. The list submits
+native POST forms and uses the same handlers for JSON enhancement.

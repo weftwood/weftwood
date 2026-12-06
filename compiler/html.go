@@ -7,6 +7,8 @@ import (
 	"strings"
 )
 
+var headings = words("h1 h2 h3 h4 h5 h6")
+
 var voidTags = words("area base br col embed hr img input link meta param source track wbr")
 var rawTags = words("script style iframe xmp noembed noframes noscript")
 var paragraphClosers = words("address article aside blockquote center details dialog dir div dl fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr li listing main menu nav ol p plaintext pre search section summary table ul xmp")
@@ -126,8 +128,13 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 		}
 		return attribute{}, false
 	}
-	if strings.HasPrefix(strings.ToLower(name.text), "on:") {
-		p.client(name.at)
+	event := strings.HasPrefix(strings.ToLower(name.text), "on:")
+	if event {
+		if !p.island {
+			p.client(name.at)
+		} else if name.text != strings.ToLower(name.text) {
+			p.span(name, scriptError, "use a lowercase event name")
+		}
 	} else if strings.Contains(name.text, ":") || (el.call && !token.IsIdentifier(name.text)) {
 		p.error(name.at, syntaxError, "invalid attribute name %q", name.text)
 	}
@@ -148,6 +155,12 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 	p.skipSpace()
 	if p.take("{") {
 		a.dynamic = true
+		if event && p.island {
+			raw, _ := p.balanced(token.RBRACE)
+			trimmed := strings.TrimSpace(raw.text)
+			a.value = fragment{trimmed, raw.at + strings.Index(raw.text, trimmed)}
+			return a, true
+		}
 		a.value = p.expression()
 		if !el.call && unsafeDynamic(el.name.text, name.text) {
 			p.error(name.at, unsafeContext, "dynamic %q on <%s> is not supported", name.text, el.name.text)
@@ -258,9 +271,13 @@ func (p *parser) validateElement(el element, attrs map[string]bool) {
 	if len(p.ancestors) > 0 {
 		parent = p.ancestors[len(p.ancestors)-1]
 	}
+	// The caller supplies the external parent for an island's root.
+	islandRoot := p.island && p.depth == 1
 	switch {
 	case tag == "svg" || tag == "math" || tag == "plaintext":
 		p.error(el.name.at, unsafeContext, "<%s> is not supported in compiler v0", tag)
+	case p.island && headings[tag] && slices.ContainsFunc(p.ancestors, func(name string) bool { return headings[name] }):
+		p.error(el.name.at, nestingError, "headings cannot nest inside other headings")
 	case paragraphClosers[tag] && slices.Contains(p.ancestors, "p"):
 		p.error(el.name.at, nestingError, "<%s> cannot occur inside <p>", tag)
 	case tag == "a" && slices.Contains(p.ancestors, "a"):
@@ -269,11 +286,11 @@ func (p *parser) validateElement(el element, attrs map[string]bool) {
 		p.error(el.name.at, nestingError, "interactive <%s> cannot occur inside <button>", tag)
 	case tag == "form" && slices.Contains(p.ancestors, "form"):
 		p.error(el.name.at, nestingError, "<form> cannot occur inside <form>")
-	case tag == "li" && parent != "ul" && parent != "ol" && parent != "menu":
+	case !islandRoot && tag == "li" && parent != "ul" && parent != "ol" && parent != "menu":
 		p.error(el.name.at, nestingError, "<li> must be a direct child of <ul>, <ol>, or <menu>")
-	case tag == "tr" && parent != "tbody" && parent != "thead" && parent != "tfoot":
+	case !islandRoot && tag == "tr" && parent != "tbody" && parent != "thead" && parent != "tfoot":
 		p.error(el.name.at, nestingError, "<tr> must be inside an explicit <thead>, <tbody>, or <tfoot>")
-	case (tag == "td" || tag == "th") && parent != "tr":
+	case !islandRoot && (tag == "td" || tag == "th") && parent != "tr":
 		p.error(el.name.at, nestingError, "<%s> must be a direct child of <tr>", tag)
 	}
 }
