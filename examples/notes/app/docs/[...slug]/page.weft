@@ -1,0 +1,14 @@
+package app
+
+import "github.com/weftwood/weftwood/route"
+
+func metadata(_ Params) route.Metadata { return route.Metadata{Title: "Docs"} }
+
+component Page(params Params) {
+	<h1>Docs</h1>
+	<ol>
+		for _, segment := range params.Slug {
+			<li>{segment}</li>
+		}
+	</ol>
+}

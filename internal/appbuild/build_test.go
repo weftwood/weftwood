@@ -158,3 +158,72 @@ func TestCompressionTypes(t *testing.T) {
 		}
 	}
 }
+
+func TestRouteBuild(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, data string) {
+		t.Helper()
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const layout = `package app
+import "github.com/weftwood/weftwood/render"
+component Layout(head render.Children) {
+	<html><head>{head}</head><body><LayoutIsland Start={0}/>{children}</body></html>
+}
+type LayoutIslandProps struct { Start int }
+island component LayoutIsland(props LayoutIslandProps) { <output>{props.Start}</output> }
+`
+	const page = "package app\ncomponent Page() { <p>Hello</p> }\n"
+	write("weft.json", `{"output":"webassets"}`)
+	write("app/page.weft", page)
+	write("app/layout.weft", layout)
+	write("app/[id]/page.weft", `package app
+component Page(params Params) { <h1>{params.ID}</h1><PageIsland Start={1}/> }
+type PageIslandProps struct { Start int }
+island component PageIsland(props PageIslandProps) { <output>{props.Start}</output> }
+`)
+	buildApp := func(check bool) {
+		t.Helper()
+		var log bytes.Buffer
+		if err := build(t.Context(), dir, check, &log); err != nil {
+			t.Fatalf("build check=%v: %v\n%s", check, err, &log)
+		}
+	}
+	buildApp(false)
+	buildApp(true)
+	files := os.DirFS(filepath.Join(dir, "webassets"))
+	manifest := assets.FromFS(files).Manifest()
+	if len(manifest.Entries) != 3 || len(manifest.Preloads) != 3 || manifest.Entries["weft-route-start"] == "" {
+		t.Fatalf("layout and page need separate registration entries and one starter: %+v", manifest)
+	}
+	routes, err := os.ReadFile(filepath.Join(dir, "app", "routes_weft.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(routes), "Entry: \"weft-route-") != 4 {
+		t.Fatalf("root layout belongs to both pages and the fallback; detail entry belongs to one page: %s", routes)
+	}
+
+	write("app/layout.weft", "package app\ncomponent Layout() { <main>{children}</main> }\n")
+	write("app/[id]/page.weft", page)
+	buildApp(false)
+	buildApp(true)
+	if manifest := assets.FromFS(files).Manifest(); len(manifest.Entries) != 0 {
+		t.Fatalf("server-only routes emitted assets: %+v", manifest)
+	}
+	for _, name := range []string{"routes_weft.client.ts", "layout_weft.client.ts", "[id]/page_weft.client.ts"} {
+		if _, err := os.Stat(filepath.Join(dir, "app", filepath.FromSlash(name))); !os.IsNotExist(err) {
+			t.Errorf("obsolete route TS file %s: %v", name, err)
+		}
+	}
+	generated, err := fs.ReadFile(files, "assets_gen.go")
+	if err != nil || !strings.Contains(string(generated), "go:embed manifest.json\n") {
+		t.Fatalf("asset-free Go package should embed only the manifest: %s, %v", generated, err)
+	}
+}

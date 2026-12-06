@@ -21,6 +21,10 @@ Go package.
   them together as ES2020 modules. Imports of `@weftwood/runtime` resolve to a
   single runtime instance. An entry is eager by default. Set `deferred` for an
   entry loaded by an island's `data-module` URL.
+- `routes` names the [file-based routes directory](routing.md). It defaults
+  to an existing `app/`. Build derives the registration entries for route
+  islands and a startup module from the routes tree. Routed apps may omit
+  both `js` and `css`. Generated entries reserve the `weft-route-` prefix.
 - `css` names stylesheets. The build copies a plain CSS input as-is. Set
   `tailwind` to compile a stylesheet with the standalone CLI.
 - `output` names a direct child directory and Go package. Keep the directory
@@ -33,8 +37,8 @@ runs `weft gen` on each app before bundling, then reports raw and precompressed
 sizes. The generated package owns the complete output tree and removes obsolete
 files and previously generated output directories for that app. It emits two Go
 files for the same `Build` API. Production builds select `assets_gen.go`
-(`!weftdev`), which embeds `manifest.json`, `raw/`, and the gzip variants in
-`gzip/`. The `weftdev` tag selects `assets_dev_gen.go`, which reads the live
+(`!weftdev`), which embeds `manifest.json` and any generated assets under
+`raw/` and `gzip/`. The `weftdev` tag selects `assets_dev_gen.go`, which reads the live
 manifest and files from a directory supplied by [weft dev](dev.md).
 
 Use `weft build -check path/to/app` in CI. It checks the generated Go,
@@ -56,6 +60,11 @@ the current page to deduplicate shared imports. These lists come from esbuild's
 transitive static import graph. Dynamic imports and deferred entries are
 excluded. For a deferred island, pass `Build.URL("picker")` as
 `render.IslandOptions.Module`.
+
+Routed apps can pass the asset build and stylesheet entry names in
+`route.Options`. The root layout's head fragment handles links, scripts, and
+modulepreloads for the selected layout and page entries.
+[Notes example](../examples/notes/main.go)
 
 The generated package and asset handler use standard-library Go packages.
 esbuild belongs to the build command. The content-hashed URLs use one-year
@@ -100,7 +109,7 @@ without an npm install or Tailwind download.
 After editing the asset inputs, regenerate them from the repository root.
 
 ```sh
-npm ci --prefix examples/workbench && go run ./cmd/weft build ./examples/todos ./examples/workbench ./examples/counter-weft
+npm ci --prefix examples/workbench && go run ./cmd/weft build ./examples/todos ./examples/workbench ./examples/counter-weft ./examples/notes
 ```
 
 CI installs the pinned workbench packages and runs the same build with

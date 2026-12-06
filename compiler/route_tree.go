@@ -1,0 +1,373 @@
+package compiler
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"go/token"
+	"io/fs"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+const (
+	routeSegmentError   = "WEFT0017"
+	routeConflictError  = "WEFT0018"
+	routeComponentError = "WEFT0019"
+	routeLoaderError    = "WEFT0020"
+	routeGoError        = "WEFT0021"
+	routeParamError     = "WEFT0022"
+
+	routeHeader = generatedHeader + "// weft file routes\n"
+	routeGoFile = "routes_weft.go"
+	routeJSFile = "routes_weft.client.ts"
+)
+
+type routeKind string
+
+const (
+	pageRoute    routeKind = "page"
+	layoutRoute  routeKind = "layout"
+	missingRoute routeKind = "not-found"
+	errorRoute   routeKind = "error"
+)
+
+func (kind routeKind) component() string {
+	switch kind {
+	case pageRoute:
+		return "Page"
+	case layoutRoute:
+		return "Layout"
+	case missingRoute:
+		return "NotFound"
+	default:
+		return "Error"
+	}
+}
+
+type routeSegment struct {
+	literal, param, field string
+	multi                 bool
+}
+
+type routeNode struct {
+	parent   *routeNode
+	segments []routeSegment
+	files    map[routeKind]*routeSource
+}
+
+type routeSource struct {
+	path, rel, id string
+	kind          routeKind
+	node          *routeNode
+	entry         string
+}
+
+func (s *routeSource) prefix() string { return "weftRoute" + s.id }
+func (s *routeSource) goFile(root string) string {
+	return filepath.Join(root, "route_"+s.id+"_weft.go")
+}
+func (s *routeSource) clientFile() string {
+	return strings.TrimSuffix(s.path, ".weft") + "_weft.client.ts"
+}
+func (s *routeSource) entryName() string { return "weft-route-" + s.id }
+
+type routeTree struct {
+	root    *routeNode
+	sources []*routeSource
+	pages   []*routeSource
+}
+
+var (
+	staticSegment = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._~-]*$`)
+	paramSegment  = regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z][a-z0-9]*)*$`)
+	muxConflict   = regexp.MustCompile(`conflicts with pattern "([^"]+)"`)
+)
+
+func routeDiagnostic(path, code, message string, args ...any) Diagnostic {
+	return Diagnostic{File: path, Line: 1, Column: 1, Code: code, Severity: "error", Message: fmt.Sprintf(message, args...)}
+}
+
+// ResolveRoutes resolves the configured direct-child routes package. With no
+// explicit setting, an existing app directory enables routes.
+func ResolveRoutes(dir, setting, output string) (string, error) {
+	name := setting
+	if name == "" {
+		name = "app"
+	}
+	if name == output {
+		if setting == "" {
+			return "", nil
+		}
+		return "", errors.New("weft.json: routes and output must be different directories")
+	}
+	if !token.IsIdentifier(name) || name == "main" || strings.HasPrefix(name, "_") || name == "vendor" {
+		return "", errors.New("weft.json: routes must name a Go package in a direct child directory")
+	}
+	root := filepath.Join(dir, name)
+	info, err := os.Lstat(root)
+	if setting == "" && (errors.Is(err, fs.ErrNotExist) || err == nil && !info.IsDir()) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("routes root %s must be a directory", root)
+	}
+	return root, nil
+}
+
+func configuredRoutes(dir string) (string, error) {
+	var cfg struct {
+		Routes string `json:"routes"`
+		Output string `json:"output"`
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "weft.json"))
+	if err == nil {
+		err = json.Unmarshal(data, &cfg)
+	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("%s: %w", filepath.Join(dir, "weft.json"), err)
+	}
+	return ResolveRoutes(dir, cfg.Routes, cfg.Output)
+}
+
+// A direct invocation on a route subdirectory regenerates its owning package.
+func owningRoutes(dir string) (string, error) {
+	info, err := os.Stat(dir)
+	if err != nil || !info.IsDir() {
+		return "", nil // The directory walker reports invalid inputs.
+	}
+	absolute, err := filepath.Abs(dir)
+	if err != nil {
+		return "", err
+	}
+	for child := absolute; ; {
+		parent := filepath.Dir(child)
+		if child == parent {
+			return "", nil
+		}
+		root, _ := configuredRoutes(parent)
+		if root == child {
+			rel, err := filepath.Rel(absolute, root)
+			if err != nil {
+				return "", err
+			}
+			return filepath.Join(dir, rel), nil
+		}
+		child = parent
+	}
+}
+
+func readRouteTree(root string) (routeTree, []Diagnostic, error) {
+	tree := routeTree{root: &routeNode{files: make(map[routeKind]*routeSource)}}
+	var diags []Diagnostic
+	var visit func(string, *routeNode, bool) error
+	visit = func(dir string, node *routeNode, invalidGoPath bool) error {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			return err
+		}
+		for _, entry := range entries {
+			name := entry.Name()
+			path := filepath.Join(dir, name)
+			if entry.IsDir() {
+				if strings.HasPrefix(name, "_") || strings.HasPrefix(name, ".") || name == "node_modules" || name == "vendor" {
+					continue
+				}
+				segments, diagnostic := extendRoute(node.segments, name, path)
+				if diagnostic != nil {
+					diags = append(diags, *diagnostic)
+					continue
+				}
+				child := &routeNode{parent: node, segments: segments, files: make(map[routeKind]*routeSource)}
+				if err := visit(path, child, invalidGoPath || strings.ContainsAny(name, "[]()")); err != nil {
+					return err
+				}
+				continue
+			}
+			if invalidGoPath && strings.HasSuffix(name, ".go") {
+				diags = append(diags, routeDiagnostic(path, routeGoError,
+					"Go import paths cannot contain brackets or parentheses; move .go files to the routes root package"))
+			}
+			if !entry.Type().IsRegular() {
+				continue
+			}
+			kind := routeKind(strings.TrimSuffix(name, ".weft"))
+			if name != string(kind)+".weft" || kind != pageRoute && kind != layoutRoute && kind != missingRoute && kind != errorRoute {
+				continue
+			}
+			rel, err := filepath.Rel(root, path)
+			if err != nil {
+				return err
+			}
+			rel = filepath.ToSlash(rel)
+			digest := sha256.Sum256([]byte(rel))
+			src := &routeSource{path: path, rel: rel, id: fmt.Sprintf("%x", digest[:8]), kind: kind, node: node}
+			node.files[kind] = src
+			tree.sources = append(tree.sources, src)
+			if kind == pageRoute {
+				tree.pages = append(tree.pages, src)
+			}
+		}
+		return nil
+	}
+	err := visit(root, tree.root, false)
+	if err != nil || len(diags) != 0 {
+		return tree, diags, err
+	}
+	diags = checkRouteConflicts(tree.pages)
+	return tree, diags, nil
+}
+
+func extendRoute(parent []routeSegment, name, path string) ([]routeSegment, *Diagnostic) {
+	bad := func(code, message string, args ...any) ([]routeSegment, *Diagnostic) {
+		d := routeDiagnostic(path, code, message, args...)
+		return nil, &d
+	}
+	if len(name) >= 2 && name[0] == '(' && name[len(name)-1] == ')' {
+		if staticSegment.MatchString(name[1 : len(name)-1]) {
+			return parent, nil
+		}
+		return bad(routeSegmentError, "invalid route group %q", name)
+	}
+	if len(parent) != 0 && parent[len(parent)-1].multi {
+		return bad(routeSegmentError, "catch-all must be the final URL segment")
+	}
+	var segment routeSegment
+	switch {
+	case len(name) >= 2 && name[0] == '[' && name[len(name)-1] == ']':
+		segment.param, segment.multi = strings.CutPrefix(name[1:len(name)-1], "...")
+		if !paramSegment.MatchString(segment.param) {
+			return bad(routeSegmentError, "invalid parameter %q; use lower-case ASCII words separated by underscores", segment.param)
+		}
+		segment.field = routeField(segment.param)
+		for _, prev := range parent {
+			if prev.param == segment.param {
+				return bad(routeParamError, "parameter %q appears twice in this path", segment.param)
+			}
+			if prev.field == segment.field {
+				return bad(routeParamError, "parameters %q and %q both generate field %s", prev.param, segment.param, segment.field)
+			}
+		}
+	case staticSegment.MatchString(name):
+		segment.literal = name
+	default:
+		return bad(routeSegmentError, "invalid route segment %q", name)
+	}
+	return append(slices.Clone(parent), segment), nil
+}
+
+func routeField(name string) string {
+	var field strings.Builder
+	for word := range strings.SplitSeq(name, "_") {
+		switch word {
+		case "id", "url", "ip":
+			field.WriteString(strings.ToUpper(word))
+		default:
+			field.WriteString(strings.ToUpper(word[:1]))
+			field.WriteString(word[1:])
+		}
+	}
+	return field.String()
+}
+
+func routePattern(segments []routeSegment) string {
+	if len(segments) == 0 {
+		return "/{$}"
+	}
+	var pattern strings.Builder
+	for _, s := range segments {
+		pattern.WriteByte('/')
+		if s.literal != "" {
+			pattern.WriteString(s.literal)
+		} else {
+			pattern.WriteByte('{')
+			pattern.WriteString(s.param)
+			if s.multi {
+				pattern.WriteString("...")
+			}
+			pattern.WriteByte('}')
+		}
+	}
+	return pattern.String()
+}
+
+func checkRouteConflicts(pages []*routeSource) []Diagnostic {
+	mux := http.NewServeMux()
+	prev := make(map[string]string)
+	var diags []Diagnostic
+	links := make(map[string]string)
+	for _, page := range pages {
+		pattern := routePattern(page.node.segments)
+		if old, exists := prev[pattern]; exists {
+			diags = append(diags, routeDiagnostic(page.path, routeConflictError, "duplicate route %s (also %s)", pattern, old))
+			continue
+		}
+		method := pathMethod(page.node.segments)
+		if old, exists := links[method]; exists {
+			diags = append(diags, routeDiagnostic(page.path, routeConflictError,
+				"routes %s and %s would both generate the typed link Path.%s; rename a segment or parameter", old, pattern, method))
+			continue
+		}
+		links[method] = pattern
+		if problem := registerPattern(mux, pattern); problem != "" {
+			match := muxConflict.FindStringSubmatch(problem)
+			if len(match) > 1 {
+				diags = append(diags, routeDiagnostic(page.path, routeConflictError,
+					"route %s conflicts with %s (from %s)", pattern, match[1], prev[match[1]]))
+			} else {
+				diags = append(diags, routeDiagnostic(page.path, routeConflictError, "%s", problem))
+			}
+			continue
+		}
+		prev[pattern] = page.path
+	}
+	return diags
+}
+
+func registerPattern(mux *http.ServeMux, pattern string) (problem string) {
+	defer func() {
+		if p := recover(); p != nil {
+			problem = fmt.Sprint(p)
+		}
+	}()
+	mux.Handle(pattern, http.NotFoundHandler())
+	return ""
+}
+
+// RouteEntries returns generated browser entries after generation succeeds.
+func RouteEntries(root string) (map[string]string, error) {
+	entries := make(map[string]string)
+	if root == "" {
+		return entries, nil
+	}
+	tree, diags, err := readRouteTree(root)
+	if err != nil {
+		return nil, err
+	}
+	if len(diags) != 0 {
+		return nil, errors.New(diags[0].String())
+	}
+	for _, src := range tree.sources {
+		owned, err := hasHeader(src.clientFile(), routeHeader)
+		if err != nil {
+			return nil, err
+		}
+		if owned {
+			entries[src.entryName()] = src.clientFile()
+		}
+	}
+	if len(entries) != 0 {
+		entries[route.StartEntry] = filepath.Join(root, routeJSFile)
+	}
+	return entries, nil
+}

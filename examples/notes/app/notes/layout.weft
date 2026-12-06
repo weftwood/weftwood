@@ -1,0 +1,24 @@
+package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+type Data struct{ Section string }
+
+func load(_ *http.Request, _ Params) (Data, error) {
+	return Data{Section: "Notebook index"}, nil
+}
+
+func metadata(_ Params, data Data) route.Metadata {
+	return route.Metadata{Title: data.Section}
+}
+
+component Layout(data Data) {
+	<section aria-label={data.Section}>
+		<p><a href={Path.Notes()}>{data.Section}</a></p>
+		{children}
+	</section>
+}

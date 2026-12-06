@@ -19,7 +19,7 @@ func (g *generator) island(c component) {
 	g.emit("var %[1]sOK error\ndefer %[1]sRender.CatchIslandExpression(&%[1]sResult)\n", g.prefix)
 	g.emit("%[1]sWire, %[1]sErr := %[1]sRender.WireState(%[2]s)\nif %[1]sErr != %[1]sOK { return %[1]sErr }\n", g.prefix, param.name.text)
 	g.islandStates(plan.states)
-	g.islandElement(plan.root, c.name.text, "")
+	g.islandElement(plan.root, g.islandPrefix+c.name.text, "")
 	g.flush()
 	g.emit("return %sOK\n}\n", g.prefix)
 }

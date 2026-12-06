@@ -1,0 +1,214 @@
+# File-based routes
+
+Create an `app/` directory beside your Go main package. Put `"routes": "app"`
+in `weft.json` to specify it explicitly, or give another direct-child Go
+directory name. An existing `app/` is the default. Use an importable Go
+package name throughout the route tree. Run `weft gen` from the app directory
+for Go generation or `weft build` for Go and embedded assets.
+
+| Name | Meaning |
+| --- | --- |
+| `page.weft` | Renders one URL |
+| `layout.weft` | Wraps pages and status components beneath this directory |
+| `not-found.weft` | Nearest 404 component |
+| `error.weft` | Nearest 500 component |
+| `[id]` | One parameter, with a generated `string` field |
+| `[...slug]` | One or more terminal segments, with a generated `[]string` field |
+| `(group)` | Groups layouts and pages while leaving their URLs unchanged |
+| `_private`, `.hidden` | Ignored directories |
+
+Only these four `.weft` filenames participate in the route tree. Keep shared
+Go in the routes root and keep separately compiled components in an ordinary
+Go package. Go import paths disallow brackets and parentheses, so all route
+Go output goes in the routes root, even when the source is deeply nested.
+Generated registration TypeScript lives beside its source.
+
+Static segments and group names use ASCII letters or digits first and may
+continue with letters, digits, dots, underscores, hyphens, or tildes.
+Parameters use lowercase ASCII words with optional digits and underscore
+separators. For example, `[id]` generates `ID` and `[user_id]` generates
+`UserID`. A parameter name and its generated Go field must each be unique
+along a path. This grammar keeps URLs portable across filesystems and Go
+source names predictable.
+
+The generator uses Go's modern `net/http.ServeMux` patterns. For example,
+`/` becomes `/{$}`, `/notes/[id]` becomes `/notes/{id}`, and
+`/docs/[...slug]` becomes `/docs/{slug...}`. A static match wins over
+an otherwise equivalent parameterized match. Generation reports duplicate
+URLs and ambiguous overlaps before the app starts. Keep the Go 1.22+
+ServeMux behavior enabled.
+
+Links use one canonical spelling with no trailing slash except at the root.
+As in Next.js, a request with one trailing slash gets a 308 redirect to the
+same path without it, keeping the query: `/notes/?q=1` goes to `/notes?q=1`.
+The redirect is sent only when the trimmed path is itself canonical, so
+`//host/` never becomes an off-site redirect. Requests with an empty interior
+segment or a literal dot-only segment get the root 404 UI. An empty catch-all
+does not match, so `/docs` is 404 and `/docs/` redirects there when the only
+route is `/docs/[...slug]`. Encoded characters
+are decoded within each segment. An encoded slash remains part of that
+segment's value.
+
+## Pages, layouts, and metadata
+
+Put the component and its optional loader in the same file. A page may use
+`params Params`, `data Data` when it has a loader, both, or neither.
+Declare the loader's result as `type Data` in the file. It can use any Go
+type suitable for those props, including an alias such as
+`type Data = SharedNote`. The loader signature is
+`func load(r *http.Request, p Params) (Data, error)`.
+
+```go
+package app
+
+import (
+    "net/http"
+
+    "github.com/weftwood/weftwood/route"
+)
+
+type Data struct{ Title string }
+
+func load(_ *http.Request, p Params) (Data, error) {
+    if p.ID != "welcome" {
+        return Data{}, route.NotFound()
+    }
+    return Data{Title: "Welcome"}, nil
+}
+
+func metadata(_ Params, data Data) route.Metadata {
+    return route.Metadata{
+        Title: data.Title,
+        Meta: map[string]string{"description": "The first note."},
+    }
+}
+
+component Page(data Data, params Params) {
+    <article data-note={params.ID}><h1>{data.Title}</h1></article>
+}
+```
+
+A layout declares `component Layout(...)` and renders its descendants using
+`{children}`. It supports the same typed props and optional loader. Its
+`Params` contains the parameters at the layout's own location, including its
+ancestor parameters. Loaders run from the outermost layout to the page.
+
+The root layout owns the document. Give it `head render.Children` and place
+`{head}` inside `<head>` to emit the selected metadata, stylesheet links,
+modulepreloads, and eager scripts.
+
+```go
+package app
+
+import "github.com/weftwood/weftwood/render"
+
+component Layout(head render.Children) {
+    <!doctype html>
+    <html lang="en">
+        <head><meta charset="utf-8">{head}</head>
+        <body><main>{children}</main></body>
+    </html>
+}
+```
+
+With no custom root layout, the router supplies a minimal HTML document and
+includes the same head fragment. This lets a route tree start with a single
+page. A custom root controls where the fragment appears.
+
+Metadata is optional in any route file. Use
+`func metadata(p Params) route.Metadata`, or
+`func metadata(p Params, data Data) route.Metadata` when the file has a loader.
+The last nonempty title and the deepest value for each meta name win. The
+router serializes meta as escaped `<meta name="…" content="…">` tags, so it
+can handle description, robots, and other named metadata.
+
+The generator gives the required component, its generated props, `Params`,
+`Data`, `load`, and `metadata` a file-specific Go name. The required component
+is `Page`, `Layout`, `NotFound`, or `Error` according to the filename. Other
+top-level declarations, including helper components and island DTOs, share
+the routes package namespace. Avoid name collisions across route files.
+
+## HTTP, errors, and actions
+
+The generated Go package exposes `Routes(route.Options) http.Handler`. Mount
+it through the generated asset handler and wrap it with middleware as usual.
+The notes example uses CSP and Go's CrossOriginProtection.
+[Notes main.go](../examples/notes/main.go)
+
+Matched pages accept GET and HEAD. Other methods receive
+`405 Method Not Allowed` with `Allow: GET, HEAD`. HEAD prepares and renders
+the representation to compute its headers and omits the body.
+`route.Redirect(location, code)` accepts 301, 302, 303, 307, and 308 with a
+local URL or explicit HTTP(S) URL. Loaders can wrap redirect and not-found
+errors using `%w`.
+
+A loader that returns `route.NotFound()` selects the nearest
+`not-found.weft` and responds with 404. Other errors and render panics select
+the nearest `error.weft` and respond with 500. Each boundary uses the enclosing
+layouts at its own location. If a layout fails, only the successfully
+prepared layouts above it can wrap the boundary. Loaders that already
+succeeded are reused during recovery. Unmatched requests use the root 404
+boundary. The router supplies a generic response when a boundary is absent
+and a generic 500 when a status component fails.
+
+Rendering is buffered before headers are written. A failure discards the
+partially rendered document. Error messages go to the server logger
+(`route.Options.Logger` accepts a `*slog.Logger`). In dev, generation and
+compilation diagnostics appear in the existing overlay. Request-time errors
+continue to use the server log and status UI.
+
+Typed forms and actions will add method dispatch at the matched endpoint
+before page preparation. That seam already has the selected route and its
+path parameters and sits inside asset mounting, CrossOriginProtection, and
+application middleware.
+
+## Typed links
+
+Use `app.Path.NotesByID(id)` from another Go package and `Path.NotesByID(id)`
+inside the routes package. Both return `string`, which the compiler sends
+through the existing `render.SafeURL` and HTML-escaping sink in URL
+attributes.
+
+Method names read like the URL. Static segments are split at `-`, `_`, `.`
+and `~` and capitalized, so `/sign-in` is `Path.SignIn()` and `/api_v2` is
+`Path.APIV2()`. A parameter adds `By` and its field name, with a `Parts`
+suffix for a catch-all. For example, `Path.Root()`,
+`Path.NotesByID("welcome")`, `Path.UsersByUserIDPostsByPostID(userID, postID)`
+and `Path.DocsBySlugParts("guide", "links")`. Arguments are named after the
+parameters. Readable names can collide, as `/sign-in` and `/sign_in` do, and
+`weft gen` reports such a collision with WEFT0018 so you can rename one
+segment. See `routes_weft.go` for the complete API. Renaming a URL segment or parameter or removing a page removes
+its old builder and breaks its callers at compile time. Moving a page into a
+group preserves its URL and link API.
+
+Builders use `url.PathEscape` on each parameter or catch-all segment. Builders
+return an empty string for an empty segment or an empty catch-all. Single and
+double dots are emitted as `%2E` and `%2E%2E` so raw HTTP clients can round-trip
+them as data. Browsers normalize even escaped dot-only segments during URL
+parsing. Use another identifier representation for dot-only keys in links
+intended for browser navigation.
+
+## Route islands and tooling
+
+Declare an ordinary compiled island in the same route file as its page,
+layout, or status component, and call it from markup. The generator assigns
+the file its own browser entry when it contains islands. The router includes
+entries for the rendered layout chain and the selected page or status
+component, followed by one startup module. The build splits the runtime and
+other shared imports and emits modulepreloads only for the selected entries.
+The island-free parts of the tree need no JavaScript.
+
+Asset selection is per source file. Islands declared in a route file belong
+to that stage's entry, including when a markup branch skips an island. For a
+handwritten shared or deferred entry, use the regular `js` config and
+`route.Options.Scripts` to supply any shared eager modules. `route.Options.Styles`
+lists the stylesheet entry names.
+
+A routed `weft.json` can omit `js` and `css`. The `weft-route-` prefix is
+reserved for generated entries. Commit the generated root Go files, sibling
+TypeScript and asset output. `weft gen` prunes orphaned route files and
+`weft gen -check` reports stale or orphaned output without writing.
+`weft build -check` verifies the compiled assets as well. As you add, rename,
+or delete route directories and files, `weft dev` rebuilds the route table
+and refreshes the browser. Running generation from an individual route
+directory still generates the complete owning routes package.

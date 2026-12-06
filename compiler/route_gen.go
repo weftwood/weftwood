@@ -1,0 +1,321 @@
+package compiler
+
+import (
+	"errors"
+	"fmt"
+	"go/format"
+	"go/token"
+	"go/types"
+	"io/fs"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+func generateRoutes(root string, check bool, report func(Diagnostic), fail func(error)) (clientChanged bool) {
+	tree, diags, err := readRouteTree(root)
+	if err != nil {
+		fail(err)
+		return false
+	}
+	for _, d := range diags {
+		report(d)
+	}
+	if len(diags) != 0 {
+		return false
+	}
+	pkg, err := routePackage(root, tree)
+	if err != nil {
+		fail(err)
+		return false
+	}
+	if pkg == "main" || pkg == "_" {
+		report(routeDiagnostic(root, routeComponentError, "routes must use an importable Go package name"))
+		return false
+	}
+	outputs := make(map[string][]byte)
+	seen := make(map[string]string)
+	bad := false
+	islands := false
+	for _, src := range tree.sources {
+		if prev := seen[src.id]; prev != "" {
+			report(routeDiagnostic(src.path, routeConflictError, "generated file name collides with %s", prev))
+			bad = true
+			continue
+		}
+		seen[src.id] = src.path
+		data, err := os.ReadFile(src.path)
+		if err != nil {
+			fail(err)
+			bad = true
+			continue
+		}
+		out, diags := compileRoute(src, root, pkg, data)
+		for _, d := range diags {
+			report(d)
+		}
+		if out.Go == nil {
+			bad = true
+			continue
+		}
+		outputs[src.goFile(root)] = out.Go
+		if out.Client != nil {
+			outputs[src.clientFile()] = out.Client
+			src.entry = src.entryName()
+			islands = true
+		}
+	}
+	if bad {
+		return false
+	}
+
+	goFile, err := routeTable(pkg, tree)
+	if err != nil {
+		fail(err)
+		return false
+	}
+	outputs[filepath.Join(root, routeGoFile)] = goFile
+	if islands {
+		outputs[filepath.Join(root, routeJSFile)] = []byte(routeHeader +
+			"import { start } from \"@weftwood/runtime\";\nstart();\n")
+	}
+	for _, path := range slices.Sorted(maps.Keys(outputs)) {
+		if err := checkRouteOutput(path); err != nil {
+			fail(err)
+			return false
+		}
+	}
+	for _, path := range slices.Sorted(maps.Keys(outputs)) {
+		changed, err := syncGenerated(path, outputs[path], check)
+		if err != nil {
+			fail(err)
+		}
+		clientChanged = clientChanged || changed && strings.HasSuffix(path, "_weft.client.ts")
+	}
+	return pruneRoutes(root, outputs, check, fail) || clientChanged
+}
+
+func checkRouteOutput(path string) error {
+	info, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if info.Mode().IsRegular() {
+		ok, err := hasHeader(path, routeHeader)
+		if err != nil {
+			return err
+		}
+		if ok {
+			return nil
+		}
+	}
+	return fmt.Errorf("weft gen: route output %s is already in use", path)
+}
+
+func pruneRoutes(root string, outputs map[string][]byte, check bool, fail func(error)) (changed bool) {
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			if path != root && (strings.HasPrefix(entry.Name(), ".") || strings.HasPrefix(entry.Name(), "_") ||
+				entry.Name() == "vendor" || entry.Name() == "node_modules") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		suffix := generatedSuffix(entry.Name())
+		if suffix == "" || !entry.Type().IsRegular() || outputs[path] != nil {
+			return nil
+		}
+		removed, err := pruneRouteOutput(path, check)
+		changed = changed || removed && suffix == "_weft.client.ts"
+		return err
+	})
+	if err != nil {
+		fail(err)
+	}
+	return changed
+}
+
+func pruneRouteOutput(path string, check bool) (bool, error) {
+	owned, err := hasHeader(path, routeHeader)
+	if !owned || err != nil {
+		return false, err
+	}
+	if check {
+		return false, fmt.Errorf("weft gen: %s is out of date (orphaned route output)", path)
+	}
+	err = os.Remove(path)
+	return err == nil, err
+}
+
+func routeTable(pkg string, tree routeTree) ([]byte, error) {
+	var out strings.Builder
+	fmt.Fprintf(&out, "%spackage %s\nimport (\nweftHTTP \"net/http\"\nweftRouting \"%s\"\n)\n", routeHeader, pkg, routeImport)
+	out.WriteString("// Routes returns the handler for this app's pages.\n")
+	out.WriteString("func Routes(opts weftRouting.Options) weftHTTP.Handler {\nreturn weftRouting.New(opts, []weftRouting.Endpoint{\n")
+	for _, page := range tree.pages {
+		out.WriteString("{\n")
+		fmt.Fprintf(&out, "Pattern: %q, Page: ", routePattern(page.node.segments))
+		writeRouteStage(&out, page)
+		out.WriteString(",\n")
+		writeRouteContext(&out, page.node)
+		out.WriteString("},\n")
+	}
+	out.WriteString("}, weftRouting.Endpoint{\n")
+	writeRouteContext(&out, tree.root)
+	out.WriteString("})\n}\n")
+	out.WriteString("type weftPaths struct{}\n\n// Path builds URLs for the app's pages.\nvar Path weftPaths\n")
+	for _, page := range tree.pages {
+		writeRoutePath(&out, page.node.segments)
+	}
+	return format.Source([]byte(out.String()))
+}
+
+func writeRouteStage(out *strings.Builder, src *routeSource) {
+	if src == nil {
+		out.WriteString("weftRouting.Stage{Prepare: weftRouting.PrepareDocument}")
+		return
+	}
+	fmt.Fprintf(out, "weftRouting.Stage{Prepare: %sPrepare", src.prefix())
+	if src.entry != "" {
+		fmt.Fprintf(out, ", Entry: %q", src.entry)
+	}
+	out.WriteString("}")
+}
+
+func writeRouteContext(out *strings.Builder, node *routeNode) {
+	var ancestors []*routeNode
+	for n := node; n != nil; n = n.parent {
+		ancestors = append(ancestors, n)
+	}
+	slices.Reverse(ancestors)
+
+	var layouts []*routeSource
+	type boundary struct {
+		src     *routeSource
+		layouts int
+	}
+	var missing, failure boundary
+	for _, ancestor := range ancestors {
+		if layout := ancestor.files[layoutRoute]; layout != nil || ancestor.parent == nil {
+			layouts = append(layouts, layout)
+		}
+		if src := ancestor.files[missingRoute]; src != nil {
+			missing = boundary{src, len(layouts)}
+		}
+		if src := ancestor.files[errorRoute]; src != nil {
+			failure = boundary{src, len(layouts)}
+		}
+	}
+	out.WriteString("Layouts: []weftRouting.Stage{\n")
+	for _, layout := range layouts {
+		writeRouteStage(out, layout)
+		out.WriteString(",\n")
+	}
+	out.WriteString("},\n")
+	for _, status := range []struct {
+		field string
+		boundary
+	}{{"NotFound", missing}, {"Error", failure}} {
+		if status.src != nil {
+			fmt.Fprintf(out, "%s: weftRouting.Boundary{Stage: ", status.field)
+			writeRouteStage(out, status.src)
+			fmt.Fprintf(out, ", Layouts: %d},\n", status.layouts)
+		}
+	}
+}
+
+// pathMethod names a typed link after its URL: /sign-in becomes SignIn and
+// /users/{user_id} becomes UsersByUserID. Readable names are not unique by
+// construction, so checkRouteConflicts reports any collision at generate time.
+func pathMethod(segments []routeSegment) string {
+	if len(segments) == 0 {
+		return "Root"
+	}
+	var name strings.Builder
+	for _, segment := range segments {
+		if segment.literal != "" {
+			name.WriteString(pathWord(segment.literal))
+			continue
+		}
+		name.WriteString("By" + segment.field)
+		if segment.multi {
+			name.WriteString("Parts")
+		}
+	}
+	return name.String()
+}
+
+// pathWord turns a static segment such as sign-in, api_v2 or 2fa into an
+// exported identifier fragment: SignIn, APIV2, X2fa.
+func pathWord(literal string) string {
+	var word strings.Builder
+	for part := range strings.FieldsFuncSeq(literal, func(r rune) bool {
+		return r == '-' || r == '_' || r == '.' || r == '~'
+	}) {
+		switch strings.ToLower(part) {
+		case "id", "url", "ip", "api":
+			word.WriteString(strings.ToUpper(part))
+		default:
+			word.WriteString(strings.ToUpper(part[:1]) + part[1:])
+		}
+	}
+	if w := word.String(); w != "" && w[0] >= 'A' && w[0] <= 'Z' {
+		return w
+	}
+	return "X" + word.String()
+}
+
+// pathArgName turns a segment parameter such as user_id into the Go argument
+// name userID, so editors show meaningful parameter names.
+func pathArgName(param string) string {
+	words := strings.Split(param, "_")
+	for i, word := range words {
+		switch {
+		case i == 0:
+		case word == "id" || word == "url" || word == "ip" || word == "api":
+			words[i] = strings.ToUpper(word)
+		case word != "":
+			words[i] = strings.ToUpper(word[:1]) + word[1:]
+		}
+	}
+	name := strings.Join(words, "")
+	// Avoid keywords, predeclared identifiers and the generated locals.
+	if token.IsKeyword(name) || types.Universe.Lookup(name) != nil || name == "tail" || name == "weftRouting" {
+		name += "Arg"
+	}
+	return name
+}
+
+func writeRoutePath(out *strings.Builder, segments []routeSegment) {
+	var args, path []string
+	var setup strings.Builder
+	for _, segment := range segments {
+		if segment.literal != "" {
+			path = append(path, fmt.Sprintf("%q", "/"+segment.literal))
+			continue
+		}
+		arg := pathArgName(segment.param)
+		if segment.multi {
+			args = append(args, arg+" ...string")
+			fmt.Fprintf(&setup, "tail := weftRouting.EscapeCatchAll(%s)\nif tail == \"\" { return \"\" }\n", arg)
+			path = append(path, `"/" + tail`)
+		} else {
+			args = append(args, arg+" string")
+			fmt.Fprintf(&setup, "if %s == \"\" { return \"\" }\n", arg)
+			path = append(path, fmt.Sprintf("\"/\" + weftRouting.EscapeSegment(%s)", arg))
+		}
+	}
+	if len(path) == 0 {
+		path = append(path, `"/"`)
+	}
+	fmt.Fprintf(out, "func (weftPaths) %s(%s) string {\n%sreturn %s\n}\n",
+		pathMethod(segments), strings.Join(args, ", "), setup.String(), strings.Join(path, " + "))
+}

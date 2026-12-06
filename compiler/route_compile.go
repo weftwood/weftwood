@@ -1,0 +1,334 @@
+package compiler
+
+import (
+	"bytes"
+	"fmt"
+	"go/ast"
+	"go/format"
+	goparser "go/parser"
+	"go/token"
+	"go/types"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+const (
+	routeImport  = "github.com/weftwood/weftwood/route"
+	renderImport = "github.com/weftwood/weftwood/render"
+)
+
+func compileRoute(src *routeSource, root, pkg string, input []byte) (Output, []Diagnostic) {
+	p := newParser(src.path, input)
+	p.lineName = src.rel
+	p.islandPrefix = src.prefix() + "_"
+	program := p.parse()
+	if p.failed() {
+		return Output{}, p.diagnostics
+	}
+	if p.packageName != pkg {
+		p.error(0, routeComponentError, "route files must use package %s, the routes root package", pkg)
+		return Output{}, p.diagnostics
+	}
+
+	fs := token.NewFileSet()
+	file, err := goparser.ParseFile(fs, src.path, p.masked, 0)
+	if err != nil {
+		p.goErrors(0, err)
+		return Output{}, p.diagnostics
+	}
+	pos := func(n ast.Node) int { return fs.PositionFor(n.Pos(), false).Offset }
+	if obj := file.Scope.Lookup("Params"); obj != nil {
+		p.error(pos(obj.Decl.(ast.Node)), routeParamError, "Params is generated for each route file; remove this declaration")
+	}
+
+	load := validateRouteFunc(p, file, pos, "load", "func load(r *http.Request, p Params) (Data, error)",
+		[]string{"net/http.Request*", "Params"}, []string{"Data", "error"})
+	if data := file.Scope.Lookup("Data"); load && (data == nil || data.Kind != ast.Typ) {
+		p.error(pos(file.Scope.Lookup("load").Decl.(ast.Node)), routeLoaderError,
+			"declare the loader result as type Data in this route file")
+	}
+	metaArgs := []string{"Params"}
+	metaSig := "func metadata(p Params) route.Metadata"
+	if load {
+		metaArgs = append(metaArgs, "Data")
+		metaSig = "func metadata(p Params, data Data) route.Metadata"
+	}
+	meta := validateRouteFunc(p, file, pos, "metadata", metaSig, metaArgs, []string{routeImport + ".Metadata"})
+
+	index := slices.IndexFunc(program.components, func(c component) bool { return c.name.text == src.kind.component() })
+	if index < 0 {
+		p.error(program.header.at, routeComponentError, "%s.weft must declare component %s", src.kind, src.kind.component())
+		return Output{}, p.diagnostics
+	}
+	c := &program.components[index]
+	if c.island != nil {
+		p.span(c.name, routeComponentError, "%s must be a server component; call an island inside its markup", c.name.text)
+	}
+	imports := routeImports(file)
+	for _, prop := range c.params {
+		switch prop.name.text {
+		case "params":
+			if prop.typ.text == "Params" {
+				continue
+			}
+		case "data":
+			if load && prop.typ.text == "Data" {
+				continue
+			}
+		case "head":
+			expr, _ := goparser.ParseExpr(prop.typ.text)
+			if src.kind == layoutRoute && src.node.parent == nil && routeType(expr, imports) == renderImport+".Children" {
+				c.head = true
+				continue
+			}
+		}
+		p.span(prop.name, routeComponentError,
+			"invalid route prop %q; use params Params, data Data with a loader, or head render.Children in the root layout", prop.name.text)
+	}
+	if p.failed() {
+		return Output{}, p.diagnostics
+	}
+	p.planIslands(&program, func(p *parser, pkg string) []goSource {
+		return readPackageDir(p, pkg, root, false)
+	})
+	if p.failed() {
+		return Output{}, p.diagnostics
+	}
+	client := p.generateClient(program)
+	if p.failed() {
+		return Output{}, p.diagnostics
+	}
+
+	// Component bodies and embedded Go share the same compiler. Scope the
+	// reserved objects in the complete Go file so lexical shadows, fields
+	// and qualified names retain ordinary Go semantics.
+	scoped := []string{"Params", "Data", "load", "metadata", c.name.text, c.name.text + "Props"}
+	goImports, adapter := routeAdapter(p, src, *c, load, meta)
+	output, err := generateWith(*p, program, goImports, adapter)
+	if err == nil {
+		output, err = scopeRoute(output, src.prefix(), scoped)
+	}
+	if err != nil {
+		p.error(0, goSyntaxError, "cannot generate route Go: %v", err)
+		return Output{}, p.diagnostics
+	}
+	output = withRouteHeader(output)
+	return Output{Go: output, Client: client}, p.diagnostics
+}
+
+func withRouteHeader(output []byte) []byte {
+	return append(append([]byte(nil), routeHeader...), output[len(generatedHeader):]...)
+}
+
+func routeImports(file *ast.File) map[string]string {
+	imports := make(map[string]string)
+	for _, spec := range file.Imports {
+		path, _ := strconv.Unquote(spec.Path.Value)
+		name := filepath.Base(path)
+		if spec.Name != nil {
+			name = spec.Name.Name
+		}
+		imports[name] = path
+	}
+	return imports
+}
+
+func validateRouteFunc(p *parser, file *ast.File, pos func(ast.Node) int, name, signature string, params, results []string) bool {
+	obj := file.Scope.Lookup(name)
+	if obj == nil {
+		return false
+	}
+	f, ok := obj.Decl.(*ast.FuncDecl)
+	if ok && f.Recv == nil && f.Type.TypeParams == nil {
+		imports := routeImports(file)
+		if slices.Equal(routeTypes(f.Type.Params, imports), params) && slices.Equal(routeTypes(f.Type.Results, imports), results) {
+			return true
+		}
+	}
+	p.error(pos(obj.Decl.(ast.Node)), routeLoaderError, "expected %s", signature)
+	return false
+}
+
+func routeTypes(fields *ast.FieldList, imports map[string]string) []string {
+	var names []string
+	if fields != nil {
+		for _, field := range fields.List {
+			for range max(1, len(field.Names)) {
+				names = append(names, routeType(field.Type, imports))
+			}
+		}
+	}
+	return names
+}
+
+func routeType(expr ast.Expr, imports map[string]string) string {
+	switch expr := expr.(type) {
+	case *ast.Ident:
+		return expr.Name
+	case *ast.SelectorExpr:
+		if pkg, ok := expr.X.(*ast.Ident); ok && imports[pkg.Name] != "" {
+			return imports[pkg.Name] + "." + expr.Sel.Name
+		}
+	case *ast.StarExpr:
+		return routeType(expr.X, imports) + "*"
+	case *ast.ParenExpr:
+		return routeType(expr.X, imports)
+	}
+	return ""
+}
+
+func routeAdapter(p *parser, src *routeSource, c component, load, meta bool) (imports, body string) {
+	var b strings.Builder
+	prefix := compilerPrefix(p.src)
+	imports = fmt.Sprintf("import (\n %[1]sHTTP %[2]q\n %[1]sRoute %[3]q\n )\n", prefix, "net/http", routeImport)
+	fmt.Fprintf(&b, "\n//line route_%s_weft.go:1\ntype Params struct {\n", src.id)
+	for _, segment := range src.node.segments {
+		if segment.param != "" {
+			typ := "string"
+			if segment.multi {
+				typ = "[]string"
+			}
+			fmt.Fprintf(&b, "%s %s\n", segment.field, typ)
+		}
+	}
+	fmt.Fprintf(&b, "}\nfunc %[2]sPrepare(r *%[1]sHTTP.Request, document *%[1]sRoute.Document) (%[1]sRoute.View, error) {\n", prefix, src.prefix())
+	hasProp := func(name string) bool {
+		return slices.ContainsFunc(c.params, func(param parameter) bool { return param.name.text == name })
+	}
+	if load || meta || hasProp("params") {
+		b.WriteString("params := Params{\n")
+		for i, segment := range src.node.segments {
+			switch {
+			case segment.multi:
+				fmt.Fprintf(&b, "%s: %sRoute.CatchAll(r, %d),\n", segment.field, prefix, i)
+			case segment.param != "":
+				fmt.Fprintf(&b, "%s: r.PathValue(%q),\n", segment.field, segment.param)
+			}
+		}
+		b.WriteString("}\n")
+	}
+	if load {
+		fmt.Fprintf(&b, "data, err := load(r, params)\nif err != nil { return %sRoute.View{}, err }\n", prefix)
+		if !hasProp("data") && !meta {
+			b.WriteString("_ = data\n")
+		}
+	}
+	fmt.Fprintf(&b, "return %[1]sRoute.View{\nRender: func(w %[1]sIO.Writer, children %[1]sRender.Children) error {\n", prefix)
+	fmt.Fprintf(&b, "return %[1]s(w, %[1]sProps{\n", c.name.text)
+	for _, prop := range c.params {
+		value := prop.name.text
+		if value == "head" {
+			value = "document.Head"
+		}
+		fmt.Fprintf(&b, "%s: %s,\n", prop.name.text, value)
+	}
+	b.WriteString("}, children)\n},\n")
+	if meta {
+		if load {
+			b.WriteString("Metadata: metadata(params, data),\n")
+		} else {
+			b.WriteString("Metadata: metadata(params),\n")
+		}
+	}
+	b.WriteString("}, nil\n}\n")
+	return imports, b.String()
+}
+
+func scopeRoute(src []byte, prefix string, names []string) ([]byte, error) {
+	fs := token.NewFileSet()
+	f, err := goparser.ParseFile(fs, "", src, goparser.ParseComments)
+	if err != nil {
+		return nil, err
+	}
+	objects := make(map[*ast.Object]string)
+	for _, name := range names {
+		if obj := f.Scope.Lookup(name); obj != nil {
+			objects[obj] = prefix + name
+		}
+	}
+
+	// The parser resolves unqualified literal keys lexically, even when
+	// Go interprets a key as a struct field. Consult the type of literals
+	// with ambiguous keys before renaming their identifiers.
+	literals := make(map[*ast.Ident]*ast.CompositeLit)
+	ast.Inspect(f, func(n ast.Node) bool {
+		if lit, ok := n.(*ast.CompositeLit); ok {
+			for _, item := range lit.Elts {
+				if kv, ok := item.(*ast.KeyValueExpr); ok {
+					if id, ok := kv.Key.(*ast.Ident); ok && objects[id.Obj] != "" {
+						literals[id] = lit
+					}
+				}
+			}
+		}
+		return true
+	})
+	var info types.Info
+	if len(literals) != 0 {
+		info.Types = make(map[ast.Expr]types.TypeAndValue)
+		cfg := types.Config{Error: func(error) {}}
+		_, _ = cfg.Check(f.Name.Name, fs, []*ast.File{f}, &info)
+	}
+	var edits []*ast.Ident
+	ast.Inspect(f, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok && objects[id.Obj] != "" {
+			if lit, ok := literals[id]; ok {
+				if typ := info.TypeOf(lit); typ == nil {
+					switch lit.Type.(type) {
+					case *ast.MapType, *ast.ArrayType:
+					default:
+						return true
+					}
+				} else if _, field := typ.Underlying().(*types.Struct); field {
+					return true
+				}
+			}
+			edits = append(edits, id)
+		}
+		return true
+	})
+	slices.SortFunc(edits, func(a, b *ast.Ident) int { return int(a.Pos() - b.Pos()) })
+	var out bytes.Buffer
+	from := 0
+	for _, id := range edits {
+		at := fs.PositionFor(id.Pos(), false).Offset
+		out.Write(src[from:at])
+		out.WriteString(objects[id.Obj])
+		from = fs.PositionFor(id.End(), false).Offset
+	}
+	out.Write(src[from:])
+	return format.Source(out.Bytes())
+}
+
+func routePackage(root string, tree routeTree) (string, error) {
+	// Prefer the package declared by existing Go source. An otherwise empty
+	// routes package gets its name from its first route file or directory.
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return "", err
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.Type().IsRegular() && strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") &&
+			!strings.HasSuffix(name, "_weft.go") && !strings.HasPrefix(name, "_") && !strings.HasPrefix(name, ".") {
+			file, err := goparser.ParseFile(token.NewFileSet(), filepath.Join(root, name), nil, goparser.PackageClauseOnly)
+			if err != nil {
+				return "", err
+			}
+			return file.Name.Name, nil
+		}
+	}
+	if len(tree.sources) != 0 {
+		name := tree.sources[0].path
+		file, err := goparser.ParseFile(token.NewFileSet(), name, nil, goparser.PackageClauseOnly)
+		if err != nil {
+			// compileRoute will give the source-positioned diagnostic.
+			return filepath.Base(root), nil
+		}
+		return file.Name.Name, nil
+	}
+	return filepath.Base(root), nil
+}

@@ -19,7 +19,10 @@ type goSource struct {
 }
 
 func readPackage(p *parser, pkg string) []goSource {
-	dir := filepath.Dir(p.file.Name())
+	return readPackageDir(p, pkg, filepath.Dir(p.file.Name()), true)
+}
+
+func readPackageDir(p *parser, pkg, dir string, weft bool) []goSource {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if !os.IsNotExist(err) {
@@ -36,7 +39,7 @@ func readPackage(p *parser, pkg string) []goSource {
 			continue
 		}
 		switch {
-		case strings.HasSuffix(name, ".weft"):
+		case weft && strings.HasSuffix(name, ".weft"):
 			src, err := os.ReadFile(path)
 			if err != nil {
 				p.error(0, wireError, "read wire type declarations: %v", err)

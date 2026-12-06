@@ -205,3 +205,15 @@ func (c *changes) add(batch edits) {
 		}
 	}
 }
+
+func touchesRoutes(root string, packages map[string]bool) bool {
+	if root == "" {
+		root = "app"
+	}
+	for dir := range packages {
+		if dir == root || strings.HasPrefix(dir, root+string(filepath.Separator)) {
+			return true
+		}
+	}
+	return false
+}

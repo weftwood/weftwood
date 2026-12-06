@@ -68,6 +68,11 @@ See the [build guide](build.md).
 From the repository root, `go run ./examples/hello-weft` serves the example at
 `http://localhost:8080`.
 
+[File-based routing](routing.md) uses the same component compiler. Route Go
+outputs are collected in the routes root, with deterministic names based on
+source paths. Route TypeScript stays beside its source. Route generation also
+writes the route table and typed links and removes orphaned route outputs.
+
 ## Go and markup
 
 - Start with a Go package clause. Go imports follow the package clause, and
@@ -291,6 +296,13 @@ diagnostic on stderr. Filesystem and staleness messages still use plain text.
 | WEFT0013 | Error | Expression or type outside the Go and browser subset, including invalid `sortBy` arguments |
 | WEFT0014 | Error | Unsupported island structure, control flow, or binding, including misplaced declarations and ambiguous server calls |
 | WEFT0015 | Error | Invalid TypeScript fence, syntax, or event binding in an island or row |
+| WEFT0016 | Error | Unsupported SVG tag, attribute, or dynamic content |
+| WEFT0017 | Error | Invalid route segment or nonterminal catch-all |
+| WEFT0018 | Error | Duplicate or conflicting route pattern |
+| WEFT0019 | Error | Missing route component, invalid route prop, or incorrect package |
+| WEFT0020 | Error | Invalid route loader or metadata declaration |
+| WEFT0021 | Error | Go source in a bracket or group directory |
+| WEFT0022 | Error | Repeated route parameter, conflicting Go fields, or manual Params declaration |
 
 Island diagnostics can include `endLine` and `endColumn` in JSON. These fields
 mark the exclusive end of the offending source span. Syntax errors from esbuild

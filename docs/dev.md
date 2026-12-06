@@ -45,10 +45,14 @@ directory, and generated `_weft.go` and `_weft.client.ts` files are excluded.
 | CSS | Build assets and swap matching stylesheet URLs in the open page. |
 | `weft.json` | Reread configuration, regenerate components and assets, and build and swap Go. |
 
+When a file is added, renamed, or removed in the
+[file-based routes tree](routing.md), dev regenerates the complete route
+table and its browser entries. The next Go child serves the updated routes.
+
 The build uses `go build -tags weftdev -ldflags=-w -buildvcs=false`. A
 `weftdev` binary reads assets from disk, so the Go build runs in parallel with
-any asset rebuild. On Unix,
-two alternating paths in a temporary directory hold the binaries. The proxy
+any asset rebuild once the generated asset package exists. Publication waits
+for Go to finish reading the package. On Unix, two alternating paths in a temporary directory hold the binaries. The proxy
 keeps forwarding to the current child during compilation and switches after
 the new child accepts a TCP connection. The ready check times out after 8 s.
 Existing requests have up to 5 s to drain on the retiring child, including
