@@ -2,31 +2,23 @@
 package main
 
 import (
-	_ "embed"
 	"encoding/json"
 	"errors"
 	"flag"
-	"fmt"
 	"io"
 	"log"
 	"mime"
 	"net/http"
-	"os"
-	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
-	"github.com/weftwood/weftwood/bundle"
+	"github.com/weftwood/weftwood/examples/workbench/webassets"
 )
 
 const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 const maxPostBytes = 8 << 10
-
-//go:embed app.css
-var css []byte
 
 type taskInput struct {
 	Title    string `json:"title"`
@@ -44,53 +36,23 @@ type pageState struct {
 }
 
 type app struct {
-	tasks    *store
-	manifest map[string]string
+	tasks *store
 }
 
-func buildAssets() (*bundle.App, error) {
-	_, here, _, _ := runtime.Caller(0)
-	dir := filepath.Dir(here)
-	for _, pkg := range []string{"combobox", "vanilla"} {
-		if _, err := os.Stat(filepath.Join(dir, "node_modules", "@zag-js", pkg, "package.json")); err != nil {
-			return nil, fmt.Errorf("workbench requires its npm dependencies: run (cd examples/workbench && npm ci): %w", err)
-		}
-	}
-	return bundle.BuildApp(map[string]string{
-		"workbench": filepath.Join(dir, "client", "entry.js"),
-		"sort":      filepath.Join(dir, "client", "sort.js"),
-		"combobox":  filepath.Join(dir, "client", "combobox.js"),
-	}, bundle.Options{Minify: true})
-}
-
-func newHandler() (http.Handler, error) {
-	assets, err := buildAssets()
-	if err != nil {
-		return nil, fmt.Errorf("bundle workbench: %w", err)
-	}
-
-	app := app{tasks: newStore(), manifest: assets.Manifest}
+func newHandler() http.Handler {
+	app := app{tasks: newStore()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		app.page(w, http.StatusOK, pageState{input: taskInput{Priority: "low"}})
 	})
-	mux.Handle("GET "+bundle.AssetPrefix, assets)
-	mux.HandleFunc("GET /app.css", asset("text/css; charset=utf-8", css))
 	mux.HandleFunc("POST /tasks", app.create)
 	mux.HandleFunc("POST /tasks/{id}/{action}", app.edit)
-	protected := http.NewCrossOriginProtection().Handler(mux)
+	protected := http.NewCrossOriginProtection().Handler(webassets.Build.Mount(mux))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Security-Policy", contentSecurityPolicy)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		protected.ServeHTTP(w, r)
-	}), nil
-}
-
-func asset(contentType string, data []byte) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", contentType)
-		w.Write(data)
-	}
+	})
 }
 
 func readInput(w http.ResponseWriter, r *http.Request) (taskInput, bool) {
@@ -239,10 +201,6 @@ func (a app) invalid(w http.ResponseWriter, r *http.Request, state pageState) {
 func main() {
 	addr := flag.String("addr", "localhost:8080", "listen address")
 	flag.Parse()
-	handler, err := newHandler()
-	if err != nil {
-		log.Fatal(err)
-	}
 	log.Printf("weftwood workbench on http://%s", *addr)
-	log.Fatal(http.ListenAndServe(*addr, handler))
+	log.Fatal(http.ListenAndServe(*addr, newHandler()))
 }

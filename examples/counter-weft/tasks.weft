@@ -34,23 +34,32 @@ island component Tasks(props TasksProps) {
         }
       }
     </script>
-    <section aria-labelledby="tasks-heading">
-        <h2 id="tasks-heading">Tasks</h2>
-        <form id="add-task" method="post" action="/tasks" novalidate on:submit={post}>
-            <label>Title <input name="title" required aria-describedby="task-message" value={props.Title}></label>
-            <button type="submit">Add</button>
+    <section class="grid gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm" aria-labelledby="tasks-heading">
+        <h2 class="text-xl font-semibold" id="tasks-heading">Tasks</h2>
+        <form class="flex flex-wrap items-end gap-2" id="add-task" method="post" action="/tasks" novalidate on:submit={post}>
+            <label class="grid grow gap-1 text-sm font-medium">Title <input class="rounded-md border border-slate-300 px-3 py-2" name="title" required aria-describedby="task-message" value={props.Title}></label>
+            <button class="inline-flex items-center gap-2 rounded-md bg-indigo-700 px-3 py-2 font-medium text-white hover:bg-indigo-800" type="submit">
+                <!-- @license lucide-static v1.88.0 (see LUCIDE-LICENSE.txt) -->
+                <svg class="lucide lucide-list-plus size-5" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M16 5H3" />
+                    <path d="M11 12H3" />
+                    <path d="M16 19H3" />
+                    <path d="M18 9v6" />
+                    <path d="M21 12h-6" />
+                </svg> Add
+            </button>
         </form>
-        <p id="task-message" role="status">{message}</p>
+        <p class="text-sm text-red-700 empty:hidden" id="task-message" role="status">{message}</p>
         <form id="reverse-tasks" method="post" action="/tasks/reverse" on:submit={post}>
-            <button type="submit" on:mousedown={(event) => event.preventDefault()}>Reverse order</button>
+            <button class="rounded-md border border-slate-300 px-3 py-2 text-sm hover:bg-slate-100" type="submit" on:mousedown={(event) => event.preventDefault()}>Reverse order</button>
         </form>
-        <ul id="task-list">
+        <ul class="divide-y divide-slate-200" id="task-list">
             for _, task := range tasks key={task.ID} {
-                <li>
-                    <strong>{task.Title}</strong>
-                    <label>Task title <input class="row-title" value={task.Title} readonly></label>
+                <li class="flex flex-wrap items-center gap-2 py-3">
+                    <strong class="w-full">{task.Title}</strong>
+                    <label class="flex flex-wrap items-center gap-2 text-sm">Task title <input class="row-title rounded-md border border-slate-300 px-3 py-2" value={task.Title} readonly></label>
                     <form method="post" action={"/tasks/" + task.ID + "/remove"} on:submit={post}>
-                        <button type="submit">Remove</button>
+                        <button class="rounded-md px-3 py-2 text-sm text-red-700 hover:bg-red-50" type="submit">Remove</button>
                     </form>
                 </li>
             }

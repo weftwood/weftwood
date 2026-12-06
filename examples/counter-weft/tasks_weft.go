@@ -25,29 +25,29 @@ func Tasks(__weftW __weftIO.Writer /*line tasks.weft:3:23*/, props /*line tasks.
 	if __weftErr := __weftRender.GeneratedIslandAttrs(__weftW, "Tasks", __weftWire, __weftChildren, __weftConfig); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, " aria-labelledby=\"tasks-heading\"><h2 id=\"tasks-heading\">Tasks</h2><form data-w-b=\"1\" id=\"add-task\" method=\"post\" action=\"/tasks\" novalidate><label>Title <input data-w-b=\"2\" name=\"title\" required aria-describedby=\"task-message\" value=\""); __weftErr != __weftOK {
+	if _, __weftErr := __weftIO.WriteString(__weftW, " class=\"grid gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm\" aria-labelledby=\"tasks-heading\"><h2 class=\"text-xl font-semibold\" id=\"tasks-heading\">Tasks</h2><form data-w-b=\"1\" class=\"flex flex-wrap items-end gap-2\" id=\"add-task\" method=\"post\" action=\"/tasks\" novalidate><label class=\"grid grow gap-1 text-sm font-medium\">Title <input data-w-b=\"2\" class=\"rounded-md border border-slate-300 px-3 py-2\" name=\"title\" required aria-describedby=\"task-message\" value=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandInputValue(__weftW,
-		( /*line tasks.weft:40:93*/ string(props.Title)),
+		( /*line tasks.weft:40:190*/ string(props.Title)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\"></label><button type=\"submit\">Add</button></form><p id=\"task-message\" role=\"status\"><!--w:t3-->"); __weftErr != __weftOK {
+	if _, __weftErr := __weftIO.WriteString(__weftW, "\"></label><button class=\"inline-flex items-center gap-2 rounded-md bg-indigo-700 px-3 py-2 font-medium text-white hover:bg-indigo-800\" type=\"submit\"><!-- @license lucide-static v1.88.0 (see LUCIDE-LICENSE.txt) --><svg class=\"lucide lucide-list-plus size-5\" xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M16 5H3\"/><path d=\"M11 12H3\"/><path d=\"M16 19H3\"/><path d=\"M18 9v6\"/><path d=\"M21 12h-6\"/></svg>Add</button></form><p class=\"text-sm text-red-700 empty:hidden\" id=\"task-message\" role=\"status\"><!--w:t3-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line tasks.weft:43:44*/ string(__weftState1)),
+		( /*line tasks.weft:52:86*/ string(__weftState1)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t3--></p><form data-w-b=\"4\" id=\"reverse-tasks\" method=\"post\" action=\"/tasks/reverse\"><button data-w-b=\"5\" type=\"submit\">Reverse order</button></form><ul data-w-b=\"10\" id=\"task-list\">"); __weftErr != __weftOK {
+	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t3--></p><form data-w-b=\"4\" id=\"reverse-tasks\" method=\"post\" action=\"/tasks/reverse\"><button data-w-b=\"5\" class=\"rounded-md border border-slate-300 px-3 py-2 text-sm hover:bg-slate-100\" type=\"submit\">Reverse order</button></form><ul data-w-b=\"10\" class=\"divide-y divide-slate-200\" id=\"task-list\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	__weftSeen6 := make(map[string]struct{})
-	for _, __weftItem6 := range /*line tasks.weft:48:33*/ __weftState0 {
+	for _, __weftItem6 := range /*line tasks.weft:57:33*/ __weftState0 {
 		__weftKey6 := __weftRender.IslandKey(
-			( /*line tasks.weft:48:44*/ string(__weftItem6.ID)),
+			( /*line tasks.weft:57:44*/ string(__weftItem6.ID)),
 		)
 		if __weftErr := __weftRender.UniqueIslandKey(__weftSeen6, __weftKey6); __weftErr != __weftOK {
 			return __weftErr
@@ -60,19 +60,19 @@ func Tasks(__weftW __weftIO.Writer /*line tasks.weft:3:23*/, props /*line tasks.
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "\"><strong><!--w:t7-->"); __weftErr != __weftOK {
+		if _, __weftErr := __weftIO.WriteString(__weftW, "\" class=\"flex flex-wrap items-center gap-2 py-3\"><strong class=\"w-full\"><!--w:t7-->"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line tasks.weft:50:29*/ string(__weftItem6.Title)),
+			( /*line tasks.weft:59:44*/ string(__weftItem6.Title)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t7--></strong><label>Task title <input data-w-b=\"8\" class=\"row-title\" value=\""); __weftErr != __weftOK {
+		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t7--></strong><label class=\"flex flex-wrap items-center gap-2 text-sm\">Task title <input data-w-b=\"8\" class=\"row-title rounded-md border border-slate-300 px-3 py-2\" value=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandInputValue(__weftW,
-			( /*line tasks.weft:51:70*/ string(__weftItem6.Title)),
+			( /*line tasks.weft:60:165*/ string(__weftItem6.Title)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -80,11 +80,11 @@ func Tasks(__weftW __weftIO.Writer /*line tasks.weft:3:23*/, props /*line tasks.
 			return __weftErr
 		}
 		if __weftErr := __weftRender.URL(__weftW,
-			/*line tasks.weft:52:48*/ (("/tasks/" + string(__weftItem6.ID)) + "/remove"),
+			/*line tasks.weft:61:48*/ (("/tasks/" + string(__weftItem6.ID)) + "/remove"),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "\"><button type=\"submit\">Remove</button></form></li>"); __weftErr != __weftOK {
+		if _, __weftErr := __weftIO.WriteString(__weftW, "\"><button class=\"rounded-md px-3 py-2 text-sm text-red-700 hover:bg-red-50\" type=\"submit\">Remove</button></form></li>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}

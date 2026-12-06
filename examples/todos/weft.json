@@ -1,0 +1,9 @@
+{
+  "output": "webassets",
+  "js": {
+    "todos": {"path": "client/entry.js"}
+  },
+  "css": {
+    "style": {"path": "app.css"}
+  }
+}

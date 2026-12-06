@@ -12,11 +12,32 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.26"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Check embedded builds are current
+        run: |
+          npm ci --prefix examples/workbench
+          go run ./cmd/weft build -check ./examples/todos ./examples/workbench ./examples/counter-weft
       - run: go vet ./...
       - name: Check generated .weft code is current
         run: go run ./cmd/weft gen -check
       - run: go test -short ./...
       - run: go build ./...
+      - name: Check production example dependencies
+        run: |
+          for app in ./examples/{workbench,counter-weft,todos,hello-weft}; do
+            deps=$(go list -deps -f '{{if .Standard}}stdlib{{else}}{{.ImportPath}}{{end}}' "$app")
+            awk -v app="$app" '
+              $0 == "stdlib" { standard++; next }
+              /^github[.]com\/weftwood\/weftwood(\/|$)/ { local++; next }
+              NF { print app ": third-party dependency: " $0; external++ }
+              END {
+                printf "%s: %d standard, %d Weftwood, %d third-party packages\n", app, standard, local, external
+                exit (external != 0)
+              }
+            ' <<< "$deps"
+          done
 
   runtime:
     runs-on: ubuntu-latest
@@ -49,11 +70,6 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.26"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-      - run: npm ci
-        working-directory: examples/workbench
       - run: test -x "$CHROME_PATH"
       - run: go test ./examples/workbench/ -run E2E -v
       - run: go test ./examples/counter-weft/ -run E2E -v

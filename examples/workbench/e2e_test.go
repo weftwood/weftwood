@@ -26,20 +26,8 @@ import (
 
 const xssTitle = `<img src=x onerror=alert(1)> & "notes"`
 
-func e2eHandler(t *testing.T) http.Handler {
-	t.Helper()
-	if testing.Short() {
-		t.Skip("workbench E2E requires npm dependencies and is skipped in short mode")
-	}
-	handler, err := newHandler()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return handler
-}
-
 func TestE2ENoJS(t *testing.T) {
-	server := httptest.NewServer(e2eHandler(t))
+	server := httptest.NewServer(newHandler())
 	defer server.Close()
 	client := server.Client()
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
@@ -174,7 +162,7 @@ func TestE2EChrome(t *testing.T) {
 	}
 	t.Logf("browser: %s", path)
 
-	handler := e2eHandler(t)
+	handler := newHandler()
 	bundleGate := make(chan struct{})
 	comboGate := make(chan struct{})
 	postGate := make(chan struct{})
@@ -525,7 +513,10 @@ func TestE2EChrome(t *testing.T) {
 }
 
 func TestE2EChromeComboboxFallback(t *testing.T) {
-	handler := e2eHandler(t)
+	if testing.Short() {
+		t.Skip("Chrome E2E is skipped in short mode")
+	}
+	handler := newHandler()
 	path := chromePath()
 	if path == "" {
 		t.Skip("Chrome executable unavailable; set CHROME_PATH to run the browser E2E")
@@ -611,7 +602,7 @@ func TestE2EChromeComboboxFallback(t *testing.T) {
 }
 
 func TestE2EAssetCache(t *testing.T) {
-	server := httptest.NewServer(e2eHandler(t))
+	server := httptest.NewServer(newHandler())
 	defer server.Close()
 	get := func(path string, status int, contentType, cache string) string {
 		t.Helper()
@@ -652,4 +643,39 @@ func TestE2EAssetCache(t *testing.T) {
 		get("/assets/"+file, 200, "text/javascript", immutable)
 	}
 	get("/assets/missing-ABCDEFGH.js", 404, "text/plain", "")
+
+	preloadRE := regexp.MustCompile(`<link rel="modulepreload" href="(/assets/[^"]+)"`)
+	preloads := preloadRE.FindAllStringSubmatch(html, -1)
+	if len(preloads) != 1 || !seen[strings.TrimPrefix(preloads[0][1], "/assets/")] {
+		t.Fatalf("expected only the shared chunk preload: %v", preloads)
+	}
+	stylesheet := regexp.MustCompile(`<link rel="stylesheet" href="(/assets/[^"]+)"`).FindStringSubmatch(html)
+	if len(stylesheet) != 2 {
+		t.Fatalf("missing hashed stylesheet: %v", stylesheet)
+	}
+	get(stylesheet[1], 200, "text/css", immutable)
+
+	scripts := regexp.MustCompile(`<script type="module" src="(/assets/[^"]+)"`).FindAllStringSubmatch(html, -1)
+	var eagerBytes int64
+	for _, match := range append(scripts, preloads...) {
+		req, err := http.NewRequest(http.MethodGet, server.URL+match[1], nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Accept-Encoding", "gzip")
+		resp, err := server.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n, readErr := io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+		if readErr != nil || resp.StatusCode != 200 || resp.Header.Get("Content-Encoding") != "gzip" || resp.ContentLength != n {
+			t.Fatalf("gzip %s: status=%d, headers=%v, bytes=%d, error=%v", match[1], resp.StatusCode, resp.Header, n, readErr)
+		}
+		eagerBytes += n
+	}
+	t.Logf("workbench eager JavaScript: %d bytes transferred with gzip", eagerBytes)
+	if eagerBytes > 6000 {
+		t.Fatalf("eager JavaScript exceeds the 6000 B gzip budget: %d B", eagerBytes)
+	}
 }
