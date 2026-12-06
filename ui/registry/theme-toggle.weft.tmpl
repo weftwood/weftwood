@@ -1,0 +1,18 @@
+package components
+
+import "github.com/weftwood/weftwood/route"
+
+component ThemeToggle(Action string, Theme route.Theme) {
+    <form class="ui-theme-toggle" method="post" action={Action} aria-label="Color theme">
+        <button class="ui-button" type="submit" name="theme" value="light" aria-pressed={themePressed(Theme, route.ThemeLight)}>Light</button>
+        <button class="ui-button" type="submit" name="theme" value="dark" aria-pressed={themePressed(Theme, route.ThemeDark)}>Dark</button>
+        <button class="ui-button" type="submit" name="theme" value="system" aria-pressed={themePressed(Theme, route.ThemeSystem)}>System</button>
+    </form>
+}
+
+func themePressed(current, button route.Theme) string {
+    if current == button {
+        return "true"
+    }
+    return "false"
+}

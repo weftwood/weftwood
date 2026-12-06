@@ -5,6 +5,9 @@
 //	weft dev [-addr addr] [-host host] [dir]
 //	weft gen [-check] [-json] [dirs...]
 //	weft bundle [-minify] [-o out.js] entry.js
+//	weft add [-dir dir] name...
+//	weft diff [-dir dir] [name]
+//	weft update [-dir dir] [name]
 package main
 
 import (
@@ -28,8 +31,9 @@ Usage:
   weft dev [-addr addr] [-host host]   run an app with browser reloads
   weft gen [-check] [-json] [dirs...]   generate Go and island TypeScript from .weft components
   weft bundle [-minify] [-o out] entry  bundle browser code with the embedded runtime (no Node.js)
-
-Coming next: weft add
+  weft add [-dir dir] name...          copy registry components into an app
+  weft diff [-dir dir] [name]          compare installed files with the registry
+  weft update [-dir dir] [name]        update unmodified registry files
 `
 
 func main() {
@@ -48,6 +52,8 @@ func main() {
 		os.Exit(compiler.RunGen(os.Args[2:], os.Stderr))
 	case "bundle":
 		os.Exit(runBundle(os.Args[2:]))
+	case "add", "diff", "update":
+		os.Exit(runUI(os.Args[1], os.Args[2:], os.Stdout, os.Stderr))
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 	default:
