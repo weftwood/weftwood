@@ -5,6 +5,47 @@ import (
 	"testing"
 )
 
+func TestFormErrorsFieldHandles(t *testing.T) {
+	title := GeneratedFormField("title")
+	foreign := GeneratedFormField("title")
+	errs := NewFormErrors([]Field{title})
+	errs.SetField(foreign, "")
+	if errs.Any() {
+		t.Fatal("empty message created an error")
+	}
+	errs.SetField(title, "Enter a title.")
+	errs.SetField(title, "This must be ignored.")
+	if got := errs.Field(title); got != "Enter a title." || errs.Form() != "" || !errs.Any() {
+		t.Fatalf("valid field error = %q, form error = %q, any = %t", got, errs.Form(), errs.Any())
+	}
+
+	for _, tc := range []struct {
+		name  string
+		field Field
+	}{
+		{"foreign handle with the same HTML name", foreign},
+		{"unknown HTML name", GeneratedFormField("titel")},
+		{"zero handle", Field{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			errs := NewFormErrors([]Field{title})
+			errs.SetField(tc.field, "The title is invalid.")
+			errs.SetField(tc.field, "This must be ignored.")
+			if got := errs.Form(); got != "The title is invalid." || !errs.Any() {
+				t.Fatalf("form error = %q, any = %t", got, errs.Any())
+			}
+			if errs.Field(tc.field) != "" || errs.Field(title) != "" {
+				t.Fatal("unrecognized handle created a field error")
+			}
+			errs.SetForm("Try again later.")
+			errs.SetField(tc.field, "The title is invalid.")
+			if got := errs.Form(); got != "Try again later." {
+				t.Fatalf("existing form error was replaced by %q", got)
+			}
+		})
+	}
+}
+
 func TestFormLengthMatchesHTML(t *testing.T) {
 	for _, tc := range []struct {
 		value string

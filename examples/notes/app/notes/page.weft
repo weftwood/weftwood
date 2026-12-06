@@ -20,14 +20,14 @@ type Form struct {
 
 func (f Form) Validate(errs *route.FormErrors) {
 	if strings.TrimSpace(f.Title) == "" {
-		errs.SetField("title", "Enter a note title.")
+		errs.SetField(FormFieldNames().Title, "Enter a note title.")
 	}
 }
 
 func action(r *http.Request, _ Params, form Form, errs *route.FormErrors) error {
 	note, err := notebookFor(r).save(Note{Title: strings.TrimSpace(form.Title), Text: form.Text})
 	if err == noteTitleTaken {
-		errs.SetField("title", err.Error())
+		errs.SetField(FormFieldNames().Title, err.Error())
 		return nil
 	}
 	if err != nil {

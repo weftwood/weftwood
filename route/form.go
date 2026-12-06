@@ -6,6 +6,7 @@ import (
 	"math/big"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -24,29 +25,49 @@ const (
 	formStep       = "Enter a value on the required step."
 )
 
+// Field identifies a declared field of a particular form. Use the handles
+// generated for that form.
+type Field struct{ name *string }
+
+// GeneratedFormField declares a unique handle for an HTML field name. It is
+// for generated code only. Reuse the declared handle to refer to the field.
+func GeneratedFormField(name string) Field { return Field{name: &name} }
+
 // FormErrors collects the first error for each submitted field and a form-wide
-// message. Use the field's HTML name when adding a field error.
+// message. The zero value has no declared fields.
 type FormErrors struct {
-	fields map[string]string
+	valid  []Field
+	fields map[Field]string
 	form   string
 }
 
-// SetField records a nonempty message for a field without a prior error.
-func (e *FormErrors) SetField(name, message string) {
-	if message == "" || e.fields[name] != "" {
+// NewFormErrors binds errors to a form's declared handles. It is for generated
+// decoders, which pass a shared, immutable slice of handles.
+func NewFormErrors(fields []Field) FormErrors { return FormErrors{valid: fields} }
+
+// SetField records the first nonempty message for a declared field. For an
+// unrecognized handle, it sets the form-wide message if it is empty.
+func (e *FormErrors) SetField(field Field, message string) {
+	if message == "" || e.fields[field] != "" {
+		return
+	}
+	if field.name == nil || !slices.Contains(e.valid, field) {
+		if e.form == "" {
+			e.form = message
+		}
 		return
 	}
 	if e.fields == nil {
-		e.fields = make(map[string]string)
+		e.fields = make(map[Field]string)
 	}
-	e.fields[name] = message
+	e.fields[field] = message
 }
 
 // SetForm records a form-wide message.
 func (e *FormErrors) SetForm(message string) { e.form = message }
 
 // Field returns the message for a field, if any.
-func (e *FormErrors) Field(name string) string { return e.fields[name] }
+func (e *FormErrors) Field(field Field) string { return e.fields[field] }
 
 // Form returns the form-wide message, if any.
 func (e *FormErrors) Form() string { return e.form }
@@ -56,28 +77,28 @@ func (e *FormErrors) Any() bool { return e.form != "" || len(e.fields) != 0 }
 
 // ScalarFormValue returns a single value for generated form decoders. A
 // missing or empty optional value is skipped, except for checkbox presence.
-func ScalarFormValue(values []string, required, checkbox bool, errs *FormErrors, name string) (string, bool) {
+func ScalarFormValue(values []string, required, checkbox bool, errs *FormErrors, field Field) (string, bool) {
 	switch {
 	case len(values) > 1:
-		errs.SetField(name, formDuplicate)
+		errs.SetField(field, formDuplicate)
 	case len(values) == 1 && (values[0] != "" || checkbox):
 		return values[0], true
 	case required:
-		errs.SetField(name, formRequired)
+		errs.SetField(field, formRequired)
 	}
 	return "", false
 }
 
 // CheckFormList applies required to a repeated field.
-func CheckFormList(values []string, required bool, errs *FormErrors, name string) {
+func CheckFormList(values []string, required bool, errs *FormErrors, field Field) {
 	if required && len(values) == 0 {
-		errs.SetField(name, formRequired)
+		errs.SetField(field, formRequired)
 	}
 }
 
 // InvalidFormValue records a conversion error without exposing the input or
 // the underlying parser's error message.
-func (e *FormErrors) InvalidFormValue(name string) { e.SetField(name, formConversion) }
+func (e *FormErrors) InvalidFormValue(field Field) { e.SetField(field, formConversion) }
 
 var (
 	htmlEmail  = regexp.MustCompile("\\A[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\\z")

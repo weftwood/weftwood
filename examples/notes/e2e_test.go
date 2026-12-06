@@ -102,9 +102,13 @@ func TestE2ENotesHTTP(t *testing.T) {
 	post(create, url.Values{"title": {"Welcome"}, "text": {"<draft>"}}, 422, "",
 		"A note already has this title.", `value="Welcome"`, "&lt;draft&gt;", `minlength="3"`, `maxlength="2000"`, " required",
 		`aria-invalid="true"`, `aria-describedby="weft-`)
+	post(create, url.Values{"title": {"   "}, "text": {"Draft"}}, 422, "",
+		`role="alert">Enter a note title.</span>`, `value="   "`, `aria-invalid="true"`)
 	path := app.Path.NotesByID("note-1")
 	post(create, url.Values{"title": {"Created"}, "text": {"My note"}}, 303, path)
 	edit := app.Action.NotesByID("note-1").Edit()
+	post(edit, url.Values{"title": {"Welcome"}, "text": {"Updated draft"}}, 422, "",
+		`role="alert">A note already has this title.</span>`, `value="Welcome"`, "Updated draft</textarea>", `aria-invalid="true"`)
 	post(edit, url.Values{"title": {"Edited"}, "text": {"Updated note"}}, 303, path)
 	res, err = client.Get(server.URL + path)
 	if err != nil {

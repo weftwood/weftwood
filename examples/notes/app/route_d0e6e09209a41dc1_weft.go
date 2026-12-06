@@ -36,14 +36,14 @@ type weftRouted0e6e09209a41dc1Form struct {
 
 func (f weftRouted0e6e09209a41dc1Form) Validate(errs *route.FormErrors) {
 	if strings.TrimSpace(f.Title) == "" {
-		errs.SetField("title", "Enter a note title.")
+		errs.SetField(weftRouted0e6e09209a41dc1FormFieldNames().Title, "Enter a note title.")
 	}
 }
 
 func weftRouted0e6e09209a41dc1action(r *http.Request, _ weftRouted0e6e09209a41dc1Params, form weftRouted0e6e09209a41dc1Form, errs *route.FormErrors) error {
 	note, err := notebookFor(r).save(Note{Title: strings.TrimSpace(form.Title), Text: form.Text})
 	if err == noteTitleTaken {
-		errs.SetField("title", err.Error())
+		errs.SetField(weftRouted0e6e09209a41dc1FormFieldNames().Title, err.Error())
 		return nil
 	}
 	if err != nil {
@@ -197,6 +197,23 @@ func weftRouted0e6e09209a41dc1ParamsFor(r *__weftHTTP.Request) weftRouted0e6e092
 	return weftRouted0e6e09209a41dc1Params{}
 }
 
+var weftRouted0e6e09209a41dc1FormFieldHandles = [...]__weftRoute.Field{
+	__weftRoute.GeneratedFormField("title"),
+	__weftRoute.GeneratedFormField("text"),
+}
+
+type weftRouted0e6e09209a41dc1FormFieldSet struct {
+	Title __weftRoute.Field
+	Text  __weftRoute.Field
+}
+
+func weftRouted0e6e09209a41dc1FormFieldNames() weftRouted0e6e09209a41dc1FormFieldSet {
+	return weftRouted0e6e09209a41dc1FormFieldSet{
+		Title: weftRouted0e6e09209a41dc1FormFieldHandles[0],
+		Text:  weftRouted0e6e09209a41dc1FormFieldHandles[1],
+	}
+}
+
 type weftRouted0e6e09209a41dc1FormFields struct {
 	Title __weftRender.FormField
 	Text  __weftRender.FormField
@@ -241,14 +258,15 @@ func weftRouted0e6e09209a41dc1FormForPage(r *__weftHTTP.Request) weftRouted0e6e0
 }
 func weftRouted0e6e09209a41dc1FormSubmit(r *__weftHTTP.Request, input __weftURL.Values) (any, error) {
 	var values weftRouted0e6e09209a41dc1Form
-	var errs __weftRoute.FormErrors
-	if raw, ok := __weftRoute.ScalarFormValue(input["title"], true, false, &errs, "title"); ok {
+	errs := __weftRoute.NewFormErrors(weftRouted0e6e09209a41dc1FormFieldHandles[:])
+	fields := weftRouted0e6e09209a41dc1FormFieldNames()
+	if raw, ok := __weftRoute.ScalarFormValue(input["title"], true, false, &errs, fields.Title); ok {
 		values.Title = raw
-		errs.SetField("title", __weftRoute.CheckFormText(raw, 3, 80, nil, ""))
+		errs.SetField(fields.Title, __weftRoute.CheckFormText(raw, 3, 80, nil, ""))
 	}
-	if raw, ok := __weftRoute.ScalarFormValue(input["text"], true, false, &errs, "text"); ok {
+	if raw, ok := __weftRoute.ScalarFormValue(input["text"], true, false, &errs, fields.Text); ok {
 		values.Text = raw
-		errs.SetField("text", __weftRoute.CheckFormText(raw, -1, 2000, nil, ""))
+		errs.SetField(fields.Text, __weftRoute.CheckFormText(raw, -1, 2000, nil, ""))
 	}
 	if !errs.Any() {
 		values.Validate(&errs)
@@ -262,7 +280,7 @@ func weftRouted0e6e09209a41dc1FormSubmit(r *__weftHTTP.Request, input __weftURL.
 		return nil, nil
 	}
 	return weftRouted0e6e09209a41dc1FormState{Values: values, Submitted: true, Error: errs.Form(), Fields: weftRouted0e6e09209a41dc1FormFields{
-		Title: __weftRender.NewFormField(&weftRouted0e6e09209a41dc1Form_TitleSpec, input["title"], errs.Field("title")),
-		Text:  __weftRender.NewFormField(&weftRouted0e6e09209a41dc1Form_TextSpec, input["text"], errs.Field("text")),
+		Title: __weftRender.NewFormField(&weftRouted0e6e09209a41dc1Form_TitleSpec, input["title"], errs.Field(fields.Title)),
+		Text:  __weftRender.NewFormField(&weftRouted0e6e09209a41dc1Form_TextSpec, input["text"], errs.Field(fields.Text)),
 	}}, nil
 }

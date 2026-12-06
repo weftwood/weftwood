@@ -27,12 +27,12 @@ type DeleteForm struct{}
 func actionEdit(r *http.Request, p Params, form EditForm, errs *route.FormErrors) error {
 	title := strings.TrimSpace(form.Title)
 	if title == "" {
-		errs.SetField("title", "Enter a note title.")
+		errs.SetField(EditFormFieldNames().Title, "Enter a note title.")
 		return nil
 	}
 	_, err := notebookFor(r).save(Note{ID: p.ID, Title: title, Text: form.Text})
 	if err == noteTitleTaken {
-		errs.SetField("title", err.Error())
+		errs.SetField(EditFormFieldNames().Title, err.Error())
 		return nil
 	}
 	return err
@@ -57,6 +57,9 @@ component Page(data Data, params Params, editForm EditFormState, deleteForm Dele
 	</article>
 	<EditNote form={editForm.WithInitial(EditForm{Title: data.Title, Text: data.Text})}/>
 	<form method="post" action={deleteForm.URL} id="delete-note">
+		if deleteForm.Error != "" {
+			<p role="alert">{deleteForm.Error}</p>
+		}
 		<button type="submit">Delete note</button>
 	</form>
 }
@@ -64,6 +67,9 @@ component Page(data Data, params Params, editForm EditFormState, deleteForm Dele
 component EditNote(form EditFormState) {
 	<h2>Edit note</h2>
 	<form method="post" action={form.URL} id="edit-note">
+		if form.Error != "" {
+			<p role="alert">{form.Error}</p>
+		}
 		<p>
 			<label for={form.Fields.Title.ID()}>Title</label>
 			<input weft:field={form.Fields.Title}>

@@ -180,7 +180,7 @@ type Form struct {
 
 func action(r *http.Request, _ Params, form Form, errs *route.FormErrors) error {
     if form.Email == "reserved@example.com" {
-        errs.SetField("email", "Choose another email address.")
+        errs.SetField(FormFieldNames().Email, "Choose another email address.")
     }
     return nil
 }
@@ -208,6 +208,11 @@ requires its selector even when it is the page's only action.
 
 Use individually declared exported fields. Each field defaults to its
 lowercased Go name. `name:"..."` overrides the HTML name.
+The compiler generates `FormFieldNames()` for `Form` and a corresponding
+function for each named form, such as `EditFormFieldNames()`. These functions
+are scoped to the page. Use the Go field name to select a `route.Field` handle,
+even when the `name` tag changes the HTML name. Go reports misspelled selectors
+when you build the page.
 
 | Fields | Tags |
 | --- | --- |
@@ -247,13 +252,15 @@ action itself. The router then parses and validates the body. A layout or action
 uses the route's normal redirect or status handling. An action panic uses
 the 500 boundary. When built-in validation passes, the router calls the
 optional `Validate(errs *route.FormErrors)` method on the form and then the
-action if the form is still valid. Either can call `errs.SetField` with
-an HTML field name or `errs.SetForm` with a general error. A non-nil
-action error takes precedence. With form errors the router runs the page
-loader and renders a buffered 422 with the selected action's state. The
-other forms retain their initial state. Successful actions return nil for
-a 303 to the same page with the submitted query preserved except for the
-action selector, or return `route.Redirect(location, http.StatusSeeOther)`
+action if the form is still valid. Use `errs.SetField(handle, message)` and
+`errs.Field(handle)` to record and read field messages. Use `errs.SetForm` for
+a general error. A handle outside the submitted form sends its message to
+`form.Error` if it is empty. Render `form.Error` alongside field errors, as
+shown above. A non-nil action error takes precedence. With form errors the
+router runs the page loader and renders a buffered 422 with the selected
+action's state. The other forms retain their initial state. Successful actions
+return nil for a 303 to the same page with the submitted query preserved
+except for the action selector. Use `route.Redirect(location, http.StatusSeeOther)`
 for a different destination. The page loader runs on the follow-up GET.
 
 POST accepts URL-encoded bodies and text fields in multipart bodies. The

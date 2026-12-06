@@ -20,10 +20,10 @@ const (
 )
 
 type routeAction struct {
-	function, selector, method    string
-	form, prop, state, fieldsType string
-	fields                        []formField
-	validate                      bool
+	function, selector, method                string
+	form, prop, state, fieldsType, fieldNames string
+	fields                                    []formField
+	validate                                  bool
 }
 
 type formField struct {
@@ -66,7 +66,7 @@ func planRouteActions(p *parser, src *routeSource, file *ast.File, pos func(ast.
 			a.selector = strings.ToLower(suffix[:1]) + suffix[1:]
 			a.method, a.form, a.prop = suffix, suffix+"Form", a.selector+"Form"
 		}
-		a.state, a.fieldsType = a.form+"State", a.form+"Fields"
+		a.state, a.fieldsType, a.fieldNames = a.form+"State", a.form+"Fields", a.form+"FieldNames"
 		f, ok := obj.Decl.(*ast.FuncDecl)
 		if !ok || f.Type.TypeParams != nil ||
 			!slices.Equal(routeTypes(f.Type.Params, imports), []string{"net/http.Request*", "Params", a.form, routeImport + ".FormErrors*"}) ||
@@ -87,7 +87,7 @@ func planRouteActions(p *parser, src *routeSource, file *ast.File, pos func(ast.
 			p.error(pos(spec), formSchemaError, "%s must be a named, non-generic struct", a.form)
 			continue
 		}
-		for _, name := range []string{a.state, a.fieldsType} {
+		for _, name := range []string{a.state, a.fieldsType, a.fieldNames} {
 			if obj := file.Scope.Lookup(name); obj != nil {
 				p.error(pos(obj.Decl.(ast.Node)), routeActionError, "%s is generated for %s; remove this declaration", name, a.function)
 			}

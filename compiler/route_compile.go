@@ -113,7 +113,7 @@ func compileRoute(src *routeSource, root, pkg string, input []byte) (Output, []D
 	// and qualified names retain ordinary Go semantics.
 	scoped := []string{"Params", "Data", "load", "metadata", c.name.text, c.name.text + "Props"}
 	for _, action := range src.actions {
-		scoped = append(scoped, action.function, action.form, action.state, action.fieldsType)
+		scoped = append(scoped, action.function, action.form, action.state, action.fieldsType, action.fieldNames)
 	}
 	goImports, adapter := routeAdapter(p, src, *c, load, meta)
 	output, err := generateWith(*p, program, goImports, adapter)
