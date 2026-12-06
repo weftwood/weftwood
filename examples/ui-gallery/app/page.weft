@@ -30,11 +30,11 @@ type Form struct {
 func action(_ *http.Request, _ Params, form Form, errs *route.FormErrors) error {
     name := strings.TrimSpace(form.DisplayName)
     if utf8.RuneCountInString(name) < 3 {
-        errs.SetField("display-name", "Use at least three visible characters.")
+        errs.SetField(FormFieldNames().DisplayName, "Use at least three visible characters.")
         return nil
     }
     if strings.EqualFold(name, "reserved") {
-        errs.SetField("display-name", "That display name is reserved.")
+        errs.SetField(FormFieldNames().DisplayName, "That display name is reserved.")
         return nil
     }
     query := url.Values{"saved": {"1"}, "digest": {strconv.FormatBool(form.Digest)}, "updates": {strconv.FormatBool(form.Updates)}}

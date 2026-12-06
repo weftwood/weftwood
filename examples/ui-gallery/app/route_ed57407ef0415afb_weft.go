@@ -46,11 +46,11 @@ type weftRouteed57407ef0415afbForm struct {
 func weftRouteed57407ef0415afbaction(_ *http.Request, _ weftRouteed57407ef0415afbParams, form weftRouteed57407ef0415afbForm, errs *route.FormErrors) error {
 	name := strings.TrimSpace(form.DisplayName)
 	if utf8.RuneCountInString(name) < 3 {
-		errs.SetField("display-name", "Use at least three visible characters.")
+		errs.SetField(weftRouteed57407ef0415afbFormFieldNames().DisplayName, "Use at least three visible characters.")
 		return nil
 	}
 	if strings.EqualFold(name, "reserved") {
-		errs.SetField("display-name", "That display name is reserved.")
+		errs.SetField(weftRouteed57407ef0415afbFormFieldNames().DisplayName, "That display name is reserved.")
 		return nil
 	}
 	query := url.Values{"saved": {"1"}, "digest": {strconv.FormatBool(form.Digest)}, "updates": {strconv.FormatBool(form.Updates)}}
@@ -162,6 +162,29 @@ func weftRouteed57407ef0415afbParamsFor(r *__weftHTTP.Request) weftRouteed57407e
 	return weftRouteed57407ef0415afbParams{}
 }
 
+var weftRouteed57407ef0415afbFormFieldHandles = [...]__weftRoute.Field{
+	__weftRoute.GeneratedFormField("display-name"),
+	__weftRoute.GeneratedFormField("notes"),
+	__weftRoute.GeneratedFormField("digest"),
+	__weftRoute.GeneratedFormField("updates"),
+}
+
+type weftRouteed57407ef0415afbFormFieldSet struct {
+	DisplayName __weftRoute.Field
+	Notes       __weftRoute.Field
+	Digest      __weftRoute.Field
+	Updates     __weftRoute.Field
+}
+
+func weftRouteed57407ef0415afbFormFieldNames() weftRouteed57407ef0415afbFormFieldSet {
+	return weftRouteed57407ef0415afbFormFieldSet{
+		DisplayName: weftRouteed57407ef0415afbFormFieldHandles[0],
+		Notes:       weftRouteed57407ef0415afbFormFieldHandles[1],
+		Digest:      weftRouteed57407ef0415afbFormFieldHandles[2],
+		Updates:     weftRouteed57407ef0415afbFormFieldHandles[3],
+	}
+}
+
 type weftRouteed57407ef0415afbFormFields struct {
 	DisplayName __weftRender.FormField
 	Notes       __weftRender.FormField
@@ -223,19 +246,20 @@ func weftRouteed57407ef0415afbFormForPage(r *__weftHTTP.Request) weftRouteed5740
 }
 func weftRouteed57407ef0415afbFormSubmit(r *__weftHTTP.Request, input __weftURL.Values) (any, error) {
 	var values weftRouteed57407ef0415afbForm
-	var errs __weftRoute.FormErrors
-	if raw, ok := __weftRoute.ScalarFormValue(input["display-name"], true, false, &errs, "display-name"); ok {
+	errs := __weftRoute.NewFormErrors(weftRouteed57407ef0415afbFormFieldHandles[:])
+	fields := weftRouteed57407ef0415afbFormFieldNames()
+	if raw, ok := __weftRoute.ScalarFormValue(input["display-name"], true, false, &errs, fields.DisplayName); ok {
 		values.DisplayName = raw
-		errs.SetField("display-name", __weftRoute.CheckFormText(raw, 3, 40, nil, ""))
+		errs.SetField(fields.DisplayName, __weftRoute.CheckFormText(raw, 3, 40, nil, ""))
 	}
-	if raw, ok := __weftRoute.ScalarFormValue(input["notes"], false, false, &errs, "notes"); ok {
+	if raw, ok := __weftRoute.ScalarFormValue(input["notes"], false, false, &errs, fields.Notes); ok {
 		values.Notes = raw
-		errs.SetField("notes", __weftRoute.CheckFormText(raw, -1, 160, nil, ""))
+		errs.SetField(fields.Notes, __weftRoute.CheckFormText(raw, -1, 160, nil, ""))
 	}
-	if _, ok := __weftRoute.ScalarFormValue(input["digest"], false, true, &errs, "digest"); ok {
+	if _, ok := __weftRoute.ScalarFormValue(input["digest"], false, true, &errs, fields.Digest); ok {
 		values.Digest = true
 	}
-	if _, ok := __weftRoute.ScalarFormValue(input["updates"], false, true, &errs, "updates"); ok {
+	if _, ok := __weftRoute.ScalarFormValue(input["updates"], false, true, &errs, fields.Updates); ok {
 		values.Updates = true
 	}
 	if !errs.Any() {
@@ -247,9 +271,9 @@ func weftRouteed57407ef0415afbFormSubmit(r *__weftHTTP.Request, input __weftURL.
 		return nil, nil
 	}
 	return weftRouteed57407ef0415afbFormState{Values: values, Submitted: true, Error: errs.Form(), Fields: weftRouteed57407ef0415afbFormFields{
-		DisplayName: __weftRender.NewFormField(&weftRouteed57407ef0415afbForm_DisplayNameSpec, input["display-name"], errs.Field("display-name")),
-		Notes:       __weftRender.NewFormField(&weftRouteed57407ef0415afbForm_NotesSpec, input["notes"], errs.Field("notes")),
-		Digest:      __weftRender.NewFormField(&weftRouteed57407ef0415afbForm_DigestSpec, input["digest"], errs.Field("digest")),
-		Updates:     __weftRender.NewFormField(&weftRouteed57407ef0415afbForm_UpdatesSpec, input["updates"], errs.Field("updates")),
+		DisplayName: __weftRender.NewFormField(&weftRouteed57407ef0415afbForm_DisplayNameSpec, input["display-name"], errs.Field(fields.DisplayName)),
+		Notes:       __weftRender.NewFormField(&weftRouteed57407ef0415afbForm_NotesSpec, input["notes"], errs.Field(fields.Notes)),
+		Digest:      __weftRender.NewFormField(&weftRouteed57407ef0415afbForm_DigestSpec, input["digest"], errs.Field(fields.Digest)),
+		Updates:     __weftRender.NewFormField(&weftRouteed57407ef0415afbForm_UpdatesSpec, input["updates"], errs.Field(fields.Updates)),
 	}}, nil
 }
