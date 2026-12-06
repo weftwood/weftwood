@@ -30,9 +30,12 @@ Go package.
 From the app directory, run `weft build`, then `go build`. From a repository
 root, `weft build path/to/app` accepts one or more app directories. The command
 runs `weft gen` on each app before bundling, then reports raw and precompressed
-sizes. The generated package embeds `manifest.json`, `raw/`, and the gzip
-variants in `gzip/`. It owns the complete output tree and removes obsolete
-files and previously generated output directories for that app.
+sizes. The generated package owns the complete output tree and removes obsolete
+files and previously generated output directories for that app. It emits two Go
+files for the same `Build` API. Production builds select `assets_gen.go`
+(`!weftdev`), which embeds `manifest.json`, `raw/`, and the gzip variants in
+`gzip/`. The `weftdev` tag selects `assets_dev_gen.go`, which reads the live
+manifest and files from a directory supplied by [weft dev](dev.md).
 
 Use `weft build -check path/to/app` in CI. It checks the generated Go,
 TypeScript, manifest, and assets for byte equality and reports missing or

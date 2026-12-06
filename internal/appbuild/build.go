@@ -25,10 +25,38 @@ import (
 	"github.com/weftwood/weftwood/compiler"
 )
 
-type config struct {
+// Config describes the app's weft.json.
+type Config struct {
 	Output string         `json:"output"`
 	JS     map[string]js  `json:"js"`
 	CSS    map[string]css `json:"css"`
+	Dev    *dev           `json:"dev"`
+}
+
+type dev struct {
+	Args []string `json:"args"`
+}
+
+// DevArgs gives the app the loopback address selected by the dev server.
+func (c Config) DevArgs(addr string) []string {
+	args := []string{"-addr", "{addr}"}
+	if c.Dev != nil && c.Dev.Args != nil {
+		args = slices.Clone(c.Dev.Args)
+	}
+	for i, arg := range args {
+		args[i] = strings.ReplaceAll(arg, "{addr}", addr)
+	}
+	return args
+}
+
+// HasTailwind reports whether template changes can affect the asset build.
+func (c Config) HasTailwind() bool {
+	for _, entry := range c.CSS {
+		if entry.Tailwind {
+			return true
+		}
+	}
+	return false
 }
 
 type js struct {
@@ -68,8 +96,9 @@ func Run(args []string, stderr io.Writer) int {
 	return status
 }
 
-func readConfig(dir string) (config, error) {
-	var cfg config
+// ReadConfig reads and validates the app's weft.json.
+func ReadConfig(dir string) (Config, error) {
+	var cfg Config
 	raw, err := os.ReadFile(filepath.Join(dir, "weft.json"))
 	if err != nil {
 		return cfg, err
@@ -87,6 +116,11 @@ func readConfig(dir string) (config, error) {
 	}
 	if len(cfg.JS)+len(cfg.CSS) == 0 {
 		return cfg, errors.New("weft.json: at least one JS or CSS entry is required")
+	}
+	if cfg.Dev != nil && cfg.Dev.Args != nil && !slices.ContainsFunc(cfg.Dev.Args, func(arg string) bool {
+		return strings.Contains(arg, "{addr}")
+	}) {
+		return cfg, errors.New("weft.json: dev.args must include {addr}")
 	}
 	for name, entry := range cfg.JS {
 		if !logicalName.MatchString(name) || !filepath.IsLocal(entry.Path) {
@@ -109,17 +143,9 @@ func build(ctx context.Context, dir string, check bool, stderr io.Writer) error 
 	if err != nil {
 		return err
 	}
-	cfg, err := readConfig(dir)
+	cfg, err := ReadConfig(dir)
 	if err != nil {
 		return err
-	}
-	output := filepath.Join(dir, cfg.Output)
-	orphans, err := orphanOutputs(dir, cfg.Output)
-	if err != nil {
-		return err
-	}
-	if check && len(orphans) != 0 {
-		return fmt.Errorf("orphaned generated output: %s", strings.Join(orphans, ", "))
 	}
 	args := []string{dir}
 	if check {
@@ -129,17 +155,9 @@ func build(ctx context.Context, dir string, check bool, stderr io.Writer) error 
 		return errors.New("weft gen failed")
 	}
 
-	tree, err := generate(ctx, dir, cfg, stderr)
+	tree, err := BuildAssets(ctx, dir, cfg, check, stderr)
 	if err != nil {
 		return err
-	}
-	if err := syncOutput(output, tree, check); err != nil {
-		return err
-	}
-	for _, orphan := range orphans {
-		if err := os.RemoveAll(orphan); err != nil {
-			return err
-		}
 	}
 	var raw, compressed int
 	for name, data := range tree {
@@ -150,11 +168,38 @@ func build(ctx context.Context, dir string, check bool, stderr io.Writer) error 
 			compressed += len(data)
 		}
 	}
-	fmt.Fprintf(stderr, "weft build: %s: %d B raw, %d B gzip variants\n", output, raw, compressed)
+	fmt.Fprintf(stderr, "weft build: %s: %d B raw, %d B gzip variants\n", filepath.Join(dir, cfg.Output), raw, compressed)
 	return nil
 }
 
-func generate(ctx context.Context, dir string, cfg config, stderr io.Writer) (map[string][]byte, error) {
+// BuildAssets generates the deterministic output tree after the compiler has run.
+func BuildAssets(ctx context.Context, dir string, cfg Config, check bool, stderr io.Writer) (map[string][]byte, error) {
+	orphans, err := orphanOutputs(dir, cfg.Output)
+	if err != nil {
+		return nil, err
+	}
+	if check && len(orphans) != 0 {
+		return nil, fmt.Errorf("orphaned generated output: %s", strings.Join(orphans, ", "))
+	}
+	tree, err := generate(ctx, dir, cfg, stderr)
+	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if err := syncOutput(filepath.Join(dir, cfg.Output), tree, check); err != nil {
+		return nil, err
+	}
+	for _, orphan := range orphans {
+		if err := os.RemoveAll(orphan); err != nil {
+			return nil, err
+		}
+	}
+	return tree, nil
+}
+
+func generate(ctx context.Context, dir string, cfg Config, stderr io.Writer) (map[string][]byte, error) {
 	manifest := assets.Manifest{Entries: make(map[string]string), Preloads: make(map[string][]string)}
 	files := make(map[string][]byte)
 	if len(cfg.JS) > 0 {
@@ -234,7 +279,9 @@ func generate(ctx context.Context, dir string, cfg config, stderr io.Writer) (ma
 	if hasGzip {
 		patterns += " all:gzip"
 	}
-	tree[generatedFile], err = format.Source(fmt.Appendf(nil, `%spackage %s
+	tree[generatedFile], err = format.Source(fmt.Appendf(nil, `%s//go:build !weftdev
+
+package %s
 
 import (
 	"embed"
@@ -248,6 +295,22 @@ var files embed.FS
 // Build contains the embedded assets and their manifest.
 var Build = assets.FromFS(files)
 `, generatedHeader, cfg.Output, patterns))
+	if err != nil {
+		return nil, err
+	}
+	tree["assets_dev_gen.go"], err = format.Source(fmt.Appendf(nil, `%s//go:build weftdev
+
+package %s
+
+import (
+	"os"
+
+	"github.com/weftwood/weftwood/assets"
+)
+
+// Build serves the live asset tree published by weft dev.
+var Build = assets.FromDevDir(os.Getenv("WEFT_DEV_ASSETS"), os.Getenv("WEFT_DEV_MANIFEST"))
+`, generatedHeader, cfg.Output))
 	return tree, err
 }
 

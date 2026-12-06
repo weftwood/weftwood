@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestInstallTailwind(t *testing.T) {
@@ -80,5 +81,60 @@ cat app.css
 	data, err := compileTailwind(t.Context(), dir, "app.css", io.Discard)
 	if err != nil || string(data) != "body{}" {
 		t.Fatalf("compile with override: %q, %v", data, err)
+	}
+}
+
+func TestVerifiedTailwindRehashesRewrittenBinary(t *testing.T) {
+	name := filepath.Join(t.TempDir(), "tailwindcss")
+	good := []byte("verified tailwind")
+	if err := os.WriteFile(name, good, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	digest := fmt.Sprintf("%x", sha256.Sum256(good))
+	if !verifiedTailwind(name, digest) || !verifiedTailwind(name, digest) {
+		t.Fatal("expected the original binary to verify")
+	}
+	info, err := os.Stat(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Same size, later modification time: the memo must not vouch for it.
+	if err := os.WriteFile(name, []byte("tampered tailwind"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	later := info.ModTime().Add(time.Second)
+	if err := os.Chtimes(name, later, later); err != nil {
+		t.Fatal(err)
+	}
+	if verifiedTailwind(name, digest) {
+		t.Fatal("rewritten binary passed verification")
+	}
+}
+
+func TestEnsureExecutableLeavesExecutableAlone(t *testing.T) {
+	dir := t.TempDir()
+	plain := filepath.Join(dir, "plain")
+	if err := os.WriteFile(plain, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := ensureExecutable(plain); err != nil {
+		t.Fatal(err)
+	}
+	if info, _ := os.Stat(plain); info.Mode().Perm() != 0o755 {
+		t.Fatalf("mode = %v, want 0755", info.Mode().Perm())
+	}
+	// 0o711 is executable for everyone; a chmod would rewrite it to 0o755.
+	exe := filepath.Join(dir, "exe")
+	if err := os.WriteFile(exe, nil, 0o711); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(exe, 0o711); err != nil { // defeat the umask
+		t.Fatal(err)
+	}
+	if err := ensureExecutable(exe); err != nil {
+		t.Fatal(err)
+	}
+	if info, _ := os.Stat(exe); info.Mode().Perm() != 0o711 {
+		t.Fatalf("mode = %v, want an untouched 0711", info.Mode().Perm())
 	}
 }

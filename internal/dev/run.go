@@ -1,0 +1,349 @@
+// Package dev implements the weft dev command.
+package dev
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"syscall"
+	"time"
+
+	"github.com/weftwood/weftwood/assets"
+	"github.com/weftwood/weftwood/compiler"
+	"github.com/weftwood/weftwood/internal/appbuild"
+	"github.com/weftwood/weftwood/internal/execgroup"
+)
+
+// Run starts the development proxy and keeps it on the same listening address
+// while rebuilding the app in the background.
+func Run(args []string, stderr io.Writer) int {
+	flags := flag.NewFlagSet("weft dev", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	addr := flags.String("addr", "127.0.0.1:3000", "development proxy listen address")
+	hosts := make(map[string]bool)
+	flags.Func("host", "additional allowed host names (comma-separated, without ports)", func(value string) error {
+		for name := range strings.SplitSeq(value, ",") {
+			name = strings.ToLower(strings.TrimSpace(name))
+			if name == "" || strings.ContainsAny(name, "/\\:% []\t\r\n") {
+				return fmt.Errorf("invalid development host %q", name)
+			}
+			hosts[name] = true
+		}
+		return nil
+	})
+	if err := flags.Parse(args); errors.Is(err, flag.ErrHelp) {
+		return 0
+	} else if err != nil {
+		return 2
+	}
+	if flags.NArg() > 1 {
+		fmt.Fprintln(stderr, "weft dev: expected at most one app directory")
+		return 2
+	}
+	dir := "."
+	if flags.NArg() == 1 {
+		dir = flags.Arg(0)
+	}
+	dir, err := filepath.Abs(dir)
+	if err == nil {
+		dir, err = filepath.EvalSymlinks(dir)
+	}
+	if err != nil {
+		fmt.Fprintf(stderr, "weft dev: %v\n", err)
+		return 1
+	}
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		fmt.Fprintf(stderr, "weft dev: %s is not an app directory\n", dir)
+		return 1
+	}
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	listener, err := net.Listen("tcp", *addr)
+	if err != nil {
+		fmt.Fprintf(stderr, "weft dev: %v\n", err)
+		return 1
+	}
+	defer listener.Close()
+	if err := serve(ctx, listener, dir, hosts, stderr); err != nil {
+		fmt.Fprintf(stderr, "weft dev: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func serve(ctx context.Context, listener net.Listener, dir string, hosts map[string]bool, stderr io.Writer) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	temp, err := os.MkdirTemp("", ".weft-dev-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(temp)
+	// DirFS expects this path to remain valid when the app's working directory changes.
+	temp, err = filepath.Abs(temp)
+	if err != nil {
+		return err
+	}
+	assetDir := filepath.Join(temp, "assets")
+	if err := os.Mkdir(assetDir, 0o755); err != nil {
+		return err
+	}
+	events := newEvents()
+	logger := log.New(stderr, "", 0)
+	pool := newBackends(events, logger)
+	p := pipeline{dir: dir, temp: temp, assetDir: assetDir, pool: pool, log: logger}
+	initial, _ := appbuild.ReadConfig(dir)
+	p.output.Store(initial.Output)
+	previous, err := snapshot(ctx, dir, initial.Output, nil)
+	if err != nil {
+		return err
+	}
+	port := strconv.Itoa(listener.Addr().(*net.TCPAddr).Port)
+	server := &http.Server{
+		Handler:           devHandler{backends: pool, events: events, port: port, hosts: hosts},
+		BaseContext:       func(net.Listener) context.Context { return ctx },
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+	done := make(chan error, 1)
+	go func() {
+		done <- server.Serve(listener)
+		cancel()
+	}()
+	logger.Printf("weft dev: http://%s", listener.Addr())
+	batches := make(chan edits)
+	watching := make(chan struct{})
+	go func() {
+		defer close(watching)
+		watch(ctx, dir, func() string { return p.output.Load().(string) }, previous, batches, func(err error) {
+			logger.Printf("weft dev: watch: %v", err)
+		})
+	}()
+	p.run(ctx, batches)
+	cancel()
+	_ = server.Close()
+	pool.close(ctx)
+	<-watching
+	if err := <-done; !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
+
+type pipeline struct {
+	dir, temp, assetDir string
+	pool                *backends
+	log                 *log.Logger
+	output              atomic.Value // string, read by the watcher
+
+	config appbuild.Config
+	tree   map[string][]byte
+	files  map[string]bool
+	builds int
+	slot   int
+}
+
+func (p *pipeline) run(ctx context.Context, batches <-chan edits) {
+	pending := changes{full: true}
+	for ctx.Err() == nil {
+		p.pool.setBuilding(true)
+		ok := p.apply(ctx, &pending)
+		p.pool.setBuilding(false)
+		if ok {
+			pending = changes{}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case batch := <-batches:
+			pending.add(batch)
+		}
+	}
+}
+
+func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
+	var log tail
+	fail := func(stage string, err error) bool {
+		if ctx.Err() == nil {
+			result := buildFailure(stage, err, string(log))
+			p.pool.events.setFailure(result)
+			p.log.Print(result.Log)
+		}
+		return false
+	}
+	if pending.full {
+		cfg, err := appbuild.ReadConfig(p.dir)
+		if err != nil {
+			return fail("CONFIG", err)
+		}
+		p.config = cfg
+		p.output.Store(cfg.Output)
+		if _, status := compiler.GenerateDev(p.dir, true, &log); status != 0 {
+			return fail("GEN", errors.New("weft gen failed"))
+		}
+	} else {
+		dirs := make([]string, 0, len(pending.packages))
+		for dir := range pending.packages {
+			dirs = append(dirs, dir)
+		}
+		slices.Sort(dirs)
+		failed := false
+		for _, dir := range dirs {
+			dir = filepath.Join(p.dir, dir)
+			if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			changed, status := compiler.GenerateDev(dir, false, &log)
+			pending.scripts = pending.scripts || changed
+			failed = failed || status != 0
+		}
+		if failed {
+			return fail("GEN", errors.New("weft gen failed"))
+		}
+	}
+	current := p.pool.current()
+	rebuild := pending.full || pending.goBuild || current == nil
+	assetsChanged := pending.full || pending.scripts || pending.styles || (pending.goBuild && p.config.HasTailwind()) || p.tree == nil
+	previous := p.tree
+	// A weftdev binary reads assets from disk, so its Go build does not depend
+	// on the asset build. Run them in parallel.
+	var goBuild <-chan error
+	var goLog tail
+	binary := filepath.Join(p.temp, fmt.Sprintf("app-%d", p.slot))
+	if rebuild {
+		p.builds++
+		p.log.Printf("weft dev: go build #%d", p.builds)
+		if runtime.GOOS == "windows" {
+			binary = filepath.Join(p.temp, fmt.Sprintf("app-%d.exe", p.builds))
+		}
+		cmd := execgroup.CommandContext(ctx, "go", "build", "-tags", "weftdev", "-ldflags=-w", "-buildvcs=false", "-o", binary, ".")
+		cmd.Dir, cmd.Stdout, cmd.Stderr = p.dir, &goLog, &goLog
+		done := make(chan error, 1)
+		if err := cmd.Start(); err != nil {
+			done <- err
+		} else {
+			go func() { done <- cmd.Wait() }()
+		}
+		goBuild = done
+	}
+	if assetsChanged {
+		tree, err := appbuild.BuildAssets(ctx, p.dir, p.config, false, &log)
+		if err == nil {
+			err = p.saveFiles(tree)
+		}
+		if err != nil {
+			if goBuild != nil {
+				<-goBuild
+			}
+			return fail("ASSET", err)
+		}
+		p.tree = tree
+	}
+	if !rebuild {
+		if err := publishFile(filepath.Join(p.assetDir, current.manifest), p.tree["manifest.json"]); err != nil {
+			p.tree = previous
+			return fail("ASSET", err)
+		}
+		p.pool.publish(current, cssChanges(previous, p.tree), pending.scripts)
+		return true
+	}
+
+	if err := <-goBuild; err != nil {
+		log.Write(goLog)
+		return fail("GO", fmt.Errorf("go build: %w", err))
+	}
+	manifest := fmt.Sprintf("manifest-%d.json", p.builds)
+	if err := publishFile(filepath.Join(p.assetDir, manifest), p.tree["manifest.json"]); err != nil {
+		return fail("ASSET", err)
+	}
+	addr, err := childAddr()
+	if err != nil {
+		return fail("APP", err)
+	}
+	cmd := exec.Command(binary, p.config.DevArgs(addr)...)
+	cmd.Dir = p.dir
+	cmd.Env = append(cmd.Environ(), "WEFT_DEV_ASSETS="+p.assetDir, "WEFT_DEV_MANIFEST="+manifest)
+	next, err := p.pool.start(cmd, addr, manifest)
+	if err != nil {
+		return fail("APP", err)
+	}
+	if err = next.waitReady(ctx); err == nil && p.pool.swap(ctx, next) {
+		p.slot = 1 - p.slot
+		p.log.Printf("weft dev: app ready")
+		return true
+	}
+	// A candidate that never served traffic has no requests to drain.
+	p.pool.mu.Lock()
+	p.pool.retire(next)
+	p.pool.mu.Unlock()
+	next.stop(ctx)
+	_ = os.Remove(filepath.Join(p.assetDir, manifest))
+	if err == nil {
+		err = errors.New("app exited before swap")
+	}
+	log.Write(next.log)
+	return fail("APP", fmt.Errorf("app readiness: %w", err))
+}
+
+func (p *pipeline) saveFiles(tree map[string][]byte) error {
+	if p.files == nil {
+		p.files = make(map[string]bool)
+	}
+	for name, data := range tree {
+		if p.files[name] || !(strings.HasPrefix(name, "raw/") || strings.HasPrefix(name, "gzip/")) {
+			continue
+		}
+		path := filepath.Join(p.assetDir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return err
+		}
+		if err := publishFile(path, data); err != nil {
+			return err
+		}
+		p.files[name] = true
+	}
+	return nil
+}
+
+func publishFile(path string, data []byte) error {
+	file, err := os.CreateTemp(filepath.Dir(path), ".publish-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(file.Name())
+	_, err = file.Write(data)
+	if err := errors.Join(err, file.Close()); err != nil {
+		return err
+	}
+	return os.Rename(file.Name(), path)
+}
+
+func cssChanges(previous, next map[string][]byte) []cssPair {
+	var before, after assets.Manifest
+	// Both manifests came from appbuild in this process.
+	_ = json.Unmarshal(previous["manifest.json"], &before)
+	_ = json.Unmarshal(next["manifest.json"], &after)
+	var pairs []cssPair
+	for name, from := range before.Entries {
+		to := after.Entries[name]
+		if from != to && strings.HasSuffix(from, ".css") && strings.HasSuffix(to, ".css") {
+			pairs = append(pairs, cssPair{From: from, To: to})
+		}
+	}
+	slices.SortFunc(pairs, func(a, b cssPair) int { return strings.Compare(a.From, b.From) })
+	return pairs
+}

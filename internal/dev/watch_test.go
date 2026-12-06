@@ -1,0 +1,76 @@
+package dev
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func TestClassifyAndIgnore(t *testing.T) {
+	for path, want := range map[string]change{
+		"weft.json": configSource, "sub/weft.json": 0, "main.go": goSource, "go.mod": goSource,
+		"counter.weft": templateSource, "entry.js": scriptSource, "src/entry.ts": scriptSource,
+		"app.css": styleSource, "page.html": htmlSource, "counter_weft.go": 0,
+		"counter_weft.client.ts": 0, "image.png": 0,
+	} {
+		if got := classify(filepath.FromSlash(path)); got != want {
+			t.Errorf("classify(%q) = %d, want %d", path, got, want)
+		}
+	}
+	for path, want := range map[string]bool{
+		".git/a.go": true, "sub/.git/a.js": true, "sub/node_modules/dep/index.ts": true,
+		"vendor/dep/a.go": true, "webassets/raw/style.css": true, ".weft-build-012/next/a.go": true,
+		"app/_weft.go": false, "webassets2/a.go": false, "sub/webassets/a.go": false,
+	} {
+		if got := ignored(filepath.FromSlash(path), "webassets"); got != want {
+			t.Errorf("ignored(%q) = %t, want %t", path, got, want)
+		}
+	}
+}
+
+func TestSnapshotChanges(t *testing.T) {
+	dir := t.TempDir()
+	write := func(path, data string) {
+		t.Helper()
+		file := filepath.Join(dir, path)
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, path := range []string{"main.go", "entry.js", "view.weft", "view_weft.go",
+		"view_weft.client.ts", "webassets/asset.js", "node_modules/demo/a.css", "sub/.git/a.ts"} {
+		write(path, "before")
+	}
+	prev, err := snapshot(t.Context(), dir, "webassets", nil)
+	if err != nil || len(prev) != 3 {
+		t.Fatalf("first snapshot: %v, %v", prev, err)
+	}
+	now := time.Now().Add(time.Second)
+	if err := os.Chtimes(filepath.Join(dir, "main.go"), now, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(dir, "view.weft")); err != nil {
+		t.Fatal(err)
+	}
+	write("entry.js", "after!")
+	write("webassets/asset.js", "ignored")
+	write("app.css", "new")
+	next, err := snapshot(t.Context(), dir, "webassets", prev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	batch := make(edits)
+	if !batch.compare(prev, next, "webassets") || len(batch) != 3 ||
+		batch["entry.js"] != scriptSource || batch["view.weft"] != templateSource || batch["app.css"] != styleSource {
+		t.Fatalf("unexpected batch: %v", batch)
+	}
+	var plan changes
+	plan.add(batch)
+	if !plan.goBuild || !plan.scripts || !plan.styles || !plan.packages["."] || plan.full {
+		t.Fatalf("unexpected pipeline actions: %+v", plan)
+	}
+}
