@@ -79,7 +79,9 @@ func (p *parser) parse() program {
 			break
 		}
 		begin := p.i
-		p.island = p.keyword("island")
+		// nextComponent has already matched an exact Go identifier.
+		// A following HTML name character such as '-' is a separate Go token.
+		p.island = p.take("island")
 		if p.island {
 			p.goSpace()
 			if !p.word("component") {
