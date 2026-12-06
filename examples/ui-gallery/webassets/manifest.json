@@ -1,0 +1,10 @@
+{
+  "generator": "weft build",
+  "entries": {
+    "gallery": "/assets/gallery-EF7ZTC2Y.js",
+    "style": "/assets/style-90f9fba963658954.css"
+  },
+  "preloads": {
+    "gallery": []
+  }
+}

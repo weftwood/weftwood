@@ -1,0 +1,78 @@
+package components
+
+import "github.com/weftwood/weftwood/render"
+
+component Preferences(Action string, DisplayName, Notes render.FormField, Digest, Updates, Saved, SavedDigest, SavedUpdates bool) {
+    <Card>
+        <section aria-labelledby="preferences-heading">
+            <h2 id="preferences-heading">Preferences</h2>
+            <form class="gallery-form" action={Action} method="post">
+                <div class="gallery-field">
+                    <Label For={DisplayName.ID()}>Display name</Label>
+                    <Input Field={DisplayName} Placeholder="Ada Lovelace" Autocomplete="nickname" />
+                </div>
+                <div class="gallery-field">
+                    <Label For={Notes.ID()}>Notes</Label>
+                    <Textarea Field={Notes} Placeholder="Add a note" />
+                </div>
+                <div class="gallery-choices">
+                    <Checkbox ID="digest" Name="digest" Checked={Digest}>Weekly digest</Checkbox>
+                    <Switch ID="updates" Name="updates" Checked={Updates}>Product updates</Switch>
+                </div>
+                <div class="gallery-actions">
+                    <Button Type="submit">Save preferences</Button>
+                    if Saved {
+                        <p id="preferences-saved" role="status">Weekly digest: {preferenceState(SavedDigest)}. Product updates: {preferenceState(SavedUpdates)}.</p>
+                    }
+                </div>
+            </form>
+        </section>
+    </Card>
+}
+
+component ThemePreview(ID, Title string) {
+    <section class="gallery-preview bg-ui-background text-ui-foreground" data-theme={ID} aria-labelledby={ID + "-preview"}>
+        <h3 id={ID + "-preview"}>{Title}</h3>
+        <Card>
+            <div class="gallery-sample">
+                <div class="gallery-actions">
+                    <Badge>Ready</Badge>
+                    <Badge Variant="secondary">Draft</Badge>
+                    <Badge Variant="outline">Archived</Badge>
+                </div>
+                <div class="gallery-field">
+                    <Label For={ID + "-name"}>Display name</Label>
+                    <Input Field={previewField(ID, "name", "Ada Lovelace")} />
+                </div>
+                <div class="gallery-field">
+                    <Label For={ID + "-notes"}>Notes</Label>
+                    <Textarea Field={previewField(ID, "notes", "")} Placeholder="Add a note" />
+                </div>
+                <Combobox ID={ID + "-assignee"} Name="assignee" Label="Assignee" Options={galleryAssignees} />
+                <div class="gallery-choices">
+                    <Checkbox ID={ID + "-digest"} Name="digest" Checked>Weekly digest</Checkbox>
+                    <Switch ID={ID + "-updates"} Name="updates" Checked>Product updates</Switch>
+                </div>
+                <div class="gallery-actions">
+                    <Button Disabled>Save</Button>
+                    <Dialog ID={ID + "-dialog"} Title="Notification settings" Trigger="Preview dialog">
+                        <p>These controls update your weekly digest and product notifications.</p>
+                    </Dialog>
+                </div>
+            </div>
+        </Card>
+    </section>
+}
+
+var galleryAssignees = []string{"Ava", "Mateo", "Maya", "美咲"}
+
+func previewField(id, name, value string) render.FormField {
+    return render.InitialFormField(&render.FormFieldSpec{ID: id + "-" + name, Name: name}, value)
+}
+
+func preferenceState(checked bool) string {
+    if checked {
+        return "on"
+    }
+    return "off"
+}

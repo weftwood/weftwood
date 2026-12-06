@@ -1,0 +1,5 @@
+package components
+
+component Badge(Variant string) {
+    <span class="ui-badge" data-variant={Variant}>{children}</span>
+}

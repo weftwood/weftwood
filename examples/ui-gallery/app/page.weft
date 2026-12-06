@@ -1,0 +1,68 @@
+package app
+
+import (
+    "net/http"
+    "net/url"
+    "strconv"
+    "strings"
+    "unicode/utf8"
+
+    "github.com/weftwood/weftwood/examples/ui-gallery/components"
+    "github.com/weftwood/weftwood/route"
+)
+
+type Data struct {
+    Saved, Digest, Updates bool
+}
+
+func load(r *http.Request, _ Params) (Data, error) {
+    q := r.URL.Query()
+    return Data{Saved: q.Get("saved") == "1", Digest: q.Get("digest") == "true", Updates: q.Get("updates") == "true"}, nil
+}
+
+type Form struct {
+    DisplayName string `name:"display-name" required:"true" minlength:"3" maxlength:"40"`
+    Notes string `maxlength:"160"`
+    Digest bool
+    Updates bool
+}
+
+func action(_ *http.Request, _ Params, form Form, errs *route.FormErrors) error {
+    name := strings.TrimSpace(form.DisplayName)
+    if utf8.RuneCountInString(name) < 3 {
+        errs.SetField("display-name", "Use at least three visible characters.")
+        return nil
+    }
+    if strings.EqualFold(name, "reserved") {
+        errs.SetField("display-name", "That display name is reserved.")
+        return nil
+    }
+    query := url.Values{"saved": {"1"}, "digest": {strconv.FormatBool(form.Digest)}, "updates": {strconv.FormatBool(form.Updates)}}
+    return route.Redirect("/?" + query.Encode(), http.StatusSeeOther)
+}
+
+var Preferences = components.Preferences
+type PreferencesProps = components.PreferencesProps
+var ThemePreview = components.ThemePreview
+type ThemePreviewProps = components.ThemePreviewProps
+
+component Page(data Data, form FormState) {
+    <GalleryPage Data={data} Form={form.WithInitial(Form{Digest: data.Digest, Updates: data.Updates})} />
+}
+
+component GalleryPage(Data Data, Form FormState) {
+    <header class="gallery-intro">
+        <h1>Component gallery</h1>
+        <p>Native controls and copy-in components from the Weftwood UI kit.</p>
+    </header>
+    <Preferences Action={Form.URL} DisplayName={Form.Fields.DisplayName} Notes={Form.Fields.Notes}
+        Digest={Form.Values.Digest} Updates={Form.Values.Updates} Saved={Data.Saved && Form.Fields.DisplayName.Error() == "" && Form.Fields.Notes.Error() == ""}
+        SavedDigest={Data.Digest} SavedUpdates={Data.Updates} />
+    <section aria-labelledby="appearance-heading" class="gallery-comparison">
+        <h2 id="appearance-heading">Appearance</h2>
+        <div class="gallery-grid">
+            <ThemePreview ID="light" Title="Light" />
+            <ThemePreview ID="dark" Title="Dark" />
+        </div>
+    </section>
+}

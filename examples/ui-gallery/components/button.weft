@@ -1,0 +1,12 @@
+package components
+
+component Button(Type, Variant string, Disabled bool) {
+    <button class="ui-button" data-variant={Variant} type={buttonType(Type)} disabled={Disabled}>{children}</button>
+}
+
+func buttonType(kind string) string {
+    if kind == "submit" || kind == "reset" {
+        return kind
+    }
+    return "button"
+}

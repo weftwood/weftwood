@@ -1,0 +1,219 @@
+package main
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/chromedp/cdproto/emulation"
+	"github.com/chromedp/cdproto/input"
+	"github.com/chromedp/cdproto/network"
+	"github.com/chromedp/cdproto/page"
+	"github.com/chromedp/chromedp"
+	"github.com/chromedp/chromedp/kb"
+)
+
+func TestE2EThemeResponse(t *testing.T) {
+	handler := newHandler()
+	for _, theme := range []string{"light", "dark", "system", "invalid"} {
+		req := httptest.NewRequest("GET", "/", nil)
+		req.AddCookie(&http.Cookie{Name: "weft-theme", Value: theme})
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		resp := rec.Result()
+		body, err := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		want := theme
+		if want == "invalid" {
+			want = "system"
+		}
+		if err != nil || resp.StatusCode != 200 || !strings.Contains(string(body), `<html lang="en" data-theme="`+want+`">`) {
+			t.Fatalf("theme=%s: got %d, error %v", theme, resp.StatusCode, err)
+		}
+		if resp.Header.Get("Content-Security-Policy") != contentSecurityPolicy ||
+			resp.Header.Get("Cache-Control") != "private, no-store" ||
+			strings.Contains(string(body), `<style`) || strings.Contains(string(body), ` style="`) ||
+			strings.Count(string(body), `<script`) != strings.Count(string(body), `<script type="module" src="/assets/`) {
+			t.Fatal("personalized HTML lacks its CSP or cache policy, or uses inline assets")
+		}
+	}
+	req := httptest.NewRequest("POST", "/theme", strings.NewReader("theme=dark"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Sec-Fetch-Site", "cross-site")
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden || rec.Header().Get("Set-Cookie") != "" {
+		t.Fatalf("cross-site theme POST = %d, cookie %q", rec.Code, rec.Header().Get("Set-Cookie"))
+	}
+}
+
+func chromeContext(t *testing.T) context.Context {
+	t.Helper()
+	if testing.Short() {
+		t.Skip("Chrome E2E is skipped in short mode")
+	}
+	var chrome string
+	for _, candidate := range []string{
+		os.Getenv("CHROME_PATH"), "google-chrome", "google-chrome-stable", "chromium",
+		"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+	} {
+		if path, err := exec.LookPath(candidate); err == nil {
+			chrome = path
+			break
+		}
+	}
+	if chrome == "" {
+		t.Skip("Chrome executable unavailable; set CHROME_PATH to run the browser E2E")
+	}
+	t.Logf("browser: %s", chrome)
+	opts := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
+	opts = append(opts, chromedp.ExecPath(chrome), chromedp.WindowSize(1200, 1000))
+	allocator, cancelAlloc := chromedp.NewExecAllocator(context.Background(), opts...)
+	t.Cleanup(cancelAlloc)
+	browser, cancelBrowser := chromedp.NewContext(allocator)
+	t.Cleanup(cancelBrowser)
+	ctx, cancel := context.WithTimeout(browser, 40*time.Second)
+	t.Cleanup(cancel)
+	return ctx
+}
+
+func TestE2EChromeGallery(t *testing.T) {
+	server := httptest.NewServer(newHandler())
+	defer server.Close()
+	ctx := chromeContext(t)
+	run := func(label string, actions ...chromedp.Action) {
+		t.Helper()
+		if err := chromedp.Run(ctx, actions...); err != nil {
+			t.Fatalf("%s: %v", label, err)
+		}
+	}
+	wait := func(expression string) chromedp.Action {
+		return chromedp.Poll(expression, nil, chromedp.WithPollingTimeout(5*time.Second))
+	}
+	click := func(selector string) chromedp.Action { return chromedp.Click(selector, chromedp.ByQuery) }
+	post := func(selector string) chromedp.Action {
+		return chromedp.ActionFunc(func(ctx context.Context) error {
+			_, err := chromedp.RunResponse(ctx, click(selector))
+			return err
+		})
+	}
+	media := func(scheme string) chromedp.Action {
+		return emulation.SetEmulatedMedia().WithFeatures([]*emulation.MediaFeature{{Name: "prefers-color-scheme", Value: scheme}})
+	}
+	theme := func(value string) chromedp.Action {
+		return post(`form[aria-label="Color theme"] button[value="` + value + `"]`)
+	}
+	current := func(preference, scheme string) chromedp.Action {
+		return wait(`document.documentElement.dataset.theme === "` + preference + `" &&
+			getComputedStyle(document.documentElement).colorScheme === "` + scheme + `" &&
+			document.querySelector('button[name="theme"][value="` + preference + `"]').getAttribute("aria-pressed") === "true"`)
+	}
+
+	var invalidResponses atomic.Int32
+	chromedp.ListenTarget(ctx, func(event any) {
+		if e, ok := event.(*network.EventResponseReceived); ok && e.Type == network.ResourceTypeDocument && e.Response.Status == 422 {
+			invalidResponses.Add(1)
+		}
+	})
+	run("follow the light system preference with page scripts disabled", network.Enable(),
+		emulation.SetScriptExecutionDisabled(true), media("light"),
+		chromedp.Navigate(server.URL), current("system", "light"))
+	run("choose dark with a native POST while the OS prefers light",
+		theme("dark"), current("dark", "dark"),
+		wait(`document.getElementById("light-assignee:input").hasAttribute("list") &&
+			getComputedStyle(document.querySelector(".gallery-preview[data-theme=light]")).colorScheme === "light" &&
+			getComputedStyle(document.querySelector(".gallery-preview[data-theme=dark]")).colorScheme === "dark"`))
+	run("persist the cookie across reloads with page scripts disabled",
+		chromedp.Navigate(server.URL), current("dark", "dark"))
+	run("prefer explicit light over a dark OS, then restore system",
+		media("dark"), theme("light"), current("light", "light"),
+		theme("system"), current("system", "dark"),
+		theme("dark"), current("dark", "dark"))
+
+	const trigger = `button[commandfor="dark-dialog"][command="show-modal"]`
+	const closeButton = `#dark-dialog button[command="close"]`
+	opened := wait(`document.querySelector("#dark-dialog").matches(":modal") &&
+		document.activeElement.matches('#dark-dialog button[command="close"]')`)
+	closed := wait(`!document.querySelector("#dark-dialog").open &&
+		document.activeElement.matches('button[commandfor="dark-dialog"][command="show-modal"]')`)
+	run("open and close a native dialog with scripts disabled and restore opener focus",
+		click(trigger), opened, click(closeButton), closed,
+		click(trigger), opened, chromedp.KeyEvent(kb.Escape), closed)
+
+	const displayName = `.gallery-form input[name="display-name"]`
+	const notes = `.gallery-form textarea[name="notes"]`
+	const submit = `.gallery-form button[type="submit"]`
+	text := func(selector, keys string) chromedp.Action {
+		return chromedp.Tasks{chromedp.Focus(selector, chromedp.ByQuery), chromedp.KeyEvent(keys)}
+	}
+	run("submit checkbox and switch with a display name the server rejects",
+		wait(`document.querySelector('`+displayName+`').required &&
+			document.querySelector('`+displayName+`').minLength === 3 &&
+			document.querySelector('`+displayName+`').maxLength === 40 &&
+			document.querySelector('`+notes+`').maxLength === 160`),
+		text(displayName, "reserved"), text(notes, "Keep this note"),
+		click("#digest"), click("#updates"), post(submit),
+		wait(`(() => {
+			const name = document.querySelector('`+displayName+`');
+			const error = document.getElementById(name.getAttribute("aria-describedby"));
+			return name.value === "reserved" && name.getAttribute("aria-invalid") === "true" &&
+				error?.textContent === "That display name is reserved." &&
+				document.querySelector('`+notes+`').value === "Keep this note" &&
+				document.querySelector("#digest").checked && document.querySelector("#updates").checked;
+		})()`))
+	if got := invalidResponses.Load(); got != 1 {
+		t.Fatalf("422 document responses = %d, want 1", got)
+	}
+	run("submit checked controls, then verify unchecked controls are omitted",
+		chromedp.Focus(displayName, chromedp.ByQuery),
+		chromedp.Evaluate(`document.querySelector('`+displayName+`').select()`, nil),
+		chromedp.KeyEvent("Ada"), post(submit),
+		wait(`document.querySelector("#preferences-saved")?.textContent === "Weekly digest: on. Product updates: on."`),
+		text(displayName, "Ada"), click("#digest"), click("#updates"), post(submit),
+		wait(`document.querySelector("#preferences-saved")?.textContent === "Weekly digest: off. Product updates: off."`))
+
+	run("observe the server-selected dark scheme at the first frame and first paint",
+		emulation.SetScriptExecutionDisabled(false), media("light"),
+		chromedp.ActionFunc(func(ctx context.Context) error {
+			_, err := page.AddScriptToEvaluateOnNewDocument(`
+				window.themeMutations = [];
+				window.violations = [];
+				addEventListener("securitypolicyviolation", e => violations.push(e.blockedURI));
+				new MutationObserver(records => themeMutations.push(...records.map(r => r.oldValue)))
+					.observe(document, { subtree: true, attributes: true, attributeFilter: ["data-theme"], attributeOldValue: true });
+				requestAnimationFrame(() => {
+					window.firstTheme = [document.documentElement.dataset.theme, getComputedStyle(document.documentElement).colorScheme,
+						getComputedStyle(document.body).backgroundColor];
+				});
+			`).Do(ctx)
+			return err
+		}),
+		chromedp.Navigate(server.URL),
+		wait(`performance.getEntriesByName("first-paint").length === 1 &&
+			window.firstTheme?.[0] === "dark" && firstTheme[1] === "dark" && firstTheme[2].startsWith("oklch(0.145") &&
+			themeMutations.length === 0 && violations.length === 0`))
+
+	const combo = `[id="light-assignee:input"]`
+	run("keep preedit text out of the suggestion list and announce the committed match",
+		wait(`!document.querySelector('`+combo+`').hasAttribute("list")`),
+		chromedp.Focus(combo, chromedp.ByQuery),
+		input.ImeSetComposition("み", 1, 1),
+		wait(`document.activeElement.value === "み" && document.activeElement.getAttribute("aria-expanded") === "false"`),
+		input.InsertText("美"),
+		wait(`document.activeElement.value === "美" && document.activeElement.getAttribute("aria-expanded") === "true" &&
+			document.activeElement.closest("[data-ui-combobox]").querySelector("[data-ui-combobox-status]").textContent === "1 suggestion available."`),
+		chromedp.KeyEvent(kb.ArrowDown),
+		wait(`document.getElementById(document.activeElement.getAttribute("aria-activedescendant")).textContent === "美咲"`),
+		chromedp.Click(`[id="light-assignee:content"] [data-value="美咲"]`, chromedp.ByQuery),
+		wait(`document.activeElement.value === "美咲" &&
+			document.activeElement.getAttribute("aria-expanded") === "false" &&
+			document.activeElement.closest("[data-ui-combobox]").querySelector("[data-ui-combobox-status]").textContent === "美咲 selected." &&
+			violations.length === 0`))
+}

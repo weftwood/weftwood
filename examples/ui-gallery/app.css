@@ -1,0 +1,63 @@
+@import "tailwindcss" source(none);
+@import "./components/ui.css";
+@source "./app";
+@source "./components";
+
+@layer base {
+  body { min-block-size: 100vh; }
+  h1, h2, h3 { line-height: 1.15; }
+}
+
+.gallery-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .85rem max(1rem, calc((100% - 64rem) / 2));
+  border-block-end: 1px solid var(--ui-border);
+  background: var(--ui-card);
+}
+
+.gallery-header > a { font-weight: 700; letter-spacing: -.035em; }
+
+.gallery-shell {
+  max-inline-size: 66rem;
+  margin-inline: auto;
+  padding: clamp(1.25rem, 4vw, 3.25rem) 1rem 3rem;
+}
+
+.gallery-intro { margin-block-end: 1.5rem; }
+.gallery-intro h1 { font-size: clamp(2rem, 5vw, 3.5rem); font-weight: 700; letter-spacing: -.065em; }
+.gallery-intro p { margin-block-start: .55rem; color: var(--ui-muted-foreground); }
+.gallery-shell h2 { font-size: 1.15rem; font-weight: 650; letter-spacing: -.025em; }
+.gallery-form { margin-block-start: 1rem; }
+
+.gallery-form, .gallery-sample { display: grid; gap: .875rem; }
+.gallery-field { display: grid; align-content: start; gap: .4rem; }
+.gallery-choices, .gallery-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem 1rem; }
+.gallery-actions [role="status"] { color: var(--ui-muted-foreground); font-size: .875rem; }
+
+.gallery-comparison { margin-block-start: 2rem; }
+
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+  margin-block-start: .9rem;
+}
+
+.gallery-preview {
+  padding: 1rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 1rem;
+}
+
+.gallery-preview h3 {
+  margin-block-end: .75rem;
+  color: var(--ui-muted-foreground);
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.ui-dialog p { margin-block-start: .65rem; color: var(--ui-muted-foreground); }

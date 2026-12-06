@@ -1,0 +1,8 @@
+package components
+
+import "github.com/weftwood/weftwood/render"
+
+component Textarea(Field render.FormField, Placeholder string, Disabled bool) {
+    <textarea class="ui-control ui-textarea" weft:field={Field} placeholder={Placeholder} disabled={Disabled}></textarea>
+    <FieldError Field={Field} />
+}
