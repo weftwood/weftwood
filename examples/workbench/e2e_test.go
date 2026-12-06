@@ -149,6 +149,15 @@ func chromeContext(t *testing.T, path string) context.Context {
 	return ctx
 }
 
+// chromedp.SendKeys reads cached node attributes before holding its lock.
+// These inputs only need focus and keyboard events, including under -race.
+func typeKeys(selector, keys string) chromedp.Action {
+	return chromedp.Tasks{
+		chromedp.Focus(selector, chromedp.ByQuery, chromedp.NodeVisible),
+		chromedp.KeyEvent(keys),
+	}
+}
+
 func isComboboxAsset(path string) bool {
 	return strings.HasPrefix(path, "/assets/combobox-")
 }
@@ -344,7 +353,7 @@ func TestE2EChrome(t *testing.T) {
 
 	const createButton = "#create-task button"
 	run("report server validation inline",
-		chromedp.SendKeys("#title", "x", chromedp.ByQuery),
+		typeKeys("#title", "x"),
 		chromedp.Click(createButton, chromedp.ByQuery),
 		wait(`document.querySelector("#title-error").textContent.includes("between 3 and 80") &&
 			document.querySelector("#title").value === "x" && window.marker === "same document"`))
@@ -364,7 +373,7 @@ func TestE2EChrome(t *testing.T) {
 		}
 	}
 	run("type while the combobox response is held",
-		chromedp.SendKeys(assigneeInput, "Ma", chromedp.ByQuery),
+		typeKeys(assigneeInput, "Ma"),
 		wait(`document.activeElement === comboInput && comboInput.value === "Ma" &&
 			comboInput.list.id === "assignee-suggestions" && comboInput.getAttribute("aria-expanded") === "false"`))
 	releaseCombo.Do(func() { close(comboGate) })
@@ -374,25 +383,25 @@ func TestE2EChrome(t *testing.T) {
 			[...combo.querySelectorAll('[role="option"]:not([hidden])')].map(n => n.textContent).join() === "Mateo,Maya"`))
 
 	run("move from no highlight to Mateo",
-		chromedp.SendKeys(assigneeInput, kb.ArrowDown, chromedp.ByQuery),
+		typeKeys(assigneeInput, kb.ArrowDown),
 		wait(`comboInput.getAttribute("aria-activedescendant") === "combobox:assignee:option:Mateo"`))
 	run("move from Mateo to Maya",
-		chromedp.SendKeys(assigneeInput, kb.ArrowDown, chromedp.ByQuery),
+		typeKeys(assigneeInput, kb.ArrowDown),
 		wait(`comboInput.getAttribute("aria-activedescendant") === "combobox:assignee:option:Maya"`))
 	run("move from Maya back to Mateo",
-		chromedp.SendKeys(assigneeInput, kb.ArrowUp, chromedp.ByQuery),
+		typeKeys(assigneeInput, kb.ArrowUp),
 		wait(`comboInput.getAttribute("aria-activedescendant") === "combobox:assignee:option:Mateo"`))
 	run("select Mateo with Enter",
 		// Dispatch the character with keyDown so preventDefault can cancel it.
-		// chromedp.SendKeys sends an independent char event for Enter.
+		// chromedp.KeyEvent sends an independent char event for Enter.
 		input.DispatchKeyEvent(input.KeyDown).WithKey("Enter").WithCode("Enter").WithWindowsVirtualKeyCode(13).WithText("\r"),
 		input.DispatchKeyEvent(input.KeyUp).WithKey("Enter").WithCode("Enter").WithWindowsVirtualKeyCode(13),
 		wait(`comboInput.value === "Mateo" && comboInput.getAttribute("aria-expanded") === "false" &&
 			combo.querySelector('[data-value="Mateo"]').getAttribute("aria-selected") === "true"`))
 	run("reopen with ArrowDown and close with Escape",
-		chromedp.SendKeys(assigneeInput, kb.ArrowDown, chromedp.ByQuery),
+		typeKeys(assigneeInput, kb.ArrowDown),
 		wait(`comboInput.getAttribute("aria-expanded") === "true"`),
-		chromedp.SendKeys(assigneeInput, kb.Escape, chromedp.ByQuery),
+		typeKeys(assigneeInput, kb.Escape),
 		wait(`comboInput.value === "Mateo" && comboInput.getAttribute("aria-expanded") === "false"`))
 
 	if creates.Load() != 1 {
@@ -524,12 +533,12 @@ func TestE2EChromeComboboxFallback(t *testing.T) {
 		poll(`!document.querySelector('[data-island="Sort"] button').hidden`),
 		chromedp.Evaluate(`window.nativeInput = document.querySelector(".assignee input"); nativeInput.focus()`, nil),
 		poll(`islandErrors.join() === "Assignee"`),
-		chromedp.SendKeys(".assignee input", "Maya", chromedp.ByQuery),
+		typeKeys(".assignee input", "Maya"),
 		poll(`nativeInput === document.querySelector(".assignee input") &&
 			document.activeElement === nativeInput && nativeInput.value === "Maya" &&
 			nativeInput.list.id === "assignee-suggestions" &&
 			[...nativeInput.list.options].some(option => option.value === nativeInput.value)`),
-		chromedp.SendKeys("#title", "Created with fallback", chromedp.ByQuery),
+		typeKeys("#title", "Created with fallback"),
 		chromedp.Click("#create-task button", chromedp.ByQuery),
 		poll(`[...document.querySelectorAll("#tasks li")].some(row =>
 			row.querySelector("[data-title]").textContent === "Created with fallback" &&
