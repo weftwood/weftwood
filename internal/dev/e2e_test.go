@@ -161,6 +161,8 @@ func TestE2EChromeDev(t *testing.T) {
 	goBuilds := func() int { return strings.Count(firstLog.String(), "weft dev: go build #") }
 	first := goBuilds()
 	style := read("app.css")
+	var cssNavigation int
+	run(chromedp.Evaluate(`window.weftNavigation`, &cssNavigation))
 	measure("Tailwind CSS", func(i int) time.Duration {
 		r := 14 + i
 		start := write("app.css", style+fmt.Sprintf("\nbody { background-color: rgb(%d, 44, 95); }\n", r))
@@ -168,6 +170,7 @@ func TestE2EChromeDev(t *testing.T) {
 			`getComputedStyle(document.body).backgroundColor === "rgb(%d, 44, 95)" && window.weftMarker === "same page"`, r))
 		return time.Since(start)
 	})
+	waitFor("CSS did not navigate", fmt.Sprintf(`window.weftNavigation === %d`, cssNavigation))
 	if got := goBuilds(); got != first {
 		t.Fatalf("CSS-only edits triggered Go builds: %d → %d", first, got)
 	}
@@ -243,10 +246,36 @@ func TestE2EChromeDev(t *testing.T) {
 	var beforeRestart int
 	run(chromedp.Evaluate(`window.weftNavigation`, &beforeRestart))
 	stop()
-	_, _, stopRestart := startDevCLI(t, binary, address, app)
+	_, restartLog, stopRestart := startDevCLI(t, binary, address, app)
 	waitFor("browser reconnects after dev server restart", fmt.Sprintf(`window.weftNavigation === %d && window.weftJSEdit === 4`, beforeRestart+1))
-	stopRestart()
 
+	styleHas := func(declaration string) string {
+		return fmt.Sprintf(`Array.from(document.querySelector('link[rel="stylesheet"]')?.sheet?.cssRules || [])
+			.some(rule => rule.cssText.replace(/\s/g, "").includes(%q))`, declaration)
+	}
+	write("counter.weft", strings.Replace(view, `class="text-xl font-semibold" id="counter-heading"`,
+		`class="text-xl font-semibold [--weft-dev-template:1789]" id="counter-heading"`, 1))
+	waitFor("new .weft utility is applied after the Go swap", `getComputedStyle(document.querySelector("#counter-heading"))
+		.getPropertyValue("--weft-dev-template").trim() === "1789"`)
+	write("main.go", main+"\n// [--weft-dev-go:1827]\n")
+	waitFor("new Go utility is in the stylesheet", styleHas("--weft-dev-go:1827"))
+	waitFor("updated Go child is serving", `document.title === "Counter and tasks"`)
+	write("main.go", main)
+	waitFor("removed Go utility leaves the stylesheet once edits settle", "!("+styleHas("--weft-dev-go:1827")+")")
+
+	beforeTS := strings.Count(restartLog.String(), "weft dev: go build #")
+	write("app.css", goodStyle+"\n@source \"./dev-source.ts\";\n")
+	write("dev-source.ts", `export const utility: string = ;`)
+	write("entry.js", entry+"\nimport { utility } from './dev-source.ts';\ndocument.body.dataset.devUtility = utility;\n")
+	waitFor("TypeScript error overlay", `document.querySelector("weft-dev-overlay")?.shadowRoot?.textContent.includes("dev-source.ts:1:") === true`)
+	write("dev-source.ts", `export const utility: string = "[--weft-dev-ts:2719]";`)
+	waitFor("fixed TypeScript reload and new utility in the stylesheet", `
+		document.body.dataset.devUtility === "[--weft-dev-ts:2719]" && !document.querySelector("weft-dev-overlay") && (`+
+		styleHas("--weft-dev-ts:2719")+`)`)
+	if got := strings.Count(restartLog.String(), "weft dev: go build #"); got != beforeTS {
+		t.Fatalf("TypeScript and CSS edits triggered Go builds: %d → %d", beforeTS, got)
+	}
+	stopRestart()
 	checkOutput("the dev session")
 }
 

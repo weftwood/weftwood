@@ -106,7 +106,7 @@ func serve(ctx context.Context, listener net.Listener, dir string, hosts map[str
 	events := newEvents()
 	logger := log.New(stderr, "", 0)
 	pool := newBackends(events, logger)
-	p := pipeline{dir: dir, temp: temp, assetDir: assetDir, pool: pool, log: logger}
+	p := pipeline{dir: dir, temp: temp, assetDir: assetDir, pool: pool, log: logger, assets: appbuild.NewDevAssets(temp)}
 	initial, _ := appbuild.ReadConfig(dir)
 	p.output.Store(initial.Output)
 	previous, err := snapshot(ctx, dir, initial.Output, nil)
@@ -149,33 +149,96 @@ type pipeline struct {
 	pool                *backends
 	log                 *log.Logger
 	output              atomic.Value // string, read by the watcher
+	assets              *appbuild.DevAssets
 
-	config appbuild.Config
-	tree   map[string][]byte
-	files  map[string]bool
-	builds int
-	slot   int
+	config         appbuild.Config
+	tree           map[string][]byte
+	files          map[string]bool
+	builds         int
+	slot           int
+	tailwindFailed bool
 }
 
+// tailwindSettle is the quiet period before checking Tailwind watch output.
+const tailwindSettle = time.Second
+
 func (p *pipeline) run(ctx context.Context, batches <-chan edits) {
+	defer p.assets.Close()
 	pending := changes{full: true}
-	for ctx.Err() == nil {
+	// After edits settle, a one-shot Tailwind build checks the watch output
+	// for removed utilities. A difference restarts the watches and publishes
+	// fresh CSS, which keeps the output package current for weft build -check.
+	var settle <-chan time.Time
+	stale := make(chan bool, 1)
+	checking := false
+	apply := func(refresh bool) {
 		p.pool.setBuilding(true)
 		ok := p.apply(ctx, &pending)
 		p.pool.setBuilding(false)
 		if ok {
 			pending = changes{}
+			if !refresh && p.config.HasTailwind() {
+				settle = time.After(tailwindSettle)
+			}
 		}
+	}
+	apply(true)
+	var fallback <-chan time.Time
+	for ctx.Err() == nil {
+		refresh := false
 		select {
 		case <-ctx.Done():
 			return
 		case batch := <-batches:
 			pending.add(batch)
+			if fallback != nil {
+				pending.styles = true
+				fallback = nil
+			}
+		case <-p.assets.Changed():
+			if err, stopped := p.assets.WatchError(); err != nil {
+				result := buildFailure("ASSET", err, "")
+				p.pool.events.setFailure(result)
+				p.log.Print(result.Log)
+				if stopped {
+					// Give the browser time to display the crash before
+					// attempting a one-shot recovery.
+					fallback = time.After(300 * time.Millisecond)
+				}
+				continue
+			}
+			if fallback != nil || (pending.full || pending.goBuild) && !p.tailwindFailed {
+				continue
+			}
+			pending.styles = true
+		case <-fallback:
+			fallback = nil
+			if (pending.full || pending.goBuild) && !p.tailwindFailed {
+				continue
+			}
+			pending.styles = true
+		case <-settle:
+			settle = nil
+			if check := p.assets.StaleCheck(ctx, p.dir); check != nil && !checking {
+				checking = true
+				go func() { stale <- check() }()
+			}
+			continue
+		case isStale := <-stale:
+			checking = false
+			if !isStale {
+				continue
+			}
+			p.log.Print("weft dev: restarting Tailwind to drop unused utilities")
+			p.assets.RestartTailwind()
+			pending.styles, refresh = true, true
 		}
+		apply(refresh)
 	}
 }
 
 func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
+	p.tailwindFailed = false
 	var log tail
 	fail := func(stage string, err error) bool {
 		if ctx.Err() == nil {
@@ -256,7 +319,9 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 
 	var goErr error
 	if assetsChanged {
-		tree, err := appbuild.PrepareAssets(ctx, p.dir, p.config, &log)
+		tree, err := p.assets.Prepare(ctx, p.dir, p.config, pending.full, pending.scripts, &log)
+		var tailwindErr *appbuild.TailwindError
+		p.tailwindFailed = errors.As(err, &tailwindErr)
 		if err == nil {
 			err = p.saveFiles(tree)
 		}

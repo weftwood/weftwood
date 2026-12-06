@@ -13,6 +13,7 @@ import (
 	"go/format"
 	"go/token"
 	"io"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -201,7 +202,26 @@ func BuildAssets(ctx context.Context, dir string, cfg Config, check bool, stderr
 
 // PrepareAssets bundles browser assets without replacing the output package.
 func PrepareAssets(ctx context.Context, dir string, cfg Config, stderr io.Writer) (map[string][]byte, error) {
-	tree, err := generate(ctx, dir, cfg, stderr)
+	return prepareAssets(ctx, dir, cfg, bundle.BuildApp, compileTailwind, stderr)
+}
+
+func prepareAssets(ctx context.Context, dir string, cfg Config,
+	buildJS func(map[string]string, bundle.Options) (*bundle.App, error),
+	buildTailwind func(context.Context, string, string, io.Writer) ([]byte, error),
+	stderr io.Writer,
+) (map[string][]byte, error) {
+	entries, err := jsEntries(dir, cfg)
+	if err != nil {
+		return nil, err
+	}
+	var app *bundle.App
+	if len(entries) > 0 {
+		app, err = buildJS(entries, bundle.Options{Minify: true, WorkingDir: dir})
+		if err != nil {
+			return nil, err
+		}
+	}
+	tree, err := generate(ctx, dir, cfg, app, buildTailwind, stderr)
 	if err != nil {
 		return nil, err
 	}
@@ -225,9 +245,7 @@ func PublishAssets(dir string, cfg Config, tree map[string][]byte) error {
 	return nil
 }
 
-func generate(ctx context.Context, dir string, cfg Config, stderr io.Writer) (map[string][]byte, error) {
-	manifest := assets.Manifest{Entries: make(map[string]string), Preloads: make(map[string][]string)}
-	files := make(map[string][]byte)
+func jsEntries(dir string, cfg Config) (map[string]string, error) {
 	root, err := compiler.ResolveRoutes(dir, cfg.Routes, cfg.Output)
 	if err != nil {
 		return nil, err
@@ -242,12 +260,16 @@ func generate(ctx context.Context, dir string, cfg Config, stderr io.Writer) (ma
 		}
 		entries[name] = entry.Path
 	}
-	if len(entries) > 0 {
-		app, err := bundle.BuildApp(entries, bundle.Options{Minify: true, WorkingDir: dir})
-		if err != nil {
-			return nil, err
-		}
-		files, manifest.Entries = app.Files, app.Manifest
+	return entries, nil
+}
+
+func generate(ctx context.Context, dir string, cfg Config, app *bundle.App,
+	buildTailwind func(context.Context, string, string, io.Writer) ([]byte, error), stderr io.Writer,
+) (map[string][]byte, error) {
+	manifest := assets.Manifest{Entries: make(map[string]string), Preloads: make(map[string][]string)}
+	files := make(map[string][]byte)
+	if app != nil {
+		files, manifest.Entries = maps.Clone(app.Files), maps.Clone(app.Manifest)
 		var deferred []string
 		for name, entry := range cfg.JS {
 			if entry.Deferred {
@@ -273,7 +295,7 @@ func generate(ctx context.Context, dir string, cfg Config, stderr io.Writer) (ma
 		var data []byte
 		var err error
 		if entry.Tailwind {
-			data, err = compileTailwind(ctx, dir, entry.Path, stderr)
+			data, err = buildTailwind(ctx, dir, entry.Path, stderr)
 		} else {
 			data, err = os.ReadFile(filepath.Join(dir, entry.Path))
 		}
