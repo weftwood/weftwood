@@ -90,17 +90,10 @@ func (g *clientGenerator) island(c component) {
 	g.emit("\n%sRuntime.island(%q, (%sRoot, ", g.prefix, c.name.text, g.prefix)
 	g.copy(c.params[0].name)
 	g.emit(") => {\n")
-	for _, s := range c.island.plan.states {
-		g.emit("  const ")
-		g.copy(s.name)
-		g.emit(" = %sRuntime.signal(%s);\n", g.prefix, s.init.jsCode)
-	}
+	g.states(c.island.plan.states, "  ")
 	if c.island.script != nil {
 		g.emit("  const $root = %sRoot, $onCleanup = %sRuntime.onCleanup;\n", g.prefix, g.prefix)
-		script := *c.island.script
-		script.text = strings.TrimRight(script.text, " \t\r\n")
-		g.copy(script)
-		g.emit("\n")
+		g.script(*c.island.script)
 	}
 	sites := g.prefix + "Sites"
 	g.emit("  const %s = %sDOM.sites(%sRoot);\n", sites, g.prefix, g.prefix)
@@ -113,6 +106,24 @@ func (g *clientGenerator) island(c component) {
 	}
 	g.code.WriteString(g.setup.String())
 	g.setup.Reset()
+}
+
+func (g *clientGenerator) states(states []islandState, indent string) {
+	for _, state := range states {
+		g.emit("%sconst ", indent)
+		g.copy(state.name)
+		if state.computed {
+			g.emit(" = %sRuntime.computed(() => %s);\n", g.prefix, state.init.jsCode)
+		} else {
+			g.emit(" = %sRuntime.signal(%s);\n", g.prefix, state.init.jsCode)
+		}
+	}
+}
+
+func (g *clientGenerator) script(script fragment) {
+	script.text = strings.TrimRight(script.text, " \t\r\n")
+	g.copy(script)
+	g.emit("\n")
 }
 
 func (g *clientGenerator) element(el islandElement, sites, indent string) {
@@ -179,6 +190,11 @@ func (g *clientGenerator) list(n islandList, parent, indent string) {
 	g.emit("%s%sDOM.rows(%s, () => %s, (%s) => %s, %s, (%s, %s) => {\n",
 		indent, g.prefix, parent, n.items.jsCode, n.item, n.key.jsCode, template, sites, signal)
 	g.emit("%s  const %s = () => %s();\n", indent, n.item, signal)
+	g.states(n.states, indent+"  ")
+	if n.script != nil {
+		g.emit("%[1]s  const $root = %[2]sRoot, $onCleanup = %[2]sRuntime.onCleanup;\n", indent, g.prefix)
+		g.script(*n.script)
+	}
 	g.element(n.row, sites, indent+"  ")
 	g.emit("%s});\n", indent)
 }

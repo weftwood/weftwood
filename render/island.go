@@ -5,6 +5,7 @@ import (
 	"html"
 	"io"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -160,6 +161,24 @@ func UniqueIslandKey(seen map[string]struct{}, key string) error {
 	}
 	seen[key] = struct{}{}
 	return nil
+}
+
+// SortIslandBy stably sorts a copy by the supplied string order when enabled.
+// Keys absent from the order follow the listed keys.
+func SortIslandBy[S ~[]T, T any](items S, enabled bool, key func(T) string, order ...string) S {
+	if !enabled {
+		return items
+	}
+	rank := func(item T) int {
+		index := slices.Index(order, key(item))
+		if index < 0 {
+			return len(order)
+		}
+		return index
+	}
+	out := slices.Clone(items)
+	slices.SortStableFunc(out, func(a, b T) int { return rank(a) - rank(b) })
+	return out
 }
 
 type expressionFault string

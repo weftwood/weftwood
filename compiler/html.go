@@ -29,7 +29,14 @@ func (p *parser) parseElement() (element, bool) {
 	start := p.i
 	p.i++ // <
 	name := p.name()
-	el := element{name: name, call: upperStart(name.text)}
+	server := p.island && strings.HasPrefix(name.text, "server:")
+	if server {
+		name = fragment{strings.TrimPrefix(name.text, "server:"), name.at + len("server:")}
+	}
+	el := element{name: name, call: upperStart(name.text), server: server}
+	if server && !el.call {
+		p.span(name, islandError, "use <server:Component .../> with an uppercase component name")
+	}
 	if name.text == "" || !letter(name.text[0]) || strings.Contains(name.text, ":") {
 		p.error(start, syntaxError, "expected an HTML tag or component name after <")
 		return el, false
@@ -78,6 +85,9 @@ func (p *parser) parseElement() (element, bool) {
 		if el.name.text == "img" && !seen["alt"] {
 			p.report(start, imgAltWarning, "warning", "<img> is missing an alt attribute")
 		}
+	}
+	if server && !selfClosing {
+		p.span(name, islandError, "use a self-closing server component call without children")
 	}
 	if el.void || selfClosing {
 		if !el.void && !el.call {

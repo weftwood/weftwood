@@ -45,22 +45,30 @@ the browser's reactive threads are the weft.
 ## What the first real screen proved
 
 The workbench uses the same Go actions for native forms and JSON enhancement. HTML requests
-receive field errors or a 303 redirect. The browser receives an explicit task wire type with
-string IDs. Chrome compares Go-rendered and client-created rows for the same task, including
-a title containing HTML characters. Sorting adopted rows with `moveBefore` preserves a focused
-rename input, its draft, and its selection. Pointer sorting keeps focus in the editor, and the
-first click is replayed if it reaches the sort island before activation. Replay starts when the
-runtime installs its listeners.
+receive field errors or a 303 redirect. The browser receives a public task wire type with string
+IDs. The board's `.weft` source generates both SSR rows and browser row templates. Chrome
+compares the two DOMs with identical task data, including a title containing HTML characters.
 
-The assignee island imports Zag on first focus, pointer or keyboard interaction.
-The input and datalist work natively during the import. The adapter preserves
+Each row owns its rename draft, validation message, and pending flag. A response updates that
+row's server-owned task fields. A successful response clears that row's validation message and
+preserves a focused or edited rename value. Sorting uses a computed list and moves retained rows
+with `moveBefore`, preserving focus, drafts, and selections. The sort button becomes visible when
+the board activates. A pointer click keeps focus in the editor, and the interaction island
+replays the first click after activation.
+
+The board renders the create form and assignee island through an opaque server call.
+The assignee island keeps the same DOM and activation scope through board updates.
+It imports Zag on first focus, pointer or keyboard interaction. The input and
+datalist work natively during the import. The adapter preserves
 the live value and focus, switches away from the datalist at setup, and opens
 filtered suggestions when the user has typed while waiting. The popup sits
 in normal document flow and announcements use server-rendered live regions.
 The adapter uses Zag's machine effects and dismissal events to avoid inline
 styles and needs re-verification when Zag is upgraded.
 
-The eager workbench and sort entries share a runtime chunk with the combobox.
+The eager workbench and sort registration entries share a runtime chunk with the
+combobox. The compiled bindings and the DOM helpers they use ship in the workbench
+entry.
 Regular module scripts discover the eager entries directly. The page omits
 `modulepreload` since the eager graph is small, and preloading the combobox
 would incur its network cost on every visit. The asset handler lives in
@@ -72,16 +80,19 @@ See [Spec v0](spec.md) for the marker, event, ownership and caching contracts.
 | Standalone runtime, before lazy islands | 3,799 | 1,846 |
 | Standalone runtime, current | 5,136 | 2,385 |
 | Workbench before splitting, `/app.js` | 117,092 | 38,544 |
-| Workbench entry | 4,020 | 1,761 |
-| Sort entry | 345 | 261 |
-| Shared runtime chunk | 4,954 | 2,298 |
-| **Initial eager total** | **9,319** | **4,320** |
-| Combobox entry, deferred | 109,557 | 35,675 |
+| DOM helpers, minified separately | 3,646 | 1,752 |
+| Workbench eager total before compilation | 9,319 | 4,320 |
+| Workbench entry | 7,599 | 3,235 |
+| Sort registration entry | 65 | 79 |
+| Shared runtime chunk | 4,815 | 2,234 |
+| **Initial eager total** | **12,479** | **5,548** |
+| Combobox entry, deferred | 109,557 | 35,676 |
 
 Measurements use esbuild 0.28.2. For the standalone runtime, run
 `go run ./cmd/weft bundle -minify client/src/index.js` and count raw bytes with
-`wc -c` or gzip bytes with `gzip -9c | wc -c`. The previous sizes use the
-same command against the original runtime and workbench client entries.
+`wc -c` or gzip bytes with `gzip -9c | wc -c`. To measure the DOM helpers
+with runtime imports left external, use
+`go run github.com/evanw/esbuild/cmd/esbuild --minify --format=esm --target=es2020 client/src/dom.js`.
 
 For the split build, start `go run ./examples/workbench -addr 127.0.0.1:18080`
 with the workbench's pinned npm dependencies installed. Run the following
@@ -122,9 +133,8 @@ PYTHON
 
 Browser checks cover Chrome 158.0.8127.108 on macOS. Firefox, Safari, assistive technology,
 and IME were outside this test. Browsers without `moveBefore` use `insertBefore`, which can
-lose focus during a move. The Go and JS row constructors are hand-written until a compiler
-can generate both from one source. The demo store resets at restart. Each open page keeps its own snapshot
-until reload.
+lose focus during a move. The demo store resets at restart. Each open page keeps its
+own snapshot until reload.
 
 ## Roadmap (by risk)
 

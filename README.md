@@ -32,10 +32,10 @@ go run ./examples/todos
 Go renders the whole page. The counter and todo list are *islands* the runtime activates in place.
 The second counter stays inert until you click it, and that first click is not lost.
 
-The workbench is a Team tasks page with a progressively enhanced create form, an editable
-keyed list, and a Zag.js assignee combobox. Once its pinned npm packages are installed, Go
-bundles the browser code at startup. The initial page loads **4,320 gzip bytes**
-of JavaScript. The assignee combobox loads **35,675 gzip bytes** on first
+The workbench is a Team tasks page with a progressively enhanced create form, a compiled
+`.weft` task board, and a Zag.js assignee combobox. Once its pinned npm packages are installed,
+Go bundles the browser code at startup. The initial page loads **5,548 gzip bytes**
+of JavaScript. The assignee combobox loads **35,676 gzip bytes** on first
 interaction, using the native input and datalist until it activates. [Size measurements](docs/design.md#what-the-first-real-screen-proved).
 
 ```sh

@@ -12,6 +12,17 @@ type sample struct {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "row-state" {
+		if err := RowState(os.Stdout, RowStateProps{Sorted: true, Rows: []Row{
+			{ID: "1", Title: "other-a"},
+			{ID: "2", Title: "second"},
+			{ID: "3", Title: "first"},
+			{ID: "4", Title: "other-b"},
+		}}, nil); err != nil {
+			panic(err)
+		}
+		return
+	}
 	fixtures := []FixtureProps{
 		{
 			Start: -9, Divisor: 4, Enabled: true, Text: "🐿️\r\n<&\"\x00", URL: "/start?x=1&y=2", Bytes: []byte{0, 255},

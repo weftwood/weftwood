@@ -112,6 +112,7 @@ const (
 type wireType struct {
 	kind   wireKind
 	elem   *wireType
+	elemGo string
 	fields map[string]wireField
 }
 
@@ -166,7 +167,7 @@ func (p *parser) checkWire(t types.Type, fs *token.FileSet, at fragment, seen ma
 	case *types.Slice:
 		elem := p.checkWire(base.Elem(), fs, at, seen)
 		if elem != nil {
-			w = &wireType{kind: wireSlice, elem: elem}
+			w = &wireType{kind: wireSlice, elem: elem, elemGo: types.TypeString(base.Elem(), func(*types.Package) string { return "" })}
 		}
 	case *types.Struct:
 		fields := make(map[string]wireField)

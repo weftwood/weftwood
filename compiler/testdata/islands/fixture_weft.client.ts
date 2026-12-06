@@ -88,4 +88,47 @@ __weftRuntime.island("Fixture", (__weftRoot, props) => {
     ]);
   });
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImZpeHR1cmUud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7Ozs7Ozs7Ozs7OzZDQTJCeUI7UUFDZjtRQUNBO1FBQ0E7UUFDQTtRQUNBOztBQUNZO0FBQ3RCO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7OzJEQUU2QiJ9
+const __weftTemplateRowState_3_ = __weftDOM.template("\u003cli data-w-b=\"4\"\u003e\u003cstrong\u003e\u003c!--w:t5--\u003e\u003c!--/w:t5--\u003e\u003c/strong\u003e\u003cinput data-w-b=\"6\"\u003e\u003cbutton data-w-b=\"7\" type=\"button\"\u003eSave\u003c/button\u003e\u003coutput\u003e\u003c!--w:t8--\u003e\u003c!--/w:t8--\u003e\u003c/output\u003e\u003c/li\u003e");
+
+__weftRuntime.island("RowState", (__weftRoot, props) => {
+  const items = __weftRuntime.signal(props["Rows"]);
+  const sorted = __weftRuntime.signal(__weftDOM.wireBool(props["Sorted"]));
+  const rows = __weftRuntime.computed(() => __weftDOM.sortBy(items(), __weftDOM.wireBool(sorted()), (__weftSortItem1) => __weftDOM.wireString(__weftSortItem1["title"]), ["first", "second"]));
+  const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
+
+      const update = (event: CustomEvent) => items.set(event.detail)
+      const unsort = () => sorted.set(false)
+  const __weftSites = __weftDOM.sites(__weftRoot);
+  __weftDOM.listen(__weftSites.element(1), "weft-update", (update));
+  __weftDOM.listen(__weftSites.element(1), "weft-unsort", (unsort));
+  __weftDOM.rows(__weftSites.element(9), () => rows(), (row) => __weftDOM.wireString(row["id"]), __weftTemplateRowState_3_, (__weftSites3, __weftRowSignal3) => {
+    const row = () => __weftRowSignal3();
+    const draft = __weftRuntime.signal(__weftDOM.wireString(row()["title"]));
+    const errorMessage = __weftRuntime.signal("");
+    const pending = __weftRuntime.signal(false);
+    const invalid = __weftRuntime.computed(() => (__weftDOM.wireString(errorMessage()) !== ""));
+    const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
+
+                  const showError = (event: CustomEvent) => errorMessage.set(event.detail)
+                  const readDraft = (event: Event) => draft.set((event.currentTarget as HTMLInputElement).value)
+                  const accept = (event: CustomEvent) => {
+                    const input = (event.currentTarget as Element).querySelector("input")!
+                    const editing = input.matches(":focus") || input.value !== row().title
+                    draft.set(editing ? input.value : event.detail.title)
+                    errorMessage.set("")
+                    pending.set(false)
+                    items.update(all => all.map(item => item.id === row().id ? event.detail : item))
+                  }
+                  $onCleanup(() => $root.dispatchEvent(new CustomEvent("weft-remove", { detail: row().id })))
+    __weftDOM.listen(__weftSites3.element(4), "weft-error", (showError));
+    __weftDOM.listen(__weftSites3.element(4), "weft-pending", (() => pending.set(true)));
+    __weftDOM.listen(__weftSites3.element(4), "weft-accept", (accept));
+    __weftDOM.text(__weftSites3.range("t5"), () => __weftDOM.wireString(row()["title"]));
+    __weftDOM.attribute(__weftSites3.element(6), "value", () => __weftDOM.wireString(draft()), "input-text");
+    __weftDOM.attribute(__weftSites3.element(6), "aria-invalid", () => __weftDOM.wireBool(invalid()), "attribute");
+    __weftDOM.listen(__weftSites3.element(6), "input", (readDraft));
+    __weftDOM.attribute(__weftSites3.element(7), "disabled", () => __weftDOM.wireBool(pending()), "boolean");
+    __weftDOM.text(__weftSites3.range("t8"), () => __weftDOM.wireString(errorMessage()));
+  });
+});
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImZpeHR1cmUud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7Ozs7Ozs7Ozs7OzZDQTJCeUI7UUFDZjtRQUNBO1FBQ0E7UUFDQTtRQUNBOztBQUNZO0FBQ3RCO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7OzJEQUU2Qjs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7OENBMERIO1FBQ2hCO1FBQ0E7UUFDRzs7QUFDUztBQUN0QjtBQUNBOzsyREFFNkI7MkRBQXdCOzs7VUFJL0I7VUFDQTtVQUNBO1VBQ0c7O0FBQ1M7QUFDbEM7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTs2REFFbUM7K0RBQTRCOzhEQUF5Qzs7Ozt3REFFOUIifQ==

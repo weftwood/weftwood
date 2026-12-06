@@ -115,8 +115,11 @@ func (x exprCompiler) lower(f fragment, n ast.Expr, depth int) *islandExpr {
 		return x.binary(f, n, left, right)
 	case *ast.CallExpr:
 		name, ok := n.Fun.(*ast.Ident)
+		if ok && name.Name == "sortBy" {
+			return x.sortBy(f, n, depth+1)
+		}
 		if !ok || name.Name != "len" || len(n.Args) != 1 || n.Ellipsis.IsValid() {
-			return x.bad(f, n, "only len(stringOrSlice) can be called in a shared expression")
+			return x.bad(f, n, "only len and sortBy can be called in a shared expression")
 		}
 		arg := recurse(n.Args[0])
 		if arg == nil {
@@ -131,6 +134,64 @@ func (x exprCompiler) lower(f fragment, n ast.Expr, depth int) *islandExpr {
 		return x.bad(f, n, "len requires a string or slice")
 	}
 	return x.bad(f, n, "this expression cannot be evaluated in both Go and the browser")
+}
+
+func (x exprCompiler) sortBy(f fragment, n *ast.CallExpr, depth int) *islandExpr {
+	if len(n.Args) < 5 || n.Ellipsis.IsValid() {
+		return x.bad(f, n, "use sortBy(items, enabled, item, item.Field, \"first\", ...)")
+	}
+	items := x.lower(f, n.Args[0], depth)
+	enabled := x.lower(f, n.Args[1], depth)
+	if items == nil || enabled == nil {
+		return nil
+	}
+	if items.typ.kind != wireSlice || enabled.typ.kind != wireBool {
+		return x.bad(f, n, "sortBy requires a slice and a boolean enable flag")
+	}
+	item, ok := n.Args[2].(*ast.Ident)
+	if !ok || item.Name == "_" || sharedNames[item.Name] {
+		return x.bad(f, n.Args[2], "sortBy needs an item identifier")
+	}
+	for name, ref := range x.scope {
+		if ref.goCode == name && nameIn(fragment{text: items.typ.elemGo}, map[string]bool{name: true}) {
+			return x.bad(f, n.Args[0], "rename the island props parameter so it does not shadow the sortBy element type")
+		}
+	}
+	goItem := x.prefix + "SortItem" + strconv.Itoa(int(n.Pos()))
+	keyCompiler := x
+	keyCompiler.scope = exprScope{item.Name: *x.ref(goItem, goItem, items.typ.elem)}
+	key := keyCompiler.lower(f, n.Args[3], depth)
+	if key == nil {
+		return nil
+	}
+	if key.typ.kind != wireString {
+		return x.bad(f, n.Args[3], "sortBy needs a string key")
+	}
+	var goOrder, jsOrder []string
+	seen := make(map[string]bool)
+	for _, arg := range n.Args[4:] {
+		lit, ok := arg.(*ast.BasicLit)
+		if !ok || lit.Kind != token.STRING {
+			return x.bad(f, arg, "sortBy order needs string literals")
+		}
+		value := x.lower(f, lit, depth)
+		if value == nil {
+			return nil
+		}
+		if seen[value.goCode] {
+			return x.bad(f, arg, "sortBy order repeats a string")
+		}
+		seen[value.goCode] = true
+		goOrder = append(goOrder, value.goCode)
+		jsOrder = append(jsOrder, value.jsCode)
+	}
+	return &islandExpr{
+		goCode: fmt.Sprintf("%sRender.SortIslandBy(%s, %s, func(%s %s) string { return %s }, %s)",
+			x.prefix, items.goCode, enabled.goCode, goItem, items.typ.elemGo, key.goCode, strings.Join(goOrder, ", ")),
+		jsCode: fmt.Sprintf("%s(%s, %s, (%s) => %s, [%s])",
+			x.jsHelper("sortBy"), items.jsCode, enabled.jsCode, goItem, key.jsCode, strings.Join(jsOrder, ", ")),
+		typ: items.typ,
+	}
 }
 
 func (x exprCompiler) binary(f fragment, n *ast.BinaryExpr, left, right *islandExpr) *islandExpr {

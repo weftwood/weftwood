@@ -255,9 +255,9 @@ diagnostic on stderr. Filesystem and staleness messages still use plain text.
 | WEFT0010 | Error | Invalid or duplicate component name or prop declaration |
 | WEFT0011 | Error | Markup nesting exceeded the 256-level parser limit |
 | WEFT0012 | Error | Invalid island props declaration, wire type, or JSON key |
-| WEFT0013 | Error | Expression or type outside the Go and browser subset |
-| WEFT0014 | Error | Unsupported island structure, control flow, or binding |
-| WEFT0015 | Error | Invalid TypeScript fence, syntax, or event binding |
+| WEFT0013 | Error | Expression or type outside the Go and browser subset, including invalid `sortBy` arguments |
+| WEFT0014 | Error | Unsupported island structure, control flow, or binding, including misplaced declarations and ambiguous server calls |
+| WEFT0015 | Error | Invalid TypeScript fence, syntax, or event binding in an island or row |
 
 Island diagnostics can include `endLine` and `endColumn` in JSON. These fields
 mark the exclusive end of the offending source span. Syntax errors from esbuild
@@ -327,15 +327,19 @@ field name. In the script use its wire key, for example `props.start` for
 
 ### State, expressions, and events
 
-Write each `state name = expression` on its own line before the optional
-`<script lang="ts">` fence. A state initializer can read props and earlier
-declarations. The same initialization runs in Go and the browser. The script
-receives the parsed props object and runtime signals for the declared state.
-Read with `count()` and update with `count.set(value)` or
-`count.update(fn)`. Replace slices and objects when writing signals so the
-runtime can detect the change. Client writes must preserve the initializer's
-wire shape. `$root` is the island's root element and `$onCleanup(fn)` registers
-a disposer for the island setup.
+Write each `state name = expression` or `computed name = expression` on
+its own line before the optional `<script lang="ts">` fence and HTML root.
+Initializers can read props and earlier declarations. SSR evaluates both
+declaration kinds once in order. In the browser, `state` creates a writable
+signal once per scope. `computed` creates a read-only derived signal that
+re-evaluates on demand after its dependencies change.
+
+Read either kind with `count()`. Update writable state with
+`count.set(value)` or `count.update(fn)`. Replace slices and objects when
+writing signals so the runtime can detect the change. Client writes must
+preserve the initializer's wire shape. `$root` is the island's root
+element and `$onCleanup(fn)` registers a disposer for the current setup
+scope.
 
 The fenced TypeScript runs inside setup. It can define handlers, closures,
 and helpers. esbuild checks syntax and removes types. Static import and export
@@ -352,6 +356,11 @@ Shared markup and state can use these expressions.
 | `==`, `!=`, `<`, `<=`, `>`, `>=` | Compare equal scalar kinds. String ordering is UTF-8 byte order. Booleans support equality and inequality. |
 | `&&`, `\|\|`, `!` | Boolean operands with short-circuiting. |
 | `len(value)` | UTF-8 bytes for strings, element count for slices. |
+| `sortBy(items, enabled, item, item.Field, "first", "second")` | Stably sort a copy of a slice by the given order of string keys. Unlisted keys follow listed keys, and ties preserve input order. A false flag returns the original slice. |
+
+The `sortBy` key expression can read its item binding and shared literals.
+It must return a string. Supply at least one distinct string literal in
+the desired order.
 
 State references in markup implicitly read signals. Only the shared subset
 can run in browser-created markup. Go-only calls, indexing, method calls,
@@ -359,9 +368,10 @@ conversions, floats, implicit coercion, and ternaries are outside it.
 The compiler reports the offending expression's source span. For any control
 whose value is browser-observed, replace arbitrary Go logic with wire fields or
 shared operations. Outside browser-created ranges, Go-only interpolations, attributes, and
-nonreactive loops can remain opaque. Opaque loops contain no state references,
-event bindings, keyed ranges, or component calls. An `if` with a Go-only
-condition can contain bindings. Its selected branch remains fixed after SSR.
+nonreactive loops can remain opaque. Opaque loops may contain fixed server
+calls and prohibit state references, event bindings, and keyed ranges. An
+`if` with a Go-only condition can contain bindings. Its selected branch
+remains fixed after SSR.
 
 Use `on:click={increment}` with a client-script identifier or a simple
 inline arrow such as `on:click={() => count.update(n => n - 1)}`. Complex
@@ -381,7 +391,12 @@ non-whitespace child of its list container and has one real HTML row root.
 ```go
 <ul>
     for _, task := range tasks key={task.ID} {
-        <li>{task.Title}</li>
+        state draft = task.Title
+        <li>
+            <strong>{task.Title}</strong>
+            <input aria-label="New title" value={draft}
+                on:input={(event) => draft.set(event.currentTarget.value)}>
+        </li>
     }
 </ul>
 ```
@@ -394,17 +409,51 @@ the current item by calling the row variable as a signal, for example
 template. Retained keys reuse their nodes even when their wire values change.
 Use the correct explicit parents for tables, lists, and selects.
 
+Row declarations and an optional TypeScript fence go before the row element.
+They can read the item and declarations in enclosing scopes. A row's
+`state` values initialize from its first item and survive item updates and
+reordering. A row's `computed` values read the current item and their other
+dependencies. The row fence runs once per key and can register row cleanup
+with `$onCleanup`. Removing the key disposes that scope. Inserting it again
+starts a fresh scope.
+
+The workbench keeps the rename draft, validation message, and pending flag
+in row state. A successful response replaces the public task on the item
+signal and clears that row's message. The handler preserves the live field
+value when it has focus or differs from the previous server title. It
+accepts the new title as the draft when the field is untouched.
+
 The compiler supports escaped text, ordinary quoted attributes, boolean
 presence attributes, and URL attributes using the same scheme policy in both
-targets. It manages the live `value` property of inputs with static text,
+targets. It binds the live `value` DOM property of inputs with static text,
 search, tel, password, hidden, checkbox, or radio types and the `checked`
-property of static checkboxes and radios. Single-line text input values
-remove CR and LF in both the content attribute and live property.
-Early input edits survive activation and unrelated signal changes.
+DOM property of static checkboxes and radios. Single-line text input values
+remove CR and LF in both the content attribute and live property. Early
+input edits survive activation and unrelated signal changes. Read native
+edits from `on:input` or `on:change` handlers to update the writable signal.
+
 Dynamic selectedness, select or textarea value bindings, raw text elements,
 inline event attributes, dynamic style and URL lists, and `srcdoc` are
 outside this island grammar. The [spec](spec.md) defines the markers and DOM
 parity rules.
+
+### Opaque server calls
+
+Use a self-closing `<server:Component Prop={props.Field}/>` in fixed
+markup within an island. The component uses the normal generated Go
+component signature. It can render ordinary HTML and nested islands with
+their own markers, activation modes, and module URLs. The parent compiler
+emits an opaque range around the output and skips it during binding and
+updates. The nested island activates independently through the runtime.
+The workbench uses a fixed server call for its native create form and
+interaction-loaded assignee widget.
+
+Props on these calls can use Go expressions over server values. Use the
+call under a parent that accepts ordinary flow content and give it the
+correct HTML for that context. The compiler rejects reactive props,
+component children, event bindings on the call, and calls in keyed rows
+or reactive branches where the browser would have to create their HTML.
+These placement and ownership errors use `WEFT0014`.
 
 ### Bundling
 

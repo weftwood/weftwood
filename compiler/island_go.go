@@ -18,12 +18,16 @@ func (g *generator) island(c component) {
 		g.prefix, c.name.text, g.mapped(param.name), g.mapped(param.typ))
 	g.emit("var %[1]sOK error\ndefer %[1]sRender.CatchIslandExpression(&%[1]sResult)\n", g.prefix)
 	g.emit("%[1]sWire, %[1]sErr := %[1]sRender.WireState(%[2]s)\nif %[1]sErr != %[1]sOK { return %[1]sErr }\n", g.prefix, param.name.text)
-	for _, state := range plan.states {
-		g.emit("%s := %s\n_ = %s\n", state.goID, g.shared(state.init), state.goID)
-	}
+	g.islandStates(plan.states)
 	g.islandElement(plan.root, c.name.text, "")
 	g.flush()
 	g.emit("return %sOK\n}\n", g.prefix)
+}
+
+func (g *generator) islandStates(states []islandState) {
+	for _, state := range states {
+		g.emit("%s := %s\n_ = %s\n", state.goID, g.shared(state.init), state.goID)
+	}
 }
 
 func startElement(el islandElement) string {
@@ -165,6 +169,7 @@ func (g *generator) islandList(list islandList) {
 	g.emit("%s := make(map[string]struct{})\nfor _, %s := range %s {\n", seen, list.goID, g.shared(list.items))
 	g.emit("%s := %sRender.IslandKey(\n(%s),\n)\n", key, g.prefix, g.shared(list.key))
 	g.checked("%sRender.UniqueIslandKey(%s, %s)", g.prefix, seen, key)
+	g.islandStates(list.states)
 	g.islandElement(list.row, "", key)
 	g.flush()
 	g.emit("}\n")

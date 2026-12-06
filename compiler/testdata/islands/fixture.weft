@@ -87,3 +87,54 @@ island component Fixture(props FixtureProps) {
         </tbody></table>
     </section>
 }
+
+type RowStateProps struct {
+    Rows []Row
+    Sorted bool
+}
+
+component Widget() {
+    <div data-island="FixtureWidget" data-on="interaction" data-w-b="1">
+        <input id="widget-field">
+    </div>
+}
+
+island component RowState(props RowStateProps) {
+    state items = props.Rows
+    state sorted = props.Sorted
+    computed rows = sortBy(items, sorted, item, item.Title, "first", "second")
+    <script lang="ts">
+      const update = (event: CustomEvent) => items.set(event.detail)
+      const unsort = () => sorted.set(false)
+    </script>
+    <section on:weft-update={update} on:weft-unsort={unsort}>
+        <server:Widget/>
+        <ul>
+            for _, row := range rows key={row.ID} {
+                state draft = row.Title
+                state errorMessage = ""
+                state pending = false
+                computed invalid = errorMessage != ""
+                <script lang="ts">
+                  const showError = (event: CustomEvent) => errorMessage.set(event.detail)
+                  const readDraft = (event: Event) => draft.set((event.currentTarget as HTMLInputElement).value)
+                  const accept = (event: CustomEvent) => {
+                    const input = (event.currentTarget as Element).querySelector("input")!
+                    const editing = input.matches(":focus") || input.value !== row().title
+                    draft.set(editing ? input.value : event.detail.title)
+                    errorMessage.set("")
+                    pending.set(false)
+                    items.update(all => all.map(item => item.id === row().id ? event.detail : item))
+                  }
+                  $onCleanup(() => $root.dispatchEvent(new CustomEvent("weft-remove", { detail: row().id })))
+                </script>
+                <li on:weft-error={showError} on:weft-pending={() => pending.set(true)} on:weft-accept={accept}>
+                    <strong>{row.Title}</strong>
+                    <input value={draft} aria-invalid={invalid} on:input={readDraft}>
+                    <button type="button" disabled={pending}>Save</button>
+                    <output>{errorMessage}</output>
+                </li>
+            }
+        </ul>
+    </section>
+}

@@ -8,6 +8,18 @@ import { GlobalRegistrator } from "@happy-dom/global-registrator";
 const fixtureDirectory = new URL("../../compiler/testdata/islands/", import.meta.url);
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+function resolveRuntimeImports() {
+  return registerHooks({
+    resolve(specifier, context, nextResolve) {
+      const paths = {
+        "@weftwood/runtime": "../src/index.js",
+        "@weftwood/runtime/dom": "../src/dom.js",
+      };
+      return nextResolve(paths[specifier] ? new URL(paths[specifier], import.meta.url).href : specifier, context);
+    },
+  });
+}
+
 function snapshot(node) {
   if (node.nodeType !== 1) return [node.nodeType, node.data];
   return [
@@ -27,15 +39,7 @@ test("compiled islands adopt SSR, then match new SSR for reactive text, attribut
   const output = execFileSync("go", ["run", "."], { cwd: fixtureDirectory, encoding: "utf8" });
   const [initial, changed, empty] = JSON.parse(output);
   GlobalRegistrator.register({ url: "http://localhost/" });
-  const hook = registerHooks({
-    resolve(specifier, context, nextResolve) {
-      const paths = {
-        "@weftwood/runtime": "../src/index.js",
-        "@weftwood/runtime/dom": "../src/dom.js",
-      };
-      return nextResolve(paths[specifier] ? new URL(paths[specifier], import.meta.url).href : specifier, context);
-    },
-  });
+  const hook = resolveRuntimeImports();
   try {
     const { activate, deactivate, flush } = await import("../src/index.js");
     await import(new URL("fixture_weft.client.ts", fixtureDirectory));
@@ -95,6 +99,92 @@ test("compiled islands adopt SSR, then match new SSR for reactive text, attribut
     flush();
     assert.equal(list.children.length, 0, "deactivation removes generated listeners");
     observer.disconnect();
+  } finally {
+    hook.deregister();
+    await GlobalRegistrator.unregister();
+  }
+});
+
+test("compiled keyed scopes keep drafts, validation and pending state through item updates", async () => {
+  const html = execFileSync("go", ["run", ".", "row-state"], { cwd: fixtureDirectory, encoding: "utf8" });
+  GlobalRegistrator.register({ url: "http://localhost/" });
+  const hook = resolveRuntimeImports();
+  try {
+    const { activate, deactivate, flush, island, isActive, onCleanup } = await import("../src/index.js");
+    await import(new URL("fixture_weft.client.ts", fixtureDirectory));
+    document.body.innerHTML = html;
+    const root = document.querySelector("section");
+    const row = (id) => root.querySelector(`[data-k="${id}"]`);
+    const order = () => [...root.querySelectorAll("li")].map((el) => el.dataset.k);
+    const field = (id) => row(id).querySelector("input");
+    const error = (id) => row(id).querySelector("output").textContent;
+    const pending = (id) => row(id).querySelector("button").disabled;
+    const widget = root.querySelector('[data-island="FixtureWidget"]');
+    const widgetField = widget.querySelector("input");
+    let widgetCleanups = 0;
+    island("FixtureWidget", () => onCleanup(() => widgetCleanups++));
+    activate(widget);
+    widgetField.value = "nested draft";
+
+    const removed = [];
+    root.addEventListener("weft-remove", (event) => removed.push(event.detail));
+    const emit = (target, name, detail) => target.dispatchEvent(new CustomEvent(name, { detail }));
+    const original = row(1);
+    field(1).value = "typed before activation";
+    activate(root);
+    assert.deepEqual(order(), ["3", "2", "1", "4"], "SSR sorts stably with unknown keys last");
+    assert.equal(row(1), original);
+    assert.equal(field(1).value, "typed before activation");
+
+    emit(original, "weft-error", "first error");
+    emit(original, "weft-pending");
+    emit(row(2), "weft-error", "second error");
+    emit(root, "weft-unsort");
+    await tick();
+    assert.deepEqual(order(), ["1", "2", "3", "4"]);
+    assert.equal(row(1), original);
+    assert.equal(error(1), "first error");
+    assert.equal(error(2), "second error");
+    assert.equal(error(3), "");
+    assert.equal(pending(1), true);
+    assert.equal(pending(2), false);
+
+    const accept = (id, title) => emit(row(id), "weft-accept", { id: String(id), title });
+    field(1).focus();
+    field(1).setSelectionRange(2, 6);
+    accept(1, "first server update");
+    await tick();
+    assert.equal(original.querySelector("strong").textContent, "first server update");
+    assert.equal(field(1).value, "typed before activation");
+    assert.equal(document.activeElement, field(1));
+    assert.deepEqual([field(1).selectionStart, field(1).selectionEnd], [2, 6]);
+    assert.equal(error(1), "");
+    assert.equal(error(2), "second error");
+    assert.equal(pending(1), false);
+
+    field(2).focus();
+    accept(2, "focused field's server update");
+    field(3).value = "blurred draft";
+    accept(3, "blurred field's server update");
+    accept(4, "untouched field's server update");
+    await tick();
+    assert.equal(field(2).value, "second", "a focused field keeps its value even before the first edit");
+    assert.equal(field(3).value, "blurred draft", "an unfocused field with a draft keeps it");
+    assert.equal(field(4).value, "untouched field's server update");
+
+    emit(root, "weft-update", [{ id: "2", title: "new item payload" }]);
+    await tick();
+    assert.deepEqual(removed.sort(), ["1", "3", "4"]);
+    emit(root, "weft-update", [{ id: "1", title: "reinserted" }]);
+    flush();
+    assert.notEqual(row(1), original);
+    assert.equal(field(1).value, "reinserted");
+    assert.equal(root.querySelector('[data-island="FixtureWidget"]'), widget);
+    assert.equal(widgetField.value, "nested draft");
+    deactivate(root);
+    assert.equal(isActive(widget), true);
+    assert.equal(widgetCleanups, 0);
+    deactivate(widget);
   } finally {
     hook.deregister();
     await GlobalRegistrator.unregister();

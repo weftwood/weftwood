@@ -37,6 +37,22 @@ func TestIslandDiagnostics(t *testing.T) {
 		{"unkeyed state loop", "type P struct{ Items []int }", "p P", "state items = p.Items\n<ul>\nfor _, i := range items { <li>{i}</li> }\n</ul>", islandError, "Go-only markup"},
 		{"non-shared row", "type P struct{ Items []int }", "p P", "state items = p.Items\n<ul>\nfor _, i := range items key={i} { <li><Other/></li> }\n</ul>", islandError, "browser-created"},
 		{"invalid row shape", "type P struct{ Items []int }", "p P", "state items = p.Items\n<ul>\nfor _, i := range items key={i} { <li></li><li></li> }\n</ul>", islandError, "one real HTML row"},
+		{"row state collision", "type P struct{ Rows []string }", "p P", "<ul>\nfor _, row := range p.Rows key={row} {\nstate row = row\n<li></li>\n}\n</ul>", islandError, "conflicts with a shared name"},
+		{"row state placement", "type P struct{ Rows []string }", "p P", "<ul>\nfor _, row := range p.Rows key={row} {\n<li>\nstate draft = row\n</li>\n}\n</ul>", islandError, "before the markup"},
+		{"row state outside key", "type P struct{ Rows []string }", "p P", "<div>\nfor _, row := range p.Rows {\nstate draft = row\n}\n</div>", islandError, "before the markup"},
+		{"computed expression", "type P struct{}", "p P", "computed n = lookup()\n<div>{n}</div>", exprError, "only len"},
+		{"sort flag", "type P struct{ Rows []string }", "p P", `computed rows = sortBy(p.Rows, "yes", item, item, "first")
+<div>{len(rows)}</div>`, exprError, "boolean enable flag"},
+		{"sort key", "type P struct{ Rows []int }", "p P", `computed rows = sortBy(p.Rows, true, item, item, "first")
+<div>{len(rows)}</div>`, exprError, "needs a string key"},
+		{"sort order", "type P struct{ Rows []string }", "p P", `computed rows = sortBy(p.Rows, true, item, item, "first", "first")
+<div>{len(rows)}</div>`, exprError, "order repeats"},
+		{"opaque child slot", "type P struct{}", "p P", "<div><server:Other><b></b></server:Other></div>", islandError, "self-closing"},
+		{"opaque child state", "type P struct{}", "p P", "state value = 1\n<div><server:Other Foo={value}/></div>", islandError, "Go-only markup cannot reference state"},
+		{"opaque child in reactive branch", "type P struct{}", "p P", "state show = true\n<div>\nif show { <server:Other/> }\n</div>", islandError, "browser-created"},
+		{"opaque child in keyed row", "type P struct{ Rows []string }", "p P", "<ul>\nfor _, row := range p.Rows key={row} { <li><server:Other/></li> }\n</ul>", islandError, "browser-created"},
+		{"opaque child in restricted parent", "type P struct{}", "p P", "<div><select><server:Other/></select></div>", islandError, "restricts its children"},
+		{"opaque child with handler", "type P struct{}", "p P", "<div><server:Other on:click={() => 1}/></div>", islandError, "move event bindings"},
 		{"text in table", "type P struct{}", "p P", "<table><tbody>{1}</tbody></table>", islandError, "interpolate text inside"},
 		{"specialized input", "type P struct{}", "p P", `<div><input type="file" value={"x"}></div>`, islandError, "static type"},
 		{"missing fence", "type P struct{}", "p P", "<button on:click={handler}></button>", scriptError, "TypeScript fence"},
@@ -135,6 +151,27 @@ func TestIslandExecution(t *testing.T) {
 	}
 	if strings.Contains(cases[1].HTML, "<img") || strings.Contains(cases[1].HTML, "on:") {
 		t.Fatal("generated SSR contained active markup from a binding")
+	}
+}
+
+func TestIslandRowStateSSR(t *testing.T) {
+	output, err := goCommand(t, ".", "run", "./testdata/islands", "row-state")
+	if err != nil {
+		t.Fatalf("render the generated row state fixture: %v\n%s", err, output)
+	}
+	html := string(output)
+	last := -1
+	for _, id := range []string{"3", "2", "1", "4"} {
+		index := strings.Index(html, `data-k="`+id+`"`)
+		if index <= last {
+			t.Fatalf("wrong SSR row order at %s: %s", id, html)
+		}
+		last = index
+	}
+	for _, want := range []string{`value="other-a" aria-invalid="false"`, `data-island="FixtureWidget"`, "<!--w:o"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("generated SSR is missing %q", want)
+		}
 	}
 }
 

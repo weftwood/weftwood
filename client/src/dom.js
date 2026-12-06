@@ -55,6 +55,15 @@ export function compareString(a, b) {
   return x.length - y.length;
 }
 
+export function sortBy(items, enabled, key, order) {
+  if (!enabled) return items;
+  const rank = (item) => {
+    const index = order.indexOf(key(item));
+    return index < 0 ? order.length : index;
+  };
+  return items.slice().sort((a, b) => rank(a) - rank(b));
+}
+
 export const domString = (value) => String(value).replace(/\0/g, "\uFFFD");
 
 export function template(html) {
@@ -161,7 +170,7 @@ export function attribute(el, name, read, mode) {
     // updates to a retained row. A change to the bound model wins.
     if (initial ? current !== value : previous !== value) {
       if (mode === "checked") el.checked = raw;
-      if (mode === "value" || mode === "input-text") el.value = value;
+      if ((mode === "value" || mode === "input-text") && el.value !== value) el.value = value;
     }
     previous = value;
     initial = false;
