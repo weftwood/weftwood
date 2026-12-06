@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -22,6 +23,7 @@ func TestRouteFormDiagnostics(t *testing.T) {
 		{"name reserved", "func actionDefault() {}\n", page, routeActionError, "actionDefault is reserved", 6},
 		{"missing type", action, page, routeActionError, "declare type Form struct", 6},
 		{"invalid validator", "type Form struct{ Name string }\nfunc (f Form) Validate() error { return nil }\n" + action, page, routeActionError, "expected one Validate", 7},
+		{"generated handle set", "type Form struct{ Name string }\nvar FormFieldNames int\n" + action, page, routeActionError, "FormFieldNames is generated for action", 7},
 		{"invalid pattern", "type Form struct{ Name string `pattern:\"[\"` }\n" + action, page, formSchemaError, "invalid pattern", 6},
 		{"unknown tag", "type Form struct{ Name string `require:\"true\"` }\n" + action, page, formSchemaError, "unknown form tag", 6},
 		{"malformed tag", "type Form struct{ Name string `required:true` }\n" + action, page, formSchemaError, "invalid struct tag syntax", 6},
@@ -82,11 +84,15 @@ type Form struct {
 }
 
 func (f *Form) Validate(e *r.FormErrors) {
-	if f.Name == "hook" { e.SetForm("hook rejected") }
+	if f.Name == "hook" { e.SetField(FormFieldNames().Name, "hook rejected") }
 }
 func action(_ *h.Request, _ Params, f Form, e *r.FormErrors) error {
 	if f.Name == "taken" {
-		e.SetField("display", "<already taken>")
+		e.SetField(FormFieldNames().Name, "<already taken>")
+		return nil
+	}
+	if f.Name == "wrong" {
+		e.SetField(DeleteFormFieldNames().Confirm, "Unrecognized field error.")
 		return nil
 	}
 	if f.Name == "noopt" {
@@ -226,6 +232,7 @@ func TestForms(t *testing.T) {
 		{"display", "toolong", "Enter a shorter value."},
 		{"display", "hook", "hook rejected"},
 		{"display", "taken", "&lt;already taken&gt;"},
+		{"display", "wrong", "<p>Unrecognized field error.</p>"},
 		{"display", "<a>", "value=\"&lt;a&gt;\""},
 		{"email", "@example.test", "aria-invalid"},
 		{"website", "/relative", "aria-invalid"},
@@ -275,5 +282,48 @@ func TestForms(t *testing.T) {
 	}
 	if output, err := goCommand(t, dir, "test", "./app"); err == nil || !strings.Contains(output, "form.Fields.Typo undefined") {
 		t.Fatalf("expected Go to reject a mistyped field: %v\n%s", err, output)
+	}
+}
+
+func TestFormErrorHandleBuildDiagnostics(t *testing.T) {
+	const source = `package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+type Form struct {
+	Title string
+}
+
+func action(_ *http.Request, _ Params, _ Form, errs *route.FormErrors) error {
+	errs.SetField(FormFieldNames().Title, "Invalid title.")
+	return nil
+}
+
+component Page() { <p>New note</p> }
+`
+	for _, tc := range []struct{ name, call, diagnostic string }{
+		{"typo", `errs.SetField(FormFieldNames().Titel, "Invalid title.")`, ".Titel undefined"},
+		{"string setter", `errs.SetField("title", "Invalid title.")`, "as route.Field value in argument to errs.SetField"},
+		{"string getter", `_ = errs.Field("title")`, "as route.Field value in argument to errs.Field"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := tempModule(t)
+			const original = `errs.SetField(FormFieldNames().Title, "Invalid title.")`
+			line := 1 + strings.Count(source[:strings.Index(source, original)], "\n")
+			routeFile(t, dir, "app/entries/[id]/page.weft", strings.Replace(source, original, tc.call, 1))
+			var stderr bytes.Buffer
+			if status := RunGen([]string{dir}, &stderr); status != 0 {
+				t.Fatalf("gen status %d: %s", status, &stderr)
+			}
+			output, err := goCommand(t, dir, "build", "./app")
+			position := "entries/[id]/page.weft:" + strconv.Itoa(line) + ":"
+			if err == nil || !strings.Contains(output, position) || !strings.Contains(output, tc.diagnostic) {
+				t.Fatalf("expected %s at %s, got %v\n%s", tc.diagnostic, position, err, output)
+			}
+		})
 	}
 }

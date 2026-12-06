@@ -37,6 +37,7 @@ func writeRouteActions(b *strings.Builder, src *routeSource, prefix string) stri
 
 func writeRouteForm(b *strings.Builder, src *routeSource, a routeAction, prefix string) {
 	base := src.prefix() + a.form
+	writeFormFieldHandles(b, a, base, prefix)
 	fmt.Fprintf(b, "type %s struct {\n", a.fieldsType)
 	for _, f := range a.fields {
 		fmt.Fprintf(b, "%s %sRender.FormField\n", f.name, prefix)
@@ -76,8 +77,11 @@ func writeRouteForm(b *strings.Builder, src *routeSource, a routeAction, prefix 
 	fmt.Fprintf(b, "s.URL = Action.%s(%s).%s()\nreturn s\n}\n",
 		pathMethod(src.node.segments), strings.Join(args, ", "), a.method)
 
-	fmt.Fprintf(b, "func %sSubmit(r *%sHTTP.Request, input %sURL.Values) (any, error) {\nvar values %s\nvar errs %sRoute.FormErrors\n",
-		base, prefix, prefix, a.form, prefix)
+	fmt.Fprintf(b, "func %sSubmit(r *%sHTTP.Request, input %sURL.Values) (any, error) {\nvar values %s\nerrs := %sRoute.NewFormErrors(%sFieldHandles[:])\n",
+		base, prefix, prefix, a.form, prefix, base)
+	if len(a.fields) != 0 {
+		fmt.Fprintf(b, "fields := %s()\n", a.fieldNames)
+	}
 	for _, field := range a.fields {
 		writeFormFieldParser(b, base, field, prefix)
 	}
@@ -94,10 +98,26 @@ func writeRouteForm(b *strings.Builder, src *routeSource, a routeAction, prefix 
 		if field.secret {
 			raw = "nil"
 		}
-		fmt.Fprintf(b, "%s: %sRender.NewFormField(&%s_%sSpec, %s, errs.Field(%q)),\n",
-			field.name, prefix, base, field.name, raw, field.key)
+		fmt.Fprintf(b, "%s: %sRender.NewFormField(&%s_%sSpec, %s, errs.Field(fields.%s)),\n",
+			field.name, prefix, base, field.name, raw, field.name)
 	}
 	b.WriteString("}}, nil\n}\n")
+}
+
+func writeFormFieldHandles(b *strings.Builder, a routeAction, base, prefix string) {
+	fmt.Fprintf(b, "var %sFieldHandles = [...]%sRoute.Field{\n", base, prefix)
+	for _, field := range a.fields {
+		fmt.Fprintf(b, "%sRoute.GeneratedFormField(%q),\n", prefix, field.key)
+	}
+	fmt.Fprintf(b, "}\ntype %sFieldSet struct {\n", base)
+	for _, field := range a.fields {
+		fmt.Fprintf(b, "%s %sRoute.Field\n", field.name, prefix)
+	}
+	fmt.Fprintf(b, "}\nfunc %s() %sFieldSet {\nreturn %sFieldSet{\n", a.fieldNames, base, base)
+	for i, field := range a.fields {
+		fmt.Fprintf(b, "%s: %sFieldHandles[%d],\n", field.name, base, i)
+	}
+	b.WriteString("}\n}\n")
 }
 
 func writeRedactedForm(b *strings.Builder, a routeAction, target string) {
@@ -218,23 +238,23 @@ func writeInitialFormField(b *strings.Builder, base string, f formField, prefix 
 func writeFormFieldParser(b *strings.Builder, base string, f formField, prefix string) {
 	dst := "values." + f.name
 	if f.kind == "list" {
-		fmt.Fprintf(b, "%s = %sSlices.Clone(input[%q])\n%sRoute.CheckFormList(%s, %t, &errs, %q)\n", dst, prefix, f.key, prefix, dst, f.required, f.key)
+		fmt.Fprintf(b, "%s = %sSlices.Clone(input[%q])\n%sRoute.CheckFormList(%s, %t, &errs, fields.%s)\n", dst, prefix, f.key, prefix, dst, f.required, f.name)
 		return
 	}
 	raw := "raw"
 	if f.kind == "bool" {
 		raw = "_"
 	}
-	fmt.Fprintf(b, "if %s, ok := %sRoute.ScalarFormValue(input[%q], %t, %t, &errs, %q); ok {\n",
-		raw, prefix, f.key, f.required, f.kind == "bool", f.key)
+	fmt.Fprintf(b, "if %s, ok := %sRoute.ScalarFormValue(input[%q], %t, %t, &errs, fields.%s); ok {\n",
+		raw, prefix, f.key, f.required, f.kind == "bool", f.name)
 	checkText := func() {
 		if f.minLength >= 0 || f.maxLength >= 0 || f.pattern != "" || f.inputType == "email" || f.inputType == "url" {
 			pattern := "nil"
 			if f.pattern != "" {
 				pattern = base + "_" + f.name + "Pattern"
 			}
-			fmt.Fprintf(b, "errs.SetField(%q, %sRoute.CheckFormText(raw, %d, %d, %s, %q))\n",
-				f.key, prefix, f.minLength, f.maxLength, pattern, f.inputType)
+			fmt.Fprintf(b, "errs.SetField(fields.%s, %sRoute.CheckFormText(raw, %d, %d, %s, %q))\n",
+				f.name, prefix, f.minLength, f.maxLength, pattern, f.inputType)
 		}
 	}
 	switch {
@@ -253,7 +273,7 @@ func writeFormFieldParser(b *strings.Builder, base string, f formField, prefix s
 		if !f.optional {
 			target = "parsed"
 		}
-		fmt.Fprintf(b, "if !%sRoute.%s(&%s, raw) {\nerrs.InvalidFormValue(%q)\n} else {\n", prefix, fn, target, f.key)
+		fmt.Fprintf(b, "if !%sRoute.%s(&%s, raw) {\nerrs.InvalidFormValue(fields.%s)\n} else {\n", prefix, fn, target, f.name)
 		if !f.optional {
 			fmt.Fprintf(b, "%s = parsed\n", dst)
 		}
@@ -280,7 +300,7 @@ func writeFormNumberParser(b *strings.Builder, base, dst string, f formField, pr
 		}
 		b.WriteString("valid = valid && err == nil\n")
 	}
-	fmt.Fprintf(b, "if !valid {\nerrs.InvalidFormValue(%q)\n} else {\n", f.key)
+	fmt.Fprintf(b, "if !valid {\nerrs.InvalidFormValue(fields.%s)\n} else {\n", f.name)
 	value := "parsed"
 	if f.optional {
 		value = "&parsed"
@@ -296,7 +316,7 @@ func writeFormNumberParser(b *strings.Builder, base, dst string, f formField, pr
 		case "float64":
 			canonical = fmt.Sprintf("%sStrconv.FormatFloat(parsed, 'g', -1, 64)", prefix)
 		}
-		fmt.Fprintf(b, "errs.SetField(%q, %s_%sNumber.Check(%s))\n", f.key, base, f.name, canonical)
+		fmt.Fprintf(b, "errs.SetField(fields.%s, %s_%sNumber.Check(%s))\n", f.name, base, f.name, canonical)
 	}
 	b.WriteString("}\n")
 }
