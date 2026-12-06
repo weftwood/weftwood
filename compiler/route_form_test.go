@@ -221,7 +221,8 @@ func TestForms(t *testing.T) {
 	if w := request("POST", path, values); w.Code != 303 { t.Fatalf("optional values: %d %s", w.Code, w.Body.String()) }
 
 	for _, tc := range []struct{ key, value, message string }{
-		{"display", "👋", "Enter a longer value."},
+		{"display", "é", "Enter a longer value."},
+		{"display", "👋👋👋", "Enter a shorter value."},
 		{"display", "toolong", "Enter a shorter value."},
 		{"display", "hook", "hook rejected"},
 		{"display", "taken", "&lt;already taken&gt;"},

@@ -220,8 +220,9 @@ keys, and a generated select for it sets `multiple`. Repeated scalar values
 are field errors and unknown fields are ignored. Empty optional numeric
 pointers stay nil. Custom text types implement `encoding.TextUnmarshaler`.
 Implement `encoding.TextMarshaler` to format their initial control values.
-Server length checks count Unicode code points, while HTML length constraints
-count UTF-16 code units. Patterns use Go regexp syntax and match the entire
+Length checks count UTF-16 code units, as the browser does, so an emoji
+counts as 2. A submitted CRLF line break counts once, matching the LF a
+textarea counts in the browser. Patterns use Go regexp syntax and match the entire
 value. URL checks use Go's URL parser and require an absolute URL. Float
 fields default to `step="any"`. A numeric step is measured from `min`, or
 zero when absent. Set `min` on a stepped control to keep the browser's

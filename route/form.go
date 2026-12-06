@@ -8,7 +8,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 )
 
 const (
@@ -88,7 +87,7 @@ var (
 // CheckFormText applies the generated constraints to a nonempty string.
 func CheckFormText(value string, minlength, maxlength int, pattern *regexp.Regexp, inputType string) string {
 	if minlength >= 0 || maxlength >= 0 {
-		length := utf8.RuneCountInString(value)
+		length := formLength(value)
 		switch {
 		case minlength >= 0 && length < minlength:
 			return formTooShort
@@ -117,6 +116,21 @@ func CheckFormText(value string, minlength, maxlength int, pattern *regexp.Regex
 		}
 	}
 	return ""
+}
+
+// formLength counts UTF-16 code units, as HTML minlength and maxlength do.
+// Browsers check a textarea's value with LF line breaks and submit CRLF, so a
+// submitted CRLF counts once.
+func formLength(value string) int {
+	n := 0
+	for _, r := range value {
+		if r > 0xFFFF {
+			n += 2
+		} else {
+			n++
+		}
+	}
+	return n - strings.Count(value, "\r\n")
 }
 
 // ParseFormFloat accepts finite decimal numbers in HTML input syntax.
