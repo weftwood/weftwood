@@ -1,0 +1,42 @@
+package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+type Data struct{ Title, Text string }
+
+func load(_ *http.Request, p Params) (Data, error) {
+	switch p.ID {
+	case "welcome":
+		return Data{Title: "Welcome", Text: "This notebook uses file-based routes."}, nil
+	case "routing":
+		return Data{Title: "Routing", Text: "Layouts are shared by the pages beneath them."}, nil
+	default:
+		return Data{}, route.NotFound()
+	}
+}
+
+func metadata(_ Params, data Data) route.Metadata {
+	return route.Metadata{Title: data.Title, Meta: map[string]string{"description": data.Text}}
+}
+
+component Page(data Data, params Params) {
+	<article data-note={params.ID}>
+		<h1>{data.Title}</h1>
+		<p>{data.Text}</p>
+		<Like Start={0}/>
+	</article>
+}
+
+type LikeProps struct{ Start int }
+
+island component Like(props LikeProps) {
+	state count = props.Start
+	<div>
+		<button type="button" on:click={() => count.update(n => n + 1)}>Like</button>
+		<output aria-live="polite">{count}</output>
+	</div>
+}

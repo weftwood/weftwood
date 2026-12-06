@@ -18,7 +18,7 @@ jobs:
       - name: Check embedded builds are current
         run: |
           npm ci --prefix examples/workbench
-          go run ./cmd/weft build -check ./examples/todos ./examples/workbench ./examples/counter-weft
+          go run ./cmd/weft build -check ./examples/todos ./examples/workbench ./examples/counter-weft ./examples/notes
       - run: go vet ./...
       - name: Check generated .weft code is current
         run: go run ./cmd/weft gen -check
@@ -26,7 +26,7 @@ jobs:
       - run: go build ./...
       - name: Check production example dependencies
         run: |
-          for app in ./examples/{workbench,counter-weft,todos,hello-weft}; do
+          for app in ./examples/{workbench,counter-weft,todos,hello-weft,notes}; do
             deps=$(go list -deps -f '{{if .Standard}}stdlib{{else}}{{.ImportPath}}{{end}}' "$app")
             awk -v app="$app" '
               $0 == "stdlib" { standard++; next }
@@ -73,4 +73,5 @@ jobs:
       - run: test -x "$CHROME_PATH"
       - run: go test ./examples/workbench/ -run E2E -v
       - run: go test ./examples/counter-weft/ -run E2E -v
-      - run: go test ./internal/dev -run '^TestE2EChromeDev$' -v
+      - run: go test ./examples/notes/ -run E2E -v
+      - run: go test ./internal/dev -run '^TestE2E(ChromeDev|DevRoutes)$' -v

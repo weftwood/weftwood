@@ -1,0 +1,9 @@
+package app
+
+component Page() {
+	<h1>Notes</h1>
+	<ul>
+		<li><a href={Path.NotesByID("welcome")}>Welcome</a></li>
+		<li><a href={Path.NotesByID("routing")}>Routing</a></li>
+	</ul>
+}

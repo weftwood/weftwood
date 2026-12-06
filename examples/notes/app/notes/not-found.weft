@@ -1,0 +1,10 @@
+package app
+
+import "github.com/weftwood/weftwood/route"
+
+func metadata(_ Params) route.Metadata { return route.Metadata{Title: "Note not found"} }
+
+component NotFound() {
+	<h1>Note not found</h1>
+	<p><a href={Path.Notes()}>See all notes</a></p>
+}

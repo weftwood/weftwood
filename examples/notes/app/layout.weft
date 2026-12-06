@@ -1,0 +1,30 @@
+package app
+
+import (
+	"github.com/weftwood/weftwood/render"
+	"github.com/weftwood/weftwood/route"
+)
+
+func metadata(_ Params) route.Metadata {
+	return route.Metadata{Title: "Notes", Meta: map[string]string{"description": "A small Weftwood notebook."}}
+}
+
+component Layout(head render.Children) {
+	<!doctype html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8">
+			<meta name="viewport" content="width=device-width, initial-scale=1">
+			{head}
+		</head>
+		<body>
+			<nav aria-label="Main">
+				<a href={Path.Root()}>Home</a>
+				<a href={Path.Notes()}>Notes</a>
+				<a href={Path.About()}>About</a>
+				<a href={Path.DocsBySlugParts("getting-started", "links")}>Docs</a>
+			</nav>
+			<main>{children}</main>
+		</body>
+	</html>
+}

@@ -199,6 +199,17 @@ SSR and client-created branches and rows keep the same compiler markers.
   stylesheets under their Content Security Policy.
   [Workbench HTTP test](../examples/workbench/e2e_test.go).
 
+## File-based routes
+
+- Routed apps use the Go ServeMux path syntax and accept GET and HEAD on
+  pages. The compiler checks conflicts and generates typed URL builders.
+- Layouts and pages prepare typed props before the router renders the
+  selected document into a buffer. Missing responses and failures use their
+  nearest status component and send 404 or 500.
+- A document's eager browser entries are selected from its layouts and its
+  page or status component. See the
+  [route conventions and API](routing.md).
+
 ## Open
 
 - Client-renderable nested components and child slots inside compiled

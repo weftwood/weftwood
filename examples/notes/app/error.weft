@@ -1,0 +1,6 @@
+package app
+
+component Error() {
+	<h1>Something went wrong</h1>
+	<p><a href={Path.Root()}>Return home</a></p>
+}

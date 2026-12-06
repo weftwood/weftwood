@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -315,5 +317,113 @@ func startDevCLI(t *testing.T, binary, address, app string) (string, *devLog, fu
 			t.Fatal("weft dev did not listen")
 		case <-tick.C:
 		}
+	}
+}
+
+func TestE2EDevRoutes(t *testing.T) {
+	if testing.Short() {
+		t.Skip("the dev routes E2E builds and runs the CLI")
+	}
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	work := t.TempDir()
+	for _, name := range []string{"assets", "render", "route", "examples/notes"} {
+		if err := os.CopyFS(filepath.Join(work, name), os.DirFS(filepath.Join(root, name))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"go.mod", "go.sum"} {
+		data, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(work, name), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	binary := filepath.Join(work, "weft")
+	build := exec.CommandContext(t.Context(), "go", "build", "-o", binary, "./cmd/weft")
+	build.Dir = root
+	if output, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build weft: %v\n%s", err, output)
+	}
+	appDir := filepath.Join(work, "examples/notes")
+	if err := os.RemoveAll(filepath.Join(appDir, "webassets")); err != nil {
+		t.Fatal(err)
+	}
+	address, log, _ := startDevCLI(t, binary, "127.0.0.1:0", appDir)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	client := &http.Client{Timeout: 5 * time.Second}
+	waitFor := func(path, marker string, status int) string {
+		t.Helper()
+		tick := time.NewTicker(40 * time.Millisecond)
+		defer tick.Stop()
+		for {
+			req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+address+path, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res, err := client.Do(req); err == nil {
+				body, err := io.ReadAll(res.Body)
+				res.Body.Close()
+				if err == nil && res.StatusCode == status && strings.Contains(string(body), marker) {
+					return string(body)
+				}
+			}
+			select {
+			case <-tick.C:
+			case <-ctx.Done():
+				t.Fatalf("%s did not show %q with status %d: %v\n%s", path, marker, status, ctx.Err(), log.String())
+			}
+		}
+	}
+	writePage := func(dir, src string) {
+		t.Helper()
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "page.weft"), []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	waitFor("/", "<h1>Notebook</h1>", 200)
+	waitFor("/fresh/one", "<h1>Page not found</h1>", 404)
+	old := filepath.Join(appDir, "app", "fresh", "[id]")
+	writePage(old, `package app
+
+component Page(params Params) { <h1>New note {params.ID}</h1><FreshCounter Start={0}/> }
+
+type FreshCounterProps struct{ Start int }
+island component FreshCounter(props FreshCounterProps) {
+	state count = props.Start
+	<button type="button" on:click={() => count.update(n => n + 1)}>{count}</button>
+}
+`)
+	body := waitFor("/fresh/one", "<h1>New note one</h1>", 200)
+	if !strings.Contains(body, "weft-route-") {
+		t.Fatal("new route island did not get its asset entry")
+	}
+	next := filepath.Join(appDir, "app", "new-name", "[slug]")
+	writePage(next, `package app
+component Page(params Params) { <h1>Renamed note {params.Slug}</h1> }
+`)
+	if err := os.RemoveAll(filepath.Dir(old)); err != nil {
+		t.Fatal(err)
+	}
+	waitFor("/new-name/two", "<h1>Renamed note two</h1>", 200)
+	waitFor("/fresh/one", "<h1>Page not found</h1>", 404)
+	if err := os.RemoveAll(filepath.Dir(next)); err != nil {
+		t.Fatal(err)
+	}
+	waitFor("/new-name/two", "<h1>Page not found</h1>", 404)
+
+	check := exec.CommandContext(ctx, binary, "build", "-check", appDir)
+	check.Dir = work
+	if output, err := check.CombinedOutput(); err != nil {
+		t.Fatalf("build check after route changes: %v\n%s", err, output)
 	}
 }

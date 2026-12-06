@@ -1,0 +1,16 @@
+{
+  "generator": "weft build",
+  "entries": {
+    "style": "/assets/style-24d04070571eb571.css",
+    "weft-route-e0b31a2770191233": "/assets/weft-route-e0b31a2770191233-PEC47R65.js",
+    "weft-route-start": "/assets/weft-route-start-4KANIHAL.js"
+  },
+  "preloads": {
+    "weft-route-e0b31a2770191233": [
+      "/assets/chunks/chunk-GHWFCYD6.js"
+    ],
+    "weft-route-start": [
+      "/assets/chunks/chunk-GHWFCYD6.js"
+    ]
+  }
+}
