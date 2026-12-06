@@ -128,15 +128,16 @@ is `Page`, `Layout`, `NotFound`, or `Error` according to the filename. Other
 top-level declarations, including helper components and island DTOs, share
 the routes package namespace. Avoid name collisions across route files.
 
-## HTTP, errors, and actions
+## HTTP and errors
 
 The generated Go package exposes `Routes(route.Options) http.Handler`. Mount
 it through the generated asset handler and wrap it with middleware as usual.
 The notes example uses CSP and Go's CrossOriginProtection.
 [Notes main.go](../examples/notes/main.go)
 
-Matched pages accept GET and HEAD. Other methods receive
-`405 Method Not Allowed` with `Allow: GET, HEAD`. HEAD prepares and renders
+Matched pages accept GET and HEAD. Pages with actions also accept POST.
+Other methods receive `405 Method Not Allowed` with the supported methods
+in `Allow`. HEAD prepares and renders
 the representation to compute its headers and omits the body.
 `route.Redirect(location, code)` accepts 301, 302, 303, 307, and 308 with a
 local URL or explicit HTTP(S) URL. Loaders can wrap redirect and not-found
@@ -157,10 +158,114 @@ partially rendered document. Error messages go to the server logger
 compilation diagnostics appear in the existing overlay. Request-time errors
 continue to use the server log and status UI.
 
-Typed forms and actions will add method dispatch at the matched endpoint
-before page preparation. That seam already has the selected route and its
-path parameters and sits inside asset mounting, CrossOriginProtection, and
-application middleware.
+## Forms and actions
+
+Declare the form and its action in the page's Go section. The default
+`action` takes `Form` and gives the page a `form FormState` prop. A named
+`actionEdit` takes `EditForm` and gives the page an `editForm EditFormState`
+prop. Forms, actions, and their generated state types are scoped to the file.
+
+```go
+package app
+
+import (
+    "net/http"
+
+    "github.com/weftwood/weftwood/route"
+)
+
+type Form struct {
+    Email string `required:"true" type:"email" maxlength:"120"`
+}
+
+func action(r *http.Request, _ Params, form Form, errs *route.FormErrors) error {
+    if form.Email == "reserved@example.com" {
+        errs.SetField("email", "Choose another email address.")
+    }
+    return nil
+}
+
+component Page(form FormState) {
+    <form method="post" action={form.URL}>
+        <label for={form.Fields.Email.ID()}>Email</label>
+        <input weft:field={form.Fields.Email}>
+        if form.Fields.Email.Error() != "" {
+            <p id={form.Fields.Email.ErrorID()}>{form.Fields.Email.Error()}</p>
+        }
+        if form.Error != "" {
+            <p role="alert">{form.Error}</p>
+        }
+        <button type="submit">Save</button>
+    </form>
+}
+```
+
+`form.URL` comes from the typed `Action` builder. For example,
+`Action.Notes().Default()` returns `/notes` and
+`Action.NotesByID(id).Delete()` returns `/notes/{id}?action=delete` with the
+escaped ID. Unknown, empty, or repeated selectors return 404. A named action
+requires its selector even when it is the page's only action.
+
+Use individually declared exported fields. Each field defaults to its
+lowercased Go name. `name:"..."` overrides the HTML name.
+
+| Fields | Tags |
+| --- | --- |
+| Any | `name`, `required:"true"`, `secret:"true"` |
+| String and text unmarshaler | `minlength`, `maxlength`, `pattern`, `type:"email"`, `type:"url"`, `type:"text"`, `type:"password"` |
+| `int`, `int64`, `uint`, `float64` and their pointers | `min`, `max`, `step` with a positive number or `any` |
+
+A checkbox uses `bool`. Absence means false. A `[]string` accepts repeated
+keys, and a generated select for it sets `multiple`. Repeated scalar values
+are field errors and unknown fields are ignored. Empty optional numeric
+pointers stay nil. Custom text types implement `encoding.TextUnmarshaler`.
+Implement `encoding.TextMarshaler` to format their initial control values.
+Length checks count UTF-16 code units, as the browser does, so an emoji
+counts as 2. A submitted CRLF line break counts once, matching the LF a
+textarea counts in the browser. Patterns use Go regexp syntax and match the entire
+value. URL checks use Go's URL parser and require an absolute URL. Float
+fields default to `step="any"`. A numeric step is measured from `min`, or
+zero when absent. Set `min` on a stepped control to keep the browser's
+step base consistent when the control displays an initial or submitted value.
+
+The server compiler generates the decoder, validator, and control metadata.
+The `weft:field={...}` attribute on an input, select, or textarea supplies the
+control name, constraints that apply to the element, and error attributes.
+It sets the input or textarea value. On a select use
+`selected={form.Fields.Choice.HasValue(option)}` on each option. Use
+`form.WithInitial(Form{...})` when passing state into a form component to
+prefill values from a loader. The submitted form keeps its submitted values
+on a 422. `form.Values` holds the decoded struct and
+`form.Fields.Foo.Value()` exposes the raw display value, including failed
+conversions. Password fields and fields tagged `secret:"true"` have blank
+display values and zeroed typed values when rendered. Browsers may show an
+empty number control for a submitted value that was never a valid number.
+
+POST runs the layout loaders first so their auth redirects and 404s guard
+the action. Keep shared authorization in a layout loader or check it in the
+action itself. The router then parses and validates the body. A layout or action error
+uses the route's normal redirect or status handling. An action panic uses
+the 500 boundary. When built-in validation passes, the router calls the
+optional `Validate(errs *route.FormErrors)` method on the form and then the
+action if the form is still valid. Either can call `errs.SetField` with
+an HTML field name or `errs.SetForm` with a general error. A non-nil
+action error takes precedence. With form errors the router runs the page
+loader and renders a buffered 422 with the selected action's state. The
+other forms retain their initial state. Successful actions return nil for
+a 303 to the same page with the submitted query preserved except for the
+action selector, or return `route.Redirect(location, http.StatusSeeOther)`
+for a different destination. The page loader runs on the follow-up GET.
+
+POST accepts URL-encoded bodies and text fields in multipart bodies. The
+default body limit is 1 MiB and can be set with `route.Options.MaxFormBytes`.
+Both encodings allow 256 fields, including repeats and unknown keys.
+Multipart retains at most 256 KiB of text field names and values. Limits
+return 413, malformed bodies return 400, and unsupported content types
+return 415. Multipart file uploads are deferred and receive 415.
+
+Wrap the routes with `http.NewCrossOriginProtection().Handler(handler)`
+to protect actions from cross-origin form submissions. See the create,
+edit, and delete flows in the [notes example](../examples/notes/app/notes/page.weft).
 
 ## Typed links
 

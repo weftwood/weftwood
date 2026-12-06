@@ -181,7 +181,12 @@ func (g *generator) call(el element) {
 func (g *generator) element(el element) {
 	tag := el.name.text
 	g.static.WriteString("<" + tag)
-	for _, a := range el.attrs {
+	var field *attribute
+	for i, a := range el.attrs {
+		if a.name.text == formFieldAttr && !el.svg {
+			field = &el.attrs[i]
+			continue
+		}
 		name := a.name.text
 		switch {
 		case a.bare:
@@ -206,6 +211,14 @@ func (g *generator) element(el element) {
 			}
 			g.static.WriteByte('"')
 		}
+	}
+	if field != nil {
+		if tag == "textarea" {
+			g.value("FormTextarea", field.value)
+			return
+		}
+		expr := g.mapped(field.value)
+		g.checked("%[1]sRender.FormControl(%[1]sW, %[2]q, (%[3]s))", g.prefix, tag, expr)
 	}
 	if el.selfClosing {
 		g.static.WriteString("/>")

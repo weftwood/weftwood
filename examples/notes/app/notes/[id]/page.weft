@@ -2,33 +2,84 @@ package app
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/weftwood/weftwood/route"
 )
 
-type Data struct{ Title, Text string }
+type Data = Note
 
-func load(_ *http.Request, p Params) (Data, error) {
-	switch p.ID {
-	case "welcome":
-		return Data{Title: "Welcome", Text: "This notebook uses file-based routes."}, nil
-	case "routing":
-		return Data{Title: "Routing", Text: "Layouts are shared by the pages beneath them."}, nil
-	default:
+func load(r *http.Request, p Params) (Data, error) {
+	note, ok := notebookFor(r).get(p.ID)
+	if !ok {
 		return Data{}, route.NotFound()
 	}
+	return note, nil
+}
+
+type EditForm struct {
+	Title string `required:"true" minlength:"3" maxlength:"80"`
+	Text string `required:"true" maxlength:"2000"`
+}
+
+type DeleteForm struct{}
+
+func actionEdit(r *http.Request, p Params, form EditForm, errs *route.FormErrors) error {
+	title := strings.TrimSpace(form.Title)
+	if title == "" {
+		errs.SetField("title", "Enter a note title.")
+		return nil
+	}
+	_, err := notebookFor(r).save(Note{ID: p.ID, Title: title, Text: form.Text})
+	if err == noteTitleTaken {
+		errs.SetField("title", err.Error())
+		return nil
+	}
+	return err
+}
+
+func actionDelete(r *http.Request, p Params, _ DeleteForm, _ *route.FormErrors) error {
+	if !notebookFor(r).delete(p.ID) {
+		return route.NotFound()
+	}
+	return route.Redirect(Path.Notes(), http.StatusSeeOther)
 }
 
 func metadata(_ Params, data Data) route.Metadata {
 	return route.Metadata{Title: data.Title, Meta: map[string]string{"description": data.Text}}
 }
 
-component Page(data Data, params Params) {
+component Page(data Data, params Params, editForm EditFormState, deleteForm DeleteFormState) {
 	<article data-note={params.ID}>
 		<h1>{data.Title}</h1>
 		<p>{data.Text}</p>
 		<Like Start={0}/>
 	</article>
+	<EditNote form={editForm.WithInitial(EditForm{Title: data.Title, Text: data.Text})}/>
+	<form method="post" action={deleteForm.URL} id="delete-note">
+		<button type="submit">Delete note</button>
+	</form>
+}
+
+component EditNote(form EditFormState) {
+	<h2>Edit note</h2>
+	<form method="post" action={form.URL} id="edit-note">
+		<p>
+			<label for={form.Fields.Title.ID()}>Title</label>
+			<input weft:field={form.Fields.Title}>
+			if form.Fields.Title.Error() != "" {
+				<span id={form.Fields.Title.ErrorID()} role="alert">{form.Fields.Title.Error()}</span>
+			}
+		</p>
+		<p>
+			<label for={form.Fields.Text.ID()}>Text</label>
+			<textarea weft:field={form.Fields.Text}></textarea>
+			if form.Fields.Text.Error() != "" {
+				<span id={form.Fields.Text.ErrorID()} role="alert">{form.Fields.Text.Error()}</span>
+			}
+		</p>
+		<button type="submit">Save note</button>
+	</form>
 }
 
 type LikeProps struct{ Start int }

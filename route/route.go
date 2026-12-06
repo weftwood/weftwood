@@ -18,12 +18,15 @@ import (
 	"github.com/weftwood/weftwood/render"
 )
 
-// Options configures the shared assets and server-side error log.
+// Options configures routing, shared assets, and the server-side error log.
 type Options struct {
 	Assets  *assets.Build
 	Styles  []string
 	Scripts []string
 	Logger  *slog.Logger
+
+	// MaxFormBytes limits an action request body. Nonpositive uses 1 MiB.
+	MaxFormBytes int64
 }
 
 // View is a component ready to render with its loaded props.
@@ -50,6 +53,7 @@ type Endpoint struct {
 	Page            Stage
 	Layouts         []Stage
 	NotFound, Error Boundary
+	Actions         map[string]Action
 }
 
 var notFound = errors.New("route not found")
@@ -82,6 +86,13 @@ func Redirect(location string, status int) error {
 }
 
 var buffers = sync.Pool{New: func() any { return new(bytes.Buffer) }}
+
+func releaseBuffer(buf *bytes.Buffer) {
+	if buf.Cap() <= 64<<10 {
+		buf.Reset()
+		buffers.Put(buf)
+	}
+}
 
 type router struct {
 	opts Options
@@ -164,63 +175,83 @@ func canonical(path string) bool {
 }
 
 func (rt *router) serve(w http.ResponseWriter, r *http.Request, endpoint *Endpoint, unmatched bool) {
-	// Future route actions dispatch here after selecting the endpoint.
 	if !unmatched && r.Method != http.MethodGet && r.Method != http.MethodHead {
-		w.Header().Set("Allow", "GET, HEAD")
+		allow := "GET, HEAD"
+		if len(endpoint.Actions) != 0 {
+			if r.Method == http.MethodPost {
+				rt.servePost(w, r, endpoint)
+				return
+			}
+			allow = "GET, HEAD, POST"
+		}
+		w.Header().Set("Allow", allow)
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
 	buf := buffers.Get().(*bytes.Buffer)
-	defer func() {
-		if buf.Cap() <= 64<<10 {
-			buf.Reset()
-			buffers.Put(buf)
-		}
-	}()
+	defer releaseBuffer(buf)
 
 	req := request{r: r, buf: buf, document: Document{opts: &rt.opts}, failedLayout: -1}
 	status := http.StatusOK
 	if unmatched {
 		status = http.StatusNotFound
 	} else if err := req.attempt(endpoint.Layouts, endpoint.Page); err != nil {
-		var target redirect
-		switch {
-		case errors.As(err, &target):
-			http.Redirect(w, r, target.location, target.status)
+		status = rt.errorStatus(w, r, err)
+		if status == 0 {
 			return
-		case errors.Is(err, notFound):
-			status = http.StatusNotFound
-		default:
-			rt.log(r, err)
-			status = http.StatusInternalServerError
 		}
 	}
 	if status != http.StatusOK {
-		buf.Reset()
-		boundary := endpoint.Error
-		if status == http.StatusNotFound {
-			boundary = endpoint.NotFound
+		status = rt.renderStatus(&req, endpoint, status)
+	}
+	req.write(w, status)
+}
+
+func (rt *router) errorStatus(w http.ResponseWriter, r *http.Request, err error) int {
+	var target redirect
+	switch {
+	case errors.As(err, &target):
+		http.Redirect(w, r, target.location, target.status)
+		return 0
+	case errors.Is(err, notFound):
+		return http.StatusNotFound
+	default:
+		rt.log(r, err)
+		return http.StatusInternalServerError
+	}
+}
+
+func (rt *router) renderStatus(req *request, endpoint *Endpoint, status int) int {
+	buf := req.buf
+	buf.Reset()
+	boundary := endpoint.Error
+	if status == http.StatusNotFound {
+		boundary = endpoint.NotFound
+	}
+	if boundary.Stage.Prepare != nil {
+		n := boundary.Layouts
+		if req.failedLayout >= 0 {
+			n = min(n, req.failedLayout)
 		}
-		if boundary.Stage.Prepare != nil {
-			n := boundary.Layouts
-			if req.failedLayout >= 0 {
-				n = min(n, req.failedLayout)
-			}
-			if err := req.attempt(endpoint.Layouts[:n], boundary.Stage); err != nil {
-				rt.log(r, err)
-				buf.Reset()
-				status = http.StatusInternalServerError
-			}
-		}
-		if buf.Len() == 0 {
-			fmt.Fprintf(buf, "<!doctype html><title>%s</title><h1>%s</h1>", http.StatusText(status), http.StatusText(status))
+		if err := req.attempt(endpoint.Layouts[:n], boundary.Stage); err != nil {
+			rt.log(req.r, err)
+			buf.Reset()
+			status = http.StatusInternalServerError
 		}
 	}
+	if buf.Len() == 0 {
+		fmt.Fprintf(buf, "<!doctype html><title>%s</title><h1>%s</h1>", http.StatusText(status), http.StatusText(status))
+	}
+	return status
+}
 
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Content-Length", strconv.Itoa(buf.Len()))
+func (req *request) write(w http.ResponseWriter, status int) {
+	buf := req.buf
+	header := w.Header()
+	header.Set("Content-Type", "text/html; charset=utf-8")
+	header.Set("Content-Length", strconv.Itoa(buf.Len()))
 	w.WriteHeader(status)
-	if r.Method != http.MethodHead {
+	if req.r.Method != http.MethodHead {
 		_, _ = buf.WriteTo(w)
 	}
 }
@@ -244,16 +275,9 @@ func (req *request) attempt(layouts []Stage, leaf Stage) (err error) {
 		}
 	}()
 
-	req.layouts = slices.Grow(req.layouts, max(0, len(layouts)-len(req.layouts)))
-	for i := len(req.layouts); i < len(layouts); i++ {
-		req.failedLayout = i
-		view, err := layouts[i].Prepare(req.r, &req.document)
-		if err != nil {
-			return err
-		}
-		req.layouts = append(req.layouts, view)
+	if err := req.prepareLayouts(layouts); err != nil {
+		return err
 	}
-	req.failedLayout = -1
 	view, err := leaf.Prepare(req.r, &req.document)
 	if err != nil {
 		return err
@@ -264,6 +288,20 @@ func (req *request) attempt(layouts []Stage, leaf Stage) (err error) {
 	}
 	req.document.add(view.Metadata, leaf.Entry)
 	return req.render(req.buf, req.layouts[:len(layouts)], view, 0)
+}
+
+func (req *request) prepareLayouts(layouts []Stage) error {
+	req.layouts = slices.Grow(req.layouts, max(0, len(layouts)-len(req.layouts)))
+	for i := len(req.layouts); i < len(layouts); i++ {
+		req.failedLayout = i
+		view, err := layouts[i].Prepare(req.r, &req.document)
+		if err != nil {
+			return err
+		}
+		req.layouts = append(req.layouts, view)
+	}
+	req.failedLayout = -1
+	return nil
 }
 
 func (req *request) render(w io.Writer, layouts []View, leaf View, index int) error {

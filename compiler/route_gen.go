@@ -165,6 +165,13 @@ func routeTable(pkg string, tree routeTree) ([]byte, error) {
 		fmt.Fprintf(&out, "Pattern: %q, Page: ", routePattern(page.node.segments))
 		writeRouteStage(&out, page)
 		out.WriteString(",\n")
+		if len(page.actions) != 0 {
+			out.WriteString("Actions: map[string]weftRouting.Action{\n")
+			for _, action := range page.actions {
+				fmt.Fprintf(&out, "%q: %s%sSubmit,\n", action.selector, page.prefix(), action.form)
+			}
+			out.WriteString("},\n")
+		}
 		writeRouteContext(&out, page.node)
 		out.WriteString("},\n")
 	}
@@ -174,6 +181,14 @@ func routeTable(pkg string, tree routeTree) ([]byte, error) {
 	out.WriteString("type weftPaths struct{}\n\n// Path builds URLs for the app's pages.\nvar Path weftPaths\n")
 	for _, page := range tree.pages {
 		writeRoutePath(&out, page.node.segments)
+	}
+	if slices.ContainsFunc(tree.pages, func(page *routeSource) bool { return len(page.actions) != 0 }) {
+		out.WriteString("type weftActions struct{}\n\n// Action builds URLs for the app's declared page actions.\nvar Action weftActions\n")
+		for _, page := range tree.pages {
+			if len(page.actions) != 0 {
+				writeActionPaths(&out, page)
+			}
+		}
 	}
 	return format.Source([]byte(out.String()))
 }
@@ -318,4 +333,29 @@ func writeRoutePath(out *strings.Builder, segments []routeSegment) {
 	}
 	fmt.Fprintf(out, "func (weftPaths) %s(%s) string {\n%sreturn %s\n}\n",
 		pathMethod(segments), strings.Join(args, ", "), setup.String(), strings.Join(path, " + "))
+}
+
+func writeActionPaths(out *strings.Builder, page *routeSource) {
+	var args, pass []string
+	for _, segment := range page.node.segments {
+		if segment.param == "" {
+			continue
+		}
+		arg := pathArgName(segment.param)
+		typ := "string"
+		if segment.multi {
+			typ = "...string"
+			arg += "..."
+		}
+		args = append(args, pathArgName(segment.param)+" "+typ)
+		pass = append(pass, arg)
+	}
+	name, typ := pathMethod(page.node.segments), page.prefix()+"Actions"
+	fmt.Fprintf(out, "type %s struct { path string }\n", typ)
+	fmt.Fprintf(out, "func (weftActions) %[1]s(%[2]s) %[3]s { return %[3]s{Path.%[1]s(%[4]s)} }\n",
+		name, strings.Join(args, ", "), typ, strings.Join(pass, ", "))
+	for _, action := range page.actions {
+		fmt.Fprintf(out, "func (a %s) %s() string { return weftRouting.ActionURL(a.path, %q) }\n",
+			typ, action.method, action.selector)
+	}
 }

@@ -68,7 +68,13 @@ func compileRoute(src *routeSource, root, pkg string, input []byte) (Output, []D
 		p.span(c.name, routeComponentError, "%s must be a server component; call an island inside its markup", c.name.text)
 	}
 	imports := routeImports(file)
+	src.actions = planRouteActions(p, src, file, pos, imports)
 	for _, prop := range c.params {
+		if slices.ContainsFunc(src.actions, func(a routeAction) bool {
+			return prop.name.text == a.prop && prop.typ.text == a.state
+		}) {
+			continue
+		}
 		switch prop.name.text {
 		case "params":
 			if prop.typ.text == "Params" {
@@ -86,7 +92,7 @@ func compileRoute(src *routeSource, root, pkg string, input []byte) (Output, []D
 			}
 		}
 		p.span(prop.name, routeComponentError,
-			"invalid route prop %q; use params Params, data Data with a loader, or head render.Children in the root layout", prop.name.text)
+			"invalid route prop %q; use params Params, data Data with a loader, head render.Children in the root layout, or a declared action's form state", prop.name.text)
 	}
 	if p.failed() {
 		return Output{}, p.diagnostics
@@ -106,6 +112,9 @@ func compileRoute(src *routeSource, root, pkg string, input []byte) (Output, []D
 	// reserved objects in the complete Go file so lexical shadows, fields
 	// and qualified names retain ordinary Go semantics.
 	scoped := []string{"Params", "Data", "load", "metadata", c.name.text, c.name.text + "Props"}
+	for _, action := range src.actions {
+		scoped = append(scoped, action.function, action.form, action.state, action.fieldsType)
+	}
 	goImports, adapter := routeAdapter(p, src, *c, load, meta)
 	output, err := generateWith(*p, program, goImports, adapter)
 	if err == nil {
@@ -199,21 +208,22 @@ func routeAdapter(p *parser, src *routeSource, c component, load, meta bool) (im
 		return slices.ContainsFunc(c.params, func(param parameter) bool { return param.name.text == name })
 	}
 	if load || meta || hasProp("params") {
-		b.WriteString("params := Params{\n")
-		for i, segment := range src.node.segments {
-			switch {
-			case segment.multi:
-				fmt.Fprintf(&b, "%s: %sRoute.CatchAll(r, %d),\n", segment.field, prefix, i)
-			case segment.param != "":
-				fmt.Fprintf(&b, "%s: r.PathValue(%q),\n", segment.field, segment.param)
-			}
+		if len(src.actions) == 0 {
+			b.WriteString("params := ")
+			writeRouteParams(&b, src, prefix)
+		} else {
+			fmt.Fprintf(&b, "params := %sParamsFor(r)\n", src.prefix())
 		}
-		b.WriteString("}\n")
 	}
 	if load {
 		fmt.Fprintf(&b, "data, err := load(r, params)\nif err != nil { return %sRoute.View{}, err }\n", prefix)
 		if !hasProp("data") && !meta {
 			b.WriteString("_ = data\n")
+		}
+	}
+	for _, action := range src.actions {
+		if hasProp(action.prop) {
+			fmt.Fprintf(&b, "%s := %s%sForPage(r)\n", action.prop, src.prefix(), action.form)
 		}
 	}
 	fmt.Fprintf(&b, "return %[1]sRoute.View{\nRender: func(w %[1]sIO.Writer, children %[1]sRender.Children) error {\n", prefix)
@@ -234,7 +244,23 @@ func routeAdapter(p *parser, src *routeSource, c component, load, meta bool) (im
 		}
 	}
 	b.WriteString("}, nil\n}\n")
+	if len(src.actions) != 0 {
+		imports += writeRouteActions(&b, src, prefix)
+	}
 	return imports, b.String()
+}
+
+func writeRouteParams(b *strings.Builder, src *routeSource, prefix string) {
+	b.WriteString("Params{\n")
+	for i, segment := range src.node.segments {
+		switch {
+		case segment.multi:
+			fmt.Fprintf(b, "%s: %sRoute.CatchAll(r, %d),\n", segment.field, prefix, i)
+		case segment.param != "":
+			fmt.Fprintf(b, "%s: r.PathValue(%q),\n", segment.field, segment.param)
+		}
+	}
+	b.WriteString("}\n")
 }
 
 func scopeRoute(src []byte, prefix string, names []string) ([]byte, error) {

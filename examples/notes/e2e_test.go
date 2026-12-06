@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"slices"
 	"strconv"
@@ -13,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/cdproto/runtime"
@@ -57,10 +59,13 @@ func TestE2ENotesHTTP(t *testing.T) {
 			t.Errorf("missing CSP on %s", tc.path)
 		}
 	}
-	req, err := http.NewRequest(http.MethodPost, server.URL+app.Path.Notes(), nil)
+	req, err := http.NewRequest(http.MethodPost, server.URL+app.Action.Notes().Default(),
+		strings.NewReader("title=Cross-origin&text=This+must+be+rejected"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Origin", "https://other.example")
 	req.Header.Set("Sec-Fetch-Site", "cross-site")
 	res, err := server.Client().Do(req)
 	if err != nil {
@@ -69,6 +74,57 @@ func TestE2ENotesHTTP(t *testing.T) {
 	res.Body.Close()
 	if res.StatusCode != http.StatusForbidden {
 		t.Errorf("cross-origin POST: %s", res.Status)
+	}
+
+	client := *server.Client()
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	post := func(path string, fields url.Values, code int, location string, snippets ...string) {
+		t.Helper()
+		res, err := client.PostForm(server.URL+path, fields)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		body, err := io.ReadAll(res.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.StatusCode != code || res.Header.Get("Location") != location {
+			t.Fatalf("POST %s: %s, headers %v, body %s", path, res.Status, res.Header, body)
+		}
+		for _, snippet := range snippets {
+			if !strings.Contains(string(body), snippet) {
+				t.Errorf("POST %s missing %q: %s", path, snippet, body)
+			}
+		}
+	}
+	create := app.Action.Notes().Default()
+	post(create, url.Values{"title": {"Welcome"}, "text": {"<draft>"}}, 422, "",
+		"A note already has this title.", `value="Welcome"`, "&lt;draft&gt;", `minlength="3"`, `maxlength="2000"`, " required",
+		`aria-invalid="true"`, `aria-describedby="weft-`)
+	path := app.Path.NotesByID("note-1")
+	post(create, url.Values{"title": {"Created"}, "text": {"My note"}}, 303, path)
+	edit := app.Action.NotesByID("note-1").Edit()
+	post(edit, url.Values{"title": {"Edited"}, "text": {"Updated note"}}, 303, path)
+	res, err = client.Get(server.URL + path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := io.ReadAll(res.Body)
+	res.Body.Close()
+	if err != nil || res.StatusCode != 200 || !strings.Contains(string(body), "<h1>Edited</h1>") ||
+		!strings.Contains(string(body), `value="Edited"`) || !strings.Contains(string(body), "Updated note</textarea>") {
+		t.Fatalf("edited note: %s %s (%v)", res.Status, body, err)
+	}
+
+	post(app.Action.NotesByID("note-1").Delete(), nil, 303, app.Path.Notes())
+	res, err = client.Get(server.URL + path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 404 {
+		t.Errorf("deleted note: %s", res.Status)
 	}
 }
 
@@ -184,5 +240,110 @@ func TestE2EChromeNotes(t *testing.T) {
 	defer mu.Unlock()
 	if len(csp) != 0 {
 		t.Errorf("CSP violations: %v", csp)
+	}
+}
+
+func TestE2EChromeNotesForms(t *testing.T) {
+	chrome := os.Getenv("CHROME_PATH")
+	if testing.Short() || chrome == "" {
+		t.Skip("set CHROME_PATH and run without -short for the notes Chrome E2E")
+	}
+	var mu sync.Mutex
+	var posts int
+	handler := newHandler()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			mu.Lock()
+			posts++
+			mu.Unlock()
+		}
+		handler.ServeHTTP(w, r)
+	}))
+	t.Cleanup(server.Close)
+	options := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
+	options = append(options, chromedp.ExecPath(chrome))
+	alloc, cancelAlloc := chromedp.NewExecAllocator(t.Context(), options...)
+	t.Cleanup(cancelAlloc)
+	ctx, closeBrowser := chromedp.NewContext(alloc)
+	t.Cleanup(closeBrowser)
+	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	t.Cleanup(cancel)
+
+	var invalid, redirected bool
+	chromedp.ListenTarget(ctx, func(event any) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch e := event.(type) {
+		case *network.EventResponseReceived:
+			if e.Type == network.ResourceTypeDocument && e.Response.URL == server.URL+app.Path.Notes() && e.Response.Status == 422 {
+				invalid = true
+			}
+		case *network.EventRequestWillBeSent:
+			if e.Type == network.ResourceTypeDocument && e.RedirectResponse != nil && e.RedirectResponse.Status == 303 &&
+				e.RedirectResponse.URL == server.URL+app.Path.Notes() && e.Request.Method == http.MethodGet {
+				redirected = true
+			}
+		}
+	})
+	run := func(actions ...chromedp.Action) {
+		t.Helper()
+		if err := chromedp.Run(ctx, actions...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const (
+		title  = "#new-note input[name=title]"
+		text   = "#new-note textarea[name=text]"
+		submit = "#new-note button[type=submit]"
+	)
+	run(network.Enable(), emulation.SetScriptExecutionDisabled(true),
+		chromedp.Navigate(server.URL+app.Path.Notes()),
+		chromedp.WaitVisible(title+"[required][minlength='3'][maxlength='80']", chromedp.ByQuery),
+		chromedp.WaitVisible(text+"[required][maxlength='2000']", chromedp.ByQuery),
+		chromedp.Click(submit, chromedp.ByQuery),
+		chromedp.WaitVisible(title+":invalid:focus", chromedp.ByQuery))
+	mu.Lock()
+	n := posts
+	mu.Unlock()
+	if n != 0 {
+		t.Fatalf("required input allowed %d POST requests", n)
+	}
+
+	var draft string
+	run(chromedp.SendKeys(title, "Welcome", chromedp.ByQuery),
+		chromedp.SendKeys(text, "Browser draft", chromedp.ByQuery),
+		chromedp.Click(submit, chromedp.ByQuery),
+		chromedp.WaitVisible(title+`[aria-invalid="true"][aria-describedby]`, chromedp.ByQuery),
+		chromedp.Text("#new-note [role=alert]", &draft, chromedp.ByQuery))
+	mu.Lock()
+	saw422 := invalid
+	mu.Unlock()
+	if !saw422 || draft != "A note already has this title." {
+		t.Fatalf("validation response: saw 422 %t, error %q", saw422, draft)
+	}
+	run(chromedp.Value(text, &draft, chromedp.ByQuery))
+	if draft != "Browser draft" {
+		t.Fatalf("422 lost submitted text: %q", draft)
+	}
+
+	var heading, location string
+	run(chromedp.Clear(title, chromedp.ByQuery),
+		chromedp.SendKeys(title, "From Chrome", chromedp.ByQuery),
+		chromedp.Click(submit, chromedp.ByQuery),
+		chromedp.WaitVisible("article[data-note='note-1'] h1", chromedp.ByQuery),
+		chromedp.Text("article h1", &heading, chromedp.ByQuery),
+		chromedp.Location(&location))
+	mu.Lock()
+	saw303, n := redirected, posts
+	mu.Unlock()
+	if !saw303 || n != 2 || heading != "From Chrome" || location != server.URL+app.Path.NotesByID("note-1") {
+		t.Fatalf("successful submit: saw 303 %t, POSTs %d, heading %q, location %s", saw303, n, heading, location)
+	}
+	run(chromedp.NavigateBack(), chromedp.WaitVisible(title, chromedp.ByQuery))
+	mu.Lock()
+	n = posts
+	mu.Unlock()
+	if n != 2 {
+		t.Fatalf("Back repeated the submission: %d POSTs", n)
 	}
 }
