@@ -28,6 +28,10 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 		},
 		{
 			Pattern: "/notes/{id}", Page: weftRouting.Stage{Prepare: weftRoutee0b31a2770191233Prepare, Entry: "weft-route-e0b31a2770191233"},
+			Actions: map[string]weftRouting.Action{
+				"edit":   weftRoutee0b31a2770191233EditFormSubmit,
+				"delete": weftRoutee0b31a2770191233DeleteFormSubmit,
+			},
 			Layouts: []weftRouting.Stage{
 				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare},
 				weftRouting.Stage{Prepare: weftRoute29aaae428393a9faPrepare},
@@ -37,6 +41,9 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 		},
 		{
 			Pattern: "/notes", Page: weftRouting.Stage{Prepare: weftRouted0e6e09209a41dc1Prepare},
+			Actions: map[string]weftRouting.Action{
+				"": weftRouted0e6e09209a41dc1FormSubmit,
+			},
 			Layouts: []weftRouting.Stage{
 				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare},
 				weftRouting.Stage{Prepare: weftRoute29aaae428393a9faPrepare},
@@ -88,3 +95,25 @@ func (weftPaths) Notes() string {
 func (weftPaths) Root() string {
 	return "/"
 }
+
+type weftActions struct{}
+
+// Action builds URLs for the app's declared page actions.
+var Action weftActions
+
+type weftRoutee0b31a2770191233Actions struct{ path string }
+
+func (weftActions) NotesByID(id string) weftRoutee0b31a2770191233Actions {
+	return weftRoutee0b31a2770191233Actions{Path.NotesByID(id)}
+}
+func (a weftRoutee0b31a2770191233Actions) Edit() string { return weftRouting.ActionURL(a.path, "edit") }
+func (a weftRoutee0b31a2770191233Actions) Delete() string {
+	return weftRouting.ActionURL(a.path, "delete")
+}
+
+type weftRouted0e6e09209a41dc1Actions struct{ path string }
+
+func (weftActions) Notes() weftRouted0e6e09209a41dc1Actions {
+	return weftRouted0e6e09209a41dc1Actions{Path.Notes()}
+}
+func (a weftRouted0e6e09209a41dc1Actions) Default() string { return weftRouting.ActionURL(a.path, "") }

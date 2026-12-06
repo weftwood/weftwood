@@ -11,41 +11,72 @@ import (
 	__weftRoute "github.com/weftwood/weftwood/route"
 	__weftHTTP "net/http"
 )
+import (
+	__weftURL "net/url"
+)
 
 //line notes/[id]/page.weft:3:1
 import (
 	"net/http"
+	"strings"
 
 	"github.com/weftwood/weftwood/route"
 )
 
-type weftRoutee0b31a2770191233Data struct{ Title, Text string }
+type weftRoutee0b31a2770191233Data = Note
 
-func weftRoutee0b31a2770191233load(_ *http.Request, p weftRoutee0b31a2770191233Params) (weftRoutee0b31a2770191233Data, error) {
-	switch p.ID {
-	case "welcome":
-		return weftRoutee0b31a2770191233Data{Title: "Welcome", Text: "This notebook uses file-based routes."}, nil
-	case "routing":
-		return weftRoutee0b31a2770191233Data{Title: "Routing", Text: "Layouts are shared by the pages beneath them."}, nil
-	default:
+func weftRoutee0b31a2770191233load(r *http.Request, p weftRoutee0b31a2770191233Params) (weftRoutee0b31a2770191233Data, error) {
+	note, ok := notebookFor(r).get(p.ID)
+	if !ok {
 		return weftRoutee0b31a2770191233Data{}, route.NotFound()
 	}
+	return note, nil
+}
+
+type weftRoutee0b31a2770191233EditForm struct {
+	Title string `required:"true" minlength:"3" maxlength:"80"`
+	Text  string `required:"true" maxlength:"2000"`
+}
+
+type weftRoutee0b31a2770191233DeleteForm struct{}
+
+func weftRoutee0b31a2770191233actionEdit(r *http.Request, p weftRoutee0b31a2770191233Params, form weftRoutee0b31a2770191233EditForm, errs *route.FormErrors) error {
+	title := strings.TrimSpace(form.Title)
+	if title == "" {
+		errs.SetField("title", "Enter a note title.")
+		return nil
+	}
+	_, err := notebookFor(r).save(Note{ID: p.ID, Title: title, Text: form.Text})
+	if err == noteTitleTaken {
+		errs.SetField("title", err.Error())
+		return nil
+	}
+	return err
+}
+
+func weftRoutee0b31a2770191233actionDelete(r *http.Request, p weftRoutee0b31a2770191233Params, _ weftRoutee0b31a2770191233DeleteForm, _ *route.FormErrors) error {
+	if !notebookFor(r).delete(p.ID) {
+		return route.NotFound()
+	}
+	return route.Redirect(Path.Notes(), http.StatusSeeOther)
 }
 
 func weftRoutee0b31a2770191233metadata(_ weftRoutee0b31a2770191233Params, data weftRoutee0b31a2770191233Data) route.Metadata {
 	return route.Metadata{Title: data.Title, Meta: map[string]string{"description": data.Text}}
 }
 
-//line notes/[id]/page.weft:34:1
+//line notes/[id]/page.weft:85:1
 type LikeProps struct{ Start int }
 
 // PageProps holds the props for Page.
 type weftRoutee0b31a2770191233PageProps struct {
-	/*line notes/[id]/page.weft:26:15*/ data/*line notes/[id]/page.weft:26:20*/ weftRoutee0b31a2770191233Data
-	/*line notes/[id]/page.weft:26:26*/ params/*line notes/[id]/page.weft:26:33*/ weftRoutee0b31a2770191233Params
+	/*line notes/[id]/page.weft:52:15*/ data/*line notes/[id]/page.weft:52:20*/ weftRoutee0b31a2770191233Data
+	/*line notes/[id]/page.weft:52:26*/ params/*line notes/[id]/page.weft:52:33*/ weftRoutee0b31a2770191233Params
+	/*line notes/[id]/page.weft:52:41*/ editForm/*line notes/[id]/page.weft:52:50*/ weftRoutee0b31a2770191233EditFormState
+	/*line notes/[id]/page.weft:52:65*/ deleteForm/*line notes/[id]/page.weft:52:76*/ weftRoutee0b31a2770191233DeleteFormState
 }
 
-//line notes/[id]/page.weft:26:6
+//line notes/[id]/page.weft:52:6
 func weftRoutee0b31a2770191233Page(__weftW __weftIO.Writer, __weftProps weftRoutee0b31a2770191233PageProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -53,47 +84,149 @@ func weftRoutee0b31a2770191233Page(__weftW __weftIO.Writer, __weftProps weftRout
 	_ = data
 	params := __weftProps.params
 	_ = params
+	editForm := __weftProps.editForm
+	_ = editForm
+	deleteForm := __weftProps.deleteForm
+	_ = deleteForm
 	if _, __weftErr := __weftIO.WriteString(__weftW, "<article data-note=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:27:21*/ (__weftW, ( /*line notes/[id]/page.weft:27:21*/ params.ID)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:53:21*/ (__weftW, ( /*line notes/[id]/page.weft:53:21*/ params.ID)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if _, __weftErr := __weftIO.WriteString(__weftW, "\"><h1>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:28:7*/ (__weftW, ( /*line notes/[id]/page.weft:28:7*/ data.Title)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:54:7*/ (__weftW, ( /*line notes/[id]/page.weft:54:7*/ data.Title)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if _, __weftErr := __weftIO.WriteString(__weftW, "</h1><p>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:29:6*/ (__weftW, ( /*line notes/[id]/page.weft:29:6*/ data.Text)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:55:6*/ (__weftW, ( /*line notes/[id]/page.weft:55:6*/ data.Text)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if _, __weftErr := __weftIO.WriteString(__weftW, "</p>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line notes/[id]/page.weft:30:3*/ Like(__weftW, LikeProps{
-		/*line notes/[id]/page.weft:30:8*/ Start: /*line notes/[id]/page.weft:30:15*/ 0,
+	if __weftErr := /*line notes/[id]/page.weft:56:3*/ Like(__weftW, LikeProps{
+		/*line notes/[id]/page.weft:56:8*/ Start: /*line notes/[id]/page.weft:56:15*/ 0,
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if _, __weftErr := __weftIO.WriteString(__weftW, "</article>"); __weftErr != __weftOK {
 		return __weftErr
 	}
+	if __weftErr := /*line notes/[id]/page.weft:58:2*/ EditNote(__weftW, EditNoteProps{
+		/*line notes/[id]/page.weft:58:11*/ form: /*line notes/[id]/page.weft:58:17*/ editForm.WithInitial(weftRoutee0b31a2770191233EditForm{Title: data.Title, Text: data.Text}),
+	}, __weftRender.NoChildren()); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if _, __weftErr := __weftIO.WriteString(__weftW, "<form method=\"post\" action=\""); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.URL /*line notes/[id]/page.weft:59:29*/ (__weftW, ( /*line notes/[id]/page.weft:59:29*/ deleteForm.URL)); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if _, __weftErr := __weftIO.WriteString(__weftW, "\" id=\"delete-note\"><button type=\"submit\">Delete note</button></form>"); __weftErr != __weftOK {
+		return __weftErr
+	}
 	return __weftOK
 }
 
-//line notes/[id]/page.weft:36:13
-func Like(__weftW __weftIO.Writer /*line notes/[id]/page.weft:36:22*/, props /*line notes/[id]/page.weft:36:28*/ LikeProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
+// EditNoteProps holds the props for EditNote.
+type EditNoteProps struct {
+	/*line notes/[id]/page.weft:64:19*/ form /*line notes/[id]/page.weft:64:24*/ weftRoutee0b31a2770191233EditFormState
+}
+
+//line notes/[id]/page.weft:64:6
+func EditNote(__weftW __weftIO.Writer, __weftProps EditNoteProps, __weftChildren __weftRender.Children) error {
+	type __weftError = error
+	var __weftOK __weftError
+	form := __weftProps.form
+	_ = form
+	if _, __weftErr := __weftIO.WriteString(__weftW, "<h2>Edit note</h2><form method=\"post\" action=\""); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.URL /*line notes/[id]/page.weft:66:29*/ (__weftW, ( /*line notes/[id]/page.weft:66:29*/ form.URL)); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if _, __weftErr := __weftIO.WriteString(__weftW, "\" id=\"edit-note\"><p><label for=\""); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:68:15*/ (__weftW, ( /*line notes/[id]/page.weft:68:15*/ form.Fields.Title.ID())); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if _, __weftErr := __weftIO.WriteString(__weftW, "\">Title</label><input"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.FormControl(__weftW, "input", ( /*line notes/[id]/page.weft:69:22*/ form.Fields.Title)); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if _, __weftErr := __weftIO.WriteString(__weftW, ">"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if /*line notes/[id]/page.weft:70:6*/ form.Fields.Title.Error() != "" {
+		if _, __weftErr := __weftIO.WriteString(__weftW, "<span id=\""); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:71:14*/ (__weftW, ( /*line notes/[id]/page.weft:71:14*/ form.Fields.Title.ErrorID())); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if _, __weftErr := __weftIO.WriteString(__weftW, "\" role=\"alert\">"); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:71:57*/ (__weftW, ( /*line notes/[id]/page.weft:71:57*/ form.Fields.Title.Error())); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if _, __weftErr := __weftIO.WriteString(__weftW, "</span>"); __weftErr != __weftOK {
+			return __weftErr
+		}
+	}
+	if _, __weftErr := __weftIO.WriteString(__weftW, "</p><p><label for=\""); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:75:15*/ (__weftW, ( /*line notes/[id]/page.weft:75:15*/ form.Fields.Text.ID())); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if _, __weftErr := __weftIO.WriteString(__weftW, "\">Text</label><textarea"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.FormTextarea /*line notes/[id]/page.weft:76:25*/ (__weftW, ( /*line notes/[id]/page.weft:76:25*/ form.Fields.Text)); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if /*line notes/[id]/page.weft:77:6*/ form.Fields.Text.Error() != "" {
+		if _, __weftErr := __weftIO.WriteString(__weftW, "<span id=\""); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:78:14*/ (__weftW, ( /*line notes/[id]/page.weft:78:14*/ form.Fields.Text.ErrorID())); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if _, __weftErr := __weftIO.WriteString(__weftW, "\" role=\"alert\">"); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:78:56*/ (__weftW, ( /*line notes/[id]/page.weft:78:56*/ form.Fields.Text.Error())); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if _, __weftErr := __weftIO.WriteString(__weftW, "</span>"); __weftErr != __weftOK {
+			return __weftErr
+		}
+	}
+	if _, __weftErr := __weftIO.WriteString(__weftW, "</p><button type=\"submit\">Save note</button></form>"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	return __weftOK
+}
+
+//line notes/[id]/page.weft:87:13
+func Like(__weftW __weftIO.Writer /*line notes/[id]/page.weft:87:22*/, props /*line notes/[id]/page.weft:87:28*/ LikeProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
 	__weftWire, __weftErr := __weftRender.WireState(props)
 	if __weftErr != __weftOK {
 		return __weftErr
 	}
-	__weftState0 := /*line notes/[id]/page.weft:37:15*/ int64(props.Start)
+	__weftState0 := /*line notes/[id]/page.weft:88:15*/ int64(props.Start)
 	_ = __weftState0
 	if _, __weftErr := __weftIO.WriteString(__weftW, "<div"); __weftErr != __weftOK {
 		return __weftErr
@@ -105,7 +238,7 @@ func Like(__weftW __weftIO.Writer /*line notes/[id]/page.weft:36:22*/, props /*l
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line notes/[id]/page.weft:40:30*/ int64(__weftState0)),
+		( /*line notes/[id]/page.weft:91:30*/ int64(__weftState0)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -121,20 +254,135 @@ type weftRoutee0b31a2770191233Params struct {
 }
 
 func weftRoutee0b31a2770191233Prepare(r *__weftHTTP.Request, document *__weftRoute.Document) (__weftRoute.View, error) {
-	params := weftRoutee0b31a2770191233Params{
-		ID: r.PathValue("id"),
-	}
+	params := weftRoutee0b31a2770191233ParamsFor(r)
 	data, err := weftRoutee0b31a2770191233load(r, params)
 	if err != nil {
 		return __weftRoute.View{}, err
 	}
+	editForm := weftRoutee0b31a2770191233EditFormForPage(r)
+	deleteForm := weftRoutee0b31a2770191233DeleteFormForPage(r)
 	return __weftRoute.View{
 		Render: func(w __weftIO.Writer, children __weftRender.Children) error {
 			return weftRoutee0b31a2770191233Page(w, weftRoutee0b31a2770191233PageProps{
-				data:   data,
-				params: params,
+				data:       data,
+				params:     params,
+				editForm:   editForm,
+				deleteForm: deleteForm,
 			}, children)
 		},
 		Metadata: weftRoutee0b31a2770191233metadata(params, data),
 	}, nil
+}
+func weftRoutee0b31a2770191233ParamsFor(r *__weftHTTP.Request) weftRoutee0b31a2770191233Params {
+	return weftRoutee0b31a2770191233Params{
+		ID: r.PathValue("id"),
+	}
+}
+
+type weftRoutee0b31a2770191233EditFormFields struct {
+	Title __weftRender.FormField
+	Text  __weftRender.FormField
+}
+type weftRoutee0b31a2770191233EditFormState struct {
+	Fields    weftRoutee0b31a2770191233EditFormFields
+	Values    weftRoutee0b31a2770191233EditForm
+	URL       string
+	Error     string
+	Submitted bool
+}
+
+var weftRoutee0b31a2770191233EditForm_TitleSpec = __weftRender.FormFieldSpec{Name: "title", ID: "weft-e0b31a2770191233-Edit-Title",
+	MinLength: "3",
+	MaxLength: "80",
+	Required:  true,
+}
+var weftRoutee0b31a2770191233EditForm_TextSpec = __weftRender.FormFieldSpec{Name: "text", ID: "weft-e0b31a2770191233-Edit-Text",
+	MaxLength: "2000",
+	Required:  true,
+}
+
+func (s weftRoutee0b31a2770191233EditFormState) WithInitial(values weftRoutee0b31a2770191233EditForm) weftRoutee0b31a2770191233EditFormState {
+	if s.Submitted {
+		return s
+	}
+	s.Values = values
+	s.Fields.Title = __weftRender.InitialFormField(&weftRoutee0b31a2770191233EditForm_TitleSpec, values.Title)
+	s.Fields.Text = __weftRender.InitialFormField(&weftRoutee0b31a2770191233EditForm_TextSpec, values.Text)
+	return s
+}
+func weftRoutee0b31a2770191233EditFormForPage(r *__weftHTTP.Request) weftRoutee0b31a2770191233EditFormState {
+	s, submitted := __weftRoute.SubmittedForm[weftRoutee0b31a2770191233EditFormState](r)
+	if !submitted {
+		s.Fields = weftRoutee0b31a2770191233EditFormFields{
+			Title: __weftRender.NewFormField(&weftRoutee0b31a2770191233EditForm_TitleSpec, nil, ""),
+			Text:  __weftRender.NewFormField(&weftRoutee0b31a2770191233EditForm_TextSpec, nil, ""),
+		}
+	}
+	params := weftRoutee0b31a2770191233ParamsFor(r)
+	s.URL = Action.NotesByID(params.ID).Edit()
+	return s
+}
+func weftRoutee0b31a2770191233EditFormSubmit(r *__weftHTTP.Request, input __weftURL.Values) (any, error) {
+	var values weftRoutee0b31a2770191233EditForm
+	var errs __weftRoute.FormErrors
+	if raw, ok := __weftRoute.ScalarFormValue(input["title"], true, false, &errs, "title"); ok {
+		values.Title = raw
+		errs.SetField("title", __weftRoute.CheckFormText(raw, 3, 80, nil, ""))
+	}
+	if raw, ok := __weftRoute.ScalarFormValue(input["text"], true, false, &errs, "text"); ok {
+		values.Text = raw
+		errs.SetField("text", __weftRoute.CheckFormText(raw, -1, 2000, nil, ""))
+	}
+	if !errs.Any() {
+		if err := weftRoutee0b31a2770191233actionEdit(r, weftRoutee0b31a2770191233ParamsFor(r), values, &errs); err != nil {
+			return nil, err
+		}
+	}
+	if !errs.Any() {
+		return nil, nil
+	}
+	return weftRoutee0b31a2770191233EditFormState{Values: values, Submitted: true, Error: errs.Form(), Fields: weftRoutee0b31a2770191233EditFormFields{
+		Title: __weftRender.NewFormField(&weftRoutee0b31a2770191233EditForm_TitleSpec, input["title"], errs.Field("title")),
+		Text:  __weftRender.NewFormField(&weftRoutee0b31a2770191233EditForm_TextSpec, input["text"], errs.Field("text")),
+	}}, nil
+}
+
+type weftRoutee0b31a2770191233DeleteFormFields struct {
+}
+type weftRoutee0b31a2770191233DeleteFormState struct {
+	Fields    weftRoutee0b31a2770191233DeleteFormFields
+	Values    weftRoutee0b31a2770191233DeleteForm
+	URL       string
+	Error     string
+	Submitted bool
+}
+
+func (s weftRoutee0b31a2770191233DeleteFormState) WithInitial(values weftRoutee0b31a2770191233DeleteForm) weftRoutee0b31a2770191233DeleteFormState {
+	if s.Submitted {
+		return s
+	}
+	s.Values = values
+	return s
+}
+func weftRoutee0b31a2770191233DeleteFormForPage(r *__weftHTTP.Request) weftRoutee0b31a2770191233DeleteFormState {
+	s, submitted := __weftRoute.SubmittedForm[weftRoutee0b31a2770191233DeleteFormState](r)
+	if !submitted {
+		s.Fields = weftRoutee0b31a2770191233DeleteFormFields{}
+	}
+	params := weftRoutee0b31a2770191233ParamsFor(r)
+	s.URL = Action.NotesByID(params.ID).Delete()
+	return s
+}
+func weftRoutee0b31a2770191233DeleteFormSubmit(r *__weftHTTP.Request, input __weftURL.Values) (any, error) {
+	var values weftRoutee0b31a2770191233DeleteForm
+	var errs __weftRoute.FormErrors
+	if !errs.Any() {
+		if err := weftRoutee0b31a2770191233actionDelete(r, weftRoutee0b31a2770191233ParamsFor(r), values, &errs); err != nil {
+			return nil, err
+		}
+	}
+	if !errs.Any() {
+		return nil, nil
+	}
+	return weftRoutee0b31a2770191233DeleteFormState{Values: values, Submitted: true, Error: errs.Form(), Fields: weftRoutee0b31a2770191233DeleteFormFields{}}, nil
 }

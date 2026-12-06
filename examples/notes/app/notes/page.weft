@@ -1,9 +1,67 @@
 package app
 
-component Page() {
+import (
+	"net/http"
+	"strings"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+type Data = []Note
+
+func load(r *http.Request, _ Params) (Data, error) {
+	return notebookFor(r).list(), nil
+}
+
+type Form struct {
+	Title string `required:"true" minlength:"3" maxlength:"80"`
+	Text string `name:"text" required:"true" maxlength:"2000"`
+}
+
+func (f Form) Validate(errs *route.FormErrors) {
+	if strings.TrimSpace(f.Title) == "" {
+		errs.SetField("title", "Enter a note title.")
+	}
+}
+
+func action(r *http.Request, _ Params, form Form, errs *route.FormErrors) error {
+	note, err := notebookFor(r).save(Note{Title: strings.TrimSpace(form.Title), Text: form.Text})
+	if err == noteTitleTaken {
+		errs.SetField("title", err.Error())
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return route.Redirect(Path.NotesByID(note.ID), http.StatusSeeOther)
+}
+
+component Page(data Data, form FormState) {
 	<h1>Notes</h1>
 	<ul>
-		<li><a href={Path.NotesByID("welcome")}>Welcome</a></li>
-		<li><a href={Path.NotesByID("routing")}>Routing</a></li>
+		for _, note := range data {
+			<li><a href={Path.NotesByID(note.ID)}>{note.Title}</a></li>
+		}
 	</ul>
+	<h2>New note</h2>
+	<form method="post" action={form.URL} id="new-note">
+		if form.Error != "" {
+			<p role="alert">{form.Error}</p>
+		}
+		<p>
+			<label for={form.Fields.Title.ID()}>Title</label>
+			<input weft:field={form.Fields.Title}>
+			if form.Fields.Title.Error() != "" {
+				<span id={form.Fields.Title.ErrorID()} role="alert">{form.Fields.Title.Error()}</span>
+			}
+		</p>
+		<p>
+			<label for={form.Fields.Text.ID()}>Text</label>
+			<textarea weft:field={form.Fields.Text}></textarea>
+			if form.Fields.Text.Error() != "" {
+				<span id={form.Fields.Text.ErrorID()} role="alert">{form.Fields.Text.Error()}</span>
+			}
+		</p>
+		<button type="submit">Create note</button>
+	</form>
 }
