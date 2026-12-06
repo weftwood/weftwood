@@ -11,17 +11,19 @@ import (
 const maxDepth = 256
 
 type parser struct {
-	src         string
-	bytes       []byte
-	file        *token.File
-	i           int
-	depth       int
-	ancestors   []string
-	island      bool
-	svg         bool
-	masked      []byte
-	packageName string
-	diagnostics []Diagnostic
+	src          string
+	bytes        []byte
+	file         *token.File
+	i            int
+	depth        int
+	ancestors    []string
+	island       bool
+	svg          bool
+	masked       []byte
+	packageName  string
+	lineName     string
+	islandPrefix string
+	diagnostics  []Diagnostic
 }
 
 func (p *parser) position(at int) token.Position {

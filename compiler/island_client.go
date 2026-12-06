@@ -29,13 +29,17 @@ type clientMapping struct {
 
 func (p *parser) generateClient(program program) []byte {
 	g := clientGenerator{parser: p, prefix: compilerPrefix(p.src)}
+	header := generatedHeader
+	if p.islandPrefix != "" {
+		header = routeHeader
+	}
 	for _, c := range program.components {
 		if c.island == nil {
 			continue
 		}
 		if g.code.Len() == 0 {
 			fmt.Fprintf(&g.code, "%simport * as %sRuntime from %q;\nimport * as %sDOM from %q;\n",
-				generatedHeader, g.prefix, client.ImportPath, g.prefix, client.DOMImportPath)
+				header, g.prefix, client.ImportPath, g.prefix, client.DOMImportPath)
 		}
 		g.name = c.name.text
 		g.island(c)
@@ -87,7 +91,7 @@ func (g *clientGenerator) copy(f fragment) {
 
 func (g *clientGenerator) island(c component) {
 	startMappings := len(g.mapped)
-	g.emit("\n%sRuntime.island(%q, (%sRoot, ", g.prefix, c.name.text, g.prefix)
+	g.emit("\n%sRuntime.island(%q, (%sRoot, ", g.prefix, g.parser.islandPrefix+c.name.text, g.prefix)
 	g.copy(c.params[0].name)
 	g.emit(") => {\n")
 	g.states(c.island.plan.states, "  ")

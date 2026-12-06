@@ -195,6 +195,13 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 		if _, status := compiler.GenerateDev(p.dir, true, &log); status != 0 {
 			return fail("GEN", errors.New("weft gen failed"))
 		}
+	} else if touchesRoutes(p.config.Routes, pending.packages) {
+		// Rebuild the entire route table for additions, removals and moves.
+		// A deleted directory may also have taken a generated module with it.
+		if _, status := compiler.GenerateDev(p.dir, true, &log); status != 0 {
+			return fail("GEN", errors.New("weft gen failed"))
+		}
+		pending.scripts = true
 	} else {
 		dirs := make([]string, 0, len(pending.packages))
 		for dir := range pending.packages {
@@ -219,14 +226,16 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 	rebuild := pending.full || pending.goBuild || current == nil
 	assetsChanged := pending.full || pending.scripts || pending.styles || (pending.goBuild && p.config.HasTailwind()) || p.tree == nil
 	previous := p.tree
-	// A weftdev binary reads assets from disk, so its Go build does not depend
-	// on the asset build. Run them in parallel.
+	// Bundle in parallel with Go when the generated package exists.
+	// Publish only after Go is done reading it, since publication moves
+	// the directory out of the way before installing the replacement.
 	var goBuild <-chan error
 	var goLog tail
-	binary := filepath.Join(p.temp, fmt.Sprintf("app-%d", p.slot))
-	if rebuild {
+	var binary string
+	startGo := func() {
 		p.builds++
 		p.log.Printf("weft dev: go build #%d", p.builds)
+		binary = filepath.Join(p.temp, fmt.Sprintf("app-%d", p.slot))
 		if runtime.GOOS == "windows" {
 			binary = filepath.Join(p.temp, fmt.Sprintf("app-%d.exe", p.builds))
 		}
@@ -240,18 +249,34 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 		}
 		goBuild = done
 	}
+	_, packageErr := os.Stat(filepath.Join(p.dir, p.config.Output, "assets_dev_gen.go"))
+	if rebuild && (!assetsChanged || packageErr == nil) {
+		startGo()
+	}
+
+	var goErr error
 	if assetsChanged {
-		tree, err := appbuild.BuildAssets(ctx, p.dir, p.config, false, &log)
+		tree, err := appbuild.PrepareAssets(ctx, p.dir, p.config, &log)
 		if err == nil {
 			err = p.saveFiles(tree)
 		}
+		if goBuild != nil {
+			goErr = <-goBuild
+			goBuild = nil
+		}
+		if err == nil {
+			err = ctx.Err()
+		}
+		if err == nil {
+			err = appbuild.PublishAssets(p.dir, p.config, tree)
+		}
 		if err != nil {
-			if goBuild != nil {
-				<-goBuild
-			}
 			return fail("ASSET", err)
 		}
 		p.tree = tree
+		if rebuild && packageErr != nil {
+			startGo()
+		}
 	}
 	if !rebuild {
 		if err := publishFile(filepath.Join(p.assetDir, current.manifest), p.tree["manifest.json"]); err != nil {
@@ -262,9 +287,12 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 		return true
 	}
 
-	if err := <-goBuild; err != nil {
+	if goBuild != nil {
+		goErr = <-goBuild
+	}
+	if goErr != nil {
 		log.Write(goLog)
-		return fail("GO", fmt.Errorf("go build: %w", err))
+		return fail("GO", fmt.Errorf("go build: %w", goErr))
 	}
 	manifest := fmt.Sprintf("manifest-%d.json", p.builds)
 	if err := publishFile(filepath.Join(p.assetDir, manifest), p.tree["manifest.json"]); err != nil {

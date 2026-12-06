@@ -28,6 +28,7 @@ import (
 // Config describes the app's weft.json.
 type Config struct {
 	Output string         `json:"output"`
+	Routes string         `json:"routes"`
 	JS     map[string]js  `json:"js"`
 	CSS    map[string]css `json:"css"`
 	Dev    *dev           `json:"dev"`
@@ -114,7 +115,11 @@ func ReadConfig(dir string) (Config, error) {
 	if !token.IsIdentifier(cfg.Output) || cfg.Output == "_" || cfg.Output == "main" || strings.HasPrefix(cfg.Output, "_") {
 		return cfg, errors.New("weft.json: output must be a Go package name in a direct child directory")
 	}
-	if len(cfg.JS)+len(cfg.CSS) == 0 {
+	root, err := compiler.ResolveRoutes(dir, cfg.Routes, cfg.Output)
+	if err != nil {
+		return cfg, err
+	}
+	if root == "" && len(cfg.JS)+len(cfg.CSS) == 0 {
 		return cfg, errors.New("weft.json: at least one JS or CSS entry is required")
 	}
 	if cfg.Dev != nil && cfg.Dev.Args != nil && !slices.ContainsFunc(cfg.Dev.Args, func(arg string) bool {
@@ -123,12 +128,12 @@ func ReadConfig(dir string) (Config, error) {
 		return cfg, errors.New("weft.json: dev.args must include {addr}")
 	}
 	for name, entry := range cfg.JS {
-		if !logicalName.MatchString(name) || !filepath.IsLocal(entry.Path) {
+		if !logicalName.MatchString(name) || !filepath.IsLocal(entry.Path) || root != "" && strings.HasPrefix(name, "weft-route-") {
 			return cfg, fmt.Errorf("weft.json: invalid JS entry %q", name)
 		}
 	}
 	for name, entry := range cfg.CSS {
-		if !logicalName.MatchString(name) || !filepath.IsLocal(entry.Path) {
+		if !logicalName.MatchString(name) || !filepath.IsLocal(entry.Path) || root != "" && strings.HasPrefix(name, "weft-route-") {
 			return cfg, fmt.Errorf("weft.json: invalid CSS entry %q", name)
 		}
 		if _, exists := cfg.JS[name]; exists {
@@ -174,39 +179,70 @@ func build(ctx context.Context, dir string, check bool, stderr io.Writer) error 
 
 // BuildAssets generates the deterministic output tree after the compiler has run.
 func BuildAssets(ctx context.Context, dir string, cfg Config, check bool, stderr io.Writer) (map[string][]byte, error) {
-	orphans, err := orphanOutputs(dir, cfg.Output)
+	// Report orphaned directories before invoking the bundler in check mode.
+	if check {
+		orphans, err := orphanOutputs(dir, cfg.Output)
+		if err != nil {
+			return nil, err
+		}
+		if len(orphans) != 0 {
+			return nil, fmt.Errorf("orphaned generated output: %s", strings.Join(orphans, ", "))
+		}
+	}
+	tree, err := PrepareAssets(ctx, dir, cfg, stderr)
 	if err != nil {
 		return nil, err
 	}
-	if check && len(orphans) != 0 {
-		return nil, fmt.Errorf("orphaned generated output: %s", strings.Join(orphans, ", "))
+	if check {
+		return tree, syncOutput(filepath.Join(dir, cfg.Output), tree, true)
 	}
+	return tree, PublishAssets(dir, cfg, tree)
+}
+
+// PrepareAssets bundles browser assets without replacing the output package.
+func PrepareAssets(ctx context.Context, dir string, cfg Config, stderr io.Writer) (map[string][]byte, error) {
 	tree, err := generate(ctx, dir, cfg, stderr)
 	if err != nil {
 		return nil, err
 	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
+	return tree, ctx.Err()
+}
+
+// PublishAssets replaces the generated asset package and removes old builds.
+func PublishAssets(dir string, cfg Config, tree map[string][]byte) error {
+	orphans, err := orphanOutputs(dir, cfg.Output)
+	if err != nil {
+		return err
 	}
-	if err := syncOutput(filepath.Join(dir, cfg.Output), tree, check); err != nil {
-		return nil, err
+	if err := syncOutput(filepath.Join(dir, cfg.Output), tree, false); err != nil {
+		return err
 	}
 	for _, orphan := range orphans {
 		if err := os.RemoveAll(orphan); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	return tree, nil
+	return nil
 }
 
 func generate(ctx context.Context, dir string, cfg Config, stderr io.Writer) (map[string][]byte, error) {
 	manifest := assets.Manifest{Entries: make(map[string]string), Preloads: make(map[string][]string)}
 	files := make(map[string][]byte)
-	if len(cfg.JS) > 0 {
-		entries := make(map[string]string)
-		for name, entry := range cfg.JS {
-			entries[name] = entry.Path
+	root, err := compiler.ResolveRoutes(dir, cfg.Routes, cfg.Output)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := compiler.RouteEntries(root)
+	if err != nil {
+		return nil, err
+	}
+	for name, entry := range cfg.JS {
+		if _, exists := entries[name]; exists {
+			return nil, fmt.Errorf("JS entry %q conflicts with a generated route entry", name)
 		}
+		entries[name] = entry.Path
+	}
+	if len(entries) > 0 {
 		app, err := bundle.BuildApp(entries, bundle.Options{Minify: true, WorkingDir: dir})
 		if err != nil {
 			return nil, err
@@ -231,6 +267,9 @@ func generate(ctx context.Context, dir string, cfg Config, stderr io.Writer) (ma
 		}
 	}
 	for name, entry := range cfg.CSS {
+		if _, exists := manifest.Entries[name]; exists {
+			return nil, fmt.Errorf("CSS entry %q conflicts with a JavaScript entry", name)
+		}
 		var data []byte
 		var err error
 		if entry.Tailwind {
@@ -275,7 +314,10 @@ func generate(ctx context.Context, dir string, cfg Config, stderr io.Writer) (ma
 		return nil, err
 	}
 	tree[manifestFile] = append(data, '\n')
-	patterns := "manifest.json all:raw"
+	patterns := "manifest.json"
+	if len(files) != 0 {
+		patterns += " all:raw"
+	}
 	if hasGzip {
 		patterns += " all:gzip"
 	}

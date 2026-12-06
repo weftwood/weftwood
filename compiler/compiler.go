@@ -117,6 +117,7 @@ type program struct {
 
 type component struct {
 	name   fragment
+	head   bool
 	params []parameter
 	body   []node
 	island *islandDecl

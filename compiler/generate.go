@@ -19,15 +19,25 @@ type generator struct {
 	prefix   string
 	code     strings.Builder
 	static   strings.Builder
+	head     bool
 }
 
 func generate(p parser, program program) ([]byte, error) {
+	return generateWith(p, program, "", "")
+}
+
+func generateWith(p parser, program program, imports, extra string) ([]byte, error) {
 	prefix := compilerPrefix(p.src)
-	g := generator{parser: p, fileName: filepath.Base(p.file.Name()), prefix: prefix}
+	name := p.lineName
+	if name == "" {
+		name = filepath.Base(p.file.Name())
+	}
+	g := generator{parser: p, fileName: name, prefix: prefix}
 	g.emit("%s\n%s\n", generatedHeader, program.header.text)
 	if len(program.components) > 0 {
 		g.emit("import (\n%sIO %q\n%sRender %q\n)\n", prefix, "io", prefix, "github.com/weftwood/weftwood/render")
 	}
+	g.emit("%s", imports)
 	for _, f := range program.goCode {
 		text := strings.TrimLeft(f.text, " \t\r\n")
 		if text == "" {
@@ -43,6 +53,7 @@ func generate(p parser, program program) ([]byte, error) {
 			g.component(c)
 		}
 	}
+	g.emit("%s", extra)
 	return format.Source([]byte(g.code.String()))
 }
 
@@ -58,6 +69,7 @@ func (g *generator) mapped(f fragment) string {
 }
 
 func (g *generator) component(c component) {
+	g.head = c.head
 	g.emit("\n// %sProps holds the props for %s.\ntype %sProps struct {\n", c.name.text, c.name.text, c.name.text)
 	for _, param := range c.params {
 		g.emit("%s %s\n", g.mapped(param.name), g.mapped(param.typ))
@@ -101,7 +113,9 @@ func (g *generator) nodes(nodes []node) {
 		case literal:
 			g.static.WriteString(string(n))
 		case interpolation:
-			if n.text == "children" {
+			if g.head && n.text == "head" {
+				g.checked("%[1]sRender.WriteChildren(%[1]sW, head)", g.prefix)
+			} else if n.text == "children" {
 				g.checked("%[1]sRender.WriteChildren(%[1]sW, %[1]sChildren)", g.prefix)
 			} else {
 				g.value("Value", n.fragment)

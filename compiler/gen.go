@@ -45,10 +45,37 @@ func GenerateDev(dir string, recursive bool, stderr io.Writer) (clientChanged bo
 }
 
 func generateDir(dir string, recursive, check, asJSON, prune bool, stderr io.Writer) (clientChanged bool, status int) {
+	dir = filepath.Clean(dir)
 	encoder := json.NewEncoder(stderr)
 	fail := func(err error) {
 		fmt.Fprintln(stderr, err)
 		status = 1
+	}
+	report := func(d Diagnostic) {
+		if asJSON {
+			if err := encoder.Encode(d); err != nil {
+				fail(err)
+			}
+		} else if d.Severity == "warning" {
+			fmt.Fprintln(stderr, d.String()+" (warning)")
+		} else {
+			fmt.Fprintln(stderr, d.String())
+		}
+		if d.Severity == "error" {
+			status = 1
+		}
+	}
+	roots := make(map[string]bool)
+	if recursive {
+		root, err := owningRoutes(dir)
+		if err != nil {
+			fail(err)
+			return false, status
+		}
+		if root != "" {
+			clientChanged = generateRoutes(root, check, report, fail)
+			return clientChanged, status
+		}
 	}
 	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -57,8 +84,26 @@ func generateDir(dir string, recursive, check, asJSON, prune bool, stderr io.Wri
 		}
 		name := entry.Name()
 		if entry.IsDir() {
-			if path != dir && (!recursive || name == "vendor" || name == "node_modules" || strings.HasPrefix(name, ".")) {
+			if roots[path] {
+				clientChanged = generateRoutes(path, check, report, fail) || clientChanged
 				return filepath.SkipDir
+			}
+			if path != dir && (!recursive || name == "vendor" || name == "node_modules" ||
+				strings.HasPrefix(name, ".") || strings.ContainsAny(name, "[]()")) {
+				return filepath.SkipDir
+			}
+			if recursive {
+				if path != dir {
+					if _, err := os.Stat(filepath.Join(path, "weft.json")); errors.Is(err, fs.ErrNotExist) {
+						return nil
+					}
+				}
+				root, err := configuredRoutes(path)
+				if err != nil {
+					fail(err)
+				} else if root != "" {
+					roots[root] = true
+				}
 			}
 			return nil
 		}
@@ -69,7 +114,23 @@ func generateDir(dir string, recursive, check, asJSON, prune bool, stderr io.Wri
 		if !entry.Type().IsRegular() || strings.HasPrefix(name, ".") {
 			return nil
 		}
-		if suffix := generatedSuffix(name); (check || prune) && suffix != "" {
+		if suffix := generatedSuffix(name); suffix != "" {
+			owned, err := hasHeader(path, routeHeader)
+			if err != nil {
+				fail(err)
+				return nil
+			}
+			if owned {
+				removed, err := pruneRouteOutput(path, check)
+				if err != nil {
+					fail(err)
+				}
+				clientChanged = clientChanged || removed && suffix == "_weft.client.ts"
+				return nil
+			}
+			if !check && !prune {
+				return nil
+			}
 			removed, err := syncOrphan(path, suffix, check)
 			if err != nil {
 				fail(err)
@@ -86,18 +147,7 @@ func generateDir(dir string, recursive, check, asJSON, prune bool, stderr io.Wri
 		}
 		out, diags := CompileAssets(path, src)
 		for _, d := range diags {
-			if asJSON {
-				if err := encoder.Encode(d); err != nil {
-					fail(err)
-				}
-			} else if d.Severity == "warning" {
-				fmt.Fprintln(stderr, d.String()+" (warning)")
-			} else {
-				fmt.Fprintln(stderr, d.String())
-			}
-			if d.Severity == "error" {
-				status = 1
-			}
+			report(d)
 		}
 		if out.Go != nil {
 			base := strings.TrimSuffix(path, ".weft")
@@ -170,6 +220,17 @@ func syncOrphan(path, suffix string, check bool) (bool, error) {
 }
 
 func hasGeneratedHeader(path string) (bool, error) {
+	return hasHeader(path, generatedHeader)
+}
+
+func hasHeader(path, want string) (bool, error) {
+	info, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil || !info.Mode().IsRegular() {
+		return false, err
+	}
 	f, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
@@ -178,14 +239,14 @@ func hasGeneratedHeader(path string) (bool, error) {
 		return false, err
 	}
 	defer f.Close()
-	header := make([]byte, len(generatedHeader))
+	header := make([]byte, len(want))
 	if _, err := io.ReadFull(f, header); err != nil {
 		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 			return false, nil
 		}
 		return false, err
 	}
-	return string(header) == generatedHeader, nil
+	return string(header) == want, nil
 }
 
 func syncGenerated(path string, out []byte, check bool) (bool, error) {

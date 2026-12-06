@@ -63,7 +63,29 @@ func (b *Build) URL(name string) string {
 // Preloads returns the deduplicated static JS imports of the named eager
 // entries. Include only the entries used by the current page.
 func (b *Build) Preloads(entries ...string) []string {
+	return b.currentManifest().preloads(entries)
+}
+
+// Resolve returns stylesheet, preload, and script URLs from one manifest.
+func (b *Build) Resolve(styles, entries []string) (css, preloads, js []string) {
 	m := b.currentManifest()
+	return m.urls(styles), m.preloads(entries), m.urls(entries)
+}
+
+func (m Manifest) urls(entries []string) []string {
+	var urls []string
+	for _, entry := range entries {
+		if url := m.Entries[entry]; url != "" && !slices.Contains(urls, url) {
+			urls = append(urls, url)
+		}
+	}
+	return urls
+}
+
+func (m Manifest) preloads(entries []string) []string {
+	if len(entries) == 0 {
+		return nil
+	}
 	var urls []string
 	seen := make(map[string]bool)
 	for _, entry := range entries {
