@@ -13,16 +13,18 @@ island component Counter(props CounterProps) {
         }
       }
     </script>
-    <section aria-labelledby="counter-heading">
-        <h2 id="counter-heading">Counter</h2>
-        <button type="button" id="increment" on:click={inc}>+</button>
-        <button type="button" id="decrement" on:click={dec}>−</button>
-        <output id="count" data-count={count}>{count}</output>
-        <label>Count input <input id="count-input" value={count} disabled={count > 9} on:input={readInput}></label>
+    <section class="grid gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm" aria-labelledby="counter-heading">
+        <h2 class="text-xl font-semibold" id="counter-heading">Counter</h2>
+        <div class="flex items-center gap-2">
+            <button class="size-10 rounded-md bg-indigo-700 text-lg text-white hover:bg-indigo-800" type="button" id="increment" on:click={inc} aria-label="Increment">+</button>
+            <button class="size-10 rounded-md border border-slate-300 text-lg hover:bg-slate-100" type="button" id="decrement" on:click={dec} aria-label="Decrement">−</button>
+            <output class="px-3 text-xl font-semibold tabular-nums" id="count" data-count={count}>{count}</output>
+        </div>
+        <label class="grid w-fit gap-1 text-sm font-medium">Count input <input class="w-44 rounded-md border border-slate-300 px-3 py-2 disabled:bg-slate-100" id="count-input" value={count} disabled={count > 9} on:input={readInput}></label>
         if count > 9 {
-            <p id="threshold">Above 9: {count}</p>
+            <p class="text-sm text-slate-600" id="threshold">Above 9: {count}</p>
         } else {
-            <p id="threshold">At or below 9</p>
+            <p class="text-sm text-slate-600" id="threshold">At or below 9</p>
         }
     </section>
 }

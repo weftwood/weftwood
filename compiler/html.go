@@ -29,11 +29,12 @@ func (p *parser) parseElement() (element, bool) {
 	start := p.i
 	p.i++ // <
 	name := p.name()
-	server := p.island && strings.HasPrefix(name.text, "server:")
+	svg := p.svg || name.text == "svg"
+	server := !svg && p.island && strings.HasPrefix(name.text, "server:")
 	if server {
 		name = fragment{strings.TrimPrefix(name.text, "server:"), name.at + len("server:")}
 	}
-	el := element{name: name, call: upperStart(name.text), server: server}
+	el := element{name: name, svg: svg, call: !svg && upperStart(name.text), server: server}
 	if server && !el.call {
 		p.span(name, islandError, "use <server:Component .../> with an uppercase component name")
 	}
@@ -45,7 +46,7 @@ func (p *parser) parseElement() (element, bool) {
 		if !token.IsIdentifier(name.text) {
 			p.error(name.at, componentError, "invalid component name %q", name.text)
 		}
-	} else {
+	} else if !svg {
 		el.name.text = strings.ToLower(name.text)
 		el.void = voidTags[el.name.text]
 	}
@@ -80,7 +81,10 @@ func (p *parser) parseElement() (element, bool) {
 		el.attrs = append(el.attrs, attr)
 	}
 
-	if !el.call {
+	if svg {
+		p.validateSVG(el)
+		el.selfClosing = selfClosing
+	} else if !el.call {
 		p.validateElement(el, seen)
 		if el.name.text == "img" && !seen["alt"] {
 			p.report(start, imgAltWarning, "warning", "<img> is missing an alt attribute")
@@ -90,7 +94,7 @@ func (p *parser) parseElement() (element, bool) {
 		p.span(name, islandError, "use a self-closing server component call without children")
 	}
 	if el.void || selfClosing {
-		if !el.void && !el.call {
+		if !el.void && !el.call && !svg {
 			p.error(start, tagError, "<%s> requires an explicit closing tag", el.name.text)
 		}
 		return el, true
@@ -99,14 +103,17 @@ func (p *parser) parseElement() (element, bool) {
 	if !el.call {
 		p.ancestors = append(p.ancestors, el.name.text)
 	}
+	outerSVG := p.svg
+	p.svg = svg
 	switch {
-	case !el.call && rawTags[el.name.text]:
+	case !el.call && !svg && rawTags[el.name.text]:
 		el.body = p.rawBody(el.name.text)
-	case !el.call && (el.name.text == "title" || el.name.text == "textarea"):
+	case !el.call && (el.name.text == "title" || el.name.text == "textarea" || svg && el.name.text == "desc"):
 		el.body = p.textBody(el.name.text)
 	default:
 		el.body = p.sequence(true)
 	}
+	p.svg = outerSVG
 	if !el.call {
 		p.ancestors = p.ancestors[:len(p.ancestors)-1]
 	}
@@ -116,7 +123,7 @@ func (p *parser) parseElement() (element, bool) {
 	}
 
 	closeAt := p.i
-	closeName := p.closeTag()
+	closeName := p.closeTag(svg)
 	if closeName.text != el.name.text {
 		p.error(closeName.at, tagError, "expected </%s>, found </%s>", el.name.text, closeName.text)
 		// Reuse the closing tag if it belongs to an enclosing element.
@@ -138,17 +145,17 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 		}
 		return attribute{}, false
 	}
-	event := strings.HasPrefix(strings.ToLower(name.text), "on:")
+	event := !el.svg && strings.HasPrefix(strings.ToLower(name.text), "on:")
 	if event {
 		if !p.island {
 			p.client(name.at)
 		} else if name.text != strings.ToLower(name.text) {
 			p.span(name, scriptError, "use a lowercase event name")
 		}
-	} else if strings.Contains(name.text, ":") || (el.call && !token.IsIdentifier(name.text)) {
+	} else if !el.svg && (strings.Contains(name.text, ":") || (el.call && !token.IsIdentifier(name.text))) {
 		p.error(name.at, syntaxError, "invalid attribute name %q", name.text)
 	}
-	if !el.call {
+	if !el.call && !el.svg {
 		name.text = strings.ToLower(name.text)
 	}
 	a := attribute{name: name}
@@ -157,7 +164,7 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 	if !p.take("=") {
 		p.i = end
 		a.bare = true
-		if !el.call && !booleanAttrs[name.text] {
+		if !el.call && !el.svg && !booleanAttrs[name.text] {
 			p.error(name.at, syntaxError, "attribute %q needs a quoted or dynamic value", name.text)
 		}
 		return a, true
@@ -172,7 +179,7 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 			return a, true
 		}
 		a.value = p.expression()
-		if !el.call && unsafeDynamic(el.name.text, name.text) {
+		if !el.call && !el.svg && unsafeDynamic(el.name.text, name.text) {
 			p.error(name.at, unsafeContext, "dynamic %q on <%s> is not supported", name.text, el.name.text)
 		}
 		return a, true
@@ -203,11 +210,11 @@ func unsafeDynamic(tag, attr string) bool {
 		(tag == "param" && attr == "value")
 }
 
-func (p *parser) closeTag() fragment {
+func (p *parser) closeTag(svg bool) fragment {
 	start := p.i
 	p.i += 2
 	name := p.name()
-	if !upperStart(name.text) {
+	if !svg && !upperStart(name.text) {
 		name.text = strings.ToLower(name.text)
 	}
 	p.skipSpace()
@@ -261,9 +268,16 @@ func (p *parser) textBody(tag string) []node {
 		case p.take("{/*"):
 			p.templateComment()
 		case p.take("{"):
+			if p.svg {
+				p.error(p.i-1, svgError, "SVG text must be static")
+			}
 			nodes = append(nodes, interpolation{p.expression()})
 		case p.take("<"):
-			p.error(p.i-1, nestingError, "<%s> accepts text and interpolation only", tag)
+			if p.svg {
+				p.error(p.i-1, svgError, "<%s> accepts static text only", tag)
+			} else {
+				p.error(p.i-1, nestingError, "<%s> accepts text and interpolation only", tag)
+			}
 		default:
 			start := p.i
 			for !p.eof() && !strings.ContainsRune("<{}", rune(p.src[p.i])) {

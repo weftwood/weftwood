@@ -18,6 +18,7 @@ type parser struct {
 	depth       int
 	ancestors   []string
 	island      bool
+	svg         bool
 	masked      []byte
 	packageName string
 	diagnostics []Diagnostic
@@ -238,16 +239,19 @@ func (p *parser) sequence(inElement bool) []node {
 				p.i += 2
 				name := strings.ToLower(p.name().text)
 				p.i = saved
-				if !voidTags[name] || upperStart(p.src[p.i+2:]) {
+				if p.svg || !voidTags[name] || upperStart(p.src[p.i+2:]) {
 					return nodes
 				}
 			}
-			p.unexpectedClose(p.closeTag())
+			p.unexpectedClose(p.closeTag(p.svg))
 		case p.has("<!--"):
 			if s := p.htmlComment(); s != "" {
 				nodes = append(nodes, literal(s))
 			}
 		case p.take("<!doctype html>"):
+			if p.svg {
+				p.error(start, svgError, "a doctype is unsupported inside SVG")
+			}
 			nodes = append(nodes, literal("<!doctype html>"))
 		case p.has("<"):
 			if el, ok := p.parseElement(); ok {
@@ -256,9 +260,15 @@ func (p *parser) sequence(inElement bool) []node {
 		case p.take("{/*"):
 			p.templateComment()
 		case p.take("{"):
+			if p.svg {
+				p.error(start, svgError, "SVG text must be static")
+			}
 			nodes = append(nodes, interpolation{p.expression()})
 		case p.controlAt(p.i):
 			kind := p.name()
+			if p.svg {
+				p.span(kind, svgError, "SVG children must be static")
+			}
 			switch kind.text {
 			case "if", "for":
 				nodes = append(nodes, p.parseControl(kind))

@@ -3,19 +3,16 @@ package main
 import (
 	"encoding/json"
 	"flag"
-	"fmt"
 	"log"
 	"mime"
 	"net/http"
-	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"unicode/utf8"
 
-	"github.com/weftwood/weftwood/bundle"
+	"github.com/weftwood/weftwood/examples/counter-weft/webassets"
 	"github.com/weftwood/weftwood/render"
 )
 
@@ -38,29 +35,15 @@ type TasksProps struct {
 }
 
 type app struct {
-	mu       sync.Mutex
-	tasks    []TaskWire
-	nextID   int
-	manifest map[string]string
+	mu     sync.Mutex
+	tasks  []TaskWire
+	nextID int
 }
 
-func buildAssets() (*bundle.App, error) {
-	_, file, _, _ := runtime.Caller(0)
-	dir := filepath.Dir(file)
-	return bundle.BuildApp(map[string]string{
-		"entry":   filepath.Join(dir, "entry.js"),
-		"counter": filepath.Join(dir, "counter_weft.client.ts"),
-	}, bundle.Options{Minify: true})
-}
-
-func newHandler() (http.Handler, error) {
-	assets, err := buildAssets()
-	if err != nil {
-		return nil, fmt.Errorf("bundle counter-weft: %w", err)
-	}
+func newHandler() http.Handler {
 	app := &app{
 		tasks:  []TaskWire{{"1", "Read the compiler guide"}, {"2", "Try a native form"}},
-		nextID: 3, manifest: assets.Manifest,
+		nextID: 3,
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -70,34 +53,40 @@ func newHandler() (http.Handler, error) {
 		}
 		app.page(w, http.StatusOK, start, r.URL.Query().Get("lazy") == "1", TasksProps{Tasks: app.snapshot()})
 	})
-	mux.Handle("GET "+bundle.AssetPrefix, assets)
 	mux.HandleFunc("POST /tasks", app.create)
 	mux.HandleFunc("POST /tasks/reverse", app.reverse)
 	mux.HandleFunc("POST /tasks/{id}/remove", app.remove)
-	protected := http.NewCrossOriginProtection().Handler(mux)
+	protected := http.NewCrossOriginProtection().Handler(webassets.Build.Mount(mux))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Security-Policy", contentSecurityPolicy)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		protected.ServeHTTP(w, r)
-	}), nil
+	})
 }
 
 func (a *app) page(w http.ResponseWriter, status, start int, lazy bool, props TasksProps) {
 	var b strings.Builder
-	b.WriteString(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Counter and tasks</title><link rel="icon" href="data:,">`)
+	b.WriteString(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Counter and tasks</title><link rel="icon" href="data:,"><link rel="stylesheet" href="`)
+	render.Text(&b, webassets.Build.URL("style"))
+	b.WriteString(`">`)
+	for _, url := range webassets.Build.Preloads("entry") {
+		b.WriteString(`<link rel="modulepreload" href="`)
+		render.Text(&b, url)
+		b.WriteString(`">`)
+	}
 	module := func(name string) {
 		b.WriteString(`<script type="module" src="`)
-		render.Text(&b, a.manifest[name])
+		render.Text(&b, webassets.Build.URL(name))
 		b.WriteString(`"></script>`)
 	}
 	var counterConfig render.IslandOptions
 	if lazy {
-		counterConfig = render.IslandOptions{On: render.OnInteraction, Module: a.manifest["counter"]}
+		counterConfig = render.IslandOptions{On: render.OnInteraction, Module: webassets.Build.URL("counter")}
 	} else {
 		module("counter")
 	}
 	module("entry")
-	b.WriteString(`</head><body><main><h1>Counter and tasks</h1>`)
+	b.WriteString(`</head><body class="bg-slate-100 text-slate-950"><main class="mx-auto grid max-w-2xl gap-6 px-4 py-10"><h1 class="text-3xl font-bold tracking-tight">Counter and tasks</h1>`)
 	if err := Counter(&b, CounterProps{Start: start}, nil, counterConfig); err != nil {
 		http.Error(w, "Unable to render page", http.StatusInternalServerError)
 		log.Print(err)
@@ -196,10 +185,6 @@ func (a *app) respond(w http.ResponseWriter, r *http.Request, status int, props 
 func main() {
 	addr := flag.String("addr", "localhost:8080", "listen address")
 	flag.Parse()
-	handler, err := newHandler()
-	if err != nil {
-		log.Fatal(err)
-	}
 	log.Printf("counter-weft on http://%s", *addr)
-	log.Fatal(http.ListenAndServe(*addr, handler))
+	log.Fatal(http.ListenAndServe(*addr, newHandler()))
 }

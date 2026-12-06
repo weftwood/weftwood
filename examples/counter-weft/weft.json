@@ -1,0 +1,10 @@
+{
+  "output": "webassets",
+  "js": {
+    "entry": {"path": "entry.js"},
+    "counter": {"path": "counter_weft.client.ts", "deferred": true}
+  },
+  "css": {
+    "style": {"path": "app.css", "tailwind": true}
+  }
+}

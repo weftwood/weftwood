@@ -24,6 +24,7 @@ const (
 	exprError      = "WEFT0013"
 	islandError    = "WEFT0014"
 	scriptError    = "WEFT0015"
+	svgError       = "WEFT0016"
 )
 
 // Diagnostic describes a compiler error or warning. Columns count UTF-8 bytes.
@@ -131,12 +132,13 @@ type node interface{ templateNode() }
 type literal string
 type interpolation struct{ fragment }
 type element struct {
-	name   fragment
-	attrs  []attribute
-	body   []node
-	void   bool
-	call   bool
-	server bool
+	name             fragment
+	attrs            []attribute
+	body             []node
+	void             bool
+	svg, selfClosing bool
+	call             bool
+	server           bool
 }
 type attribute struct {
 	name    fragment

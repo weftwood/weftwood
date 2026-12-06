@@ -177,17 +177,25 @@ SSR and client-created branches and rows keep the same compiler markers.
 
 ## Assets
 
-- `bundle.BuildApp` produces in-memory ESM entries and shared chunks.
-  Its manifest maps logical entry names to content-hashed `/assets/` URLs.
-  Identical inputs keep the same names. Entries importing the embedded runtime
-  share a single runtime module. Render the current manifest into HTML as
-  script URLs for eager entries and `data-module` for deferred entries.
-  [Split build tests](../bundle/bundle_test.go#L40), [asset HTTP test](../examples/workbench/e2e_test.go#L613).
-- Serve built files with the matching content type and
-  `Cache-Control: public, max-age=31536000, immutable`. Unknown paths return
-  404. Serve HTML with `no-cache` or `no-store` so navigation can pick up new
-  hashes. The workbench CSP permits script loading from its own origin.
-  [Asset HTTP test](../examples/workbench/e2e_test.go#L613), [Chrome CSP test](../examples/workbench/e2e_test.go#L167).
+- `weft build` emits content-hashed ESM entries, shared chunks and CSS under
+  `/assets/`. Entry names resolve through a generated manifest embedded in the
+  Go binary. Entries importing the runtime share one module instance. Use
+  manifest URLs for eager scripts, stylesheet links and deferred `data-module`
+  markers. [Build guide](build.md).
+- The manifest lists the transitive static module imports of each eager
+  entry. A page can use these lists for `modulepreload` links to shared
+  dependencies. Dynamic imports and deferred entries are outside these lists.
+- `assets.Build` serves exact, canonical paths. Unknown paths return 404.
+  Known paths accept GET and HEAD and respond with 405 and `Allow: GET, HEAD`
+  to other methods. Successful responses include the asset's content type,
+  its representation's byte length and
+  `Cache-Control: public, max-age=31536000, immutable`. HEAD sends the headers
+  without a body. `Vary: Accept-Encoding` applies to both identity and
+  precompressed responses.
+- Serve HTML with `no-cache` or `no-store` so navigation picks up current
+  assets. The workbench and counter examples use same-origin scripts and
+  stylesheets under their Content Security Policy.
+  [Workbench HTTP test](../examples/workbench/e2e_test.go).
 
 ## Open
 

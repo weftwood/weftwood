@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/weftwood/weftwood/examples/workbench/webassets"
 	"github.com/weftwood/weftwood/render"
 )
 
@@ -71,15 +72,23 @@ func htmlWireString(value string) string {
 
 func (a app) page(w http.ResponseWriter, status int, state pageState) {
 	var b strings.Builder
-	b.WriteString(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Team tasks</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/app.css">`)
+	b.WriteString(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Team tasks</title><link rel="icon" href="data:,"><link rel="stylesheet" href="`)
+	render.Text(&b, webassets.Build.URL("style"))
+	b.WriteString(`">`)
+	entries := []string{"sort", "workbench"}
+	for _, url := range webassets.Build.Preloads(entries...) {
+		b.WriteString(`<link rel="modulepreload" href="`)
+		render.Text(&b, url)
+		b.WriteString(`">`)
+	}
 	// Module scripts execute in document order. Sort registers before start().
-	for _, entry := range []string{"sort", "workbench"} {
+	for _, entry := range entries {
 		b.WriteString(`<script type="module" src="`)
-		render.Text(&b, a.manifest[entry])
+		render.Text(&b, webassets.Build.URL(entry))
 		b.WriteString(`"></script>`)
 	}
 	b.WriteString(`</head><body><main><h1>Team tasks</h1>`)
-	if err := Workbench(&b, boardProps(a.tasks.snapshot(), state, a.manifest["combobox"]), nil); err != nil {
+	if err := Workbench(&b, boardProps(a.tasks.snapshot(), state, webassets.Build.URL("combobox")), nil); err != nil {
 		log.Printf("render workbench: %v", err)
 		http.Error(w, "Could not render the task board.", http.StatusInternalServerError)
 		return

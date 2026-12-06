@@ -1,0 +1,17 @@
+{
+  "generator": "weft build",
+  "entries": {
+    "combobox": "/assets/combobox-F33THZO2.js",
+    "sort": "/assets/sort-TGPB4CAF.js",
+    "style": "/assets/style-e7664cf8a8f05c3b.css",
+    "workbench": "/assets/workbench-OTLKGEQ2.js"
+  },
+  "preloads": {
+    "sort": [
+      "/assets/chunks/chunk-3UR3UGXH.js"
+    ],
+    "workbench": [
+      "/assets/chunks/chunk-3UR3UGXH.js"
+    ]
+  }
+}

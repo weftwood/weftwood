@@ -1,0 +1,13 @@
+{
+  "generator": "weft build",
+  "entries": {
+    "counter": "/assets/counter-BFHYSC6F.js",
+    "entry": "/assets/entry-CXUX4D2R.js",
+    "style": "/assets/style-9af3fc1bc5243b91.css"
+  },
+  "preloads": {
+    "entry": [
+      "/assets/chunks/chunk-46RRPO2B.js"
+    ]
+  }
+}

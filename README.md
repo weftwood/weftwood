@@ -10,14 +10,14 @@ Weftwood is an experimental web UI framework for Go developers. Components feel 
 needs no Node.js to build or run.
 
 > **Status: early and experimental.** The browser runtime, Go rendering helpers and bundler work
-> today. The component compiler (`.weft` files) is the next milestone. APIs will change.
+> today, along with the component compiler and embedded asset builds. APIs will change.
 
 ## Why
 
 - **Go-speed rendering.** Server HTML comes from plain Go functions (~12 µs for a 200-item page in
   our tests), not a JavaScript engine.
 - **Tiny client.** The standalone runtime is 2,385 bytes minified and gzipped. Static parts of a page ship zero JS.
-- **One binary.** esbuild runs in-process, so `go build` gives you the whole app.
+- **One binary.** `weft build` generates embedded assets. `go build` packages the whole app with standard-library Go dependencies.
 - **Safety by construction.** Only explicit public types reach the browser; output is escaped.
 - **Real look and feel.** Tailwind v4 works as-is (standalone binary, no Node), and accessible
   widgets build on native HTML and Zag.js.
@@ -33,19 +33,21 @@ Go renders the whole page. The counter and todo list are *islands* the runtime a
 The second counter stays inert until you click it, and that first click is not lost.
 
 The workbench is a Team tasks page with a progressively enhanced create form, a compiled
-`.weft` task board, and a Zag.js assignee combobox. Once its pinned npm packages are installed,
-Go bundles the browser code at startup. The initial page loads **5,548 gzip bytes**
-of JavaScript. The assignee combobox loads **35,676 gzip bytes** on first
-interaction, using the native input and datalist until it activates. [Size measurements](docs/design.md#what-the-first-real-screen-proved).
+`.weft` task board, and a Zag.js assignee combobox. It transfers **5,559 gzip bytes**
+of eager JavaScript. The combobox loads on first interaction, using the native input
+and datalist during the download. [Size measurements](docs/design.md#what-the-first-real-screen-proved).
 
 ```sh
-cd examples/workbench && npm ci && cd ../.. && go run ./examples/workbench
+go run ./examples/workbench
 # open http://localhost:8080
 ```
 
-Run the HTTP and Chrome end-to-end tests with
-`go test ./examples/workbench/ -run E2E -v` after installing the packages. Set `CHROME_PATH`
-if Chrome is installed outside its usual locations.
+The examples commit their generated assets. Run
+`go test ./examples/workbench -run E2E -v` for the HTTP and Chrome tests.
+Set `CHROME_PATH` if Chrome is installed outside its usual locations.
+
+Use `weft build` to regenerate the embedded assets or build your own app.
+The [build guide](docs/build.md) covers the configuration, Tailwind, and deployment.
 
 Bundle your own browser code with the embedded runtime:
 
@@ -59,7 +61,8 @@ go run ./cmd/weft bundle -minify -o app.js path/to/entry.js
 | --- | --- |
 | `client/` | Browser runtime ("bark"): signals, islands, keyed lists. JS, tested with `node --test`. |
 | `render/` | Go helpers compiled components use to write HTML and islands. |
-| `bundle/` | In-process esbuild bundling with the embedded runtime. |
+| `assets/` | Standard-library HTTP handler and embedded manifest. |
+| `bundle/` | Build-time esbuild bundling with the embedded runtime. |
 | `cmd/weft/` | The `weft` CLI. |
 | `examples/todos/` | First end-to-end example. |
 | `examples/workbench/` | Team tasks with native form fallback and Chrome coverage. |

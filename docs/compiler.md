@@ -61,7 +61,9 @@ output stale. Generation removes that artifact if it has the generated header.
 Use `go build`, `go test`, and `go vet` normally. The source package imports
 `github.com/weftwood/weftwood/render` from its generated Go. The compiler uses
 the Go standard library to parse, check wire types, and format the server target.
-The existing in-process esbuild parses TypeScript and builds browser bundles.
+The `weft` tool uses esbuild to parse TypeScript and build browser bundles.
+Run `weft build` to generate both the component artifacts and embedded app assets.
+See the [build guide](build.md).
 
 From the repository root, `go run ./examples/hello-weft` serves the example at
 `http://localhost:8080`.
@@ -115,6 +117,37 @@ From the repository root, `go run ./examples/hello-weft` serves the example at
   to omit it from output. The latter form starts with the exact characters
   `{/*`. HTML comments contain literal text. Go comments work in Go regions and
   inside expressions and control headers.
+
+### Inline SVG
+
+Write a lowercase `<svg>` with case-sensitive SVG element and attribute
+names, including `viewBox`, `preserveAspectRatio`, `linearGradient`,
+`stroke-width` and `stroke-linecap`. SVG allows self-closing elements.
+
+```go
+component Icon(label string, size int) {
+    <svg viewBox="0 0 24 24" width={size} height={size} role="img" aria-label={label}>
+        <path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="2" />
+    </svg>
+}
+```
+
+The static subtree can contain shapes, paths, groups, text, definitions,
+symbols, local references, gradients, patterns, masks and markers. Use
+literal child markup and text. The dynamic attributes are `class`, `width`,
+`height`, `stroke-width`, `opacity`, and lowercase `aria-*`. They use the
+usual escaped output and attribute bindings. In an island, put the SVG
+inside an HTML root. A branch or row can recreate the entire SVG in the
+browser.
+
+The compiler rejects unsupported tags and attributes with `WEFT0016`,
+including `script`, `foreignObject`, `style`, inline events and `on:event`.
+`href` and `xlink:href`, including on `use`, accept only literal same-document
+references such as `#shape`. Fragment names use ASCII letters, digits, dots,
+underscores, colons and hyphens. Paint accepts static color literals and
+local `url(#id)` references. Dynamic or external references and dynamic SVG
+children also use `WEFT0016`. Mismatched closing tags use `WEFT0003`.
+MathML stays unsupported (`WEFT0008`).
 
 ### Whitespace and entities
 
@@ -220,7 +253,7 @@ The structural checks cover common browser repairs and accessibility issues.
 - `li` must be a direct child of `ul`, `ol`, or `menu`. `tr` needs an
   explicit `thead`, `tbody`, or `tfoot` parent, and `td` and `th` need a
   direct `tr` parent.
-- SVG, MathML, and `plaintext` are unsupported.
+- MathML and `plaintext` are unsupported. Inline SVG uses the subset described above.
 
 The checks follow markup in conditional branches, loops, and supplied callback
 bodies. The compiler sees each component definition in isolation. It cannot
@@ -457,19 +490,17 @@ These placement and ownership errors use `WEFT0014`.
 
 ### Bundling
 
-Use the TypeScript artifact as an entry in `bundle.BuildApp`, or import it
-for its registration side effect in an eager entry before calling
-`start()` from `@weftwood/runtime`. Generated files do not call `start()`
-so multiple entries share one scheduler. A compiled module imports
-`@weftwood/runtime/dom` for its bindings. Bundles without compiled islands
-do not include this module.
+Declare the generated TypeScript file as an entry in `weft.json`, or import
+it for its registration side effect in an eager entry before calling
+`start()` from `@weftwood/runtime`. Generated files leave startup to the
+app's entry. A compiled module imports `@weftwood/runtime/dom` for its
+bindings. Bundles without compiled islands omit this module.
 
-To defer a source's island module, register its generated filename as a
-separate entry, serve the resulting bundle, and pass
-`render.IslandOptions{On: render.OnInteraction, Module: assets.Manifest["counter"]}`
-when rendering the island. Render the runtime startup entry as a regular
-module script. For eager loading, render the registration entry before the
-startup entry, or import it from the startup entry.
+To defer a source's island module, set `"deferred": true` in the entry config
+and use `render.IslandOptions{On: render.OnInteraction, Module: webassets.Build.URL("counter")}`
+when rendering the island. Emit the startup entry as a regular module
+script. For eager loading, put registration before startup in document
+order or import registration from the startup entry.
 
 Run `go run ./examples/counter-weft` for a server with counter and keyed task
 islands. Use `/?lazy=1` for deferred counter activation. The list submits

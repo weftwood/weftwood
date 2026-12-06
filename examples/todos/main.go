@@ -9,12 +9,10 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 
-	"github.com/weftwood/weftwood/bundle"
+	"github.com/weftwood/weftwood/examples/todos/webassets"
 	"github.com/weftwood/weftwood/render"
 )
 
@@ -75,21 +73,13 @@ func todoList(w *strings.Builder, ts []Todo) {
 	render.IslandClose(w, "section")
 }
 
-const style = `body{font:16px/1.5 system-ui,sans-serif;max-width:36rem;margin:3rem auto;padding:0 1rem;color:#2b2118;background:#faf6ef}
-h1{font-size:1.6rem;margin:0 0 .25rem}p.lede{color:#6b5a48;margin:0 0 2rem}
-[data-island]{border:1px solid #e3d6c4;border-radius:12px;padding:1rem;margin:0 0 1rem;background:#fff}
-button{font:inherit;border:1px solid #cdb89c;border-radius:8px;background:#f3eadc;padding:.25rem .75rem;cursor:pointer}
-form{display:flex;gap:.5rem}form input{flex:1;font:inherit;padding:.35rem .6rem;border:1px solid #cdb89c;border-radius:8px}
-ul{list-style:none;padding:0}li{display:flex;justify-content:space-between;padding:.35rem 0;border-bottom:1px solid #f0e6d8}
-li.done span{text-decoration:line-through;color:#9b8a77}output{font-weight:600;min-width:2ch;display:inline-block}`
-
 func page(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/" {
-		http.NotFound(w, r)
-		return
-	}
 	var b strings.Builder
-	b.WriteString(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Weftwood · todos</title><style>` + style + `</style><script type="module" src="/app.js"></script></head><body>`)
+	b.WriteString(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Weftwood · todos</title><link rel="stylesheet" href="`)
+	render.Text(&b, webassets.Build.URL("style"))
+	b.WriteString(`"><script type="module" src="`)
+	render.Text(&b, webassets.Build.URL("todos"))
+	b.WriteString(`"></script></head><body>`)
 	b.WriteString(`<h1>Weftwood</h1><p class="lede">Static parts are plain HTML from Go. Boxes are islands.</p>`)
 	counter(&b, 3, render.OnLoad)
 	counter(&b, 10, render.OnInteraction)
@@ -104,18 +94,8 @@ func main() {
 	addr := flag.String("addr", "localhost:8080", "listen address")
 	flag.Parse()
 
-	_, here, _, _ := runtime.Caller(0)
-	js, err := bundle.Build(filepath.Join(filepath.Dir(here), "client", "entry.js"), bundle.Options{Minify: true})
-	if err != nil {
-		log.Fatal(err)
-	}
-
 	mux := http.NewServeMux()
-	mux.HandleFunc("/", page)
-	mux.HandleFunc("/app.js", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-		w.Write(js)
-	})
-	log.Printf("weftwood todos example on http://%s (client bundle %d bytes)", *addr, len(js))
-	log.Fatal(http.ListenAndServe(*addr, mux))
+	mux.HandleFunc("GET /{$}", page)
+	log.Printf("weftwood todos example on http://%s", *addr)
+	log.Fatal(http.ListenAndServe(*addr, webassets.Build.Mount(mux)))
 }

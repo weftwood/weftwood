@@ -41,3 +41,16 @@ component Page(title title, url string, count int) {
 }
 
 type moreGo int
+
+component Icon(label string, size int) {
+	<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" preserveAspectRatio="xMidYMid meet" width={size} aria-label={label}>
+		<title>A &amp; B</title>
+		<defs>
+			<linearGradient id="tone" gradientUnits="userSpaceOnUse">
+				<stop offset="0" stop-color="#444"/>
+			</linearGradient>
+			<path id="shape" d="M5 12h14" />
+		</defs>
+		<use xlink:href="#shape" fill="url(#tone)" stroke-linecap="round"/>
+	</svg>
+}

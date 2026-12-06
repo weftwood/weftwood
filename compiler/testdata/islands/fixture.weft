@@ -58,6 +58,9 @@ island component Fixture(props FixtureProps) {
                 <tr><td>
                     if enabled {
                         <b id="nested">{text}</b>
+                        <svg id="fixture-icon" viewBox="0 0 12 12" width={n} aria-label={text}>
+                            <title>Fixture</title><path stroke="currentColor" stroke-width={n} d="M2 2h8"/>
+                        </svg>
                     } else {
                         <i id="nested">{text}</i>
                     }

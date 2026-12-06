@@ -223,6 +223,10 @@ func templateNodes(html *strings.Builder, nodes []islandNode) {
 					html.WriteString(staticIslandAttr(a))
 				}
 			}
+			if n.selfClosing {
+				html.WriteString("/>")
+				continue
+			}
 			html.WriteByte('>')
 			templateNodes(html, n.body)
 			if !n.void {

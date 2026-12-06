@@ -1,0 +1,11 @@
+{
+  "output": "webassets",
+  "js": {
+    "workbench": {"path": "client/entry.js"},
+    "sort": {"path": "client/sort.js"},
+    "combobox": {"path": "client/combobox.js", "deferred": true}
+  },
+  "css": {
+    "style": {"path": "app.css"}
+  }
+}

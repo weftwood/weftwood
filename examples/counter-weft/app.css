@@ -1,0 +1,4 @@
+@import "tailwindcss" source(none);
+@source "./main.go";
+@source "./counter.weft";
+@source "./tasks.weft";

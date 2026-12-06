@@ -193,6 +193,10 @@ func (g *generator) element(el element) {
 			g.static.WriteByte('"')
 		}
 	}
+	if el.selfClosing {
+		g.static.WriteString("/>")
+		return
+	}
 	g.static.WriteByte('>')
 	if !el.void {
 		g.nodes(el.body)

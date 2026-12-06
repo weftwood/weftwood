@@ -25,17 +25,8 @@ import (
 	"github.com/weftwood/weftwood/bundle"
 )
 
-func testHandler(t *testing.T) http.Handler {
-	t.Helper()
-	handler, err := newHandler()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return handler
-}
-
 func TestE2ENativeForms(t *testing.T) {
-	handler := testHandler(t)
+	handler := newHandler()
 	request := func(method, path, title string, status int) string {
 		t.Helper()
 		var body io.Reader
@@ -126,7 +117,7 @@ func waitFor(predicate string) chromedp.Action {
 
 func TestE2EChrome(t *testing.T) {
 	ctx := browser(t)
-	handler := testHandler(t)
+	handler := newHandler()
 	gate := make(chan struct{})
 	release := sync.OnceFunc(func() { close(gate) })
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -260,7 +251,7 @@ func awaitPromise(params *cdpruntime.EvaluateParams) *cdpruntime.EvaluateParams 
 
 func TestE2EChromeNativeForm(t *testing.T) {
 	ctx := browser(t)
-	server := httptest.NewServer(testHandler(t))
+	server := httptest.NewServer(newHandler())
 	defer server.Close()
 	runChrome(t, ctx, "native Chromium submission with the script assets blocked",
 		network.Enable(),
@@ -325,6 +316,13 @@ func TestE2EChromeCompiledTables(t *testing.T) {
 					? [node.localName, [...node.attributes].map(a => [a.name, a.value]).sort(),
 						[...node.childNodes].map(tree)]
 					: [node.nodeType, node.data];
+				const icon = root.querySelector("#fixture-icon");
+				if (icon && (icon.namespaceURI !== "http://www.w3.org/2000/svg" ||
+					icon.querySelector("path").namespaceURI !== icon.namespaceURI ||
+					icon.getAttribute("viewBox") !== "0 0 12 12" ||
+					icon.getAttribute("aria-label") !== ssr.querySelector("#fixture-icon").getAttribute("aria-label"))) {
+					throw new Error("client-created SVG lost its namespace or attribute values");
+				}
 				for (const selector of ["#expr", "#url", "#control", "#check", "#fixed-branch", "table:first-of-type", "#options", "#rows"]) {
 					const actual = root.querySelector(selector), expected = ssr.querySelector(selector);
 					if (JSON.stringify(tree(actual)) !== JSON.stringify(tree(expected))) {

@@ -33,7 +33,7 @@ func goOnlyValues(enabled bool) []string {
 	return nil
 }
 
-//line fixture.weft:91:1
+//line fixture.weft:94:1
 type RowStateProps struct {
 	Rows   []Row
 	Sorted bool
@@ -255,19 +255,43 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 			); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t22--></b>"); __weftErr != __weftOK {
-				return __weftErr
-			}
-		} else {
-			if _, __weftErr := __weftIO.WriteString(__weftW, "<!--w:b21:0--><i id=\"nested\"><!--w:t23-->"); __weftErr != __weftOK {
+			if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t22--></b><svg data-w-b=\"23\" id=\"fixture-icon\" viewBox=\"0 0 12 12\" width=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.IslandValue(__weftW,
-				( /*line fixture.weft:62:40*/ string(__weftState3)),
+				( /*line fixture.weft:61:74*/ int64(__weftState0)),
 			); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t23--></i>"); __weftErr != __weftOK {
+			if _, __weftErr := __weftIO.WriteString(__weftW, "\" aria-label=\""); __weftErr != __weftOK {
+				return __weftErr
+			}
+			if __weftErr := __weftRender.IslandValue(__weftW,
+				( /*line fixture.weft:61:89*/ string(__weftState3)),
+			); __weftErr != __weftOK {
+				return __weftErr
+			}
+			if _, __weftErr := __weftIO.WriteString(__weftW, "\"><title>Fixture</title><path data-w-b=\"24\" stroke=\"currentColor\" stroke-width=\""); __weftErr != __weftOK {
+				return __weftErr
+			}
+			if __weftErr := __weftRender.IslandValue(__weftW,
+				( /*line fixture.weft:62:92*/ int64(__weftState0)),
+			); __weftErr != __weftOK {
+				return __weftErr
+			}
+			if _, __weftErr := __weftIO.WriteString(__weftW, "\" d=\"M2 2h8\"/></svg>"); __weftErr != __weftOK {
+				return __weftErr
+			}
+		} else {
+			if _, __weftErr := __weftIO.WriteString(__weftW, "<!--w:b21:0--><i id=\"nested\"><!--w:t25-->"); __weftErr != __weftOK {
+				return __weftErr
+			}
+			if __weftErr := __weftRender.IslandValue(__weftW,
+				( /*line fixture.weft:65:40*/ string(__weftState3)),
+			); __weftErr != __weftOK {
+				return __weftErr
+			}
+			if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t25--></i>"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		}
@@ -282,87 +306,87 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:b20--></tbody></table><select id=\"options\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line fixture.weft:68:15*/ int64(__weftState0) > int64(0) {
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--w:b24:1--><option data-w-b=\"25\" value=\""); __weftErr != __weftOK {
+	if /*line fixture.weft:71:15*/ int64(__weftState0) > int64(0) {
+		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--w:b26:1--><option data-w-b=\"27\" value=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line fixture.weft:69:31*/ string(__weftState3)),
+			( /*line fixture.weft:72:31*/ string(__weftState3)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "\"><!--w:t26-->"); __weftErr != __weftOK {
+		if _, __weftErr := __weftIO.WriteString(__weftW, "\"><!--w:t28-->"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line fixture.weft:69:38*/ string(__weftState3)),
+			( /*line fixture.weft:72:38*/ string(__weftState3)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t26--></option>"); __weftErr != __weftOK {
+		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t28--></option>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	} else {
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--w:b24:0--><option value=\"empty\">Empty</option>"); __weftErr != __weftOK {
+		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--w:b26:0--><option value=\"empty\">Empty</option>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:b24--></select><table><tbody data-w-b=\"32\" id=\"rows\">"); __weftErr != __weftOK {
+	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:b26--></select><table><tbody data-w-b=\"34\" id=\"rows\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	__weftSeen27 := make(map[string]struct{})
-	for _, __weftItem27 := range /*line fixture.weft:75:32*/ __weftState1 {
-		__weftKey27 := __weftRender.IslandKey(
-			( /*line fixture.weft:75:42*/ string(__weftItem27.ID)),
+	__weftSeen29 := make(map[string]struct{})
+	for _, __weftItem29 := range /*line fixture.weft:78:32*/ __weftState1 {
+		__weftKey29 := __weftRender.IslandKey(
+			( /*line fixture.weft:78:42*/ string(__weftItem29.ID)),
 		)
-		if __weftErr := __weftRender.UniqueIslandKey(__weftSeen27, __weftKey27); __weftErr != __weftOK {
+		if __weftErr := __weftRender.UniqueIslandKey(__weftSeen29, __weftKey29); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if _, __weftErr := __weftIO.WriteString(__weftW, "<tr data-k=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			(__weftKey27),
+			(__weftKey29),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "\"><td><input data-w-b=\"28\" type=\"checkbox\""); __weftErr != __weftOK {
+		if _, __weftErr := __weftIO.WriteString(__weftW, "\"><td><input data-w-b=\"30\" type=\"checkbox\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if /*line fixture.weft:77:56*/ bool(__weftItem27.Checked) {
+		if /*line fixture.weft:80:56*/ bool(__weftItem29.Checked) {
 			if _, __weftErr := __weftIO.WriteString(__weftW, " checked"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "></td><td><input data-w-b=\"29\" value=\""); __weftErr != __weftOK {
+		if _, __weftErr := __weftIO.WriteString(__weftW, "></td><td><input data-w-b=\"31\" value=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandInputValue(__weftW,
-			( /*line fixture.weft:78:38*/ string(__weftItem27.Title)),
+			( /*line fixture.weft:81:38*/ string(__weftItem29.Title)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "\"></td><td><!--w:t30-->"); __weftErr != __weftOK {
+		if _, __weftErr := __weftIO.WriteString(__weftW, "\"></td><td><!--w:t32-->"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line fixture.weft:79:25*/ string(__weftItem27.Title)),
+			( /*line fixture.weft:82:25*/ string(__weftItem29.Title)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t30--></td><td>"); __weftErr != __weftOK {
+		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t32--></td><td>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if /*line fixture.weft:81:27*/ bool(__weftItem27.Checked) {
-			if _, __weftErr := __weftIO.WriteString(__weftW, "<!--w:b31:1--><span>Checked</span>"); __weftErr != __weftOK {
+		if /*line fixture.weft:84:27*/ bool(__weftItem29.Checked) {
+			if _, __weftErr := __weftIO.WriteString(__weftW, "<!--w:b33:1--><span>Checked</span>"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		} else {
-			if _, __weftErr := __weftIO.WriteString(__weftW, "<!--w:b31:0-->"); __weftErr != __weftOK {
+			if _, __weftErr := __weftIO.WriteString(__weftW, "<!--w:b33:0-->"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:b31--></td></tr>"); __weftErr != __weftOK {
+		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:b33--></td></tr>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
@@ -376,7 +400,7 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 type WidgetProps struct {
 }
 
-//line fixture.weft:96:6
+//line fixture.weft:99:6
 func Widget(__weftW __weftIO.Writer, __weftProps WidgetProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -386,19 +410,19 @@ func Widget(__weftW __weftIO.Writer, __weftProps WidgetProps, __weftChildren __w
 	return __weftOK
 }
 
-//line fixture.weft:102:13
-func RowState(__weftW __weftIO.Writer /*line fixture.weft:102:26*/, props /*line fixture.weft:102:32*/ RowStateProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
+//line fixture.weft:105:13
+func RowState(__weftW __weftIO.Writer /*line fixture.weft:105:26*/, props /*line fixture.weft:105:32*/ RowStateProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
 	__weftWire, __weftErr := __weftRender.WireState(props)
 	if __weftErr != __weftOK {
 		return __weftErr
 	}
-	__weftState0 := /*line fixture.weft:103:18*/ props.Rows
+	__weftState0 := /*line fixture.weft:106:18*/ props.Rows
 	_ = __weftState0
-	__weftState1 := /*line fixture.weft:104:19*/ bool(props.Sorted)
+	__weftState1 := /*line fixture.weft:107:19*/ bool(props.Sorted)
 	_ = __weftState1
-	__weftState2 := /*line fixture.weft:105:20*/ __weftRender.SortIslandBy(__weftState0, bool(__weftState1), func(__weftSortItem1 Row) string { return string(__weftSortItem1.Title) }, "first", "second")
+	__weftState2 := /*line fixture.weft:108:20*/ __weftRender.SortIslandBy(__weftState0, bool(__weftState1), func(__weftSortItem1 Row) string { return string(__weftSortItem1.Title) }, "first", "second")
 	_ = __weftState2
 	if _, __weftErr := __weftIO.WriteString(__weftW, "<section data-w-b=\"1\""); __weftErr != __weftOK {
 		return __weftErr
@@ -409,27 +433,27 @@ func RowState(__weftW __weftIO.Writer /*line fixture.weft:102:26*/, props /*line
 	if _, __weftErr := __weftIO.WriteString(__weftW, "><!--w:o2-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line fixture.weft:111:16*/ Widget(__weftW, WidgetProps{}, __weftRender.NoChildren()); __weftErr != __weftOK {
+	if __weftErr := /*line fixture.weft:114:16*/ Widget(__weftW, WidgetProps{}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:o2--><ul data-w-b=\"9\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	__weftSeen3 := make(map[string]struct{})
-	for _, __weftItem3 := range /*line fixture.weft:113:32*/ __weftState2 {
+	for _, __weftItem3 := range /*line fixture.weft:116:32*/ __weftState2 {
 		__weftKey3 := __weftRender.IslandKey(
-			( /*line fixture.weft:113:42*/ string(__weftItem3.ID)),
+			( /*line fixture.weft:116:42*/ string(__weftItem3.ID)),
 		)
 		if __weftErr := __weftRender.UniqueIslandKey(__weftSeen3, __weftKey3); __weftErr != __weftOK {
 			return __weftErr
 		}
-		__weftItem3State0 := /*line fixture.weft:114:30*/ string(__weftItem3.Title)
+		__weftItem3State0 := /*line fixture.weft:117:30*/ string(__weftItem3.Title)
 		_ = __weftItem3State0
-		__weftItem3State1 := /*line fixture.weft:115:37*/ ""
+		__weftItem3State1 := /*line fixture.weft:118:37*/ ""
 		_ = __weftItem3State1
-		__weftItem3State2 := /*line fixture.weft:116:32*/ false
+		__weftItem3State2 := /*line fixture.weft:119:32*/ false
 		_ = __weftItem3State2
-		__weftItem3State3 := /*line fixture.weft:117:35*/ (string(__weftItem3State1) != "")
+		__weftItem3State3 := /*line fixture.weft:120:35*/ (string(__weftItem3State1) != "")
 		_ = __weftItem3State3
 		if _, __weftErr := __weftIO.WriteString(__weftW, "<li data-w-b=\"4\" data-k=\""); __weftErr != __weftOK {
 			return __weftErr
@@ -443,7 +467,7 @@ func RowState(__weftW __weftIO.Writer /*line fixture.weft:102:26*/, props /*line
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line fixture.weft:132:29*/ string(__weftItem3.Title)),
+			( /*line fixture.weft:135:29*/ string(__weftItem3.Title)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -451,7 +475,7 @@ func RowState(__weftW __weftIO.Writer /*line fixture.weft:102:26*/, props /*line
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandInputValue(__weftW,
-			( /*line fixture.weft:133:34*/ string(__weftItem3State0)),
+			( /*line fixture.weft:136:34*/ string(__weftItem3State0)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -459,14 +483,14 @@ func RowState(__weftW __weftIO.Writer /*line fixture.weft:102:26*/, props /*line
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line fixture.weft:133:55*/ bool(__weftItem3State3)),
+			( /*line fixture.weft:136:55*/ bool(__weftItem3State3)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if _, __weftErr := __weftIO.WriteString(__weftW, "\"><button data-w-b=\"7\" type=\"button\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if /*line fixture.weft:134:52*/ bool(__weftItem3State2) {
+		if /*line fixture.weft:137:52*/ bool(__weftItem3State2) {
 			if _, __weftErr := __weftIO.WriteString(__weftW, " disabled"); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -475,7 +499,7 @@ func RowState(__weftW __weftIO.Writer /*line fixture.weft:102:26*/, props /*line
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line fixture.weft:135:29*/ string(__weftItem3State1)),
+			( /*line fixture.weft:138:29*/ string(__weftItem3State1)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
