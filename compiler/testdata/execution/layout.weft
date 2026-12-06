@@ -1,0 +1,9 @@
+package fixture
+
+component Layout(headline title) {
+	<section title={headline}><h1>{headline}</h1>{children}</section>
+}
+
+component Optional(label string, active bool) {
+	<span data-label={label} hidden={active}>{children}</span>
+}

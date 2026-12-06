@@ -1,0 +1,148 @@
+package compiler
+
+import (
+	"bytes"
+	"flag"
+	"go/format"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+var update = flag.Bool("update", false, "update generated compiler golden files")
+
+func TestGolden(t *testing.T) {
+	files, err := filepath.Glob("testdata/execution/*.weft")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("find fixtures: %v (%d found)", err, len(files))
+	}
+	for _, path := range files {
+		t.Run(filepath.Base(path), func(t *testing.T) {
+			src := read(t, path)
+			got, diags := Compile(path, src)
+			if len(diags) > 0 {
+				t.Fatalf("Compile: %v", diags)
+			}
+			formatted, err := format.Source(got)
+			if err != nil || !bytes.Equal(formatted, got) {
+				t.Fatalf("generated file is not gofmt-stable: %v", err)
+			}
+			golden := strings.TrimSuffix(path, ".weft") + "_weft.go"
+			if *update {
+				write(t, golden, got)
+			}
+			if !bytes.Equal(got, read(t, golden)) {
+				t.Fatalf("generated file differs from %s; run go test ./compiler -run TestGolden -update", golden)
+			}
+			other, _ := Compile(filepath.Base(path), src)
+			if !bytes.Equal(other, got) {
+				t.Fatal("output depends on directory names")
+			}
+		})
+	}
+}
+
+func TestDiagnostics(t *testing.T) {
+	tests := []struct {
+		name, body, code, severity, message string
+		line, col                           int
+	}{
+		{"bad_attribute", `<div {key}="value"></div>`, "WEFT0001", "error", "static attribute name", 3, 6},
+		{"bad_expression", `<p>{1+}</p>`, "WEFT0002", "error", "expected operand", 3, 7},
+		{"mismatched_tag", `<div><b></div>`, "WEFT0003", "error", "expected </b>", 3, 11},
+		{"unclosed_tag", `<div>`, "WEFT0003", "error", "unclosed <div>", 3, 1},
+		{"html_self_close", `<div/>`, "WEFT0003", "error", "explicit closing tag", 3, 1},
+		{"void_content", `<img alt="">oops</img>`, "WEFT0004", "error", "void <img>", 3, 19},
+		{"list_nesting", `<div><li></li></div>`, "WEFT0005", "error", "direct child", 3, 7},
+		{"paragraph_nesting", `<p><span><div></div></span></p>`, "WEFT0005", "error", "inside <p>", 3, 11},
+		{"link_nesting", `<a><span><a></a></span></a>`, "WEFT0005", "error", "inside <a>", 3, 11},
+		{"button_nesting", `<button><span tabindex="0"></span></button>`, "WEFT0005", "error", "inside <button>", 3, 10},
+		{"table_nesting", `<table><tr><td></td></tr></table>`, "WEFT0005", "error", "explicit <thead>", 3, 9},
+		{"dupe_attribute", `<div id="1" ID="2"></div>`, "WEFT0006", "error", "duplicate attribute", 3, 13},
+		{"missing_alt", `<img src="/a">`, "WEFT0007", "warning", "missing an alt", 3, 1},
+		{"event_attr", `<button onClick={foo}></button>`, "WEFT0008", "error", "dynamic \"onclick\"", 3, 9},
+		{"style_attr", `<p style={foo}></p>`, "WEFT0008", "error", "dynamic \"style\"", 3, 4},
+		{"srcdoc", `<iframe srcdoc={foo}></iframe>`, "WEFT0008", "error", "dynamic \"srcdoc\"", 3, 9},
+		{"url_list", `<img alt="" srcset={foo}>`, "WEFT0008", "error", "dynamic \"srcset\"", 3, 13},
+		{"script_src", `<script src={foo}></script>`, "WEFT0008", "error", "dynamic \"src\"", 3, 9},
+		{"meta_content", `<meta content={foo}>`, "WEFT0008", "error", "dynamic \"content\"", 3, 7},
+		{"script_content", `<script>{foo}</script>`, "WEFT0008", "error", "raw text", 3, 9},
+		{"style_content", `<style>{foo}</style>`, "WEFT0008", "error", "raw text", 3, 8},
+		{"reserved_event", `<button on:click={foo}></button>`, "WEFT0009", "error", "client interactivity is not supported", 3, 9},
+		{"reserved_expression", `<p>{signal(0)}</p>`, "WEFT0009", "error", "client interactivity is not supported", 3, 5},
+		{"reserved_signal_assignment", `count := signal(0)`, "WEFT0009", "error", "client interactivity is not supported", 3, 1},
+		{"reserved_island", `island`, "WEFT0009", "error", "client interactivity is not supported", 3, 1},
+		{"bad_component", `<Bad-name/>`, "WEFT0010", "error", "invalid component name", 3, 2},
+		{"depth_limit", strings.Repeat("<div>", maxDepth) + strings.Repeat("</div>", maxDepth), "WEFT0011", "error", "nesting exceeds", 3, maxDepth*5 + 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			out, diags := Compile("file.weft", []byte("package p\ncomponent Page() {\n"+tt.body+"\n}\n"))
+			for _, d := range diags {
+				if d.Code == tt.code && d.Severity == tt.severity && d.File == "file.weft" &&
+					d.Line == tt.line && d.Column == tt.col && strings.Contains(d.Message, tt.message) {
+					if (out == nil) != (tt.severity == "error") {
+						t.Fatalf("output presence did not match severity: %v", diags)
+					}
+					return
+				}
+			}
+			t.Fatalf("want %s %s at %d:%d containing %q, got %v", tt.severity, tt.code, tt.line, tt.col, tt.message, diags)
+		})
+	}
+}
+
+func TestRecovery(t *testing.T) {
+	out, diags := Compile("file.weft", []byte(`package p
+component First() {
+	<div><strong></div>
+	<img alt="" srcset={foo}>
+}
+component Second() { <li></li> }
+`))
+	if out != nil || len(diags) != 3 || diags[0].Code != tagError ||
+		diags[1].Code != unsafeContext || diags[2].Code != nestingError {
+		t.Fatalf("unexpected recovery: %v", diags)
+	}
+}
+
+func FuzzParser(f *testing.F) {
+	for _, src := range []string{
+		"", "package p", "package p\ncomponent A(){<i>{x}</i>}",
+		"package p\ncomponent A(){\nfor _, x := range ([]int{1,2}) {\n<p>{x}</p>\n}\n}",
+		"package p\ncomponent A(s string){<p x={fmt.Sprintf(\"%v\", \"}\")}>{s}</p>}",
+		"package p\ncomponent A() { <b></p><!--x--> <input disabled /> }",
+		"package p\ncomponent A() { <style>body {{ margin: 0 }</style> }",
+		"package p\ncomponent A() { " + strings.Repeat("<b>", maxDepth+1),
+	} {
+		f.Add(src)
+	}
+	f.Fuzz(func(t *testing.T, src string) {
+		out, diagnostics := Compile("fuzz.weft", []byte(src))
+		for _, d := range diagnostics {
+			if d.Line < 1 || d.Column < 1 || d.File != "fuzz.weft" {
+				t.Fatalf("invalid diagnostic position: %+v", d)
+			}
+			if d.Severity == "error" && out != nil {
+				t.Fatalf("generated output despite error: %v", d)
+			}
+		}
+	})
+}
+
+func read(t *testing.T, path string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func write(t *testing.T, path string, src []byte) {
+	t.Helper()
+	if err := os.WriteFile(path, src, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}

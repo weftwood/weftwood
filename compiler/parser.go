@@ -1,0 +1,406 @@
+package compiler
+
+import (
+	"fmt"
+	goparser "go/parser"
+	"go/token"
+	"html"
+	"strings"
+)
+
+const maxDepth = 256
+
+type parser struct {
+	src         string
+	bytes       []byte
+	file        *token.File
+	i           int
+	depth       int
+	ancestors   []string
+	diagnostics []Diagnostic
+}
+
+func (p *parser) position(at int) token.Position {
+	at = min(max(at, 0), len(p.src))
+	pos := p.file.PositionFor(p.file.Pos(at), false)
+	if pos.Line == 0 {
+		pos.Line, pos.Column = 1, 1
+	}
+	if at == len(p.src) && strings.HasSuffix(p.src, "\n") {
+		pos.Line++
+		pos.Column = 1
+	}
+	return pos
+}
+
+func (p *parser) report(at int, code, severity, message string, args ...any) {
+	if len(p.diagnostics) >= 50 {
+		if severity != "error" {
+			return
+		}
+		// Preserve failure even if previous warnings filled the list.
+		p.diagnostics = p.diagnostics[:49]
+	}
+	pos := p.position(at)
+	p.diagnostics = append(p.diagnostics, Diagnostic{
+		File: pos.Filename, Line: pos.Line, Column: pos.Column,
+		Code: code, Severity: severity, Message: fmt.Sprintf(message, args...),
+	})
+}
+
+func (p *parser) error(at int, code, message string, args ...any) {
+	p.report(at, code, "error", message, args...)
+}
+
+func (p *parser) client(at int) {
+	p.error(at, clientSyntax, "client interactivity is not supported in compiler v0")
+}
+
+func (p *parser) parse() program {
+	var result program
+	var regions []fragment
+	masked := append([]byte(nil), p.bytes...)
+	seen := make(map[string]bool)
+	for p.i < len(p.src) {
+		start := p.i
+		p.i = p.nextComponent(start)
+		regions = append(regions, fragment{p.src[start:p.i], start})
+		if p.eof() {
+			break
+		}
+		begin := p.i
+		if p.keyword("island") {
+			p.client(begin)
+			p.goSpace()
+			if !p.word("component") {
+				p.skipTo("\n")
+				maskRegion(masked[begin:p.i])
+				continue
+			}
+		}
+		c := p.parseComponent()
+		if c.name.text != "" {
+			if seen[c.name.text] {
+				p.error(c.name.at, componentError, "duplicate component %s", c.name.text)
+			}
+			seen[c.name.text] = true
+			result.components = append(result.components, c)
+		}
+		maskRegion(masked[begin:p.i])
+	}
+	fs := token.NewFileSet()
+	f, err := goparser.ParseFile(fs, "", masked, goparser.AllErrors|goparser.SkipObjectResolution)
+	if err != nil {
+		p.goErrors(0, err)
+		return result
+	}
+	end := fs.PositionFor(f.Name.End(), false).Offset
+	if len(result.components) > 0 && result.components[0].name.at < end {
+		p.error(result.components[0].name.at, syntaxError, "package clause must precede components")
+	}
+	result.header = fragment{p.src[:end], 0}
+	for _, r := range regions {
+		if r.at+len(r.text) <= end {
+			continue
+		}
+		if r.at < end {
+			r = fragment{r.text[end-r.at:], end}
+			// A Go package clause may end with an explicit semicolon.
+			if suffix := strings.TrimLeft(r.text, " \t"); strings.HasPrefix(suffix, ";") {
+				r.at += len(r.text) - len(suffix) + 1
+				r.text = suffix[1:]
+			}
+		}
+		result.goCode = append(result.goCode, r)
+	}
+	return result
+}
+
+func maskRegion(src []byte) {
+	for i, b := range src {
+		if b != '\n' {
+			src[i] = ' '
+		}
+	}
+}
+
+func (p *parser) parseComponent() component {
+	p.i += len("component")
+	p.goSpace()
+	name := p.name()
+	c := component{name: name}
+	if !upperStart(name.text) || !token.IsIdentifier(name.text) {
+		p.error(name.at, componentError, "expected an uppercase Go component name")
+	}
+	p.goSpace()
+	if !p.take("(") {
+		p.error(p.i, syntaxError, "expected ( before component parameters")
+		return c
+	}
+	params, ok := p.balanced(token.RPAREN)
+	if !ok {
+		return c
+	}
+	c.params = p.params(params)
+	p.goSpace()
+	if !p.take("{") {
+		if p.word("island") {
+			p.client(p.i)
+		} else {
+			p.error(p.i, syntaxError, "expected { before component markup")
+		}
+		return c
+	}
+	c.body = p.block()
+	return c
+}
+
+func (p *parser) block() []node {
+	nodes := p.sequence(false)
+	if !p.take("}") {
+		p.error(p.i, syntaxError, "expected } after markup block")
+	}
+	return nodes
+}
+
+func (p *parser) sequence(inElement bool) []node {
+	if p.depth == maxDepth {
+		p.error(p.i, limitError, "markup nesting exceeds %d levels", maxDepth)
+		p.i = len(p.src)
+		return nil
+	}
+	p.depth++
+	defer func() { p.depth-- }()
+	var nodes []node
+	for !p.eof() && !p.has("}") {
+		start := p.i
+		switch {
+		case p.has("</"):
+			if inElement {
+				saved := p.i
+				p.i += 2
+				name := strings.ToLower(p.name().text)
+				p.i = saved
+				if !voidTags[name] || upperStart(p.src[p.i+2:]) {
+					return nodes
+				}
+			}
+			p.unexpectedClose(p.closeTag())
+		case p.has("<!--"):
+			if s := p.htmlComment(); s != "" {
+				nodes = append(nodes, literal(s))
+			}
+		case p.take("<!doctype html>"):
+			nodes = append(nodes, literal("<!doctype html>"))
+		case p.has("<"):
+			if el, ok := p.parseElement(); ok {
+				nodes = append(nodes, el)
+			}
+		case p.take("{/*"):
+			p.templateComment()
+		case p.take("{"):
+			nodes = append(nodes, interpolation{p.expression()})
+		case p.controlAt(p.i):
+			kind := p.name()
+			switch kind.text {
+			case "if", "for":
+				nodes = append(nodes, p.parseControl(kind))
+			default:
+				p.client(kind.at)
+				// Resume at the next line or enclosing closer.
+				p.skipTo("\n}")
+			}
+		default:
+			for !p.eof() && !strings.ContainsRune("<{}", rune(p.src[p.i])) && !p.controlAt(p.i) {
+				p.i++
+			}
+			if text := normalizeText(p.src[start:p.i]); text != "" {
+				nodes = append(nodes, literal(html.EscapeString(html.UnescapeString(text))))
+			}
+		}
+	}
+	return nodes
+}
+
+func (p *parser) parseControl(kind fragment) control {
+	header, ok := p.controlHeader(kind.text, kind.at)
+	c := control{kind: kind.text, header: header}
+	if !ok {
+		return c
+	}
+	c.body = p.block()
+	if kind.text != "if" {
+		return c
+	}
+	end := p.i
+	p.goSpace()
+	if !p.keyword("else") {
+		p.i = end
+		return c
+	}
+	p.goSpace()
+	if p.depth == maxDepth {
+		p.error(p.i, limitError, "markup nesting exceeds %d levels", maxDepth)
+		p.i = len(p.src)
+		return c
+	}
+	if p.word("if") {
+		p.depth++
+		other := p.parseControl(p.name())
+		p.depth--
+		c.other = &other
+	} else if p.take("{") {
+		c.other = &control{kind: "else", body: p.block()}
+	} else {
+		p.error(p.i, syntaxError, "expected if or { after else")
+	}
+	return c
+}
+
+func (p *parser) controlAt(at int) bool {
+	if at == len(p.src) || !letter(p.src[at]) && p.src[at] != '_' {
+		return false
+	}
+	for i := at - 1; i >= 0 && p.src[i] != '\n'; i-- {
+		if p.src[i] != ' ' && p.src[i] != '\t' {
+			return false
+		}
+	}
+	if p.head(at, "if") || p.head(at, "for") || p.isWordAt(at, "island") ||
+		(p.isWordAt(at, "signal") && p.followedByParen(at+len("signal"))) {
+		return true
+	}
+	end := at
+	for end < len(p.src) && nameChar(p.src[end]) && p.src[end] != ':' {
+		end++
+	}
+	rhs, ok := strings.CutPrefix(strings.TrimLeft(p.src[end:], " \t"), ":=")
+	rhs = strings.TrimLeft(rhs, " \t")
+	return ok && strings.HasPrefix(rhs, "signal") &&
+		p.followedByParen(len(p.src)-len(rhs)+len("signal"))
+}
+
+func (p *parser) head(at int, word string) bool {
+	end := at + len(word)
+	return strings.HasPrefix(p.src[at:], word) && end < len(p.src) &&
+		(space(p.src[end]) || p.src[end] == '(' || p.src[end] == '{')
+}
+
+func (p *parser) followedByParen(at int) bool {
+	return strings.HasPrefix(strings.TrimLeft(p.src[at:], " \t"), "(")
+}
+
+func (p *parser) eof() bool          { return p.i >= len(p.src) }
+func (p *parser) has(s string) bool  { return strings.HasPrefix(p.src[p.i:], s) }
+func (p *parser) word(s string) bool { return p.isWordAt(p.i, s) }
+func (p *parser) isWordAt(at int, s string) bool {
+	end := at + len(s)
+	return strings.HasPrefix(p.src[at:], s) && (end == len(p.src) || !nameChar(p.src[end]))
+}
+func (p *parser) take(s string) bool {
+	if !p.has(s) {
+		return false
+	}
+	p.i += len(s)
+	return true
+}
+func (p *parser) keyword(s string) bool { return p.word(s) && p.take(s) }
+func (p *parser) skipSpace() {
+	for !p.eof() && space(p.src[p.i]) {
+		p.i++
+	}
+}
+func (p *parser) name() fragment {
+	start := p.i
+	for !p.eof() && nameChar(p.src[p.i]) {
+		p.i++
+	}
+	return fragment{p.src[start:p.i], start}
+}
+func nameChar(c byte) bool {
+	return letter(c) || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == ':'
+}
+func letter(c byte) bool       { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
+func upperStart(s string) bool { return s != "" && s[0] >= 'A' && s[0] <= 'Z' }
+func space(c byte) bool {
+	return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\f'
+}
+
+func (p *parser) skipTo(chars string) {
+	if next := strings.IndexAny(p.src[p.i:], chars); next >= 0 {
+		p.i += next
+	} else {
+		p.i = len(p.src)
+	}
+}
+
+func (p *parser) goSpace() {
+	for {
+		p.skipSpace()
+		switch {
+		case p.take("//"):
+			i := strings.IndexByte(p.src[p.i:], '\n')
+			if i < 0 {
+				p.i = len(p.src)
+				return
+			}
+			p.i += i + 1
+		case p.take("/*"):
+			p.skipComment("*/")
+		default:
+			return
+		}
+	}
+}
+
+func (p *parser) skipComment(close string) bool {
+	i := strings.Index(p.src[p.i:], close)
+	if i < 0 {
+		p.error(p.i, syntaxError, "unclosed comment, expected %s", close)
+		p.i = len(p.src)
+		return false
+	}
+	p.i += i + len(close)
+	return true
+}
+
+func (p *parser) templateComment() {
+	if p.skipComment("*/") {
+		p.skipSpace()
+		if !p.take("}") {
+			p.error(p.i, syntaxError, "expected } after template comment")
+		}
+	}
+}
+
+func (p *parser) htmlComment() string {
+	start := p.i
+	p.i += len("<!--")
+	if !p.skipComment("-->") {
+		return ""
+	}
+	body := p.src[start+4 : p.i-3]
+	if strings.HasPrefix(body, ">") || strings.HasPrefix(body, "->") ||
+		strings.Contains(body, "--") || strings.HasSuffix(body, "-") {
+		p.error(start, syntaxError, "invalid HTML comment")
+	}
+	return p.src[start:p.i]
+}
+
+func normalizeText(s string) string {
+	if !strings.ContainsAny(s, "\r\n") {
+		return s
+	}
+	var text strings.Builder
+	for line := range strings.SplitSeq(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
+		line = strings.Trim(line, " \t\r")
+		if line == "" {
+			continue
+		}
+		if text.Len() > 0 {
+			text.WriteByte(' ')
+		}
+		text.WriteString(line)
+	}
+	return text.String()
+}

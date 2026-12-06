@@ -1,0 +1,43 @@
+package fixture
+
+import (
+	"fmt"
+	"strings"
+)
+
+const suffix = " & done"
+
+type title string
+
+func upper(t title) title { return title(strings.ToUpper(string(t))) }
+
+component Page(title title, url string, count int) {
+	{/* a compiler comment */}
+	<!-- retained -->
+	<Layout headline={upper(title)}>
+		<img src={url} alt="a &quot;quote&quot; &amp; a &#x2665;" />
+		<a href="java&#x73;cript:blocked" data-title={title}>Go &amp; see</a>
+		<a href={url} title={title}>link</a>
+		<button disabled={count == 0} hidden>OK</button>
+		<input type="text" value={title}>
+		<Optional label="self closing"/>
+		<style>p {{ color: red; }</style>
+		<textarea>{title}</textarea>
+		if count == 0 {
+			<p>Empty</p>
+		} else if label := fmt.Sprintf("%d", count); count == 1 {
+			<p>One ({label})</p>
+		} else {
+			<ul>
+				for i, n := range ([]int{count, count + 1}) {
+					<li data-k={i}>{n}{suffix}</li>
+				}
+			</ul>
+		}
+		<p>Hello <em>world</em>&#32;&copy;
+		      next line</p>
+		<p>{fmt.Sprintf("%s", `{inside Go}`) /* trailing comment */}</p>
+	</Layout>
+}
+
+type moreGo int

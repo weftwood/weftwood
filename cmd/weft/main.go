@@ -1,6 +1,7 @@
 // Command weft is the Weftwood command-line tool.
 //
 //	weft version
+//	weft gen [-check] [-json] [dirs...]
 //	weft bundle [-minify] [-o out.js] entry.js
 package main
 
@@ -10,6 +11,7 @@ import (
 	"os"
 
 	"github.com/weftwood/weftwood/bundle"
+	"github.com/weftwood/weftwood/compiler"
 )
 
 const version = "0.0.1-dev"
@@ -18,6 +20,7 @@ const usage = `weft: the Weftwood toolchain (early, experimental)
 
 Usage:
   weft version                          print the version
+  weft gen [-check] [-json] [dirs...]   generate Go from .weft components
   weft bundle [-minify] [-o out] entry  bundle browser code with the embedded runtime (no Node.js)
 
 Coming next: weft dev, weft build, weft add
@@ -31,6 +34,8 @@ func main() {
 	switch os.Args[1] {
 	case "version", "-v", "--version":
 		fmt.Println("weft", version)
+	case "gen":
+		os.Exit(compiler.RunGen(os.Args[2:], os.Stderr))
 	case "bundle":
 		os.Exit(runBundle(os.Args[2:]))
 	case "help", "-h", "--help":
