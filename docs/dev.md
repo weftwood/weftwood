@@ -31,8 +31,11 @@ with `Build.URL` and `Build.Preloads` during page rendering.
 
 ## Edits and rebuilds
 
-The source watcher scans the app directory every 65 ms and groups changes with
-a 30 ms debounce. It checks size and modification time before hashing a file.
+The source watcher scans the app directory every 35 ms and groups changes with
+a 15 ms debounce. Large trees back off: after a scan that took `d`, the next
+waits at least `8×d`, so idle scanning stays near a ninth of one core (a
+synthetic 10,000-file tree scans in ~24 ms on an M-series Mac and is polled
+every ~190 ms). It checks size and modification time before hashing a file.
 Hidden paths, `node_modules`, vendor directories, the configured output
 directory, and generated `_weft.go` and `_weft.client.ts` files are excluded.
 
@@ -188,3 +191,36 @@ Reproduce from the repository root.
 CHROME_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
   go test ./internal/dev -run '^TestE2EChromeDev$' -v -count=3
 ```
+
+### Go and template latency
+
+Measured on an M-series Mac with Chrome on `examples/notes`, 30 timed saves
+per source type after three warm-up saves, alternating builds (p50 / p90,
+ms). Each sample includes the first launch of the newly linked binary.
+
+| Watcher | Go | `.weft` |
+| --- | ---: | ---: |
+| 65 ms poll, 30 ms debounce (run 1) | 620 / 670 | 672 / 1075 |
+| 35 ms poll, 15 ms debounce (run 1) | 597 / 690 | 644 / 821 |
+| 65 ms poll, 30 ms debounce (run 2) | 618 / 731 | 681 / 846 |
+| 35 ms poll, 15 ms debounce (run 2) | 604 / 838 | 701 / 872 |
+
+The shorter poll and debounce reliably take ~15–25 ms off the median Go
+save, about what the shorter detection window predicts. The p90 is
+dominated by `go build` and the new child's first accept on macOS and
+varies by more than 100 ms between runs of the same binary, so it does not
+show a difference. Pausing the Tailwind watcher or disabling its settle
+check did not change the p90 beyond that noise either.
+
+To rerun, build a `weft` binary and point the opt-in harness at it:
+
+```sh
+go build -o /tmp/weft-bench ./cmd/weft
+CHROME_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  WEFT_DEV_LATENCY_CLI=/tmp/weft-bench \
+  go test ./internal/dev -run '^TestDevEditLatency$' -v -count=1
+```
+
+`WEFT_DEV_LATENCY_APP` selects `notes` (default), `workbench` or
+`counter-weft`. With `counter-weft`, `WEFT_DEV_LATENCY_HOT_PATHS=1` also
+measures CSS swaps and JS reloads. `WEFT_DEV_LATENCY_LOG` writes a trace.
