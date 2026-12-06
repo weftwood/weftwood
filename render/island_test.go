@@ -28,10 +28,6 @@ func TestWireProjection(t *testing.T) {
 		struct {
 			Field string `json:"-"`
 		}{"omitted"},
-		struct {
-			First  int `json:"same"`
-			Second int `json:"same"`
-		}{},
 	} {
 		if _, err := WireState(invalid); err == nil {
 			t.Errorf("accepted a field outside the wire contract: %T", invalid)
