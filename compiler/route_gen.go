@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"go/format"
+	"go/token"
+	"go/types"
 	"io/fs"
 	"maps"
 	"os"
@@ -230,45 +232,77 @@ func writeRouteContext(out *strings.Builder, node *routeNode) {
 	}
 }
 
+// pathMethod names a typed link after its URL: /sign-in becomes SignIn and
+// /users/{user_id} becomes UsersByUserID. Readable names are not unique by
+// construction, so checkRouteConflicts reports any collision at generate time.
 func pathMethod(segments []routeSegment) string {
 	if len(segments) == 0 {
 		return "Root"
 	}
-	var parts []string
-	for i, segment := range segments {
+	var name strings.Builder
+	for _, segment := range segments {
 		if segment.literal != "" {
-			if simpleName.MatchString(segment.literal) && segment.literal != "root" {
-				parts = append(parts, strings.ToUpper(segment.literal[:1])+segment.literal[1:])
-			} else {
-				parts = append(parts, fmt.Sprintf("SegmentX%X", segment.literal))
-			}
+			name.WriteString(pathWord(segment.literal))
 			continue
 		}
-		name := "By" + segment.field
-		if strings.Contains(segment.param, "_") {
-			name = fmt.Sprintf("ByArgX%X", segment.param)
-		}
+		name.WriteString("By" + segment.field)
 		if segment.multi {
-			name += "Parts"
-		}
-		if i > 0 && segments[i-1].literal != "" {
-			parts[len(parts)-1] += name
-		} else {
-			parts = append(parts, name)
+			name.WriteString("Parts")
 		}
 	}
-	return strings.Join(parts, "_")
+	return name.String()
+}
+
+// pathWord turns a static segment such as sign-in, api_v2 or 2fa into an
+// exported identifier fragment: SignIn, APIV2, X2fa.
+func pathWord(literal string) string {
+	var word strings.Builder
+	for part := range strings.FieldsFuncSeq(literal, func(r rune) bool {
+		return r == '-' || r == '_' || r == '.' || r == '~'
+	}) {
+		switch strings.ToLower(part) {
+		case "id", "url", "ip", "api":
+			word.WriteString(strings.ToUpper(part))
+		default:
+			word.WriteString(strings.ToUpper(part[:1]) + part[1:])
+		}
+	}
+	if w := word.String(); w != "" && w[0] >= 'A' && w[0] <= 'Z' {
+		return w
+	}
+	return "X" + word.String()
+}
+
+// pathArgName turns a segment parameter such as user_id into the Go argument
+// name userID, so editors show meaningful parameter names.
+func pathArgName(param string) string {
+	words := strings.Split(param, "_")
+	for i, word := range words {
+		switch {
+		case i == 0:
+		case word == "id" || word == "url" || word == "ip" || word == "api":
+			words[i] = strings.ToUpper(word)
+		case word != "":
+			words[i] = strings.ToUpper(word[:1]) + word[1:]
+		}
+	}
+	name := strings.Join(words, "")
+	// Avoid keywords, predeclared identifiers and the generated locals.
+	if token.IsKeyword(name) || types.Universe.Lookup(name) != nil || name == "tail" || name == "weftRouting" {
+		name += "Arg"
+	}
+	return name
 }
 
 func writeRoutePath(out *strings.Builder, segments []routeSegment) {
 	var args, path []string
 	var setup strings.Builder
-	for i, segment := range segments {
+	for _, segment := range segments {
 		if segment.literal != "" {
 			path = append(path, fmt.Sprintf("%q", "/"+segment.literal))
 			continue
 		}
-		arg := fmt.Sprintf("arg%d", i+1)
+		arg := pathArgName(segment.param)
 		if segment.multi {
 			args = append(args, arg+" ...string")
 			fmt.Fprintf(&setup, "tail := weftRouting.EscapeCatchAll(%s)\nif tail == \"\" { return \"\" }\n", arg)

@@ -69,18 +69,18 @@ var Path weftPaths
 func (weftPaths) About() string {
 	return "/about"
 }
-func (weftPaths) DocsBySlugParts(arg2 ...string) string {
-	tail := weftRouting.EscapeCatchAll(arg2)
+func (weftPaths) DocsBySlugParts(slug ...string) string {
+	tail := weftRouting.EscapeCatchAll(slug)
 	if tail == "" {
 		return ""
 	}
 	return "/docs" + "/" + tail
 }
-func (weftPaths) NotesByID(arg2 string) string {
-	if arg2 == "" {
+func (weftPaths) NotesByID(id string) string {
+	if id == "" {
 		return ""
 	}
-	return "/notes" + "/" + weftRouting.EscapeSegment(arg2)
+	return "/notes" + "/" + weftRouting.EscapeSegment(id)
 }
 func (weftPaths) Notes() string {
 	return "/notes"

@@ -122,6 +122,16 @@ func New(opts Options, endpoints []Endpoint, unmatched Endpoint) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		escaped := r.URL.EscapedPath()
 		if !canonical(escaped) {
+			// Like Next.js, send /notes/ to /notes. The trimmed path must be
+			// canonical, so "//host/" can never become an off-site redirect.
+			if trimmed, ok := strings.CutSuffix(escaped, "/"); ok && trimmed != "" && canonical(trimmed) {
+				if r.URL.RawQuery != "" {
+					trimmed += "?" + r.URL.RawQuery
+				}
+				w.Header().Set("Location", trimmed)
+				w.WriteHeader(http.StatusPermanentRedirect)
+				return
+			}
 			rt.serve(w, r, &unmatched, true)
 			return
 		}

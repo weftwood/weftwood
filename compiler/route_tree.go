@@ -88,7 +88,6 @@ type routeTree struct {
 var (
 	staticSegment = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._~-]*$`)
 	paramSegment  = regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z][a-z0-9]*)*$`)
-	simpleName    = regexp.MustCompile(`^[a-z][a-z0-9]*$`)
 	muxConflict   = regexp.MustCompile(`conflicts with pattern "([^"]+)"`)
 )
 
@@ -306,12 +305,20 @@ func checkRouteConflicts(pages []*routeSource) []Diagnostic {
 	mux := http.NewServeMux()
 	prev := make(map[string]string)
 	var diags []Diagnostic
+	links := make(map[string]string)
 	for _, page := range pages {
 		pattern := routePattern(page.node.segments)
 		if old, exists := prev[pattern]; exists {
 			diags = append(diags, routeDiagnostic(page.path, routeConflictError, "duplicate route %s (also %s)", pattern, old))
 			continue
 		}
+		method := pathMethod(page.node.segments)
+		if old, exists := links[method]; exists {
+			diags = append(diags, routeDiagnostic(page.path, routeConflictError,
+				"routes %s and %s would both generate the typed link Path.%s; rename a segment or parameter", old, pattern, method))
+			continue
+		}
+		links[method] = pattern
 		if problem := registerPattern(mux, pattern); problem != "" {
 			match := muxConflict.FindStringSubmatch(problem)
 			if len(match) > 1 {

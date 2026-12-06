@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -39,9 +38,9 @@ func TestRouteTree(t *testing.T) {
 	want := map[string][2]string{
 		"page.weft":                 {"/{$}", "Root"},
 		"(site)/about/page.weft":    {"/about", "About"},
-		"notes/new/page.weft":       {"/notes/new", "Notes_New"},
-		"notes/[user_id]/page.weft": {"/notes/{user_id}", "NotesByArgX757365725F6964"},
-		"notes/[user_id]/docs/[...slug]/(public)/page.weft": {"/notes/{user_id}/docs/{slug...}", "NotesByArgX757365725F6964_DocsBySlugParts"},
+		"notes/new/page.weft":       {"/notes/new", "NotesNew"},
+		"notes/[user_id]/page.weft": {"/notes/{user_id}", "NotesByUserID"},
+		"notes/[user_id]/docs/[...slug]/(public)/page.weft": {"/notes/{user_id}/docs/{slug...}", "NotesByUserIDDocsBySlugParts"},
 	}
 	got := make(map[string][2]string)
 	for _, src := range tree.pages {
@@ -158,6 +157,9 @@ component Page(data Data, params Params) {
 }
 `)
 	routeFile(t, dir, "views/page.weft", basicRoute)
+	// Parameters named after Go keywords and predeclared identifiers must
+	// still produce compilable path builders.
+	routeFile(t, dir, "views/kw/[type]/[...string]/page.weft", basicRoute)
 	routeFile(t, dir, "views/docs/[...rest]/page.weft", `package app
 import "strings"
 component Page(params Params) { <p>{strings.Join(params.Rest, "|")}</p> }
@@ -175,7 +177,7 @@ component Page(params Params) { <p>{strings.Join(params.Rest, "|")}</p> }
 	run(filepath.Join(dir, "views"), "-check")
 	run(filepath.Join(dir, "views", "docs", "[...rest]"), "-check")
 
-	if matches, err := filepath.Glob(filepath.Join(dir, "views", "route_*_weft.go")); err != nil || len(matches) != 9 {
+	if matches, err := filepath.Glob(filepath.Join(dir, "views", "route_*_weft.go")); err != nil || len(matches) != 10 {
 		t.Fatalf("generated Go files at routes root: %v, %v", matches, err)
 	}
 	copyDir := t.TempDir()
@@ -196,13 +198,13 @@ func TestGenerated(t *testing.T) {
 	const user = "a b/%☃"
 	const dynamic = "/layouts/a%20b%2F%25%E2%98%83/items/"
 	wantLink := dynamic + "%2E%2E"
-	if p := Path.LayoutsByArgX757365725F6964_ItemsByID(user, ".."); p != wantLink {
+	if p := Path.LayoutsByUserIDItemsByID(user, ".."); p != wantLink {
 		t.Fatalf("path %q, want %q", p, wantLink)
 	}
 	if p := Path.DocsByRestParts("a b", "a/b", "%", "☃", ".", ".."); p != "/docs/a%20b/a%2Fb/%25/%E2%98%83/%2E/%2E%2E" {
 		t.Fatal(p)
 	}
-	if Path.DocsByRestParts() != "" || Path.DocsByRestParts("a", "") != "" || Path.LayoutsByArgX757365725F6964_ItemsByID("", "x") != "" {
+	if Path.DocsByRestParts() != "" || Path.DocsByRestParts("a", "") != "" || Path.LayoutsByUserIDItemsByID("", "x") != "" {
 		t.Fatal("empty link segment accepted")
 	}
 	for _, tc := range []struct {
@@ -251,24 +253,60 @@ func TestGenerated(t *testing.T) {
 	}
 }
 
-func TestRouteNamesForDistinctURLs(t *testing.T) {
-	var names []string
-	for _, parts := range [][]string{
-		nil, {"root"}, {"notes"}, {"notes", "new"}, {"notes", "[id]"}, {"notes-by-id"},
-		{"notes_by_id"}, {"notesByID"}, {"notes", "[...id]"}, {"notes", "[id_parts]"}, {"notes", "by", "id"},
-	} {
-		var segments []routeSegment
+func TestTypedLinkNames(t *testing.T) {
+	segments := func(parts ...string) []routeSegment {
+		var out []routeSegment
 		for _, part := range parts {
 			var d *Diagnostic
-			segments, d = extendRoute(segments, part, part)
+			out, d = extendRoute(out, part, part)
 			if d != nil {
 				t.Fatal(d)
 			}
 		}
-		names = append(names, pathMethod(segments))
+		return out
 	}
-	slices.Sort(names)
-	if len(slices.Compact(slices.Clone(names))) != len(names) {
-		t.Fatalf("typed link names collide: %v", names)
+	for _, c := range []struct {
+		parts []string
+		want  string
+	}{
+		{nil, "Root"},
+		{[]string{"sign-in"}, "SignIn"},
+		{[]string{"api_v2", "users"}, "APIV2Users"},
+		{[]string{"2fa"}, "X2fa"},
+		{[]string{"notes", "[id]"}, "NotesByID"},
+		{[]string{"users", "[user_id]", "posts", "[post_id]"}, "UsersByUserIDPostsByPostID"},
+		{[]string{"docs", "[...slug]"}, "DocsBySlugParts"},
+	} {
+		if got := pathMethod(segments(c.parts...)); got != c.want {
+			t.Errorf("pathMethod(%v) = %q, want %q", c.parts, got, c.want)
+		}
+	}
+
+	// Readable names can collide; generation must report it, not emit
+	// duplicate methods.
+	for _, pair := range [][2][]string{
+		{{"notes", "[...id]"}, {"notes", "[id_parts]"}},
+		{{"sign-in"}, {"sign_in"}},
+		{{"root"}, nil},
+	} {
+		pages := []*routeSource{
+			{path: "a/page.weft", node: &routeNode{segments: segments(pair[0]...)}},
+			{path: "b/page.weft", node: &routeNode{segments: segments(pair[1]...)}},
+		}
+		diags := checkRouteConflicts(pages)
+		if len(diags) != 1 || !strings.Contains(diags[0].Message, "typed link Path.") {
+			t.Errorf("%v vs %v: diagnostics %v, want one typed-link collision", pair[0], pair[1], diags)
+		}
+	}
+}
+
+func TestPathArgName(t *testing.T) {
+	for param, want := range map[string]string{
+		"id": "id", "slug": "slug", "user_id": "userID", "post_url": "postURL",
+		"type": "typeArg", "string": "stringArg", "len": "lenArg", "tail": "tailArg",
+	} {
+		if got := pathArgName(param); got != want {
+			t.Errorf("pathArgName(%q) = %q, want %q", param, got, want)
+		}
 	}
 }

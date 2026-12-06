@@ -39,10 +39,13 @@ URLs and ambiguous overlaps before the app starts. Keep the Go 1.22+
 ServeMux behavior enabled.
 
 Links use one canonical spelling with no trailing slash except at the root.
-Requests with a trailing slash, an empty interior segment, or a literal
-dot-only segment get the root 404 UI. This also suppresses ServeMux's
-automatic slash redirect for an empty catch-all, so both `/docs` and
-`/docs/` are 404 when the only route is `/docs/[...slug]`. Encoded characters
+As in Next.js, a request with one trailing slash gets a 308 redirect to the
+same path without it, keeping the query: `/notes/?q=1` goes to `/notes?q=1`.
+The redirect is sent only when the trimmed path is itself canonical, so
+`//host/` never becomes an off-site redirect. Requests with an empty interior
+segment or a literal dot-only segment get the root 404 UI. An empty catch-all
+does not match, so `/docs` is 404 and `/docs/` redirects there when the only
+route is `/docs/[...slug]`. Encoded characters
 are decoded within each segment. An encoded slash remains part of that
 segment's value.
 
@@ -166,12 +169,15 @@ inside the routes package. Both return `string`, which the compiler sends
 through the existing `render.SafeURL` and HTML-escaping sink in URL
 attributes.
 
-Simple method names join static segments with underscores and use `By` for a
-parameter, with a `Parts` suffix for a catch-all. For example, `Path.Root()`,
-`Path.NotesByID("welcome")`, and `Path.DocsBySlugParts("guide", "links")`.
-Unusual spellings get a lossless spelling in the generated name to distinguish
-URLs such as `/notes-by-id` and `/notes/[id]`. See `routes_weft.go` for the
-complete API. Renaming a URL segment or parameter or removing a page removes
+Method names read like the URL. Static segments are split at `-`, `_`, `.`
+and `~` and capitalized, so `/sign-in` is `Path.SignIn()` and `/api_v2` is
+`Path.APIV2()`. A parameter adds `By` and its field name, with a `Parts`
+suffix for a catch-all. For example, `Path.Root()`,
+`Path.NotesByID("welcome")`, `Path.UsersByUserIDPostsByPostID(userID, postID)`
+and `Path.DocsBySlugParts("guide", "links")`. Arguments are named after the
+parameters. Readable names can collide, as `/sign-in` and `/sign_in` do, and
+`weft gen` reports such a collision with WEFT0018 so you can rename one
+segment. See `routes_weft.go` for the complete API. Renaming a URL segment or parameter or removing a page removes
 its old builder and breaks its callers at compile time. Moving a page into a
 group preserves its URL and link API.
 
