@@ -80,6 +80,9 @@ func (r registry) run(command, dir string, names []string, output io.Writer) err
 		// Serialize installers so lockfile writes cannot omit a concurrent add.
 		const guard = ".weft-ui-install"
 		if err := root.Mkdir(guard, 0o700); err != nil {
+			if errors.Is(err, fs.ErrExist) {
+				return fmt.Errorf("another weft add/update appears to be running; if not, remove %s", filepath.Join(dir, guard))
+			}
 			return fmt.Errorf("acquire %s: %w", guard, err)
 		}
 		defer root.Remove(guard)
@@ -143,8 +146,10 @@ func (r registry) install(command string, root *os.Root, state lock, files []sou
 			}
 		case !installed:
 			conflicts = append(conflicts, fmt.Errorf("%s exists and differs from the registry", file.path))
+		case !exists:
+			conflicts = append(conflicts, fmt.Errorf("%s is tracked but missing", file.path))
 		default:
-			conflicts = append(conflicts, fmt.Errorf("%s is locally modified or missing", file.path))
+			conflicts = append(conflicts, fmt.Errorf("%s is locally modified; see weft diff", file.path))
 		}
 	}
 	if command == "add" && len(conflicts) != 0 {
