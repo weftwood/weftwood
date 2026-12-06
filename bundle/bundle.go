@@ -4,6 +4,7 @@
 package bundle
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -12,12 +13,14 @@ import (
 	"strings"
 
 	"github.com/evanw/esbuild/pkg/api"
+	"github.com/weftwood/weftwood/assets"
 	"github.com/weftwood/weftwood/client"
 )
 
 // Options controls a build.
 type Options struct {
-	Minify bool // minify syntax, whitespace and identifiers
+	Minify     bool   // minify syntax, whitespace and identifiers
+	WorkingDir string // absolute base for relative inputs; defaults to the current directory
 }
 
 // Build bundles entry (a file path) into a single ES module.
@@ -25,19 +28,20 @@ func Build(entry string, opt Options) ([]byte, error) {
 	options := buildOptions(opt)
 	options.EntryPoints = []string{entry}
 	r := api.Build(options)
-	if err := buildError(r); err != nil {
+	if err := buildError(r, opt.WorkingDir); err != nil {
 		return nil, err
 	}
 	return r.OutputFiles[0].Contents, nil
 }
 
-const AssetPrefix = "/assets/"
+const AssetPrefix = assets.Prefix
 
 // App contains content-hashed assets and the public URL of each named entry.
-// Treat Files and Manifest as read-only, including while serving requests.
+// Treat its maps as read-only, including while serving requests.
 type App struct {
-	Files    map[string][]byte // public URL path -> contents
-	Manifest map[string]string // logical entry name -> public URL path
+	Files         map[string][]byte   // public URL path -> contents
+	Manifest      map[string]string   // logical entry name -> public URL path
+	StaticImports map[string][]string // logical entry name -> transitive static JS imports
 }
 
 var entryName = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
@@ -48,13 +52,18 @@ func BuildApp(entries map[string]string, opt Options) (*App, error) {
 	if len(entries) == 0 {
 		return nil, errors.New("bundle: at least one entry is required")
 	}
-	outdir, err := filepath.Abs("dist")
-	if err != nil {
-		return nil, err
+	if opt.WorkingDir == "" {
+		cwd, err := filepath.Abs(".")
+		if err != nil {
+			return nil, err
+		}
+		opt.WorkingDir = cwd
 	}
+	outdir := filepath.Join(opt.WorkingDir, "dist")
 	options := buildOptions(opt)
 	options.Outdir = outdir
 	options.Splitting = true
+	options.Metafile = true
 	// The disjoint output paths let us identify entry scripts directly.
 	options.EntryNames = "[name]-[hash]"
 	options.ChunkNames = "chunks/[name]-[hash]"
@@ -73,7 +82,7 @@ func BuildApp(entries map[string]string, opt Options) (*App, error) {
 		})
 	}
 	result := api.Build(options)
-	if err := buildError(result); err != nil {
+	if err := buildError(result, opt.WorkingDir); err != nil {
 		return nil, err
 	}
 	app := &App{Files: make(map[string][]byte), Manifest: make(map[string]string)}
@@ -94,12 +103,82 @@ func BuildApp(entries map[string]string, opt Options) (*App, error) {
 			return nil, fmt.Errorf("bundle: no JavaScript output for entry %q", name)
 		}
 	}
+	imports, err := staticImports(result.Metafile, app.Manifest, opt.WorkingDir, outdir)
+	if err != nil {
+		return nil, err
+	}
+	app.StaticImports = imports
 	return app, nil
+}
+
+// Resolve the metafile's output paths relative to esbuild's working directory,
+// using the same outdir that was used to assign public URLs.
+func staticImports(metafile string, entries map[string]string, workingDir, outdir string) (map[string][]string, error) {
+	type dependency struct {
+		Path     string
+		Kind     string
+		External bool
+	}
+	var meta struct {
+		Outputs map[string]struct {
+			Imports []dependency
+		}
+	}
+	if err := json.Unmarshal([]byte(metafile), &meta); err != nil {
+		return nil, err
+	}
+	url := func(output string) (string, error) {
+		output = filepath.FromSlash(output)
+		if !filepath.IsAbs(output) {
+			output = filepath.Join(workingDir, output)
+		}
+		rel, err := filepath.Rel(outdir, output)
+		if err != nil || !filepath.IsLocal(rel) {
+			return "", fmt.Errorf("bundle: unexpected output path %q", output)
+		}
+		return AssetPrefix + filepath.ToSlash(rel), nil
+	}
+	graph := make(map[string][]string)
+	for output, info := range meta.Outputs {
+		from, err := url(output)
+		if err != nil {
+			return nil, err
+		}
+		for _, dep := range info.Imports {
+			if dep.External || dep.Kind != "import-statement" || filepath.Ext(dep.Path) != ".js" {
+				continue
+			}
+			to, err := url(dep.Path)
+			if err != nil {
+				return nil, err
+			}
+			graph[from] = append(graph[from], to)
+		}
+	}
+	imports := make(map[string][]string)
+	for name, entry := range entries {
+		imports[name] = nil
+		seen := map[string]bool{entry: true}
+		var visit func(string)
+		visit = func(from string) {
+			for _, to := range graph[from] {
+				if !seen[to] {
+					seen[to] = true
+					imports[name] = append(imports[name], to)
+					visit(to)
+				}
+			}
+		}
+		visit(entry)
+		sort.Strings(imports[name])
+	}
+	return imports, nil
 }
 
 func buildOptions(opt Options) api.BuildOptions {
 	return api.BuildOptions{
 		Bundle:            true,
+		AbsWorkingDir:     opt.WorkingDir,
 		Write:             false,
 		Format:            api.FormatESModule,
 		Target:            api.ES2020,
@@ -111,7 +190,7 @@ func buildOptions(opt Options) api.BuildOptions {
 	}
 }
 
-func buildError(r api.BuildResult) error {
+func buildError(r api.BuildResult, workingDir string) error {
 	if len(r.Errors) == 0 {
 		return nil
 	}
@@ -119,7 +198,7 @@ func buildError(r api.BuildResult) error {
 	for _, e := range r.Errors {
 		loc := ""
 		if e.Location != nil {
-			if file, line, column, ok := weftLocation(*e.Location); ok {
+			if file, line, column, ok := weftLocation(*e.Location, workingDir); ok {
 				loc = fmt.Sprintf("%s:%d:%d: ", file, line, column)
 			} else {
 				loc = fmt.Sprintf("%s:%d:%d: ", e.Location.File, e.Location.Line, e.Location.Column)
