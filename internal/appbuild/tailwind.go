@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/weftwood/weftwood/internal/execgroup"
@@ -76,7 +77,7 @@ func resolveTailwind(ctx context.Context) (string, error) {
 func installTailwind(ctx context.Context, client *http.Client, release, dir string, binary tailwindBinary) (string, error) {
 	target := filepath.Join(dir, binary.name)
 	if verifiedTailwind(target, binary.sha256) {
-		return target, os.Chmod(target, 0o755)
+		return target, ensureExecutable(target)
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
@@ -116,10 +117,39 @@ func installTailwind(ctx context.Context, client *http.Client, release, dir stri
 	return target, nil
 }
 
+// ensureExecutable changes the mode only when it must. On macOS, any chmod
+// makes the next launch re-assess the 84 MB binary, which costs ~450 ms.
+func ensureExecutable(name string) error {
+	info, err := os.Lstat(name)
+	if err != nil {
+		return err
+	}
+	if info.Mode().Perm()&0o111 == 0o111 {
+		return nil
+	}
+	return os.Chmod(name, 0o755)
+}
+
+type verifiedFile struct {
+	info   os.FileInfo
+	digest string
+}
+
+// verified remembers binaries hashed by this process, so a long-running
+// weft dev session hashes the cached binary once instead of on every edit.
+var verified sync.Map // path -> verifiedFile
+
 func verifiedTailwind(name, digest string) bool {
 	info, err := os.Lstat(name)
 	if err != nil || !info.Mode().IsRegular() || info.Size() > maxTailwindSize {
 		return false
+	}
+	if v, ok := verified.Load(name); ok {
+		prev := v.(verifiedFile)
+		if prev.digest == digest && os.SameFile(prev.info, info) &&
+			prev.info.Size() == info.Size() && prev.info.ModTime().Equal(info.ModTime()) {
+			return true
+		}
 	}
 	file, err := os.Open(name)
 	if err != nil {
@@ -127,6 +157,10 @@ func verifiedTailwind(name, digest string) bool {
 	}
 	defer file.Close()
 	hash := sha256.New()
-	_, err = io.Copy(hash, file)
-	return err == nil && hex.EncodeToString(hash.Sum(nil)) == digest
+	if _, err = io.Copy(hash, file); err != nil || hex.EncodeToString(hash.Sum(nil)) != digest {
+		verified.Delete(name)
+		return false
+	}
+	verified.Store(name, verifiedFile{info, digest})
+	return true
 }

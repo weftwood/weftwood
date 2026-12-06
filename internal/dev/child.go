@@ -41,11 +41,12 @@ type child struct {
 }
 
 type backends struct {
-	mu      sync.Mutex
-	active  *child
-	changed chan struct{}
-	closed  bool
-	wg      sync.WaitGroup
+	mu       sync.Mutex
+	active   *child
+	changed  chan struct{}
+	closed   bool
+	building bool
+	wg       sync.WaitGroup
 
 	events *events
 	log    *log.Logger
@@ -71,9 +72,15 @@ func (b *backends) acquire(ctx context.Context) (*child, string, <-chan struct{}
 			b.mu.Unlock()
 			return p, revision, changed, nil
 		}
+		// With no build running, a failed app will not recover until the next
+		// edit, so answer with the error page instead of holding the request.
+		failed := !b.building && b.events.failed()
 		b.mu.Unlock()
 		if closed {
 			return nil, "", nil, net.ErrClosed
+		}
+		if failed {
+			return nil, "", nil, errAppFailed
 		}
 		select {
 		case <-ctx.Done():
@@ -81,6 +88,16 @@ func (b *backends) acquire(ctx context.Context) (*child, string, <-chan struct{}
 		case <-changed:
 		}
 	}
+}
+
+var errAppFailed = errors.New("development app failed")
+
+// setBuilding wakes queued requests so they re-check whether to keep waiting.
+func (b *backends) setBuilding(building bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.building = building
+	b.notify()
 }
 
 func (b *backends) release(p *child) {
@@ -187,6 +204,7 @@ func (b *backends) start(cmd *exec.Cmd, addr, manifest string) (*child, error) {
 		b.mu.Lock()
 		if crashed && b.changed == idle {
 			b.events.setFailure(result)
+			b.notify()
 		}
 		close(p.done)
 		b.mu.Unlock()

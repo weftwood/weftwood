@@ -136,6 +136,12 @@ func (e *events) setFailure(result failure) {
 	e.notify()
 }
 
+func (e *events) failed() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.failure != nil
+}
+
 func (e *events) clearFailure() {
 	e.mu.Lock()
 	defer e.mu.Unlock()

@@ -45,7 +45,9 @@ directory, and generated `_weft.go` and `_weft.client.ts` files are excluded.
 | CSS | Build assets and swap matching stylesheet URLs in the open page. |
 | `weft.json` | Reread configuration, regenerate components and assets, and build and swap Go. |
 
-The build uses `go build -tags weftdev -ldflags=-w -buildvcs=false`. On Unix,
+The build uses `go build -tags weftdev -ldflags=-w -buildvcs=false`. A
+`weftdev` binary reads assets from disk, so the Go build runs in parallel with
+any asset rebuild. On Unix,
 two alternating paths in a temporary directory hold the binaries. The proxy
 keeps forwarding to the current child during compilation and switches after
 the new child accepts a TCP connection. The ready check times out after 8 s.
@@ -54,9 +56,11 @@ requests with bodies. The parent then sends SIGTERM, waits up to 750 ms, and
 sends SIGKILL if needed. On Unix it signals the process group, including
 descendants. Ctrl-C and SIGTERM close the server and reap the children.
 
-Requests arriving before startup finishes or after an active child crashes
-wait up to 30 s for a ready child. After that, browser navigations receive an
-HTTP 503 page that can display diagnostics and reload when the app is ready.
+Requests arriving while a build is running and no child is ready, as during
+startup or a rebuild after a crash, wait up to 30 s for a ready child. When
+the app has failed and no build is running, requests get an HTTP 503
+immediately instead of waiting for the next edit. Browser navigations receive
+a page that displays the diagnostics and reloads when the app is ready.
 A failed build leaves the previous child serving and reports its diagnostics
 in the browser. The next edit retries pending changes. If the active child
 exits, its stderr tail appears in the overlay. A crash can interrupt
@@ -108,7 +112,9 @@ The parent chooses and releases a loopback port before launching a child,
 because the app accepts an address argument. Another process could claim that
 port in the gap. Requests that continue beyond the drain deadline can be
 interrupted. On platforms without Unix process groups, cleanup terminates the
-app process directly. Windows uses unique executable names so a running file
+app process directly. If the `weft dev` process itself is killed with
+SIGKILL, it cannot stop its child, which keeps running until stopped by hand.
+Windows uses unique executable names so a running file
 can stay open. The watcher covers the app subtree and the listed source types.
 States owned by the app reset when it restarts, and page state resets on
 navigation. CSS hot swap covers manifest-backed stylesheet links.
@@ -124,10 +130,22 @@ samples per run and fifteen across three runs. Startup is outside the samples.
 
 | Source edit | Samples | Median (ms) | Range (ms) |
 | --- | ---: | ---: | ---: |
-| Tailwind CSS | 15 | 191.2 | 131.4–690.5 |
-| JavaScript | 15 | 190.9 | 130.9–665.9 |
-| `.weft` | 15 | 1,197.5 | 745.8–3,226.6 |
-| Go | 15 | 1,212.3 | 667.9–1,414.7 |
+| Tailwind CSS | 15 | 130.9 | 120.5–151.4 |
+| JavaScript | 15 | 130.5 | 101.4–155.8 |
+| `.weft` | 15 | 681.6 | 628.6–1,499.5 |
+| Go | 15 | 672.1 | 622.3–904.4 |
+
+Where the Go and `.weft` time goes, measured with timers in the pipeline:
+about 70 ms for the watcher to notice the edit, about 200 ms for `go build`
+(running in parallel with Tailwind and esbuild, about 100 ms), and about
+370 ms for the first launch of the new binary. The last step is macOS checking
+a newly written executable. A second launch of the same binary starts in about
+8 ms, so this cost is not Weftwood's and does not appear on Linux.
+
+Two fixes produced these numbers. First, the cached Tailwind binary is no
+longer chmodded on every build. Any chmod makes macOS check the 84 MB binary
+again, which added about 450 ms to each Tailwind run. Second, the binary is
+hashed once per `weft dev` session instead of on every edit.
 
 Reproduce from the repository root.
 

@@ -144,7 +144,8 @@ func TestProxySwapStress(t *testing.T) {
 		t.Error(err)
 	}
 
-	// A crash clears the target. Later requests queue until a replacement is ready.
+	// A crash clears the target. With no build running, requests get the
+	// error page at once. During a build they queue until a replacement is ready.
 	p := pool.current()
 	if err := p.cmd.Process.Kill(); err != nil {
 		t.Fatal(err)
@@ -155,6 +156,10 @@ func TestProxySwapStress(t *testing.T) {
 		!containsLog(status[0].data, "fake app stderr") {
 		t.Fatalf("crashed app state: %v, %v", pool.current(), status)
 	}
+	if err := check(http.MethodGet); err == nil || !strings.Contains(err.Error(), "503") {
+		t.Fatalf("crashed app with no build running: got %v, want an immediate 503", err)
+	}
+	pool.setBuilding(true)
 	queued := make(chan error, 1)
 	go func() { queued <- check(http.MethodPost) }()
 	select {
@@ -163,6 +168,7 @@ func TestProxySwapStress(t *testing.T) {
 	case <-time.After(35 * time.Millisecond):
 	}
 	swap()
+	pool.setBuilding(false)
 	if err := <-queued; err != nil {
 		t.Fatal(err)
 	}

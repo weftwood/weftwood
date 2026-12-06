@@ -160,7 +160,10 @@ type pipeline struct {
 func (p *pipeline) run(ctx context.Context, batches <-chan edits) {
 	pending := changes{full: true}
 	for ctx.Err() == nil {
-		if p.apply(ctx, &pending) {
+		p.pool.setBuilding(true)
+		ok := p.apply(ctx, &pending)
+		p.pool.setBuilding(false)
+		if ok {
 			pending = changes{}
 		}
 		select {
@@ -216,12 +219,36 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 	rebuild := pending.full || pending.goBuild || current == nil
 	assetsChanged := pending.full || pending.scripts || pending.styles || (pending.goBuild && p.config.HasTailwind()) || p.tree == nil
 	previous := p.tree
+	// A weftdev binary reads assets from disk, so its Go build does not depend
+	// on the asset build. Run them in parallel.
+	var goBuild <-chan error
+	var goLog tail
+	binary := filepath.Join(p.temp, fmt.Sprintf("app-%d", p.slot))
+	if rebuild {
+		p.builds++
+		p.log.Printf("weft dev: go build #%d", p.builds)
+		if runtime.GOOS == "windows" {
+			binary = filepath.Join(p.temp, fmt.Sprintf("app-%d.exe", p.builds))
+		}
+		cmd := execgroup.CommandContext(ctx, "go", "build", "-tags", "weftdev", "-ldflags=-w", "-buildvcs=false", "-o", binary, ".")
+		cmd.Dir, cmd.Stdout, cmd.Stderr = p.dir, &goLog, &goLog
+		done := make(chan error, 1)
+		if err := cmd.Start(); err != nil {
+			done <- err
+		} else {
+			go func() { done <- cmd.Wait() }()
+		}
+		goBuild = done
+	}
 	if assetsChanged {
 		tree, err := appbuild.BuildAssets(ctx, p.dir, p.config, false, &log)
-		if err != nil {
-			return fail("ASSET", err)
+		if err == nil {
+			err = p.saveFiles(tree)
 		}
-		if err := p.saveFiles(tree); err != nil {
+		if err != nil {
+			if goBuild != nil {
+				<-goBuild
+			}
 			return fail("ASSET", err)
 		}
 		p.tree = tree
@@ -235,15 +262,8 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 		return true
 	}
 
-	p.builds++
-	p.log.Printf("weft dev: go build #%d", p.builds)
-	binary := filepath.Join(p.temp, fmt.Sprintf("app-%d", p.slot))
-	if runtime.GOOS == "windows" {
-		binary = filepath.Join(p.temp, fmt.Sprintf("app-%d.exe", p.builds))
-	}
-	cmd := execgroup.CommandContext(ctx, "go", "build", "-tags", "weftdev", "-ldflags=-w", "-buildvcs=false", "-o", binary, ".")
-	cmd.Dir, cmd.Stdout, cmd.Stderr = p.dir, &log, &log
-	if err := cmd.Run(); err != nil {
+	if err := <-goBuild; err != nil {
+		log.Write(goLog)
 		return fail("GO", fmt.Errorf("go build: %w", err))
 	}
 	manifest := fmt.Sprintf("manifest-%d.json", p.builds)
@@ -254,7 +274,7 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 	if err != nil {
 		return fail("APP", err)
 	}
-	cmd = exec.Command(binary, p.config.DevArgs(addr)...)
+	cmd := exec.Command(binary, p.config.DevArgs(addr)...)
 	cmd.Dir = p.dir
 	cmd.Env = append(cmd.Environ(), "WEFT_DEV_ASSETS="+p.assetDir, "WEFT_DEV_MANIFEST="+manifest)
 	next, err := p.pool.start(cmd, addr, manifest)
