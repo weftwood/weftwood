@@ -260,6 +260,8 @@ func TestE2EChromeDev(t *testing.T) {
 	write("main.go", main+"\n// [--weft-dev-go:1827]\n")
 	waitFor("new Go utility is in the stylesheet", styleHas("--weft-dev-go:1827"))
 	waitFor("updated Go child is serving", `document.title === "Counter and tasks"`)
+	write("main.go", main)
+	waitFor("removed Go utility leaves the stylesheet once edits settle", "!("+styleHas("--weft-dev-go:1827")+")")
 
 	beforeTS := strings.Count(restartLog.String(), "weft dev: go build #")
 	write("app.css", goodStyle+"\n@source \"./dev-source.ts\";\n")

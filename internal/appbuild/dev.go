@@ -1,6 +1,7 @@
 package appbuild
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -46,6 +47,41 @@ func (d *DevAssets) resetTailwind() {
 	}
 	clear(d.watches)
 }
+
+// StaleCheck snapshots the CSS of the running Tailwind watches. Watch mode
+// keeps utilities whose classes were removed, so dev compares its output with
+// a fresh one-shot build after edits settle. The returned function may run on
+// another goroutine and reports whether any input differs. It is nil when no
+// watch has output.
+func (d *DevAssets) StaleCheck(ctx context.Context, dir string) func() bool {
+	current := make(map[string][]byte)
+	for input, watch := range d.watches {
+		if watch == nil {
+			continue
+		}
+		if result := watch.result.Load(); result != nil && result.err == nil {
+			current[input] = result.css
+		}
+	}
+	if len(current) == 0 {
+		return nil
+	}
+	return func() bool {
+		for input, css := range current {
+			build, cancel := context.WithTimeout(ctx, tailwindBuildTimeout)
+			fresh, err := compileTailwind(build, dir, input, io.Discard)
+			cancel()
+			if err == nil && !bytes.Equal(fresh, css) {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+// RestartTailwind stops the watches so the next build starts each one with a
+// fresh scan.
+func (d *DevAssets) RestartTailwind() { d.resetTailwind() }
 
 // TailwindError identifies a watch error that can recover on a CSS update.
 type TailwindError struct{ error }

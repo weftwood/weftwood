@@ -159,20 +159,33 @@ type pipeline struct {
 	tailwindFailed bool
 }
 
+// tailwindSettle is the quiet period before checking Tailwind watch output.
+const tailwindSettle = time.Second
+
 func (p *pipeline) run(ctx context.Context, batches <-chan edits) {
 	defer p.assets.Close()
 	pending := changes{full: true}
-	apply := func() {
+	// After edits settle, a one-shot Tailwind build checks the watch output
+	// for removed utilities. A difference restarts the watches and publishes
+	// fresh CSS, which keeps the output package current for weft build -check.
+	var settle <-chan time.Time
+	stale := make(chan bool, 1)
+	checking := false
+	apply := func(refresh bool) {
 		p.pool.setBuilding(true)
 		ok := p.apply(ctx, &pending)
 		p.pool.setBuilding(false)
 		if ok {
 			pending = changes{}
+			if !refresh && p.config.HasTailwind() {
+				settle = time.After(tailwindSettle)
+			}
 		}
 	}
-	apply()
+	apply(true)
 	var fallback <-chan time.Time
 	for ctx.Err() == nil {
+		refresh := false
 		select {
 		case <-ctx.Done():
 			return
@@ -204,8 +217,23 @@ func (p *pipeline) run(ctx context.Context, batches <-chan edits) {
 				continue
 			}
 			pending.styles = true
+		case <-settle:
+			settle = nil
+			if check := p.assets.StaleCheck(ctx, p.dir); check != nil && !checking {
+				checking = true
+				go func() { stale <- check() }()
+			}
+			continue
+		case isStale := <-stale:
+			checking = false
+			if !isStale {
+				continue
+			}
+			p.log.Print("weft dev: restarting Tailwind to drop unused utilities")
+			p.assets.RestartTailwind()
+			pending.styles, refresh = true, true
 		}
-		apply()
+		apply(refresh)
 	}
 }
 
