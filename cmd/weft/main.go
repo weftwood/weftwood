@@ -2,6 +2,7 @@
 //
 //	weft version
 //	weft build [-check] [dirs...]
+//	weft dev [-addr addr] [-host host] [dir]
 //	weft gen [-check] [-json] [dirs...]
 //	weft bundle [-minify] [-o out.js] entry.js
 package main
@@ -14,6 +15,7 @@ import (
 	"github.com/weftwood/weftwood/bundle"
 	"github.com/weftwood/weftwood/compiler"
 	"github.com/weftwood/weftwood/internal/appbuild"
+	"github.com/weftwood/weftwood/internal/dev"
 )
 
 const version = "0.0.1-dev"
@@ -22,11 +24,12 @@ const usage = `weft: the Weftwood toolchain (early, experimental)
 
 Usage:
   weft version                          print the version
-  weft build [-check] [dirs...]          build embedded browser assets from weft.json
+  weft build [-check] [dirs...]         build embedded browser assets from weft.json
+  weft dev [-addr addr] [-host host]   run an app with browser reloads
   weft gen [-check] [-json] [dirs...]   generate Go and island TypeScript from .weft components
   weft bundle [-minify] [-o out] entry  bundle browser code with the embedded runtime (no Node.js)
 
-Coming next: weft dev, weft add
+Coming next: weft add
 `
 
 func main() {
@@ -39,6 +42,8 @@ func main() {
 		fmt.Println("weft", version)
 	case "build":
 		os.Exit(appbuild.Run(os.Args[2:], os.Stderr))
+	case "dev":
+		os.Exit(dev.Run(os.Args[2:], os.Stderr))
 	case "gen":
 		os.Exit(compiler.RunGen(os.Args[2:], os.Stderr))
 	case "bundle":
