@@ -1,0 +1,181 @@
+package main
+
+component SortControl() {
+    <div data-island="Sort" data-on="interaction" data-weft="0">
+        <button type="button" aria-pressed="false" hidden>Sort by priority</button>
+    </div>
+}
+
+island component Workbench(props boardWire) {
+    state tasks = props.Tasks
+    state sorted = false
+    computed rows = sortBy(tasks, sorted, row, row.Task.Priority, "high", "medium", "low")
+    state requestError = ""
+    <script lang="ts">
+      function lifetime() {
+        const controller = new AbortController();
+        $onCleanup(() => controller.abort());
+        return controller.signal;
+      }
+
+      async function post(form, signal) {
+        const fields = Object.fromEntries(new FormData(form));
+        if (form.dataset.action === "toggle") fields.done = fields.done === "true";
+        const response = await fetch(form.action, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify(fields),
+          signal,
+        });
+        if (response.status === 204) return {};
+        if (!response.ok && response.status !== 422) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      }
+
+      function fieldError(input, message) {
+        if (message) input.setAttribute("aria-invalid", "true");
+        else input.removeAttribute("aria-invalid");
+        document.getElementById(input.getAttribute("aria-describedby")).textContent = message || "";
+      }
+
+      function mountCreate(form, add) {
+        const signal = lifetime();
+        const assignee = form.elements.assignee;
+        const button = form.querySelector("button");
+        $onCleanup(() => (button.disabled = false));
+        const error = form.querySelector("[data-create-error]");
+        function showErrors(errors = {}) {
+          for (const field of ["title", "priority", "assignee"]) fieldError(form.elements[field], errors[field]);
+          assignee.dispatchEvent(new Event("assignee-invalid"));
+        }
+
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          if (button.disabled) return;
+          error.textContent = "";
+          showErrors();
+          button.disabled = true;
+          try {
+            const result = await post(form, signal);
+            if (signal.aborted) return;
+            if (result.errors) {
+              showErrors(result.errors);
+              form.elements[Object.keys(result.errors)[0]].focus();
+              return;
+            }
+            add(result);
+            form.elements.title.value = "";
+            form.elements.priority.value = "low";
+            assignee.value = "";
+            assignee.dispatchEvent(new Event("assignee-reset"));
+          } catch {
+            if (!signal.aborted) error.textContent = "Could not create the task. Try again.";
+          } finally {
+            if (!signal.aborted) button.disabled = false;
+          }
+        }, { signal });
+      }
+
+      const updateTask = (id, task) => tasks.update((all) =>
+        task ? all.map((row) => row.task.id === id ? { ...row, task } : row)
+          : all.filter((row) => row.task.id !== id));
+
+      mountCreate($root.querySelector("#create-task"), (task) =>
+        tasks.update((all) => [{ task, draft: task.title, error: "" }, ...all]));
+
+      const sort = $root.querySelector('[data-island="Sort"] button');
+      const sortClick = (event: MouseEvent) => {
+        if ((event.target as Element).closest("button") !== sort) return;
+        sorted.update((value) => !value);
+        sort.setAttribute("aria-pressed", String(sorted()));
+      };
+      const keepEditorFocus = (event: MouseEvent) => {
+        if (event.button === 0 && (event.target as Element).closest("button") === sort) event.preventDefault();
+      };
+      sort.hidden = false;
+      $onCleanup(() => (sort.hidden = true));
+    </script>
+    <div>
+        <server:CreateTask Form={props.Create}/>
+        <section class="board" aria-labelledby="task-heading">
+            <header on:click={sortClick} on:mousedown={keepEditorFocus}>
+                <h2 id="task-heading">Task list</h2>
+                <server:SortControl/>
+            </header>
+            <p data-row-error="" role="status">{requestError}</p>
+            <ul id="tasks">
+                for _, row := range rows key={row.Task.ID} {
+                    state draft = row.Draft
+                    state errorMessage = row.Error
+                    state pending = false
+                    <script lang="ts">
+                      const requestSignal = lifetime();
+                      const readDraft = (event: Event) => draft.set((event.currentTarget as HTMLInputElement).value);
+                      const submit = async (event: SubmitEvent) => {
+                        event.preventDefault();
+                        if (pending()) return;
+                        const form = event.currentTarget as HTMLFormElement;
+                        const element = form.closest("li")!;
+                        const rename = element.querySelector<HTMLInputElement>('[name="title"]')!;
+                        const checkbox = element.querySelector<HTMLInputElement>('[name="done"]')!;
+                        const action = form.dataset.action;
+                        pending.set(true);
+                        requestError.set("");
+                        try {
+                          const result = await post(form, requestSignal);
+                          if (requestSignal.aborted) return;
+                          if (result.errors) {
+                            errorMessage.set(result.errors.title);
+                            return;
+                          }
+                          errorMessage.set("");
+                          if (action === "delete") {
+                            updateTask(row().task.id, null);
+                            return;
+                          }
+                          const lastTitle = row().task.title.replace(/[\r\n]/g, "");
+                          const editing = rename.matches(":focus") || rename.value !== lastTitle;
+                          draft.set(editing ? rename.value : result.title);
+                          updateTask(row().task.id, result);
+                        } catch {
+                          if (!requestSignal.aborted) {
+                            checkbox.checked = row().task.done;
+                            requestError.set("Could not update the task. Try again.");
+                          }
+                        } finally {
+                          if (!requestSignal.aborted) pending.set(false);
+                        }
+                      };
+                    </script>
+                    <li>
+                        <div class="summary">
+                            <strong data-title="">{row.Task.Title}</strong>
+                            <span data-priority="">{row.Task.Priority}</span>
+                            <span data-assignee="">
+                                if row.Task.Assignee == "" {
+                                    Unassigned
+                                } else {
+                                    {row.Task.Assignee}
+                                }
+                            </span>
+                        </div>
+                        <div class="actions">
+                            <form method="post" data-action="toggle" action={"/tasks/" + row.Task.ID + "/toggle"} on:submit={submit}>
+                                <label><input type="checkbox" name="done" value="true" checked={row.Task.Done} disabled={pending} on:change={(event) => event.currentTarget.form.requestSubmit()}> Done</label>
+                                <button type="submit" disabled={pending}>Save status</button>
+                            </form>
+                            <form method="post" data-action="rename" action={"/tasks/" + row.Task.ID + "/rename"} on:submit={submit}>
+                                <label><span class="visually-hidden">New title</span><input name="title" required aria-describedby={"rename-error-" + row.Task.ID} value={draft} aria-invalid={errorMessage != ""} on:input={readDraft}></label>
+                                <button type="submit" disabled={pending}>Rename</button>
+                            </form>
+                            <form method="post" data-action="delete" action={"/tasks/" + row.Task.ID + "/delete"} on:submit={submit}>
+                                <button type="submit" disabled={pending}>Delete</button>
+                            </form>
+                        </div>
+                        <p id={"rename-error-" + row.Task.ID} class="error" role="status">{errorMessage}</p>
+                    </li>
+                }
+            </ul>
+        </section>
+    </div>
+}

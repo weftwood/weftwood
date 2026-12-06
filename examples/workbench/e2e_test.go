@@ -78,8 +78,10 @@ func TestE2ENoJS(t *testing.T) {
 		return string(body)
 	}
 
+	compilerMarkers := regexp.MustCompile(` data-w-b="[0-9]+"|<!--/?w:[bot][0-9]+(:[01])?-->`)
 	contains := func(body string, want ...string) {
 		t.Helper()
+		body = compilerMarkers.ReplaceAllString(body, "")
 		for _, s := range want {
 			if !strings.Contains(body, s) {
 				t.Errorf("HTML missing %q", s)
@@ -96,8 +98,8 @@ func TestE2ENoJS(t *testing.T) {
 	request("POST", "/tasks", valid, true, 403)
 	request("POST", "/tasks", valid, false, 303)
 	body = request("GET", "/", nil, false, 200)
-	contains(body, `data-title>&lt;img src=x onerror=alert(1)&gt; &amp; &#34;notes&#34;</strong>`,
-		`<span data-assignee>Maya</span>`, `action="/tasks/4/toggle"`, `action="/tasks/4/rename"`,
+	contains(body, `data-title="">&lt;img src=x onerror=alert(1)&gt; &amp; &#34;notes&#34;</strong>`,
+		`<span data-assignee="">Maya</span>`, `action="/tasks/4/toggle"`, `action="/tasks/4/rename"`,
 		`action="/tasks/4/delete"`, `list="assignee-suggestions"`, `&#34;id&#34;:&#34;4&#34;`)
 	if strings.Contains(body, xssTitle) || strings.Contains(body, "internal-team") || strings.Contains(body, `data-k="5"`) {
 		t.Fatal("HTML contains executable markup, private state, or an extra task")
@@ -113,7 +115,7 @@ func TestE2ENoJS(t *testing.T) {
 	contains(body, `aria-describedby="rename-error-4" value="  y  " aria-invalid="true"`)
 	request("POST", "/tasks/4/rename", url.Values{"title": {"Updated title"}}, false, 303)
 	body = request("GET", "/", nil, false, 200)
-	contains(body, `data-title>Updated title</strong>`)
+	contains(body, `data-title="">Updated title</strong>`)
 	request("POST", "/tasks/4/delete", url.Values{}, false, 303)
 	body = request("GET", "/", nil, false, 200)
 	if strings.Contains(body, `data-k="4"`) {
@@ -176,7 +178,8 @@ func TestE2EChrome(t *testing.T) {
 	bundleGate := make(chan struct{})
 	comboGate := make(chan struct{})
 	postGate := make(chan struct{})
-	var releaseBundle, releaseCombo, releasePost sync.Once
+	rowGate := make(chan struct{})
+	var releaseBundle, releaseCombo, releasePost, releaseRow sync.Once
 	var holdCreate atomic.Bool
 	var creates, comboRequests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -197,9 +200,17 @@ func TestE2EChrome(t *testing.T) {
 				<-postGate
 			}
 		}
+		if r.Method == "POST" && r.URL.Path == "/tasks/1/toggle" {
+			select {
+			case <-rowGate:
+			case <-r.Context().Done():
+				return
+			}
+		}
 		handler.ServeHTTP(w, r)
 	}))
 	defer server.Close()
+	defer releaseRow.Do(func() { close(rowGate) })
 	defer releaseBundle.Do(func() { close(bundleGate) })
 	defer releaseCombo.Do(func() { close(comboGate) })
 	defer releasePost.Do(func() { close(postGate) })
@@ -312,7 +323,8 @@ func TestE2EChrome(t *testing.T) {
 				[el.localName, [...el.attributes].map(a => [a.name, a.value]).sort()]);
 			window.initialWidget = JSON.stringify(attributes(combo));
 			window.initialInput = comboInput.value;
-		`))
+		`),
+		wait(`sort.hidden`))
 	releaseBundle.Do(func() { close(bundleGate) })
 	run("attach without changing the combobox",
 		wait(`document.readyState === "complete" && !sort.hidden`))
@@ -410,7 +422,8 @@ func TestE2EChrome(t *testing.T) {
 	holdCreate.Store(true)
 	titleJSON, _ := json.Marshal(xssTitle)
 	run("create safely and block repeated submit while pending",
-		eval(`document.querySelector("#title").value = `+string(titleJSON)),
+		eval(`document.querySelector("#title").value = `+string(titleJSON)+`;
+			document.querySelector("#priority").value = "high";`),
 		chromedp.Click(createButton, chromedp.ByQuery),
 		wait(`document.querySelector("#create-task button").disabled`),
 		eval(`document.querySelector("#create-task").requestSubmit()`))
@@ -418,6 +431,7 @@ func TestE2EChrome(t *testing.T) {
 	run("check the inserted row and reset form",
 		wait(`row(4) && row(4).querySelector("[data-title]").textContent === `+string(titleJSON)+` &&
 			!row(4).querySelector("img") && row(4).querySelector("[data-assignee]").textContent === "Mateo" &&
+			row(4).querySelector("[data-priority]").textContent === "high" &&
 			!comboInput.value && !document.querySelector("#title").value &&
 			document.querySelector("#priority").value === "low" && !document.querySelector("#title-error").textContent`))
 	if creates.Load() != 2 {
@@ -429,7 +443,7 @@ func TestE2EChrome(t *testing.T) {
 		chromedp.Click(`[data-k="4"] input[type="checkbox"]`, chromedp.ByQuery),
 		wait(`row(4) === inserted && row(4).querySelector('[name="done"]').hasAttribute("checked")`))
 	var parity string
-	run("compare client-created and Go-rendered DOM for identical task data",
+	run("compare compiler-generated client and SSR row DOM for identical task data",
 		chromedp.Evaluate(`(async () => {
 			const html = await (await fetch("/")).text();
 			const ssr = new DOMParser().parseFromString(html, "text/html").querySelector('[data-k="4"]');
@@ -450,16 +464,52 @@ func TestE2EChrome(t *testing.T) {
 		t.Fatalf("row DOM mismatch: %s", parity)
 	}
 
+	run("receive a server update while editing a retained row",
+		eval(`
+			rename.focus();
+			row(1).querySelector('[data-action="toggle"]').requestSubmit();
+		`),
+		wait(`row(1).querySelector('[data-action="toggle"] button').disabled`),
+		eval(`rename.setSelectionRange(0, rename.value.length)`),
+		typeKeys(`[data-k="1"] [name="title"]`, "Draft entered during the request"),
+		eval(`rename.setSelectionRange(6, 13)`),
+		chromedp.Evaluate(`fetch("/tasks/1/rename", {
+			method: "POST", headers: {"Content-Type": "application/json", Accept: "application/json"},
+			body: JSON.stringify({title: "Updated on the server"}),
+		}).then(response => { if (!response.ok) throw Error(response.status); })`, nil,
+			func(params *runtime.EvaluateParams) *runtime.EvaluateParams { return params.WithAwaitPromise(true) }))
+	releaseRow.Do(func() { close(rowGate) })
+	run("preserve the draft, selection and focus when the server title changes",
+		wait(`row(1) === originalRow && row(1).querySelector("[data-title]").textContent === "Updated on the server" &&
+			document.activeElement === rename && rename.value === "Draft entered during the request" &&
+			rename.selectionStart === 6 && rename.selectionEnd === 13`))
+
 	const renameButton = `[data-k="1"] [data-action="rename"] button`
-	run("rename and delete without replacing the server-rendered row",
+	run("report each row's validation error in its own field",
 		eval(`rename.value = "z"`),
 		chromedp.Click(renameButton, chromedp.ByQuery),
-		wait(`document.querySelector("#rename-error-1").textContent.includes("between 3 and 80") && rename.value === "z"`),
+		wait(`document.querySelector("#rename-error-1").textContent.includes("between 3 and 80") && rename.value === "z" &&
+			!document.querySelector("#rename-error-2").textContent`),
+		eval(`row(2).querySelector('[name="title"]').value = "q"`),
+		chromedp.Click(`[data-k="2"] [data-action="rename"] button`, chromedp.ByQuery),
+		wait(`document.querySelector("#rename-error-2").textContent.includes("between 3 and 80") &&
+			document.querySelector("#rename-error-1").textContent.includes("between 3 and 80")`))
+	run("rename and delete without replacing the server-rendered row",
 		eval(`rename.value = "Renamed in place"`),
 		chromedp.Click(renameButton, chromedp.ByQuery),
-		wait(`row(1) === originalRow && row(1).querySelector("[data-title]").textContent === "Renamed in place"`),
+		wait(`row(1) === originalRow && row(1).querySelector("[data-title]").textContent === "Renamed in place" &&
+			!document.querySelector("#rename-error-1").textContent &&
+			document.querySelector("#rename-error-2").textContent.includes("between 3 and 80")`),
 		chromedp.Click(`[data-k="4"] [data-action="delete"] button`, chromedp.ByQuery),
 		wait(`!row(4) && row(1) === originalRow && window.marker === "same document"`))
+
+	run("keep the same active combobox after board updates",
+		wait(`document.querySelector(".assignee") === combo && combo.querySelector("input") === comboInput &&
+			!comboInput.hasAttribute("list")`),
+		typeKeys(assigneeInput, kb.ArrowDown),
+		wait(`comboInput.getAttribute("aria-expanded") === "true"`),
+		typeKeys(assigneeInput, kb.Escape),
+		wait(`comboInput.getAttribute("aria-expanded") === "false"`))
 
 	var violations []string
 	var inlineNodes []string
