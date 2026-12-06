@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -49,13 +50,54 @@ var entryName = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 // BuildApp bundles named entry files together so their shared imports, including
 // the embedded runtime, resolve to one module instance. Nothing is written to disk.
 func BuildApp(entries map[string]string, opt Options) (*App, error) {
+	options, err := appOptions(entries, opt)
+	if err != nil {
+		return nil, err
+	}
+	return appResult(api.Build(options), options)
+}
+
+// AppBuilder incrementally bundles the same entry set across calls. A change
+// to the entries or options replaces the context. Close releases its caches.
+// The caller must serialize calls.
+type AppBuilder struct {
+	context api.BuildContext
+	entries map[string]string
+	opt     Options
+	build   api.BuildOptions
+}
+
+func (b *AppBuilder) Rebuild(entries map[string]string, opt Options) (*App, error) {
+	if b.context == nil || b.opt != opt || !maps.Equal(b.entries, entries) {
+		b.Close()
+		options, err := appOptions(entries, opt)
+		if err != nil {
+			return nil, err
+		}
+		ctx, ctxErr := api.Context(options)
+		if ctxErr != nil {
+			return nil, buildError(api.BuildResult{Errors: ctxErr.Errors}, options.AbsWorkingDir)
+		}
+		b.context, b.entries, b.opt, b.build = ctx, maps.Clone(entries), opt, options
+	}
+	return appResult(b.context.Rebuild(), b.build)
+}
+
+func (b *AppBuilder) Close() {
+	if b.context != nil {
+		b.context.Dispose()
+		*b = AppBuilder{}
+	}
+}
+
+func appOptions(entries map[string]string, opt Options) (api.BuildOptions, error) {
 	if len(entries) == 0 {
-		return nil, errors.New("bundle: at least one entry is required")
+		return api.BuildOptions{}, errors.New("bundle: at least one entry is required")
 	}
 	if opt.WorkingDir == "" {
 		cwd, err := filepath.Abs(".")
 		if err != nil {
-			return nil, err
+			return api.BuildOptions{}, err
 		}
 		opt.WorkingDir = cwd
 	}
@@ -75,19 +117,22 @@ func BuildApp(entries map[string]string, opt Options) (*App, error) {
 	sort.Strings(names)
 	for _, name := range names {
 		if !entryName.MatchString(name) || entries[name] == "" {
-			return nil, fmt.Errorf("bundle: invalid entry %q or empty input path", name)
+			return api.BuildOptions{}, fmt.Errorf("bundle: invalid entry %q or empty input path", name)
 		}
 		options.EntryPointsAdvanced = append(options.EntryPointsAdvanced, api.EntryPoint{
 			InputPath: entries[name], OutputPath: name,
 		})
 	}
-	result := api.Build(options)
-	if err := buildError(result, opt.WorkingDir); err != nil {
+	return options, nil
+}
+
+func appResult(result api.BuildResult, options api.BuildOptions) (*App, error) {
+	if err := buildError(result, options.AbsWorkingDir); err != nil {
 		return nil, err
 	}
 	app := &App{Files: make(map[string][]byte), Manifest: make(map[string]string)}
 	for _, output := range result.OutputFiles {
-		rel, err := filepath.Rel(outdir, output.Path)
+		rel, err := filepath.Rel(options.Outdir, output.Path)
 		if err != nil {
 			return nil, err
 		}
@@ -98,12 +143,13 @@ func BuildApp(entries map[string]string, opt Options) (*App, error) {
 			app.Manifest[name] = url
 		}
 	}
-	for _, name := range names {
+	for _, entry := range options.EntryPointsAdvanced {
+		name := entry.OutputPath
 		if app.Manifest[name] == "" {
 			return nil, fmt.Errorf("bundle: no JavaScript output for entry %q", name)
 		}
 	}
-	imports, err := staticImports(result.Metafile, app.Manifest, opt.WorkingDir, outdir)
+	imports, err := staticImports(result.Metafile, app.Manifest, options.AbsWorkingDir, options.Outdir)
 	if err != nil {
 		return nil, err
 	}

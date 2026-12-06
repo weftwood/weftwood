@@ -105,6 +105,64 @@ func TestBuildAppReportsErrors(t *testing.T) {
 	}
 }
 
+func TestAppBuilderMatchesColdBuild(t *testing.T) {
+	for _, minify := range []bool{false, true} {
+		name := "unminified"
+		if minify {
+			name = "minified"
+		}
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			opt := Options{WorkingDir: dir, Minify: minify}
+			entries := map[string]string{"main": "main.ts", "island": "island.ts"}
+			write := func(file, source string) {
+				t.Helper()
+				if err := os.WriteFile(filepath.Join(dir, file), []byte(source), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var builder AppBuilder
+			defer builder.Close()
+			compare := func() *App {
+				t.Helper()
+				incremental, err := builder.Rebuild(entries, opt)
+				if err != nil {
+					t.Fatal(err)
+				}
+				cold, err := BuildApp(entries, opt)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(incremental, cold) {
+					t.Fatal("incremental output differs from a cold build")
+				}
+				return incremental
+			}
+			write("main.ts", `import { count } from "./count"; console.log(count);`)
+			write("island.ts", `import { count } from "./count"; console.log(count * 2);`)
+			write("count.ts", `export const count: number = 42;`)
+			first := compare()
+			initialContext := builder.context
+
+			write("count.ts", `export const count: number = ;`)
+			if _, err := builder.Rebuild(entries, opt); err == nil {
+				t.Fatal("expected a TypeScript syntax error")
+			}
+			write("count.ts", `export const count: number = 43;`)
+			updated := compare()
+			if initialContext != builder.context || first.Manifest["main"] == updated.Manifest["main"] {
+				t.Fatal("expected a reused context and a changed entry hash")
+			}
+
+			delete(entries, "island")
+			withoutIsland := compare()
+			if initialContext == builder.context || withoutIsland.Manifest["island"] != "" {
+				t.Fatal("expected a replacement context with the removed entry gone")
+			}
+		})
+	}
+}
+
 func TestBuildAppManifestContainsOnlyNamedEntries(t *testing.T) {
 	dir := t.TempDir()
 	files := map[string]string{
