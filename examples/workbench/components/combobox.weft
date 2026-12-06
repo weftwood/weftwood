@@ -1,0 +1,32 @@
+package components
+
+import (
+    "net/url"
+    "strconv"
+)
+
+component Combobox(ID, DatalistID, ErrorID, Name, Label, Value, Error string, Options []string) {
+    <div class="ui-combobox" data-ui-combobox="">
+        <label class="ui-label" id={ID + ":label"} for={ID + ":input"}>{Label}</label>
+        <input class="ui-control" id={ID + ":input"} name={Name} type="text" value={Value} aria-invalid={strconv.FormatBool(Error != "")} list={comboboxID(ID, DatalistID, ":datalist")} role="combobox" aria-autocomplete="list" aria-controls={ID + ":content"} aria-expanded="false" aria-describedby={comboboxID(ID, ErrorID, ":error")} autocomplete="off" autocapitalize="none" spellcheck="false" data-ui-combobox-input="">
+        <datalist id={comboboxID(ID, DatalistID, ":datalist")}>
+            for _, option := range Options {
+                <option value={option}></option>
+            }
+        </datalist>
+        <ul class="ui-options" role="listbox" id={ID + ":content"} aria-labelledby={ID + ":label"} hidden>
+            for _, option := range Options {
+                <li id={ID + ":option:" + url.PathEscape(option)} role="option" aria-selected={strconv.FormatBool(option == Value)} data-value={option}>{option}</li>
+            }
+        </ul>
+        <span class="ui-sr-only" data-ui-combobox-status="" role="status" aria-atomic="true"></span>
+        <p id={comboboxID(ID, ErrorID, ":error")} class="ui-error" role="status">{Error}</p>
+    </div>
+}
+
+func comboboxID(id, override, suffix string) string {
+    if override != "" {
+        return override
+    }
+    return id + suffix
+}

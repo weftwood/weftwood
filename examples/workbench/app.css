@@ -1,3 +1,5 @@
+@import "./components/ui.css";
+
 :root {
   color-scheme: light;
   font: 100%/1.5 system-ui, sans-serif;
@@ -14,7 +16,7 @@ section { background: white; border: 1px solid #cdd6e5; border-radius: .75rem; p
 #create-task > button { margin-block-start: 1.5rem; }
 label { display: block; }
 input, select, button { font: inherit; color: inherit; }
-input:not([type="checkbox"]), select, button { padding: .35rem .55rem; border: 1px solid #a4b3c9; border-radius: .35rem; background: white; }
+input:not([type="checkbox"], .ui-control), select, button { padding: .35rem .55rem; border: 1px solid #a4b3c9; border-radius: .35rem; background: white; }
 #create-task input, select { width: 100%; box-sizing: border-box; }
 button { cursor: pointer; }
 button[type="submit"] { background: #edf2fa; }
@@ -22,10 +24,8 @@ button:disabled { cursor: wait; opacity: .6; }
 [aria-pressed="true"] { background: #dee9fa; border-color: #506e9e; }
 :focus-visible { outline: 2px solid #245ab3; outline-offset: 2px; }
 [aria-invalid="true"] { border-color: #9b2727 !important; }
-.assignee ul, #tasks { list-style: none; padding: 0; margin: 0; }
-.assignee ul { border: 1px solid #a4b3c9; border-radius: .35rem; margin-block-start: .25rem; }
-.assignee li { padding: .25rem .55rem; cursor: pointer; }
-.assignee [data-highlighted] { background: #dee9fa; }
+#tasks { list-style: none; padding: 0; margin: 0; }
+.assignee .ui-label { margin: 0; font: inherit; }
 .board header, .summary, .actions, .actions form { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
 .board header { justify-content: space-between; }
 .summary strong { overflow-wrap: anywhere; }
@@ -34,8 +34,7 @@ button:disabled { cursor: wait; opacity: .6; }
 .actions { margin-block-start: .4rem; }
 .actions input[name="title"] { width: 13rem; max-width: 65vw; }
 .error, [data-row-error], [data-create-error] { color: #9b2727; font-size: .875rem; margin: .25rem 0 0; }
-[role="status"]:empty:not(.visually-hidden) { margin: 0; }
-.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[role="status"]:empty:not(.ui-sr-only) { margin: 0; }
 @media (max-width: 40rem) {
   #create-task { grid-template-columns: 1fr; }
   #create-task > button { margin-block-start: 0; justify-self: start; }
