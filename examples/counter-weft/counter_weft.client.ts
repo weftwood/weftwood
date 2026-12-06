@@ -17,7 +17,6 @@ __weftRuntime.island("Counter", (__weftRoot, props) => {
           if (Number.isSafeInteger(value)) count.set(value)
         }
       }
-    
   const __weftSites = __weftDOM.sites(__weftRoot);
   __weftDOM.listen(__weftSites.element(1), "click", (inc));
   __weftDOM.listen(__weftSites.element(2), "click", (dec));
@@ -34,4 +33,4 @@ __weftRuntime.island("Counter", (__weftRoot, props) => {
     }],
   ]);
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImNvdW50ZXIud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7Ozs7NkNBRXlCO1FBQ2Y7O0FBQ1k7QUFDdEI7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7O3FEQUd1RDtxREFDQTs7Ozs7cURBRXlDIn0=
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImNvdW50ZXIud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7Ozs7NkNBRXlCO1FBQ2Y7O0FBQ1k7QUFDdEI7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBOztxREFJdUQ7cURBQ0E7Ozs7O3FEQUV5QyJ9

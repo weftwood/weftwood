@@ -37,7 +37,6 @@ __weftRuntime.island("Tasks", (__weftRoot, props) => {
           pending = false
         }
       }
-    
   const __weftSites = __weftDOM.sites(__weftRoot);
   __weftDOM.listen(__weftSites.element(1), "submit", (post));
   __weftDOM.attribute(__weftSites.element(2), "value", () => __weftDOM.wireString(props["title"]), "input-text");
@@ -52,4 +51,4 @@ __weftRuntime.island("Tasks", (__weftRoot, props) => {
     __weftDOM.listen(__weftSites6.element(9), "submit", (post));
   });
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbInRhc2tzLndlZnQiXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6Ijs7Ozs7MkNBRXVCO1FBQ2I7UUFDQTs7QUFDWTtBQUN0QjtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7O3NEQUdnRjs7O3NEQUtFO3lEQUNsQzs7Ozs7O3lEQU80QyJ9
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbInRhc2tzLndlZnQiXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6Ijs7Ozs7MkNBRXVCO1FBQ2I7UUFDQTs7QUFDWTtBQUN0QjtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBOztzREFJZ0Y7OztzREFLRTt5REFDbEM7Ozs7Ozt5REFPNEMifQ==

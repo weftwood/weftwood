@@ -97,7 +97,9 @@ func (g *clientGenerator) island(c component) {
 	}
 	if c.island.script != nil {
 		g.emit("  const $root = %sRoot, $onCleanup = %sRuntime.onCleanup;\n", g.prefix, g.prefix)
-		g.copy(*c.island.script)
+		script := *c.island.script
+		script.text = strings.TrimRight(script.text, " \t\r\n")
+		g.copy(script)
 		g.emit("\n")
 	}
 	sites := g.prefix + "Sites"

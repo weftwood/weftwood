@@ -27,7 +27,6 @@ __weftRuntime.island("Fixture", (__weftRoot, props) => {
         text.set(input.text)
         enabled.set(input.Enabled)
       }
-    
   const __weftSites = __weftDOM.sites(__weftRoot);
   __weftDOM.listen(__weftSites.element(1), "weft-update", (refresh));
   __weftDOM.text(__weftSites.range("t2"), () => __weftDOM.integerOp("/",__weftDOM.safeInteger(n()),__weftDOM.safeInteger(props["divisor"])));
@@ -89,4 +88,4 @@ __weftRuntime.island("Fixture", (__weftRoot, props) => {
     ]);
   });
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImZpeHR1cmUud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7Ozs7Ozs7Ozs7OzZDQTJCeUI7UUFDZjtRQUNBO1FBQ0E7UUFDQTtRQUNBOztBQUNZO0FBQ3RCO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTs7MkRBQzZCIn0=
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImZpeHR1cmUud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7Ozs7Ozs7Ozs7OzZDQTJCeUI7UUFDZjtRQUNBO1FBQ0E7UUFDQTtRQUNBOztBQUNZO0FBQ3RCO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7OzJEQUU2QiJ9
