@@ -80,6 +80,20 @@ func TestDiagnostics(t *testing.T) {
 		{"reserved_signal_assignment", `count := signal(0)`, "WEFT0009", "error", "client interactivity is not supported", 3, 1},
 		{"reserved_island", `island`, "WEFT0009", "error", "client interactivity is not supported", 3, 1},
 		{"bad_component", `<Bad-name/>`, "WEFT0010", "error", "invalid component name", 3, 2},
+		{"svg_script", `<svg><script/></svg>`, "WEFT0016", "error", "unsupported SVG element", 3, 7},
+		{"svg_style", `<svg><style/></svg>`, "WEFT0016", "error", "unsupported SVG element", 3, 7},
+		{"svg_foreign", `<svg><foreignObject/></svg>`, "WEFT0016", "error", "unsupported SVG element", 3, 7},
+		{"svg_event", `<svg onLoad="fail()"/>`, "WEFT0016", "error", "unsupported SVG attribute", 3, 6},
+		{"svg_use", `<svg><use href="https://example.com/#icon"/></svg>`, "WEFT0016", "error", "same-document #fragment", 3, 17},
+		{"svg_xlink", `<svg><use xlink:href="/icon.svg#i"/></svg>`, "WEFT0016", "error", "same-document #fragment", 3, 23},
+		{"svg_dynamic_url", `<svg><use href={link}/></svg>`, "WEFT0016", "error", "static literal", 3, 11},
+		{"svg_paint_url", `<svg fill="url(https://example.com/#i)"/>`, "WEFT0016", "error", "without an external URL", 3, 12},
+		{"svg_dynamic_paint", `<svg stroke={paint}/>`, "WEFT0016", "error", "static literal", 3, 6},
+		{"svg_dynamic_text", `<svg><title>{name}</title></svg>`, "WEFT0016", "error", "text must be static", 3, 13},
+		{"svg_attr_case", `<svg viewbox="0 0 1 1"/>`, "WEFT0016", "error", "case-sensitive", 3, 6},
+		{"svg_tag_case", `<svg><lineargradient/></svg>`, "WEFT0016", "error", "case-sensitive", 3, 7},
+		{"svg_close_case", `<svg><linearGradient></lineargradient></svg>`, "WEFT0003", "error", "expected </linearGradient>", 3, 24},
+		{"mathml", `<math><mi>x</mi></math>`, "WEFT0008", "error", "not supported", 3, 2},
 		{"depth_limit", strings.Repeat("<div>", maxDepth) + strings.Repeat("</div>", maxDepth), "WEFT0011", "error", "nesting exceeds", 3, maxDepth*5 + 1},
 	}
 	for _, tt := range tests {
@@ -139,6 +153,12 @@ island component A(props P) {
 		"package p\ncomponent A(s string){<p x={fmt.Sprintf(\"%v\", \"}\")}>{s}</p>}",
 		"package p\ncomponent A() { <b></p><!--x--> <input disabled /> }",
 		"package p\ncomponent A() { <style>body {{ margin: 0 }</style> }",
+		`package p
+component Icon(label string) {
+	<svg viewBox="0 0 24 24" aria-label={label}><defs><linearGradient id="g"/></defs><path fill="url(#g)" d="M5 12h14"/></svg>
+}`,
+		`package p
+component Unsafe() { <svg><foreignObject><div>bad</div></foreignObject><use xlink:href="&#x2f;other.svg#i"/></svg> }`,
 		"package p\ncomponent A() { " + strings.Repeat("<b>", maxDepth+1),
 	} {
 		f.Add(src)

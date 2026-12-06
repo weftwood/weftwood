@@ -3,13 +3,13 @@ import * as __weftRuntime from "@weftwood/runtime";
 import * as __weftDOM from "@weftwood/runtime/dom";
 const __weftTemplateFixture_20_0 = __weftDOM.template("");
 const __weftTemplateFixture_20_1 = __weftDOM.template("\u003ctr\u003e\u003ctd\u003e\u003c!--w:b21--\u003e\u003c!--/w:b21--\u003e\u003c/td\u003e\u003c/tr\u003e");
-const __weftTemplateFixture_21_0 = __weftDOM.template("\u003ci id=\"nested\"\u003e\u003c!--w:t23--\u003e\u003c!--/w:t23--\u003e\u003c/i\u003e");
-const __weftTemplateFixture_21_1 = __weftDOM.template("\u003cb id=\"nested\"\u003e\u003c!--w:t22--\u003e\u003c!--/w:t22--\u003e\u003c/b\u003e");
-const __weftTemplateFixture_24_0 = __weftDOM.template("\u003coption value=\"empty\"\u003eEmpty\u003c/option\u003e");
-const __weftTemplateFixture_24_1 = __weftDOM.template("\u003coption data-w-b=\"25\"\u003e\u003c!--w:t26--\u003e\u003c!--/w:t26--\u003e\u003c/option\u003e");
-const __weftTemplateFixture_27_ = __weftDOM.template("\u003ctr\u003e\u003ctd\u003e\u003cinput data-w-b=\"28\" type=\"checkbox\"\u003e\u003c/td\u003e\u003ctd\u003e\u003cinput data-w-b=\"29\"\u003e\u003c/td\u003e\u003ctd\u003e\u003c!--w:t30--\u003e\u003c!--/w:t30--\u003e\u003c/td\u003e\u003ctd\u003e\u003c!--w:b31--\u003e\u003c!--/w:b31--\u003e\u003c/td\u003e\u003c/tr\u003e");
-const __weftTemplateFixture_31_0 = __weftDOM.template("");
-const __weftTemplateFixture_31_1 = __weftDOM.template("\u003cspan\u003eChecked\u003c/span\u003e");
+const __weftTemplateFixture_21_0 = __weftDOM.template("\u003ci id=\"nested\"\u003e\u003c!--w:t25--\u003e\u003c!--/w:t25--\u003e\u003c/i\u003e");
+const __weftTemplateFixture_21_1 = __weftDOM.template("\u003cb id=\"nested\"\u003e\u003c!--w:t22--\u003e\u003c!--/w:t22--\u003e\u003c/b\u003e\u003csvg data-w-b=\"23\" id=\"fixture-icon\" viewBox=\"0 0 12 12\"\u003e\u003ctitle\u003eFixture\u003c/title\u003e\u003cpath data-w-b=\"24\" stroke=\"currentColor\" d=\"M2 2h8\"/\u003e\u003c/svg\u003e");
+const __weftTemplateFixture_26_0 = __weftDOM.template("\u003coption value=\"empty\"\u003eEmpty\u003c/option\u003e");
+const __weftTemplateFixture_26_1 = __weftDOM.template("\u003coption data-w-b=\"27\"\u003e\u003c!--w:t28--\u003e\u003c!--/w:t28--\u003e\u003c/option\u003e");
+const __weftTemplateFixture_29_ = __weftDOM.template("\u003ctr\u003e\u003ctd\u003e\u003cinput data-w-b=\"30\" type=\"checkbox\"\u003e\u003c/td\u003e\u003ctd\u003e\u003cinput data-w-b=\"31\"\u003e\u003c/td\u003e\u003ctd\u003e\u003c!--w:t32--\u003e\u003c!--/w:t32--\u003e\u003c/td\u003e\u003ctd\u003e\u003c!--w:b33--\u003e\u003c!--/w:b33--\u003e\u003c/td\u003e\u003c/tr\u003e");
+const __weftTemplateFixture_33_0 = __weftDOM.template("");
+const __weftTemplateFixture_33_1 = __weftDOM.template("\u003cspan\u003eChecked\u003c/span\u003e");
 
 __weftRuntime.island("Fixture", (__weftRoot, props) => {
   const n = __weftRuntime.signal(__weftDOM.safeInteger(props["start"]));
@@ -59,31 +59,34 @@ __weftRuntime.island("Fixture", (__weftRoot, props) => {
     [__weftTemplateFixture_20_1, (__weftSites20) => {
       __weftDOM.branch(__weftSites20.range("b21"), () => __weftDOM.wireBool(enabled()), [
         [__weftTemplateFixture_21_0, (__weftSites21) => {
-          __weftDOM.text(__weftSites21.range("t23"), () => __weftDOM.wireString(text()));
+          __weftDOM.text(__weftSites21.range("t25"), () => __weftDOM.wireString(text()));
         }],
         [__weftTemplateFixture_21_1, (__weftSites21) => {
           __weftDOM.text(__weftSites21.range("t22"), () => __weftDOM.wireString(text()));
+          __weftDOM.attribute(__weftSites21.element(23), "width", () => __weftDOM.safeInteger(n()), "attribute");
+          __weftDOM.attribute(__weftSites21.element(23), "aria-label", () => __weftDOM.wireString(text()), "attribute");
+          __weftDOM.attribute(__weftSites21.element(24), "stroke-width", () => __weftDOM.safeInteger(n()), "attribute");
         }],
       ]);
     }],
   ]);
-  __weftDOM.branch(__weftSites.range("b24"), () => (__weftDOM.safeInteger(n()) > 0), [
-    [__weftTemplateFixture_24_0, (__weftSites24) => {
+  __weftDOM.branch(__weftSites.range("b26"), () => (__weftDOM.safeInteger(n()) > 0), [
+    [__weftTemplateFixture_26_0, (__weftSites26) => {
     }],
-    [__weftTemplateFixture_24_1, (__weftSites24) => {
-      __weftDOM.attribute(__weftSites24.element(25), "value", () => __weftDOM.wireString(text()), "attribute");
-      __weftDOM.text(__weftSites24.range("t26"), () => __weftDOM.wireString(text()));
+    [__weftTemplateFixture_26_1, (__weftSites26) => {
+      __weftDOM.attribute(__weftSites26.element(27), "value", () => __weftDOM.wireString(text()), "attribute");
+      __weftDOM.text(__weftSites26.range("t28"), () => __weftDOM.wireString(text()));
     }],
   ]);
-  __weftDOM.rows(__weftSites.element(32), () => rows(), (row) => __weftDOM.wireString(row["id"]), __weftTemplateFixture_27_, (__weftSites27, __weftRowSignal27) => {
-    const row = () => __weftRowSignal27();
-    __weftDOM.attribute(__weftSites27.element(28), "checked", () => __weftDOM.wireBool(row()["checked"]), "checked");
-    __weftDOM.attribute(__weftSites27.element(29), "value", () => __weftDOM.wireString(row()["title"]), "input-text");
-    __weftDOM.text(__weftSites27.range("t30"), () => __weftDOM.wireString(row()["title"]));
-    __weftDOM.branch(__weftSites27.range("b31"), () => __weftDOM.wireBool(row()["checked"]), [
-      [__weftTemplateFixture_31_0, (__weftSites31) => {
+  __weftDOM.rows(__weftSites.element(34), () => rows(), (row) => __weftDOM.wireString(row["id"]), __weftTemplateFixture_29_, (__weftSites29, __weftRowSignal29) => {
+    const row = () => __weftRowSignal29();
+    __weftDOM.attribute(__weftSites29.element(30), "checked", () => __weftDOM.wireBool(row()["checked"]), "checked");
+    __weftDOM.attribute(__weftSites29.element(31), "value", () => __weftDOM.wireString(row()["title"]), "input-text");
+    __weftDOM.text(__weftSites29.range("t32"), () => __weftDOM.wireString(row()["title"]));
+    __weftDOM.branch(__weftSites29.range("b33"), () => __weftDOM.wireBool(row()["checked"]), [
+      [__weftTemplateFixture_33_0, (__weftSites33) => {
       }],
-      [__weftTemplateFixture_31_1, (__weftSites31) => {
+      [__weftTemplateFixture_33_1, (__weftSites33) => {
       }],
     ]);
   });
@@ -131,4 +134,4 @@ __weftRuntime.island("RowState", (__weftRoot, props) => {
     __weftDOM.text(__weftSites3.range("t8"), () => __weftDOM.wireString(errorMessage()));
   });
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImZpeHR1cmUud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7Ozs7Ozs7Ozs7OzZDQTJCeUI7UUFDZjtRQUNBO1FBQ0E7UUFDQTtRQUNBOztBQUNZO0FBQ3RCO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7OzJEQUU2Qjs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7OENBMERIO1FBQ2hCO1FBQ0E7UUFDRzs7QUFDUztBQUN0QjtBQUNBOzsyREFFNkI7MkRBQXdCOzs7VUFJL0I7VUFDQTtVQUNBO1VBQ0c7O0FBQ1M7QUFDbEM7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTs2REFFbUM7K0RBQTRCOzhEQUF5Qzs7Ozt3REFFOUIifQ==
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImZpeHR1cmUud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7Ozs7Ozs7Ozs7OzZDQTJCeUI7UUFDZjtRQUNBO1FBQ0E7UUFDQTtRQUNBOztBQUNZO0FBQ3RCO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7OzJEQUU2Qjs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7OENBNkRIO1FBQ2hCO1FBQ0E7UUFDRzs7QUFDUztBQUN0QjtBQUNBOzsyREFFNkI7MkRBQXdCOzs7VUFJL0I7VUFDQTtVQUNBO1VBQ0c7O0FBQ1M7QUFDbEM7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTs2REFFbUM7K0RBQTRCOzhEQUF5Qzs7Ozt3REFFOUIifQ==

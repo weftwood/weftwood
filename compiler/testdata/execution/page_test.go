@@ -77,3 +77,14 @@ func TestWriteErrors(t *testing.T) {
 		t.Fatalf("child callback error: %v", err)
 	}
 }
+
+func TestSVG(t *testing.T) {
+	var got strings.Builder
+	if err := Icon(&got, IconProps{label: `a "<&'`, size: 24}, nil); err != nil {
+		t.Fatal(err)
+	}
+	want := `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" preserveAspectRatio="xMidYMid meet" width="24" aria-label="a &#34;&lt;&amp;&#39;"><title>A &amp; B</title><defs><linearGradient id="tone" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#444"/></linearGradient><path id="shape" d="M5 12h14"/></defs><use xlink:href="#shape" fill="url(#tone)" stroke-linecap="round"/></svg>`
+	if got.String() != want {
+		t.Fatalf("got %s\nwant %s", got.String(), want)
+	}
+}

@@ -29,12 +29,13 @@ type islandText struct {
 }
 
 type islandElement struct {
-	tag   string
-	id    int
-	void  bool
-	attrs []islandAttr
-	body  []islandNode
-	list  *islandList
+	tag         string
+	id          int
+	void        bool
+	selfClosing bool
+	attrs       []islandAttr
+	body        []islandNode
+	list        *islandList
 }
 
 type islandAttr struct {
@@ -314,7 +315,7 @@ func (ctx *islandPlanner) checkOpaque(n node, parent string) {
 
 func (ctx *islandPlanner) element(n element, parent string, recreate, root bool) islandElement {
 	ctx.checkElement(n, parent, root)
-	out := islandElement{tag: n.name.text, void: n.void}
+	out := islandElement{tag: n.name.text, void: n.void, selfClosing: n.selfClosing}
 	for _, a := range n.attrs {
 		attr := islandAttr{attribute: a}
 		if strings.HasPrefix(a.name.text, "on:") {
@@ -505,7 +506,10 @@ func (ctx *islandPlanner) checkLiteral(s literal, parent string) {
 
 func (ctx *islandPlanner) checkElement(n element, parent string, root bool) {
 	tag := n.name.text
-	if unsupportedIslandTags[tag] {
+	if n.svg && root {
+		ctx.parser.span(n.name, svgError, "put SVG inside an HTML island root")
+	}
+	if !n.svg && unsupportedIslandTags[tag] {
 		ctx.parser.span(n.name, islandError, "use a supported HTML element for island markup instead of <%s>", tag)
 	}
 	if allowed := restrictedChildren[parent]; allowed != nil && !allowed[tag] {

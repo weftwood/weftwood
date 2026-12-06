@@ -1,0 +1,57 @@
+package compiler
+
+import (
+	"regexp"
+	"strings"
+)
+
+var svgTags = words("svg g defs symbol use title desc path circle ellipse line polyline polygon rect text tspan textPath clipPath mask pattern linearGradient radialGradient stop marker")
+var svgAttrs = words("id class role xmlns xmlns:xlink href xlink:href viewBox preserveAspectRatio version " +
+	"x x1 x2 y y1 y2 z cx cy r rx ry fx fy fr width height d points pathLength transform " +
+	"fill fill-opacity fill-rule stroke stroke-width stroke-opacity stroke-linecap stroke-linejoin stroke-miterlimit stroke-dasharray stroke-dashoffset " +
+	"opacity color display visibility overflow vector-effect shape-rendering pointer-events " +
+	"clip-path clip-rule clipPathUnits mask maskUnits maskContentUnits " +
+	"gradientUnits gradientTransform spreadMethod offset stop-color stop-opacity " +
+	"patternUnits patternContentUnits patternTransform marker-start marker-mid marker-end markerUnits markerWidth markerHeight refX refY orient " +
+	"font-family font-size font-weight text-anchor dominant-baseline alignment-baseline dx dy rotate textLength lengthAdjust startOffset")
+var svgDynamicAttrs = words("class width height stroke-width opacity")
+var svgPaintAttrs = words("fill stroke")
+var svgResourceAttrs = words("clip-path mask marker-start marker-mid marker-end")
+var svgAria = regexp.MustCompile(`^aria-[a-z][a-z0-9-]*$`)
+var svgFragment = regexp.MustCompile(`^#[A-Za-z0-9_.:-]+$`)
+var svgPaint = regexp.MustCompile(`^(?:[a-zA-Z]+|#[a-fA-F0-9]+|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\([0-9%,.+/ -]+\))$`)
+
+func (p *parser) validateSVG(el element) {
+	if !svgTags[el.name.text] {
+		p.span(el.name, svgError, "unsupported SVG element <%s>; use a case-sensitive SVG name from the supported subset", el.name.text)
+	}
+	for _, attr := range el.attrs {
+		name, value := attr.name.text, attr.value.text
+		aria := svgAria.MatchString(name)
+		switch {
+		case !aria && !svgAttrs[name]:
+			p.span(attr.name, svgError, "unsupported SVG attribute %q; SVG attribute names are case-sensitive", name)
+		case attr.bare:
+			p.span(attr.name, svgError, "SVG attribute %q requires a value", name)
+		case attr.dynamic:
+			if !aria && !svgDynamicAttrs[name] {
+				p.span(attr.name, svgError, "SVG attribute %q must be a static literal", name)
+			}
+		case name == "href" || name == "xlink:href":
+			if !svgFragment.MatchString(value) {
+				p.span(attr.value, svgError, "SVG %s requires a same-document #fragment", name)
+			}
+		case name == "xmlns" && value != "http://www.w3.org/2000/svg",
+			name == "xmlns:xlink" && value != "http://www.w3.org/1999/xlink":
+			p.span(attr.value, svgError, "invalid SVG namespace URI")
+		case svgPaintAttrs[name] || svgResourceAttrs[name]:
+			value = strings.TrimSpace(value)
+			if svgPaintAttrs[name] && svgPaint.MatchString(value) || svgResourceAttrs[name] && value == "none" {
+				continue
+			}
+			if !strings.HasPrefix(value, "url(") || !strings.HasSuffix(value, ")") || !svgFragment.MatchString(value[4:len(value)-1]) {
+				p.span(attr.value, svgError, "SVG %s requires a static value without an external URL", name)
+			}
+		}
+	}
+}

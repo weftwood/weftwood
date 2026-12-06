@@ -157,3 +157,35 @@ func Page(__weftW __weftIO.Writer, __weftProps PageProps, __weftChildren __weftR
 	}
 	return __weftOK
 }
+
+// IconProps holds the props for Icon.
+type IconProps struct {
+	/*line page.weft:45:15*/ label/*line page.weft:45:21*/ string
+	/*line page.weft:45:29*/ size/*line page.weft:45:34*/ int
+}
+
+//line page.weft:45:6
+func Icon(__weftW __weftIO.Writer, __weftProps IconProps, __weftChildren __weftRender.Children) error {
+	type __weftError = error
+	var __weftOK __weftError
+	label := __weftProps.label
+	_ = label
+	size := __weftProps.size
+	_ = size
+	if _, __weftErr := __weftIO.WriteString(__weftW, "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 24 24\" preserveAspectRatio=\"xMidYMid meet\" width=\""); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.Value /*line page.weft:46:147*/ (__weftW, ( /*line page.weft:46:147*/ size)); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if _, __weftErr := __weftIO.WriteString(__weftW, "\" aria-label=\""); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.Value /*line page.weft:46:165*/ (__weftW, ( /*line page.weft:46:165*/ label)); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if _, __weftErr := __weftIO.WriteString(__weftW, "\"><title>A &amp; B</title><defs><linearGradient id=\"tone\" gradientUnits=\"userSpaceOnUse\"><stop offset=\"0\" stop-color=\"#444\"/></linearGradient><path id=\"shape\" d=\"M5 12h14\"/></defs><use xlink:href=\"#shape\" fill=\"url(#tone)\" stroke-linecap=\"round\"/></svg>"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	return __weftOK
+}

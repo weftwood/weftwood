@@ -104,6 +104,10 @@ func (g *generator) islandElement(el islandElement, root, key string) {
 			g.static.WriteByte('"')
 		}
 	}
+	if el.selfClosing {
+		g.static.WriteString("/>")
+		return
+	}
 	g.static.WriteByte('>')
 	if el.list != nil {
 		g.islandList(*el.list)
