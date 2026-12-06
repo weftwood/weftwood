@@ -11,3 +11,11 @@ const ImportPath = "@weftwood/runtime"
 //
 //go:embed src/index.js
 var Source string
+
+// DOMImportPath is the module specifier for compiler-only DOM helpers.
+const DOMImportPath = ImportPath + "/dom"
+
+// DOMSource is the compiler's DOM binding module.
+//
+//go:embed src/dom.js
+var DOMSource string
