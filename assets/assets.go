@@ -24,10 +24,11 @@ type Manifest struct {
 	Preloads map[string][]string `json:"preloads"`
 }
 
-// Build serves an immutable set of generated assets.
+// Build serves a set of content-hashed assets.
 type Build struct {
-	files    fs.FS
-	manifest Manifest
+	files        fs.FS
+	manifest     Manifest
+	liveManifest func() Manifest
 }
 
 // FromFS opens a generated asset tree. It panics if its embedded manifest is
@@ -46,7 +47,8 @@ func FromFS(files fs.FS) *Build {
 
 // Manifest returns a copy of the logical entry URLs and preload graph.
 func (b *Build) Manifest() Manifest {
-	m := Manifest{Entries: maps.Clone(b.manifest.Entries), Preloads: maps.Clone(b.manifest.Preloads)}
+	current := b.currentManifest()
+	m := Manifest{Entries: maps.Clone(current.Entries), Preloads: maps.Clone(current.Preloads)}
 	for name, imports := range m.Preloads {
 		m.Preloads[name] = slices.Clone(imports)
 	}
@@ -55,19 +57,20 @@ func (b *Build) Manifest() Manifest {
 
 // URL returns the content-hashed URL of a named JS or CSS entry.
 func (b *Build) URL(name string) string {
-	return b.manifest.Entries[name]
+	return b.currentManifest().Entries[name]
 }
 
 // Preloads returns the deduplicated static JS imports of the named eager
 // entries. Include only the entries used by the current page.
 func (b *Build) Preloads(entries ...string) []string {
+	m := b.currentManifest()
 	var urls []string
 	seen := make(map[string]bool)
 	for _, entry := range entries {
-		seen[b.URL(entry)] = true
+		seen[m.Entries[entry]] = true
 	}
 	for _, entry := range entries {
-		for _, u := range b.manifest.Preloads[entry] {
+		for _, u := range m.Preloads[entry] {
 			if !seen[u] {
 				seen[u] = true
 				urls = append(urls, u)
@@ -75,6 +78,13 @@ func (b *Build) Preloads(entries ...string) []string {
 		}
 	}
 	return urls
+}
+
+func (b *Build) currentManifest() Manifest {
+	if b.liveManifest != nil {
+		return b.liveManifest()
+	}
+	return b.manifest
 }
 
 // Mount routes assets before a ServeMux can redirect noncanonical paths.

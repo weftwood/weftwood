@@ -9,11 +9,12 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/weftwood/weftwood/internal/execgroup"
 )
 
 const tailwindVersion = "v4.3.5"
@@ -42,7 +43,7 @@ func compileTailwind(ctx context.Context, dir, input string, stderr io.Writer) (
 	if err != nil {
 		return nil, err
 	}
-	cmd := exec.CommandContext(ctx, binary, "--input", input, "--output", "-", "--minify")
+	cmd := execgroup.CommandContext(ctx, binary, "--input", input, "--output", "-", "--minify")
 	cmd.Dir, cmd.Stderr = dir, stderr
 	return cmd.Output()
 }
@@ -54,7 +55,7 @@ func resolveTailwind(ctx context.Context) (string, error) {
 	platform := runtime.GOOS + "/" + runtime.GOARCH
 	if runtime.GOOS == "linux" {
 		// musl's ldd reports its libc even when it exits unsuccessfully.
-		data, _ := exec.CommandContext(ctx, "ldd", "--version").CombinedOutput()
+		data, _ := execgroup.CommandContext(ctx, "ldd", "--version").CombinedOutput()
 		if strings.Contains(strings.ToLower(string(data)), "musl") {
 			platform += "/musl"
 		}
