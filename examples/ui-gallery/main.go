@@ -21,10 +21,7 @@ func newHandler() http.Handler {
 	})
 	mux := http.NewServeMux()
 	mux.Handle("/theme", route.ThemeHandler("/"))
-	mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "private, no-store")
-		pages.ServeHTTP(w, r)
-	}))
+	mux.Handle("/", pages)
 	handler := http.NewCrossOriginProtection().Handler(webassets.Build.Mount(mux))
 	return route.SecureHeaders(handler, route.SecureHeadersOptions{
 		ContentSecurityPolicy: contentSecurityPolicy,

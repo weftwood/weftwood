@@ -192,7 +192,9 @@ func New(opts Options, endpoints []Endpoint, unmatched Endpoint) http.Handler {
 				if r.URL.RawQuery != "" {
 					trimmed += "?" + r.URL.RawQuery
 				}
-				w.Header().Set("Location", trimmed)
+				h := w.Header()
+				applyCacheControl(h, noStoreHeader)
+				h.Set("Location", trimmed)
 				w.WriteHeader(http.StatusPermanentRedirect)
 				return
 			}
@@ -237,7 +239,9 @@ func (rt *router) serve(w http.ResponseWriter, r *http.Request, endpoint *Endpoi
 			}
 			allow = "GET, HEAD, POST"
 		}
-		w.Header().Set("Allow", allow)
+		h := w.Header()
+		applyCacheControl(h, noStoreHeader)
+		h.Set("Allow", allow)
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
@@ -318,8 +322,10 @@ func (rt *router) renderStatus(req *request, endpoint *Endpoint, status int) int
 }
 
 func (req *request) redirect(w http.ResponseWriter, location string, status int) {
-	req.state.apply(w)
+	req.state.applyHeaders(w)
 	h := w.Header()
+	applyCacheControl(h, noStoreHeader)
+	h.Del(etagHeader)
 	h.Del("Content-Type")
 	h.Del("Content-Length")
 	h.Del("Location")
@@ -328,8 +334,39 @@ func (req *request) redirect(w http.ResponseWriter, location string, status int)
 
 func (req *request) write(w http.ResponseWriter, status int) {
 	buf := req.buf
-	req.state.apply(w)
+	customETag, hasCustomETag := req.state.applyHeaders(w)
 	header := w.Header()
+
+	isCacheable := status == http.StatusOK && (req.r.Method == http.MethodGet || req.r.Method == http.MethodHead)
+	defaultPolicy := noStoreHeader
+	// A 422 re-render answers a POST, which shared caches never reuse. Keep it
+	// out of no-store so Back after fixing a form returns to the page instead
+	// of Chrome's "Confirm Form Resubmission" screen.
+	if isCacheable || status == http.StatusUnprocessableEntity {
+		defaultPolicy = privateNoCacheHeader
+	}
+	noStore := applyCacheControl(header, defaultPolicy)
+
+	if isCacheable && !noStore {
+		var etag string
+		if hasCustomETag {
+			if len(customETag) > 0 {
+				etag = customETag[0]
+			}
+		} else {
+			etag = computeETag(buf.Bytes())
+			header[etagHeader] = []string{etag}
+		}
+		if etag != "" && ifNoneMatch(req.r.Header["If-None-Match"], etag) {
+			header.Del("Content-Type")
+			header.Del("Content-Length")
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+	} else {
+		header.Del(etagHeader)
+	}
+
 	header.Set("Content-Type", "text/html; charset=utf-8")
 	header.Set("Content-Length", strconv.Itoa(buf.Len()))
 	w.WriteHeader(status)

@@ -114,13 +114,18 @@ func (s *reqState) setErrorStatus(status int) {
 }
 
 func (s *reqState) apply(w http.ResponseWriter) {
+	s.applyHeaders(w)
+	applyCacheControl(w.Header(), noStoreHeader)
+}
+
+func (s *reqState) applyHeaders(w http.ResponseWriter) (customETag []string, hasCustomETag bool) {
 	if s == nil {
-		return
+		return nil, false
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(s.header) == 0 && len(s.cookies) == 0 {
-		return
+		return nil, false
 	}
 	dst := w.Header()
 	for k, vals := range s.header {
@@ -130,6 +135,11 @@ func (s *reqState) apply(w http.ResponseWriter) {
 			continue
 		case "Set-Cookie":
 			dst[ck] = append(dst[ck], vals...)
+		case etagHeader:
+			cloned := slices.Clone(vals)
+			dst[ck] = cloned
+			customETag = cloned
+			hasCustomETag = true
 		default:
 			dst[ck] = slices.Clone(vals)
 		}
@@ -137,6 +147,7 @@ func (s *reqState) apply(w http.ResponseWriter) {
 	for _, c := range s.cookies {
 		dst.Add("Set-Cookie", c)
 	}
+	return customETag, hasCustomETag
 }
 
 // Header returns the response header map accumulated for the current routed
