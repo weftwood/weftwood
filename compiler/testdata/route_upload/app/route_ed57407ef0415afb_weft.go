@@ -204,9 +204,8 @@ func weftRouteed57407ef0415afbFormSubmit(r *__weftHTTP.Request, input __weftURL.
 		Photos:  __weftRender.NewFormField(&weftRouteed57407ef0415afbForm_PhotosSpec, nil, errs.Field(fields.Photos)),
 	}}, nil
 }
-func init() {
-	__weftRoute.RegisterUploadAction(weftRouteed57407ef0415afbFormSubmit, []__weftRoute.UploadField{
-		{Name: "avatar", MaxSize: 2000000},
-		{Name: "photos", MaxSize: 5242880},
-	})
+
+var weftRouteed57407ef0415afbFormUploads = []__weftRoute.UploadField{
+	{Name: "avatar", MaxSize: 2000000},
+	{Name: "photos", MaxSize: 5242880},
 }

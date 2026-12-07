@@ -15,6 +15,9 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 			Actions: map[string]weftRouting.Action{
 				"": weftRouteed57407ef0415afbFormSubmit,
 			},
+			Uploads: map[string][]weftRouting.UploadField{
+				"": weftRouteed57407ef0415afbFormUploads,
+			},
 			Layouts: []weftRouting.Stage{
 				weftRouting.Stage{Prepare: weftRouting.PrepareDocument},
 			},

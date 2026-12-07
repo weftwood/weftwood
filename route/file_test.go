@@ -2,7 +2,6 @@ package route
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -15,7 +14,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -92,16 +90,6 @@ func withTempDir(t *testing.T) string {
 	return dir
 }
 
-func unregisterUploadAction(t *testing.T, action Action) {
-	t.Helper()
-	pc := reflect.ValueOf(action).Pointer()
-	t.Cleanup(func() {
-		uploadActionsMu.Lock()
-		delete(uploadActions, pc)
-		uploadActionsMu.Unlock()
-	})
-}
-
 func TestSanitizeFilename(t *testing.T) {
 	for _, tc := range []struct {
 		raw, want string
@@ -157,7 +145,7 @@ func TestMultipartFileParsing(t *testing.T) {
 			{field: "title", data: []byte("My Photo")},
 			{field: "avatar", isFile: true, filename: "cat.png", contentType: "image/png", data: tinyPNG},
 		})
-		cfg := &uploadConfig{fields: map[string]int64{"avatar": 1 << 20}}
+		cfg := uploadConfig{{Name: "avatar", MaxSize: 1 << 20}}
 		var cleanup uploadCleanup
 		defer cleanup.removeAll()
 		values, files, status, err := readForm(httptest.NewRecorder(), newMultipartReq(body, ct), defaultFormBytes, defaultUploadBytes, cfg, &cleanup)
@@ -199,7 +187,7 @@ func TestMultipartFileParsing(t *testing.T) {
 			{field: "photos", isFile: true, filename: "small.jpg", contentType: "image/jpeg", data: tinyJPEG},
 			{field: "photos", isFile: true, filename: "large.png", contentType: "image/png", data: large},
 		})
-		cfg := &uploadConfig{fields: map[string]int64{"photos": 2 << 20}}
+		cfg := uploadConfig{{Name: "photos", MaxSize: 2 << 20}}
 		var cleanup uploadCleanup
 		values, files, status, err := readForm(httptest.NewRecorder(), newMultipartReq(body, ct), defaultFormBytes, defaultUploadBytes, cfg, &cleanup)
 		if err != nil || status != 0 {
@@ -245,7 +233,7 @@ func TestMultipartFileParsing(t *testing.T) {
 			{field: "avatar", isFile: true, filename: "", contentType: "application/octet-stream", data: nil},
 			{field: "title", data: []byte("kept")},
 		})
-		cfg := &uploadConfig{fields: map[string]int64{"avatar": 1 << 20}}
+		cfg := uploadConfig{{Name: "avatar", MaxSize: 1 << 20}}
 		var cleanup uploadCleanup
 		defer cleanup.removeAll()
 		values, files, status, err := readForm(httptest.NewRecorder(), newMultipartReq(body, ct), defaultFormBytes, defaultUploadBytes, cfg, &cleanup)
@@ -279,7 +267,7 @@ func TestMultipartFileParsing(t *testing.T) {
 			})
 		}
 		body, ct := buildMultipart(t, parts)
-		cfg := &uploadConfig{fields: map[string]int64{"photos": 1 << 20}}
+		cfg := uploadConfig{{Name: "photos", MaxSize: 1 << 20}}
 		var cleanup uploadCleanup
 		defer cleanup.removeAll()
 		_, _, status, err := readForm(httptest.NewRecorder(), newMultipartReq(body, ct), defaultFormBytes, defaultUploadBytes, cfg, &cleanup)
@@ -295,7 +283,7 @@ func TestMultipartFileParsing(t *testing.T) {
 			{field: "avatar", isFile: true, filename: "huge.png", contentType: "image/png", data: payload},
 			{field: "title", data: []byte("still parsed")},
 		})
-		cfg := &uploadConfig{fields: map[string]int64{"avatar": maxSize}}
+		cfg := uploadConfig{{Name: "avatar", MaxSize: maxSize}}
 		var cleanup uploadCleanup
 		defer cleanup.removeAll()
 		values, files, status, err := readForm(httptest.NewRecorder(), newMultipartReq(body, ct), defaultFormBytes, defaultUploadBytes, cfg, &cleanup)
@@ -336,7 +324,7 @@ func TestMultipartFileParsing(t *testing.T) {
 		r := httptest.NewRequest(http.MethodPost, "/", counting)
 		r.ContentLength = int64(buf.Len())
 		r.Header.Set("Content-Type", w.FormDataContentType())
-		cfg := &uploadConfig{fields: map[string]int64{"avatar": 0}}
+		cfg := uploadConfig{{Name: "avatar", MaxSize: 0}}
 		var cleanup uploadCleanup
 		defer cleanup.removeAll()
 		_, _, status, err := readForm(httptest.NewRecorder(), r, defaultFormBytes, limit, cfg, &cleanup)
@@ -362,7 +350,7 @@ func TestMultipartFileParsing(t *testing.T) {
 		body, ct := buildMultipart(t, []multipartPart{
 			{field: "avatar", isFile: true, filename: "fake.png", contentType: "image/png", data: []byte("this is plain text, not a png")},
 		})
-		cfg := &uploadConfig{fields: map[string]int64{"avatar": 1 << 20}}
+		cfg := uploadConfig{{Name: "avatar", MaxSize: 1 << 20}}
 		var cleanup uploadCleanup
 		defer cleanup.removeAll()
 		_, files, status, err := readForm(httptest.NewRecorder(), newMultipartReq(body, ct), defaultFormBytes, defaultUploadBytes, cfg, &cleanup)
@@ -386,7 +374,7 @@ func TestMultipartFileParsing(t *testing.T) {
 		body, ct := buildMultipart(t, []multipartPart{
 			{field: "avatar", isFile: true, filename: "../../etc/passwd", contentType: "image/png", data: large},
 		})
-		cfg := &uploadConfig{fields: map[string]int64{"avatar": 1 << 20}}
+		cfg := uploadConfig{{Name: "avatar", MaxSize: 1 << 20}}
 		var cleanup uploadCleanup
 		defer cleanup.removeAll()
 		_, files, status, err := readForm(httptest.NewRecorder(), newMultipartReq(body, ct), defaultFormBytes, defaultUploadBytes, cfg, &cleanup)
@@ -409,7 +397,7 @@ func TestMultipartFileParsing(t *testing.T) {
 		body, ct := buildMultipart(t, []multipartPart{
 			{field: "title", isFile: true, filename: "evil.png", data: tinyPNG},
 		})
-		cfg := &uploadConfig{fields: map[string]int64{"avatar": 1 << 20}}
+		cfg := uploadConfig{{Name: "avatar", MaxSize: 1 << 20}}
 		var cleanup uploadCleanup
 		defer cleanup.removeAll()
 		_, _, status, err := readForm(httptest.NewRecorder(), newMultipartReq(body, ct), defaultFormBytes, defaultUploadBytes, cfg, &cleanup)
@@ -419,7 +407,6 @@ func TestMultipartFileParsing(t *testing.T) {
 	})
 }
 
-// Package-level functions give RegisterUploadAction distinct top-level PCs.
 var testUploadHook func(*http.Request, url.Values) (any, error)
 
 func testUploadDispatchAction(r *http.Request, v url.Values) (any, error) {
@@ -428,8 +415,6 @@ func testUploadDispatchAction(r *http.Request, v url.Values) (any, error) {
 
 func TestUploadTempFileCleanup(t *testing.T) {
 	tempDir := withTempDir(t)
-	RegisterUploadAction(testUploadDispatchAction, []UploadField{{Name: "avatar", MaxSize: 2 << 20}})
-	unregisterUploadAction(t, testUploadDispatchAction)
 
 	large := makeLargePNG(fileMemoryThreshold + 2048)
 
@@ -477,6 +462,7 @@ func TestUploadTempFileCleanup(t *testing.T) {
 				Pattern: "/upload",
 				Page:    markup("<form>upload</form>"),
 				Actions: map[string]Action{"": testUploadDispatchAction},
+				Uploads: map[string][]UploadField{"": {{Name: "avatar", MaxSize: 2 << 20}}},
 			}}, Endpoint{})
 
 			body, ct := buildMultipart(t, []multipartPart{
@@ -524,10 +510,11 @@ func TestUploadTempFileCleanup(t *testing.T) {
 			t.Error("action should not run on 413")
 			return nil, nil
 		}
-		h := New(Options{Logger: slog.New(slog.DiscardHandler)}, []Endpoint{{
+		h := New(Options{Logger: slog.New(slog.DiscardHandler), MaxUploadBytes: int64(len(large) + 1024)}, []Endpoint{{
 			Pattern: "/upload",
 			Page:    markup("<form>upload</form>"),
 			Actions: map[string]Action{"": testUploadDispatchAction},
+			Uploads: map[string][]UploadField{"": {{Name: "avatar", MaxSize: 2 << 20}}},
 		}}, Endpoint{})
 
 		// First file spools to temp (>64 KiB); second file pushes total over limit.
@@ -538,7 +525,6 @@ func TestUploadTempFileCleanup(t *testing.T) {
 		r := httptest.NewRequest(http.MethodPost, "/upload", bytes.NewReader(body))
 		r.ContentLength = -1 // force streaming past file 1 before hitting MaxBytesReader
 		r.Header.Set("Content-Type", ct)
-		r = r.WithContext(context.WithValue(r.Context(), testUploadLimitKey{}, int64(len(large)+1024)))
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
 		if w.Code != http.StatusRequestEntityTooLarge {
@@ -638,12 +624,9 @@ func FuzzMultipartUpload(f *testing.F) {
 		uploadTempDir = dir
 		defer func() { uploadTempDir = prev }()
 
-		var cfg *uploadConfig
+		var cfg uploadConfig
 		if allowUploads {
-			cfg = &uploadConfig{fields: map[string]int64{
-				"avatar": maxFileSize,
-				"photos": maxFileSize,
-			}}
+			cfg = uploadConfig{{Name: "avatar", MaxSize: maxFileSize}, {Name: "photos", MaxSize: maxFileSize}}
 		}
 		var cleanup uploadCleanup
 		r := httptest.NewRequest(http.MethodPost, "/", bytes.NewReader(raw))
@@ -673,7 +656,7 @@ func FuzzMultipartUpload(f *testing.F) {
 					cleanup.removeAll()
 					t.Fatalf("parsed files when uploads disallowed: %s", name)
 				}
-				if _, ok := cfg.fields[name]; !ok {
+				if _, ok := cfg.maxSize(name); !ok {
 					cleanup.removeAll()
 					t.Fatalf("parsed file for undeclared field %q", name)
 				}

@@ -390,7 +390,7 @@ POST accepts URL-encoded bodies and multipart bodies. For forms without file
 fields, the default body limit is 1 MiB and can be set with
 `route.Options.MaxFormBytes`; any file part on such a form receives 415. Forms
 with `route.File` or `[]route.File` fields allow multipart bodies up to 32 MiB
-and up to 16 uploaded files per request, while file parts sent for non-file
+(set with `route.Options.MaxUploadBytes`) and up to 16 uploaded files per request, while file parts sent for non-file
 fields still receive 415. Both encodings allow at most 256 parts or fields, and
 multipart retains at most 256 KiB of text field names and values. Limits return
 413 without reading the rest of the body into memory, malformed bodies return

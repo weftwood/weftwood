@@ -9,10 +9,8 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
-	"reflect"
 	"runtime/debug"
 	"strings"
-	"sync"
 )
 
 const (
@@ -27,43 +25,17 @@ const (
 // A nil state and nil error indicate success.
 type Action func(*http.Request, url.Values) (any, error)
 
-type uploadConfig struct {
-	fields map[string]int64
-}
+// uploadConfig lists the file fields one generated action accepts.
+type uploadConfig []UploadField
 
-var (
-	uploadActionsMu sync.RWMutex
-	uploadActions   = make(map[uintptr]*uploadConfig)
-)
-
-// RegisterUploadAction associates a generated top-level Action function with
-// its declared file upload fields. It is for generated code only.
-func RegisterUploadAction(action Action, fields []UploadField) {
-	if action == nil || len(fields) == 0 {
-		return
+func (c uploadConfig) maxSize(name string) (int64, bool) {
+	for _, f := range c {
+		if f.Name == name {
+			return f.MaxSize, true
+		}
 	}
-	cfg := &uploadConfig{fields: make(map[string]int64, len(fields))}
-	for _, f := range fields {
-		cfg.fields[f.Name] = f.MaxSize
-	}
-	pc := reflect.ValueOf(action).Pointer()
-	uploadActionsMu.Lock()
-	uploadActions[pc] = cfg
-	uploadActionsMu.Unlock()
+	return 0, false
 }
-
-func lookupUploadConfig(action Action) *uploadConfig {
-	if action == nil {
-		return nil
-	}
-	pc := reflect.ValueOf(action).Pointer()
-	uploadActionsMu.RLock()
-	cfg := uploadActions[pc]
-	uploadActionsMu.RUnlock()
-	return cfg
-}
-
-type testUploadLimitKey struct{}
 
 type submittedFormKey struct{}
 
@@ -95,8 +67,7 @@ func (rt *router) servePost(w http.ResponseWriter, r *http.Request, endpoint *En
 	var uploads uploadCleanup
 	defer uploads.removeAll()
 
-	// TODO(route.Options): pass rt.opts.MaxUploadBytes once Options adds it.
-	status, err := req.submit(w, endpoint, rt.opts.MaxFormBytes, 0, &uploads)
+	status, err := req.submit(w, endpoint, rt.opts.MaxFormBytes, rt.opts.MaxUploadBytes, &uploads)
 	if err != nil {
 		status = rt.handleError(&req, w, err)
 		if status == 0 {
@@ -131,13 +102,9 @@ func (req *request) submit(w http.ResponseWriter, endpoint *Endpoint, formLimit,
 		formLimit = defaultFormBytes
 	}
 	if uploadLimit <= 0 {
-		if override, ok := req.r.Context().Value(testUploadLimitKey{}).(int64); ok && override > 0 {
-			uploadLimit = override
-		} else {
-			uploadLimit = defaultUploadBytes
-		}
+		uploadLimit = defaultUploadBytes
 	}
-	uploadCfg := lookupUploadConfig(action)
+	uploadCfg := uploadConfig(endpoint.Uploads[name])
 	values, files, status, err := readForm(w, req.r, formLimit, uploadLimit, uploadCfg, uploads)
 	if err != nil {
 		return 0, err
@@ -212,7 +179,7 @@ func actionQuery(raw string) (name, query string, ok bool) {
 	return name, strings.Join(kept, "&"), true
 }
 
-func readForm(w http.ResponseWriter, r *http.Request, formLimit, uploadLimit int64, uploadCfg *uploadConfig, uploads *uploadCleanup) (url.Values, map[string][]File, int, error) {
+func readForm(w http.ResponseWriter, r *http.Request, formLimit, uploadLimit int64, uploadCfg uploadConfig, uploads *uploadCleanup) (url.Values, map[string][]File, int, error) {
 	maxLimit := formLimit
 	if uploadCfg != nil && uploadLimit > maxLimit {
 		maxLimit = uploadLimit
@@ -269,7 +236,7 @@ func readForm(w http.ResponseWriter, r *http.Request, formLimit, uploadLimit int
 	}
 }
 
-func readMultipartForm(body io.Reader, boundary string, uploadCfg *uploadConfig, uploads *uploadCleanup) (url.Values, map[string][]File, int, error) {
+func readMultipartForm(body io.Reader, boundary string, uploadCfg uploadConfig, uploads *uploadCleanup) (url.Values, map[string][]File, int, error) {
 	reader := multipart.NewReader(body, boundary)
 	values := make(url.Values)
 	var files map[string][]File
@@ -299,7 +266,7 @@ func readMultipartForm(body io.Reader, boundary string, uploadCfg *uploadConfig,
 			if uploadCfg == nil {
 				return nil, nil, http.StatusUnsupportedMediaType, nil
 			}
-			maxSize, allowed := uploadCfg.fields[name]
+			maxSize, allowed := uploadCfg.maxSize(name)
 			if !allowed {
 				return nil, nil, http.StatusUnsupportedMediaType, nil
 			}

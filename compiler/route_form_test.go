@@ -364,13 +364,17 @@ func TestRouteFormUploadGolden(t *testing.T) {
 		`Multiple: true`,
 		`SingleFormFile(files["avatar"], true, 2000000`,
 		`MultiFormFiles(files["photos"], false, 5242880`,
-		`RegisterUploadAction(`,
+		`FormUploads = []__weftRoute.UploadField{`,
 		`{Name: "avatar", MaxSize: 2000000}`,
 		`{Name: "photos", MaxSize: 5242880}`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("golden route file missing %q", want)
 		}
+	}
+	routes := string(read(t, filepath.Join(fixtureDir, "app", "routes_weft.go")))
+	if !strings.Contains(routes, "Uploads: map[string][]weftRouting.UploadField{") {
+		t.Error("route table does not pass the upload fields to the router")
 	}
 }
 

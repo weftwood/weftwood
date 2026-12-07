@@ -370,8 +370,7 @@ func weftRoute119839b85dbb87f8FormSubmit(r *__weftHTTP.Request, input __weftURL.
 		Image:   __weftRender.NewFormField(&weftRoute119839b85dbb87f8Form_ImageSpec, nil, errs.Field(fields.Image)),
 	}}, nil
 }
-func init() {
-	__weftRoute.RegisterUploadAction(weftRoute119839b85dbb87f8FormSubmit, []__weftRoute.UploadField{
-		{Name: "image", MaxSize: 2000000},
-	})
+
+var weftRoute119839b85dbb87f8FormUploads = []__weftRoute.UploadField{
+	{Name: "image", MaxSize: 2000000},
 }

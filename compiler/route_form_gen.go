@@ -110,13 +110,14 @@ func writeRouteForm(b *strings.Builder, src *routeSource, a routeAction, prefix 
 	}
 	b.WriteString("}}, nil\n}\n")
 	if a.hasFiles() {
-		fmt.Fprintf(b, "func init() {\n%sRoute.RegisterUploadAction(%sSubmit, []%sRoute.UploadField{\n", prefix, base, prefix)
+		// The route table passes this list to the router as Endpoint.Uploads.
+		fmt.Fprintf(b, "var %sUploads = []%sRoute.UploadField{\n", base, prefix)
 		for _, field := range a.fields {
 			if field.isFile() {
 				fmt.Fprintf(b, "{Name: %q, MaxSize: %d},\n", field.key, field.maxSize)
 			}
 		}
-		b.WriteString("})\n}\n")
+		b.WriteString("}\n")
 	}
 }
 

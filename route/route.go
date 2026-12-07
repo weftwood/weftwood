@@ -37,6 +37,10 @@ type Options struct {
 
 	// MaxFormBytes limits an action request body. Nonpositive uses 1 MiB.
 	MaxFormBytes int64
+
+	// MaxUploadBytes limits a multipart request body for actions that declare
+	// route.File fields. Nonpositive uses 32 MiB.
+	MaxUploadBytes int64
 }
 
 // View is a component ready to render with its loaded props.
@@ -64,6 +68,9 @@ type Endpoint struct {
 	Layouts         []Stage
 	NotFound, Error Boundary
 	Actions         map[string]Action
+	// Uploads lists the route.File fields of each action that accepts files,
+	// keyed like Actions. File parts for any other field are rejected.
+	Uploads map[string][]UploadField
 }
 
 var notFound = errors.New("route not found")
