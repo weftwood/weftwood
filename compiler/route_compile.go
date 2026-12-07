@@ -23,6 +23,7 @@ const (
 func compileRoute(src *routeSource, root, pkg string, input []byte) (Output, []Diagnostic) {
 	p := newParser(src.path, input)
 	p.lineName = src.rel
+	p.fileID = sourceFileID(src.path, src.rel)
 	p.islandPrefix = src.prefix() + "_"
 	program := p.parse()
 	if p.failed() {
@@ -116,7 +117,7 @@ func compileRoute(src *routeSource, root, pkg string, input []byte) (Output, []D
 		scoped = append(scoped, action.function, action.form, action.state, action.fieldsType, action.fieldNames)
 	}
 	goImports, adapter := routeAdapter(p, src, *c, load, meta)
-	output, err := generateWith(*p, program, goImports, adapter)
+	output, literals, prefix, err := generateWith(*p, program, goImports, adapter)
 	if err == nil {
 		output, err = scopeRoute(output, src.prefix(), scoped)
 	}
@@ -125,7 +126,13 @@ func compileRoute(src *routeSource, root, pkg string, input []byte) (Output, []D
 		return Output{}, p.diagnostics
 	}
 	output = withRouteHeader(output)
-	return Output{Go: output, Client: client}, p.diagnostics
+	return Output{
+		Go:           output,
+		Client:       client,
+		FileID:       p.fileID,
+		Literals:     literals,
+		SkeletonHash: computeSkeletonHash(output, prefix, program),
+	}, p.diagnostics
 }
 
 func withRouteHeader(output []byte) []byte {

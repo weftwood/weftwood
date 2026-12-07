@@ -27,38 +27,38 @@ func Checkbox(__weftW __weftIO.Writer, __weftProps CheckboxProps, __weftChildren
 	_ = Checked
 	Disabled := __weftProps.Disabled
 	_ = Disabled
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<label class=\"ui-choice\"><input class=\"ui-checkbox\" id=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/checkbox.weft", 0, "<label class=\"ui-choice\"><input class=\"ui-checkbox\" id=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line checkbox.weft:5:39*/ (__weftW, ( /*line checkbox.weft:5:39*/ ID)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\" name=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/checkbox.weft", 1, "\" name=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line checkbox.weft:5:49*/ (__weftW, ( /*line checkbox.weft:5:49*/ Name)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\" type=\"checkbox\" value=\"on\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/checkbox.weft", 2, "\" type=\"checkbox\" value=\"on\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if /*line checkbox.weft:5:91*/ Checked {
-		if _, __weftErr := __weftIO.WriteString(__weftW, " checked"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/checkbox.weft", 3, " checked"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
 	if /*line checkbox.weft:5:110*/ Disabled {
-		if _, __weftErr := __weftIO.WriteString(__weftW, " disabled"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/checkbox.weft", 4, " disabled"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "><span>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/checkbox.weft", 5, "><span>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteChildren(__weftW, __weftChildren); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</span></label>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/checkbox.weft", 6, "</span></label>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

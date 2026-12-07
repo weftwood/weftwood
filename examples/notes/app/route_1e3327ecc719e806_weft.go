@@ -27,7 +27,7 @@ type weftRoute1e3327ecc719e806PageProps struct {
 func weftRoute1e3327ecc719e806Page(__weftW __weftIO.Writer, __weftProps weftRoute1e3327ecc719e806PageProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<h1>About</h1><p>A notebook built with Weftwood.</p>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/(marketing)/about/page.weft", 0, "<h1>About</h1><p>A notebook built with Weftwood.</p>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

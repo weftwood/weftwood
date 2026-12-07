@@ -27,17 +27,17 @@ func Textarea(__weftW __weftIO.Writer, __weftProps TextareaProps, __weftChildren
 	_ = Placeholder
 	Disabled := __weftProps.Disabled
 	_ = Disabled
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<textarea class=\"ui-control ui-textarea\" placeholder=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/textarea.weft", 0, "<textarea class=\"ui-control ui-textarea\" placeholder=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line textarea.weft:6:77*/ (__weftW, ( /*line textarea.weft:6:77*/ Placeholder)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/textarea.weft", 1, "\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if /*line textarea.weft:6:100*/ Disabled {
-		if _, __weftErr := __weftIO.WriteString(__weftW, " disabled"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/textarea.weft", 2, " disabled"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}

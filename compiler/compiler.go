@@ -64,6 +64,7 @@ func compile(filename string, src []byte, siblings packageReader) (Output, []Dia
 		p.error(0, syntaxError, "file name cannot be represented in Go line directives")
 		return Output{}, p.diagnostics
 	}
+	p.fileID = sourceFileID(filename, filepath.Base(filename))
 	program := p.parse()
 	if !p.failed() {
 		p.planIslands(&program, siblings)
@@ -75,12 +76,18 @@ func compile(filename string, src []byte, siblings packageReader) (Output, []Dia
 	if p.failed() {
 		return Output{}, p.diagnostics
 	}
-	out, err := generate(*p, program)
+	out, literals, prefix, err := generate(*p, program)
 	if err != nil {
 		p.error(0, goSyntaxError, "cannot format generated Go: %v", err)
 		return Output{}, p.diagnostics
 	}
-	return Output{Go: out, Client: client}, p.diagnostics
+	return Output{
+		Go:           out,
+		Client:       client,
+		FileID:       p.fileID,
+		Literals:     literals,
+		SkeletonHash: computeSkeletonHash(out, prefix, program),
+	}, p.diagnostics
 }
 
 func newParser(filename string, src []byte) *parser {
@@ -100,8 +107,11 @@ func (p *parser) failed() bool {
 
 // Output holds the artifacts for one .weft source. Client is nil for a server-only file.
 type Output struct {
-	Go     []byte
-	Client []byte
+	Go           []byte
+	Client       []byte
+	FileID       string
+	Literals     []string
+	SkeletonHash [32]byte
 }
 
 type fragment struct {

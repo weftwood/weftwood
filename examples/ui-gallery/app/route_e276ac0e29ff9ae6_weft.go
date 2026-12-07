@@ -49,19 +49,19 @@ func weftRoutee276ac0e29ff9ae6Layout(__weftW __weftIO.Writer, __weftProps weftRo
 	_ = head
 	data := __weftProps.data
 	_ = data
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<!doctype html><html lang=\"en\" data-theme=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/app/layout.weft", 0, "<!doctype html><html lang=\"en\" data-theme=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line layout.weft:26:32*/ (__weftW, ( /*line layout.weft:26:32*/ string(data))); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/app/layout.weft", 1, "\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteChildren(__weftW, head); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</head><body class=\"bg-ui-background text-ui-foreground\"><header class=\"gallery-header\"><a href=\"/\">Weftwood UI</a>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/app/layout.weft", 2, "</head><body class=\"bg-ui-background text-ui-foreground\"><header class=\"gallery-header\"><a href=\"/\">Weftwood UI</a>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := /*line layout.weft:35:17*/ ThemeToggle(__weftW, ThemeToggleProps{
@@ -70,13 +70,13 @@ func weftRoutee276ac0e29ff9ae6Layout(__weftW __weftIO.Writer, __weftProps weftRo
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</header><main class=\"gallery-shell\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/app/layout.weft", 3, "</header><main class=\"gallery-shell\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteChildren(__weftW, __weftChildren); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</main></body></html>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/app/layout.weft", 4, "</main></body></html>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

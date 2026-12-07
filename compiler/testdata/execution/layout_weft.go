@@ -18,25 +18,25 @@ func Layout(__weftW __weftIO.Writer, __weftProps LayoutProps, __weftChildren __w
 	var __weftOK __weftError
 	headline := __weftProps.headline
 	_ = headline
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<section title=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/layout.weft", 0, "<section title=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line layout.weft:4:17*/ (__weftW, ( /*line layout.weft:4:17*/ headline)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\"><h1>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/layout.weft", 1, "\"><h1>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line layout.weft:4:32*/ (__weftW, ( /*line layout.weft:4:32*/ headline)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</h1>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/layout.weft", 2, "</h1>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteChildren(__weftW, __weftChildren); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</section>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/layout.weft", 3, "</section>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK
@@ -56,27 +56,27 @@ func Optional(__weftW __weftIO.Writer, __weftProps OptionalProps, __weftChildren
 	_ = label
 	active := __weftProps.active
 	_ = active
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<span data-label=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/layout.weft", 4, "<span data-label=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line layout.weft:8:19*/ (__weftW, ( /*line layout.weft:8:19*/ label)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/layout.weft", 5, "\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if /*line layout.weft:8:34*/ active {
-		if _, __weftErr := __weftIO.WriteString(__weftW, " hidden"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/layout.weft", 6, " hidden"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, ">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/layout.weft", 7, ">"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteChildren(__weftW, __weftChildren); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</span>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/layout.weft", 8, "</span>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

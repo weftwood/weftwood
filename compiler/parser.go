@@ -22,6 +22,7 @@ type parser struct {
 	masked       []byte
 	packageName  string
 	lineName     string
+	fileID       string
 	islandPrefix string
 	diagnostics  []Diagnostic
 }

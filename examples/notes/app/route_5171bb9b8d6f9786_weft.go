@@ -30,21 +30,21 @@ func weftRoute5171bb9b8d6f9786Page(__weftW __weftIO.Writer, __weftProps weftRout
 	var __weftOK __weftError
 	params := __weftProps.params
 	_ = params
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<h1>Docs</h1><ol>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/docs/[...slug]/page.weft", 0, "<h1>Docs</h1><ol>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	for /*line docs/[...slug]/page.weft:10:6*/ _, segment := range params.Slug {
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<li>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/docs/[...slug]/page.weft", 1, "<li>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.Value /*line docs/[...slug]/page.weft:11:8*/ (__weftW, ( /*line docs/[...slug]/page.weft:11:8*/ segment)); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "</li>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/docs/[...slug]/page.weft", 2, "</li>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</ol>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/docs/[...slug]/page.weft", 3, "</ol>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

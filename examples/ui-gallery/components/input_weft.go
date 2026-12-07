@@ -30,30 +30,30 @@ func Input(__weftW __weftIO.Writer, __weftProps InputProps, __weftChildren __wef
 	_ = Autocomplete
 	Disabled := __weftProps.Disabled
 	_ = Disabled
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<input class=\"ui-control\" placeholder=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/input.weft", 0, "<input class=\"ui-control\" placeholder=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line input.weft:6:62*/ (__weftW, ( /*line input.weft:6:62*/ Placeholder)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\" autocomplete=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/input.weft", 1, "\" autocomplete=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line input.weft:6:89*/ (__weftW, ( /*line input.weft:6:89*/ Autocomplete)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/input.weft", 2, "\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if /*line input.weft:6:113*/ Disabled {
-		if _, __weftErr := __weftIO.WriteString(__weftW, " disabled"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/input.weft", 3, " disabled"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
 	if __weftErr := __weftRender.FormControl(__weftW, "input", ( /*line input.weft:6:42*/ Field)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, ">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/input.weft", 4, ">"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := /*line input.weft:7:5*/ FieldError(__weftW, FieldErrorProps{

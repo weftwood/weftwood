@@ -24,55 +24,55 @@ func Dialog(__weftW __weftIO.Writer, __weftProps DialogProps, __weftChildren __w
 	_ = Title
 	Trigger := __weftProps.Trigger
 	_ = Trigger
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<button class=\"ui-button\" data-variant=\"outline\" type=\"button\" command=\"show-modal\" commandfor=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 0, "<button class=\"ui-button\" data-variant=\"outline\" type=\"button\" command=\"show-modal\" commandfor=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line dialog.weft:4:100*/ (__weftW, ( /*line dialog.weft:4:100*/ ID)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\" aria-haspopup=\"dialog\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 1, "\" aria-haspopup=\"dialog\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line dialog.weft:4:128*/ (__weftW, ( /*line dialog.weft:4:128*/ Trigger)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</button><dialog class=\"ui-dialog ui-card\" id=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 2, "</button><dialog class=\"ui-dialog ui-card\" id=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line dialog.weft:5:42*/ (__weftW, ( /*line dialog.weft:5:42*/ ID)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\" aria-labelledby=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 3, "\" aria-labelledby=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line dialog.weft:5:63*/ (__weftW, ( /*line dialog.weft:5:63*/ ID + "-title")); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\"><h2 id=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 4, "\"><h2 id=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line dialog.weft:6:16*/ (__weftW, ( /*line dialog.weft:6:16*/ ID + "-title")); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 5, "\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line dialog.weft:6:32*/ (__weftW, ( /*line dialog.weft:6:32*/ Title)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</h2>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 6, "</h2>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteChildren(__weftW, __weftChildren); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<div class=\"ui-dialog-actions\"><button class=\"ui-button\" type=\"button\" command=\"close\" commandfor=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 7, "<div class=\"ui-dialog-actions\"><button class=\"ui-button\" type=\"button\" command=\"close\" commandfor=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line dialog.weft:9:80*/ (__weftW, ( /*line dialog.weft:9:80*/ ID)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\" autofocus>Close</button></div></dialog>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 8, "\" autofocus>Close</button></div></dialog>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

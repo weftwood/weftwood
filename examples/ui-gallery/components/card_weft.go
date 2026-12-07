@@ -15,13 +15,13 @@ type CardProps struct {
 func Card(__weftW __weftIO.Writer, __weftProps CardProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<div class=\"ui-card\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/card.weft", 0, "<div class=\"ui-card\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteChildren(__weftW, __weftChildren); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</div>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/card.weft", 1, "</div>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

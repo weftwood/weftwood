@@ -32,31 +32,31 @@ func ThemeToggle(__weftW __weftIO.Writer, __weftProps ThemeToggleProps, __weftCh
 	_ = Action
 	Theme := __weftProps.Theme
 	_ = Theme
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<form class=\"ui-theme-toggle\" method=\"post\" action=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/theme-toggle.weft", 0, "<form class=\"ui-theme-toggle\" method=\"post\" action=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.URL /*line theme-toggle.weft:6:56*/ (__weftW, ( /*line theme-toggle.weft:6:56*/ Action)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\" aria-label=\"Color theme\"><button class=\"ui-button\" type=\"submit\" name=\"theme\" value=\"light\" aria-pressed=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/theme-toggle.weft", 1, "\" aria-label=\"Color theme\"><button class=\"ui-button\" type=\"submit\" name=\"theme\" value=\"light\" aria-pressed=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line theme-toggle.weft:7:89*/ (__weftW, ( /*line theme-toggle.weft:7:89*/ themePressed(Theme, route.ThemeLight))); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\">Light</button><button class=\"ui-button\" type=\"submit\" name=\"theme\" value=\"dark\" aria-pressed=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/theme-toggle.weft", 2, "\">Light</button><button class=\"ui-button\" type=\"submit\" name=\"theme\" value=\"dark\" aria-pressed=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line theme-toggle.weft:8:88*/ (__weftW, ( /*line theme-toggle.weft:8:88*/ themePressed(Theme, route.ThemeDark))); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\">Dark</button><button class=\"ui-button\" type=\"submit\" name=\"theme\" value=\"system\" aria-pressed=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/theme-toggle.weft", 3, "\">Dark</button><button class=\"ui-button\" type=\"submit\" name=\"theme\" value=\"system\" aria-pressed=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line theme-toggle.weft:9:90*/ (__weftW, ( /*line theme-toggle.weft:9:90*/ themePressed(Theme, route.ThemeSystem))); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\">System</button></form>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/theme-toggle.weft", 4, "\">System</button></form>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

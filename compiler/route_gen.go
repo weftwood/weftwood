@@ -14,31 +14,32 @@ import (
 	"strings"
 )
 
-func generateRoutes(root string, check bool, report func(Diagnostic), fail func(error)) (clientChanged bool) {
+func generateRoutes(root string, check bool, report func(Diagnostic), fail func(error)) (res DevGenResult) {
 	tree, diags, err := readRouteTree(root)
 	if err != nil {
 		fail(err)
-		return false
+		return DevGenResult{}
 	}
 	for _, d := range diags {
 		report(d)
 	}
 	if len(diags) != 0 {
-		return false
+		return DevGenResult{}
 	}
 	pkg, err := routePackage(root, tree)
 	if err != nil {
 		fail(err)
-		return false
+		return DevGenResult{}
 	}
 	if pkg == "main" || pkg == "_" {
 		report(routeDiagnostic(root, routeComponentError, "routes must use an importable Go package name"))
-		return false
+		return DevGenResult{}
 	}
 	outputs := make(map[string][]byte)
 	seen := make(map[string]string)
 	bad := false
 	islands := false
+	var files []DevFile
 	for _, src := range tree.sources {
 		if prev := seen[src.id]; prev != "" {
 			report(routeDiagnostic(src.path, routeConflictError, "generated file name collides with %s", prev))
@@ -61,6 +62,13 @@ func generateRoutes(root string, check bool, report func(Diagnostic), fail func(
 			continue
 		}
 		outputs[src.goFile(root)] = out.Go
+		files = append(files, DevFile{
+			Path:         src.path,
+			FileID:       out.FileID,
+			Literals:     out.Literals,
+			SkeletonHash: out.SkeletonHash,
+			Route:        true,
+		})
 		if out.Client != nil {
 			outputs[src.clientFile()] = out.Client
 			src.entry = src.entryName()
@@ -68,15 +76,16 @@ func generateRoutes(root string, check bool, report func(Diagnostic), fail func(
 		}
 	}
 	if bad {
-		return false
+		return DevGenResult{}
 	}
 
 	goFile, err := routeTable(pkg, tree)
 	if err != nil {
 		fail(err)
-		return false
+		return DevGenResult{}
 	}
-	outputs[filepath.Join(root, routeGoFile)] = goFile
+	tablePath := filepath.Join(root, routeGoFile)
+	outputs[tablePath] = goFile
 	if islands {
 		outputs[filepath.Join(root, routeJSFile)] = []byte(routeHeader +
 			"import { start } from \"@weftwood/runtime\";\nstart();\n")
@@ -84,7 +93,7 @@ func generateRoutes(root string, check bool, report func(Diagnostic), fail func(
 	for _, path := range slices.Sorted(maps.Keys(outputs)) {
 		if err := checkRouteOutput(path); err != nil {
 			fail(err)
-			return false
+			return DevGenResult{}
 		}
 	}
 	for _, path := range slices.Sorted(maps.Keys(outputs)) {
@@ -92,9 +101,16 @@ func generateRoutes(root string, check bool, report func(Diagnostic), fail func(
 		if err != nil {
 			fail(err)
 		}
-		clientChanged = clientChanged || changed && strings.HasSuffix(path, "_weft.client.ts")
+		if changed && path == tablePath {
+			res.RouteTableChanged = true
+		}
+		res.ClientChanged = res.ClientChanged || changed && strings.HasSuffix(path, "_weft.client.ts")
 	}
-	return pruneRoutes(root, outputs, check, fail) || clientChanged
+	if pruneRoutes(root, outputs, check, fail) {
+		res.ClientChanged = true
+	}
+	res.Files = files
+	return res
 }
 
 func checkRouteOutput(path string) error {

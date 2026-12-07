@@ -20,13 +20,13 @@ type weftRoute005d89870ee6b110ErrorProps struct {
 func weftRoute005d89870ee6b110Error(__weftW __weftIO.Writer, __weftProps weftRoute005d89870ee6b110ErrorProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<h1>Something went wrong</h1><p><a href=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/error.weft", 0, "<h1>Something went wrong</h1><p><a href=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.URL /*line error.weft:5:13*/ (__weftW, ( /*line error.weft:5:13*/ Path.Root())); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\">Return home</a></p>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/error.weft", 1, "\">Return home</a></p>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

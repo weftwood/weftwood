@@ -18,21 +18,21 @@ func ListPage(__weftW __weftIO.Writer, __weftProps ListPageProps, __weftChildren
 	var __weftOK __weftError
 	items := __weftProps.items
 	_ = items
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<main><h1>Tasks</h1><ul>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/internal/bench/list.weft", 0, "<main><h1>Tasks</h1><ul>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	for /*line list.weft:5:6*/ _, item := range items {
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<li>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/internal/bench/list.weft", 1, "<li>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.Value /*line list.weft:6:8*/ (__weftW, ( /*line list.weft:6:8*/ item)); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "</li>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/internal/bench/list.weft", 2, "</li>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</ul></main>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/internal/bench/list.weft", 3, "</ul></main>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

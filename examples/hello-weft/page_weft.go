@@ -24,25 +24,25 @@ func Layout(__weftW __weftIO.Writer, __weftProps LayoutProps, __weftChildren __w
 	var __weftOK __weftError
 	title := __weftProps.title
 	_ = title
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/hello-weft/page.weft", 0, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line page.weft:11:38*/ (__weftW, ( /*line page.weft:11:38*/ title)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</title></head><body><main><h1>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/hello-weft/page.weft", 1, "</title></head><body><main><h1>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line page.weft:13:8*/ (__weftW, ( /*line page.weft:13:8*/ title)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</h1>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/hello-weft/page.weft", 2, "</h1>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteChildren(__weftW, __weftChildren); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</main></body></html>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/hello-weft/page.weft", 3, "</main></body></html>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK
@@ -59,19 +59,19 @@ func Badge(__weftW __weftIO.Writer, __weftProps BadgeProps, __weftChildren __wef
 	var __weftOK __weftError
 	kind := __weftProps.kind
 	_ = kind
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<strong class=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/hello-weft/page.weft", 4, "<strong class=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line page.weft:20:16*/ (__weftW, ( /*line page.weft:20:16*/ kind)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/hello-weft/page.weft", 5, "\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteChildren(__weftW, __weftChildren); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</strong>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/hello-weft/page.weft", 6, "</strong>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK
@@ -92,28 +92,28 @@ func Page(__weftW __weftIO.Writer, __weftProps PageProps, __weftChildren __weftR
 		/*line page.weft:24:9*/ title: /*line page.weft:24:16*/ "Hello, Weftwood",
 	}, func(__weftW __weftIO.Writer) __weftError {
 		if /*line page.weft:25:5*/ len(messages) == 0 {
-			if _, __weftErr := __weftIO.WriteString(__weftW, "<p>No messages yet.</p>"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/hello-weft/page.weft", 7, "<p>No messages yet.</p>"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		} else {
-			if _, __weftErr := __weftIO.WriteString(__weftW, "<ul>"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/hello-weft/page.weft", 8, "<ul>"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			for /*line page.weft:29:8*/ _, message := range messages {
-				if _, __weftErr := __weftIO.WriteString(__weftW, "<li>"); __weftErr != __weftOK {
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/hello-weft/page.weft", 9, "<li>"); __weftErr != __weftOK {
 					return __weftErr
 				}
 				if __weftErr := __weftRender.Value /*line page.weft:30:10*/ (__weftW, ( /*line page.weft:30:10*/ message.Text)); __weftErr != __weftOK {
 					return __weftErr
 				}
 				if /*line page.weft:31:9*/ message.New {
-					if _, __weftErr := __weftIO.WriteString(__weftW, " "); __weftErr != __weftOK {
+					if __weftErr := __weftRender.WriteStatic(__weftW, "examples/hello-weft/page.weft", 10, " "); __weftErr != __weftOK {
 						return __weftErr
 					}
 					if __weftErr := /*line page.weft:32:13*/ Badge(__weftW, BadgeProps{
 						/*line page.weft:32:19*/ kind: /*line page.weft:32:25*/ "new",
 					}, func(__weftW __weftIO.Writer) __weftError {
-						if _, __weftErr := __weftIO.WriteString(__weftW, "New"); __weftErr != __weftOK {
+						if __weftErr := __weftRender.WriteStatic(__weftW, "examples/hello-weft/page.weft", 11, "New"); __weftErr != __weftOK {
 							return __weftErr
 						}
 						return __weftOK
@@ -121,11 +121,11 @@ func Page(__weftW __weftIO.Writer, __weftProps PageProps, __weftChildren __weftR
 						return __weftErr
 					}
 				}
-				if _, __weftErr := __weftIO.WriteString(__weftW, "</li>"); __weftErr != __weftOK {
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/hello-weft/page.weft", 12, "</li>"); __weftErr != __weftOK {
 					return __weftErr
 				}
 			}
-			if _, __weftErr := __weftIO.WriteString(__weftW, "</ul>"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/hello-weft/page.weft", 13, "</ul>"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		}

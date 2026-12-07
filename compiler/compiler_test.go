@@ -41,9 +41,13 @@ func TestGolden(t *testing.T) {
 					t.Fatalf("generated file differs from %s; run go test ./compiler -run TestGolden -update", golden)
 				}
 			}
-			other, _ := compile(filepath.Base(path), src, nil)
+			abs, err := filepath.Abs(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			other, _ := compile(abs, src, nil)
 			if !bytes.Equal(other.Go, got.Go) || !bytes.Equal(other.Client, got.Client) {
-				t.Fatal("output depends on directory names")
+				t.Fatal("output depends on working directory or absolute path")
 			}
 		})
 	}
