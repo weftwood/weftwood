@@ -1,0 +1,5 @@
+{
+  "output": "webassets",
+  "routes": "app",
+  "css": { "style": { "path": "app.css", "tailwind": true } }
+}

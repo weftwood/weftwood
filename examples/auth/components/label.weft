@@ -1,0 +1,5 @@
+package components
+
+component Label(For string) {
+    <label class="ui-label" for={For}>{children}</label>
+}

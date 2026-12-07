@@ -1,0 +1,120 @@
+package app
+
+import (
+	"errors"
+	"math"
+	"net/http"
+	"strconv"
+
+	"github.com/weftwood/weftwood/password"
+	"github.com/weftwood/weftwood/route"
+)
+
+type Data struct {
+	Next string
+}
+
+func load(r *http.Request, _ Params) (Data, error) {
+	if _, ok, err := LoadUser(r); err != nil {
+		return Data{}, err
+	} else if ok {
+		dest := authFor(r).afterLoginPath
+		if next, valid := route.LocalPath(r.URL.Query().Get("next")); valid {
+			dest = next
+		}
+		return Data{}, route.Redirect(dest, http.StatusSeeOther)
+	}
+	next, _ := route.LocalPath(r.URL.Query().Get("next"))
+	return Data{Next: next}, nil
+}
+
+func metadata(_ Params, _ Data) route.Metadata {
+	return route.Metadata{Title: "Sign in"}
+}
+
+type Form struct {
+	Email    string `required:"true" type:"email" maxlength:"254"`
+	Password string `required:"true" type:"password" maxlength:"1024"`
+	Next     string `maxlength:"2048"`
+}
+
+func action(r *http.Request, _ Params, form Form, errs *route.FormErrors) error {
+	rt := authFor(r)
+	email := normalizeEmail(form.Email)
+	ip := clientIP(r)
+
+	if retryAfter, limited := rt.limiter.Allow(ip, email); limited {
+		secs := max(1, int(math.Ceil(retryAfter.Seconds())))
+		route.Header(r).Set("Retry-After", strconv.Itoa(secs))
+		return route.Status(http.StatusTooManyRequests)
+	}
+
+	user, found, err := rt.users.FindByEmail(r.Context(), email)
+	if err != nil {
+		return err
+	}
+	var ok, needsRehash bool
+	if found {
+		ok, needsRehash, err = password.Verify(form.Password, user.PasswordHash)
+		if err != nil && !errors.Is(err, password.ErrPasswordTooLong) && !errors.Is(err, password.ErrMalformedHash) {
+			return err
+		}
+	} else {
+		password.VerifyDummy(form.Password)
+	}
+
+	if !found || !ok {
+		rt.limiter.RecordFailure(ip, email)
+		errs.SetForm("Invalid email or password.")
+		return nil
+	}
+
+	rt.limiter.Reset(ip, email)
+	if needsRehash {
+		if rehashed, err := password.Hash(form.Password); err == nil {
+			_ = rt.users.UpdatePasswordHash(r.Context(), user.ID, rehashed)
+		}
+	}
+	if err := rt.sessions.Renew(r, Session{
+		UserID:         user.ID,
+		SessionVersion: user.SessionVersion,
+	}); err != nil {
+		return err
+	}
+
+	dest := rt.afterLoginPath
+	if safe, valid := route.LocalPath(form.Next); valid {
+		dest = safe
+	} else if safe, valid := route.LocalPath(r.URL.Query().Get("next")); valid {
+		dest = safe
+	}
+	return route.Redirect(dest, http.StatusSeeOther)
+}
+
+component Page(data Data, form FormState) {
+	<section class="auth-shell" aria-labelledby="login-heading">
+		<AuthCard>
+			<h1 id="login-heading">Sign in</h1>
+			<form class="auth-form" method="post" action={form.URL}>
+				if safeNext, ok := route.LocalPath(form.WithInitial(Form{Next: data.Next}).Fields.Next.Value()); ok {
+					<input type="hidden" name="next" value={safeNext}>
+				}
+				if form.Error != "" {
+					<p class="ui-error" role="alert">{form.Error}</p>
+				}
+				<div class="auth-field">
+					<AuthLabel For={form.Fields.Email.ID()}>Email</AuthLabel>
+					<AuthInput Field={form.Fields.Email} Autocomplete="email" Placeholder="you@example.com" />
+				</div>
+				<div class="auth-field">
+					<AuthLabel For={form.Fields.Password.ID()}>Password</AuthLabel>
+					<AuthInput Field={form.Fields.Password} Autocomplete="current-password" />
+				</div>
+				<div class="auth-actions">
+					<AuthButton Type="submit">Sign in</AuthButton>
+				</div>
+			</form>
+			<p class="auth-switch">Need an account? <a href={Path.Signup()}>Sign up</a></p>
+		</AuthCard>
+	</section>
+}

@@ -1,0 +1,8 @@
+package components
+
+import "github.com/weftwood/weftwood/render"
+
+component Input(Field render.FormField, Placeholder, Autocomplete string, Disabled bool) {
+    <input class="ui-control" weft:field={Field} placeholder={Placeholder} autocomplete={Autocomplete} disabled={Disabled}>
+    <FieldError Field={Field} />
+}

@@ -1,0 +1,10 @@
+package app
+
+component NotFound() {
+	<section class="auth-shell">
+		<AuthCard>
+			<h1>Page not found</h1>
+			<p class="auth-switch"><a href={Path.Root()}>Return home</a></p>
+		</AuthCard>
+	</section>
+}
