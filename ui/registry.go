@@ -6,5 +6,5 @@ import "embed"
 // Source contains the registry files and their license.
 // The .tmpl suffix keeps the registry out of application code generation.
 //
-//go:embed registry/*
+//go:embed registry
 var Source embed.FS

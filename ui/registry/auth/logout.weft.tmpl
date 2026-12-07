@@ -1,0 +1,27 @@
+package {{.RoutesPackage}}
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+type Data struct{}
+
+func load(r *http.Request, _ Params) (Data, error) {
+	route.Header(r).Set("Allow", http.MethodPost)
+	return Data{}, route.Status(http.StatusMethodNotAllowed)
+}
+
+type Form struct{}
+
+func action(r *http.Request, _ Params, _ Form, _ *route.FormErrors) error {
+	authFor(r).sessions.Clear(r)
+	return route.Redirect(Path.Login(), http.StatusSeeOther)
+}
+
+component Page(form FormState) {
+	<form method="post" action={form.URL}>
+		<AuthButton Type="submit">Sign out</AuthButton>
+	</form>
+}
