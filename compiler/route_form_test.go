@@ -341,27 +341,35 @@ component Page() { <p>New note</p> }
 
 func TestRouteFormUploadGolden(t *testing.T) {
 	fixtureDir := filepath.Join("testdata", "route_upload")
-	dir := t.TempDir()
-	routeFile(t, dir, "weft.json", string(read(t, filepath.Join(fixtureDir, "weft.json"))))
-	routeFile(t, dir, "app/page.weft", string(read(t, filepath.Join(fixtureDir, "app", "page.weft"))))
-
 	var stderr bytes.Buffer
-	if status := RunGen([]string{dir}, &stderr); status != 0 {
-		t.Fatalf("gen status %d: %s", status, &stderr)
-	}
-	generated, err := filepath.Glob(filepath.Join(dir, "app", "*_weft.go"))
-	if err != nil || len(generated) != 2 {
-		t.Fatalf("expected 2 generated files, got %v (%v)", generated, err)
-	}
-	for _, path := range generated {
-		name := filepath.Base(path)
-		got := read(t, path)
-		golden := filepath.Join(fixtureDir, "app", name)
-		if *update {
-			write(t, golden, got)
+	if *update {
+		if status := RunGen([]string{fixtureDir}, &stderr); status != 0 {
+			t.Fatalf("gen status %d: %s", status, &stderr)
 		}
-		if !bytes.Equal(got, read(t, golden)) {
-			t.Fatalf("generated %s differs from %s; run go test ./compiler -run TestRouteFormUploadGolden -update", name, golden)
+	}
+	if status := RunGen([]string{"-check", fixtureDir}, &stderr); status != 0 {
+		t.Fatalf("golden fixture out of date (run go test ./compiler -run TestRouteFormUploadGolden -update): %s", &stderr)
+	}
+	generated, err := filepath.Glob(filepath.Join(fixtureDir, "app", "route_*_weft.go"))
+	if err != nil || len(generated) != 1 {
+		t.Fatalf("expected 1 generated route file, got %v (%v)", generated, err)
+	}
+	got := string(read(t, generated[0]))
+	for _, want := range []string{
+		`Enctype   string`,
+		`s.Enctype = "multipart/form-data"`,
+		`Type:     "file"`,
+		`Accept:   "image/png,image/jpeg"`,
+		`Accept:   "image/*"`,
+		`Multiple: true`,
+		`SingleFormFile(files["avatar"], true, 2000000`,
+		`MultiFormFiles(files["photos"], false, 5242880`,
+		`RegisterUploadAction(`,
+		`{Name: "avatar", MaxSize: 2000000}`,
+		`{Name: "photos", MaxSize: 5242880}`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("golden route file missing %q", want)
 		}
 	}
 }

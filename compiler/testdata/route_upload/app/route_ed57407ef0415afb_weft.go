@@ -43,37 +43,37 @@ func weftRouteed57407ef0415afbPage(__weftW __weftIO.Writer, __weftProps weftRout
 	var __weftOK __weftError
 	form := __weftProps.form
 	_ = form
-	if __weftErr := __weftRender.WriteStatic(__weftW, "page.weft", 0, "<form method=\"post\" action=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/route_upload/app/page.weft", 0, "<form method=\"post\" action=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.URL /*line page.weft:20:29*/ (__weftW, ( /*line page.weft:20:29*/ form.URL)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "page.weft", 1, "\" enctype=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/route_upload/app/page.weft", 1, "\" enctype=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line page.weft:20:48*/ (__weftW, ( /*line page.weft:20:48*/ form.Enctype)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "page.weft", 2, "\"><input"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/route_upload/app/page.weft", 2, "\"><input"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.FormControl(__weftW, "input", ( /*line page.weft:21:21*/ form.Fields.Caption)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "page.weft", 3, "><input"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/route_upload/app/page.weft", 3, "><input"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.FormControl(__weftW, "input", ( /*line page.weft:22:21*/ form.Fields.Avatar)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "page.weft", 4, "><input"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/route_upload/app/page.weft", 4, "><input"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.FormControl(__weftW, "input", ( /*line page.weft:23:21*/ form.Fields.Photos)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "page.weft", 5, "><button type=\"submit\">Upload</button></form>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/route_upload/app/page.weft", 5, "><button type=\"submit\">Upload</button></form>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK
