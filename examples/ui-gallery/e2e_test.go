@@ -42,7 +42,8 @@ func TestE2EThemeResponse(t *testing.T) {
 			resp.Header.Get("Referrer-Policy") != "strict-origin-when-cross-origin" ||
 			resp.Header.Get("Cross-Origin-Opener-Policy") != "same-origin" ||
 			resp.Header.Get("X-Frame-Options") != "DENY" ||
-			resp.Header.Get("Cache-Control") != "private, no-store" ||
+			resp.Header.Get("Cache-Control") != "private, no-cache" ||
+			resp.Header.Get("ETag") == "" ||
 			strings.Contains(string(body), `<style`) || strings.Contains(string(body), ` style="`) ||
 			strings.Count(string(body), `<script`) != strings.Count(string(body), `<script type="module" src="/assets/`) {
 			t.Fatal("personalized HTML lacks its security headers or cache policy, or uses inline assets")

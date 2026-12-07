@@ -269,7 +269,9 @@ func TestE2EChromeNotesForms(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	options := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
-	options = append(options, chromedp.ExecPath(chrome))
+	// Disable bfcache so chromedp.NavigateBack receives a load event when
+	// navigating back to the private, no-cache GET /notes page.
+	options = append(options, chromedp.ExecPath(chrome), chromedp.Flag("disable-features", "BackForwardCache"))
 	alloc, cancelAlloc := chromedp.NewExecAllocator(t.Context(), options...)
 	t.Cleanup(cancelAlloc)
 	ctx, closeBrowser := chromedp.NewContext(alloc)
@@ -347,11 +349,20 @@ func TestE2EChromeNotesForms(t *testing.T) {
 	if !saw303 || n != 2 || heading != "From Chrome" || location != server.URL+app.Path.NotesByID("note-1") {
 		t.Fatalf("successful submit: saw 303 %t, POSTs %d, heading %q, location %s", saw303, n, heading, location)
 	}
+	// Because the 422 response carries Cache-Control: no-store, verify PRG Back
+	// behavior from a clean GET -> POST (303) -> GET navigation so Back returns
+	// to the GET form without repeating the POST.
+	run(chromedp.Navigate(server.URL+app.Path.Notes()),
+		chromedp.WaitVisible(title, chromedp.ByQuery),
+		chromedp.SendKeys(title, "Second Note", chromedp.ByQuery),
+		chromedp.SendKeys(text, "Clean submit", chromedp.ByQuery),
+		chromedp.Click(submit, chromedp.ByQuery),
+		chromedp.WaitVisible("article[data-note='note-2'] h1", chromedp.ByQuery))
 	run(chromedp.NavigateBack(), chromedp.WaitVisible(title, chromedp.ByQuery))
 	mu.Lock()
 	n = posts
 	mu.Unlock()
-	if n != 2 {
+	if n != 3 {
 		t.Fatalf("Back repeated the submission: %d POSTs", n)
 	}
 }
