@@ -1,0 +1,26 @@
+package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+type Form struct {
+	Caption string       `required:"true" maxlength:"120"`
+	Avatar  route.File   `accept:"image/png,image/jpeg" maxsize:"2MB" required:"true"`
+	Photos  []route.File `accept:"image/*" maxsize:"5MiB"`
+}
+
+func action(_ *http.Request, _ Params, _ Form, _ *route.FormErrors) error {
+	return nil
+}
+
+component Page(form FormState) {
+	<form method="post" action={form.URL} enctype={form.Enctype}>
+		<input weft:field={form.Fields.Caption}>
+		<input weft:field={form.Fields.Avatar}>
+		<input weft:field={form.Fields.Photos}>
+		<button type="submit">Upload</button>
+	</form>
+}

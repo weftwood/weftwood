@@ -34,7 +34,18 @@ func TestRouteFormDiagnostics(t *testing.T) {
 		{"unsupported anonymous type", "type Form struct{ Name map[int]string }\n" + action, page, formSchemaError, "form field type", 6},
 		{"misplaced field", "type Form struct{ Name string }\n" + action, "component Page(form FormState) { <div weft:field={form.Fields.Name}></div> }\n", formControlError, "server-rendered input", 8},
 		{"duplicate managed attribute", "type Form struct{ Name string }\n" + action, "component Page(form FormState) { <input name=\"name\" weft:field={form.Fields.Name}> }\n", formControlError, "supplies the name", 8},
+		{"duplicate accept attribute", "type Form struct{ Name route.File }\n" + action, "component Page(form FormState) { <input accept=\"image/png\" weft:field={form.Fields.Name}> }\n", formControlError, "supplies the accept", 8},
 		{"textarea content", "type Form struct{ Name string }\n" + action, "component Page(form FormState) { <textarea weft:field={form.Fields.Name}>text</textarea> }\n", formControlError, "gets its content", 8},
+		{"bad maxsize unit", "type Form struct{ Name route.File `maxsize:\"5XB\"` }\n" + action, page, formSchemaError, "unsupported unit", 6},
+		{"maxsize without unit", "type Form struct{ Name route.File `maxsize:\"500\"` }\n" + action, page, formSchemaError, "positive integer followed by", 6},
+		{"zero maxsize", "type Form struct{ Name route.File `maxsize:\"0MB\"` }\n" + action, page, formSchemaError, "positive size", 6},
+		{"maxsize on non-file", "type Form struct{ Name string `maxsize:\"5MB\"` }\n" + action, page, formSchemaError, "requires a route.File field", 6},
+		{"accept on non-file", "type Form struct{ Name string `accept:\"image/png\"` }\n" + action, page, formSchemaError, "requires a route.File field", 6},
+		{"empty accept", "type Form struct{ Name route.File `accept:\"\"` }\n" + action, page, formSchemaError, "one or more MIME types", 6},
+		{"extension in accept", "type Form struct{ Name route.File `accept:\".png\"` }\n" + action, page, formSchemaError, "invalid accept MIME type", 6},
+		{"accept with params", "type Form struct{ Name route.File `accept:\"image/png; charset=utf-8\"` }\n" + action, page, formSchemaError, "invalid accept MIME type", 6},
+		{"pointer to route.File", "type Form struct{ Name *route.File }\n" + action, page, formSchemaError, "form field type", 6},
+		{"text tag on route.File", "type Form struct{ Name route.File `minlength:\"3\"` }\n" + action, page, formSchemaError, "on a text field", 6},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -325,5 +336,270 @@ component Page() { <p>New note</p> }
 				t.Fatalf("expected %s at %s, got %v\n%s", tc.diagnostic, position, err, output)
 			}
 		})
+	}
+}
+
+func TestRouteFormUploadGolden(t *testing.T) {
+	fixtureDir := filepath.Join("testdata", "route_upload")
+	dir := t.TempDir()
+	routeFile(t, dir, "weft.json", string(read(t, filepath.Join(fixtureDir, "weft.json"))))
+	routeFile(t, dir, "app/page.weft", string(read(t, filepath.Join(fixtureDir, "app", "page.weft"))))
+
+	var stderr bytes.Buffer
+	if status := RunGen([]string{dir}, &stderr); status != 0 {
+		t.Fatalf("gen status %d: %s", status, &stderr)
+	}
+	generated, err := filepath.Glob(filepath.Join(dir, "app", "*_weft.go"))
+	if err != nil || len(generated) != 2 {
+		t.Fatalf("expected 2 generated files, got %v (%v)", generated, err)
+	}
+	for _, path := range generated {
+		name := filepath.Base(path)
+		got := read(t, path)
+		golden := filepath.Join(fixtureDir, "app", name)
+		if *update {
+			write(t, golden, got)
+		}
+		if !bytes.Equal(got, read(t, golden)) {
+			t.Fatalf("generated %s differs from %s; run go test ./compiler -run TestRouteFormUploadGolden -update", name, golden)
+		}
+	}
+}
+
+func TestGeneratedRouteFileUploads(t *testing.T) {
+	dir := tempModule(t)
+	const source = `package app
+import (
+	"bytes"
+	"net/http"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+type Form struct {
+	Caption string       #required:"true" maxlength:"60"#
+	Avatar  route.File   #accept:"image/png,image/jpeg" maxsize:"2KB" required:"true"#
+	Photos  []route.File #accept:"image/*" maxsize:"2KB"#
+}
+
+func action(_ *http.Request, _ Params, f Form, _ *route.FormErrors) error {
+	if f.Caption == "" || f.Avatar.Empty() || f.Avatar.ContentType != "image/png" {
+		panic("unexpected single file state")
+	}
+	data, err := f.Avatar.Bytes()
+	if err != nil || !bytes.HasPrefix(data, []byte{0x89, 0x50, 0x4e, 0x47}) {
+		panic("avatar bytes unreadable")
+	}
+	for _, p := range f.Photos {
+		if p.Empty() || (p.ContentType != "image/png" && p.ContentType != "image/jpeg") {
+			panic("unexpected multi file state")
+		}
+	}
+	return nil
+}
+
+type OnlyForm struct {
+	Doc route.File #accept:"text/plain" required:"true"#
+}
+
+func actionOnly(_ *http.Request, _ Params, f OnlyForm, _ *route.FormErrors) error {
+	if f.Doc.Empty() || f.Doc.ContentType != "text/plain" {
+		panic("unexpected doc state")
+	}
+	return nil
+}
+
+type PlainForm struct {
+	Note string #required:"true"#
+}
+
+func actionPlain(_ *http.Request, _ Params, _ PlainForm, _ *route.FormErrors) error {
+	return nil
+}
+
+component Page(form FormState, onlyForm OnlyFormState, plainForm PlainFormState) {
+	<form method="post" action={form.URL} enctype={form.Enctype} id="upload">
+		<input weft:field={form.Fields.Caption}>
+		<p id={form.Fields.Caption.ErrorID()}>{form.Fields.Caption.Error()}</p>
+		<input weft:field={form.Fields.Avatar}>
+		<p id={form.Fields.Avatar.ErrorID()}>{form.Fields.Avatar.Error()}</p>
+		<input weft:field={form.Fields.Photos}>
+		<p id={form.Fields.Photos.ErrorID()}>{form.Fields.Photos.Error()}</p>
+	</form>
+	<form method="post" action={onlyForm.URL} enctype={onlyForm.Enctype} id="only">
+		<input weft:field={onlyForm.Fields.Doc}>
+	</form>
+	<form method="post" action={plainForm.URL} enctype={plainForm.Enctype} id="plain">
+		<input weft:field={plainForm.Fields.Note}>
+	</form>
+}
+`
+	routeFile(t, dir, "app/page.weft", strings.ReplaceAll(source, "#", "`"))
+	var stderr bytes.Buffer
+	if status := RunGen([]string{dir}, &stderr); status != 0 {
+		t.Fatalf("gen status %d: %s", status, &stderr)
+	}
+	routeFile(t, dir, "app/upload_test.go", `package app
+
+import (
+	"bytes"
+	"fmt"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"net/textproto"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+var testPNG = []byte{
+	0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+	0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+	0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+	0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+	0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41,
+	0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+	0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00,
+	0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+	0x42, 0x60, 0x82,
+}
+
+var testJPEG = []byte{0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 'J', 'F', 'I', 'F', 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0xff, 0xd9}
+
+func TestUploads(t *testing.T) {
+	h := Routes(route.Options{})
+
+	// GET verifies enctype and generated file input attributes.
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	body := w.Body.String()
+	for _, want := range []string{
+		"enctype=\"multipart/form-data\" id=\"upload\"",
+		"enctype=\"multipart/form-data\" id=\"only\"",
+		"enctype=\"application/x-www-form-urlencoded\" id=\"plain\"",
+		"name=\"avatar\"",
+		"type=\"file\"",
+		"accept=\"image/png,image/jpeg\"",
+		"accept=\"image/*\"",
+		" multiple",
+		" required",
+	} {
+		if w.Code != 200 || !strings.Contains(body, want) {
+			t.Fatalf("GET missing %q: %d %s", want, w.Code, body)
+		}
+	}
+	if strings.Contains(body, "type=\"file\" value=") {
+		t.Fatalf("file input unexpectedly emitted value attribute: %s", body)
+	}
+
+	postMultipart := func(path string, fn func(*multipart.Writer)) *httptest.ResponseRecorder {
+		var buf bytes.Buffer
+		mw := multipart.NewWriter(&buf)
+		fn(mw)
+		if err := mw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		r := httptest.NewRequest(http.MethodPost, path, &buf)
+		r.Header.Set("Content-Type", mw.FormDataContentType())
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r)
+		return rec
+	}
+	addFile := func(mw *multipart.Writer, field, filename, ct string, data []byte) {
+		hdr := make(textproto.MIMEHeader)
+		hdr.Set("Content-Disposition", fmt.Sprintf("form-data; name=%q; filename=%q", field, filename))
+		hdr.Set("Content-Type", ct)
+		pw, err := mw.CreatePart(hdr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pw.Write(data); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Valid single + multiple upload.
+	w = postMultipart("/", func(mw *multipart.Writer) {
+		_ = mw.WriteField("caption", "Summer")
+		addFile(mw, "avatar", "me.png", "image/png", testPNG)
+		addFile(mw, "photos", "one.png", "image/png", testPNG)
+		addFile(mw, "photos", "two.jpg", "image/jpeg", testJPEG)
+	})
+	if w.Code != 303 || w.Header().Get("Location") != "/" {
+		t.Fatalf("valid upload: %d %v %s", w.Code, w.Header(), w.Body.String())
+	}
+
+	// File-only form works without text fields.
+	w = postMultipart(Action.Root().Only(), func(mw *multipart.Writer) {
+		addFile(mw, "doc", "readme.txt", "text/plain", []byte("hello world"))
+	})
+	if w.Code != 303 {
+		t.Fatalf("only-file form: %d %s", w.Code, w.Body.String())
+	}
+
+	// Spoofed Content-Type fails accept with 422, preserves caption, does not echo file.
+	w = postMultipart("/", func(mw *multipart.Writer) {
+		_ = mw.WriteField("caption", "KeepMe")
+		addFile(mw, "avatar", "spoof.png", "image/png", []byte("SECRET_SPOOF_TEXT"))
+	})
+	if w.Code != 422 || !strings.Contains(w.Body.String(), "Choose a file of an accepted type.") ||
+		!strings.Contains(w.Body.String(), "value=\"KeepMe\"") || strings.Contains(w.Body.String(), "SECRET_SPOOF_TEXT") {
+		t.Fatalf("spoof response: %d %s", w.Code, w.Body.String())
+	}
+
+	// Oversize single file (> 2KB) fails with 422 and preserves caption.
+	bigPNG := make([]byte, 3000)
+	copy(bigPNG, testPNG)
+	w = postMultipart("/", func(mw *multipart.Writer) {
+		_ = mw.WriteField("caption", "StillHere")
+		addFile(mw, "avatar", "big.png", "image/png", bigPNG)
+	})
+	if w.Code != 422 || !strings.Contains(w.Body.String(), "Choose a smaller file.") ||
+		!strings.Contains(w.Body.String(), "value=\"StillHere\"") {
+		t.Fatalf("oversize response: %d %s", w.Code, w.Body.String())
+	}
+
+	// Empty file part fails required with 422.
+	w = postMultipart("/", func(mw *multipart.Writer) {
+		_ = mw.WriteField("caption", "NoFile")
+		addFile(mw, "avatar", "", "application/octet-stream", nil)
+	})
+	if w.Code != 422 || !strings.Contains(w.Body.String(), "This field is required.") ||
+		!strings.Contains(w.Body.String(), "value=\"NoFile\"") {
+		t.Fatalf("empty file response: %d %s", w.Code, w.Body.String())
+	}
+
+	// Urlencoded submission to upload form with required file produces 422 field error, not a crash.
+	r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(url.Values{"caption": {"FromUrlEncoded"}}.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != 422 || !strings.Contains(w.Body.String(), "This field is required.") ||
+		!strings.Contains(w.Body.String(), "value=\"FromUrlEncoded\"") {
+		t.Fatalf("urlencoded to upload form: %d %s", w.Code, w.Body.String())
+	}
+
+	// File part sent for non-file field on upload form returns 415.
+	w = postMultipart("/", func(mw *multipart.Writer) {
+		addFile(mw, "caption", "wrong.png", "image/png", testPNG)
+	})
+	if w.Code != 415 {
+		t.Fatalf("file on non-file field: %d %s", w.Code, w.Body.String())
+	}
+
+	// File part sent to form without file fields returns 415.
+	w = postMultipart(Action.Root().Plain(), func(mw *multipart.Writer) {
+		addFile(mw, "note", "wrong.png", "image/png", testPNG)
+	})
+	if w.Code != 415 {
+		t.Fatalf("file on non-upload form: %d %s", w.Code, w.Body.String())
+	}
+}
+`)
+	if output, err := goCommand(t, dir, "test", "-race", "-count=1", "./app"); err != nil {
+		t.Fatalf("generated upload tests failed: %v\n%s", err, output)
 	}
 }
