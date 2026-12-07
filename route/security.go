@@ -163,3 +163,15 @@ func (w *secureResponseWriter) Write(p []byte) (int, error) {
 	}
 	return w.ResponseWriter.Write(p)
 }
+
+// FlushError applies the security headers before the first flush, so a
+// streaming response that flushes before writing still carries them.
+func (w *secureResponseWriter) FlushError() error {
+	if !w.wroteHeader {
+		w.WriteHeader(http.StatusOK)
+	}
+	return http.NewResponseController(w.ResponseWriter).Flush()
+}
+
+// Flush implements http.Flusher for handlers that type-assert it.
+func (w *secureResponseWriter) Flush() { _ = w.FlushError() }

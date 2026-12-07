@@ -195,3 +195,24 @@ func TestSecureHeaders(t *testing.T) {
 		}
 	})
 }
+
+func TestSecureHeadersFlushFirst(t *testing.T) {
+	for name, flush := range map[string]func(http.ResponseWriter){
+		"Flusher":            func(w http.ResponseWriter) { w.(http.Flusher).Flush() },
+		"ResponseController": func(w http.ResponseWriter) { _ = http.NewResponseController(w).Flush() },
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := SecureHeaders(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "text/event-stream")
+				flush(w)
+				_, _ = w.Write([]byte("data: x\n\n"))
+			}), SecureHeadersOptions{ContentSecurityPolicy: "default-src 'self'"})
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+			if !rec.Flushed || rec.Header().Get("X-Content-Type-Options") != "nosniff" ||
+				rec.Header().Get("Content-Security-Policy") != "default-src 'self'" {
+				t.Fatalf("flushed=%v header=%v", rec.Flushed, rec.Header())
+			}
+		})
+	}
+}

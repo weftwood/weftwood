@@ -39,6 +39,10 @@ Because `SecureHeaders` wraps `http.ResponseWriter` (and implements `Unwrap()`
 for `http.ResponseController`), a route loader can override a header per page
 with `route.Header(r).Set(...)` without `SecureHeaders` clobbering it.
 
+The wrapper also implements `http.Flusher`, and applies the headers before the
+first flush, so streaming responses (for example server-sent events) carry them
+too.
+
 ## HTTPS detection and the proxy trust model
 
 `route.IsHTTPS(r)` is the single source of truth used by `SecureHeaders` (for
