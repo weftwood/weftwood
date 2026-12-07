@@ -187,6 +187,15 @@ func routeTable(pkg string, tree routeTree) ([]byte, error) {
 				fmt.Fprintf(&out, "%q: %s%sSubmit,\n", action.selector, page.prefix(), action.form)
 			}
 			out.WriteString("},\n")
+			if slices.ContainsFunc(page.actions, routeAction.hasFiles) {
+				out.WriteString("Uploads: map[string][]weftRouting.UploadField{\n")
+				for _, action := range page.actions {
+					if action.hasFiles() {
+						fmt.Fprintf(&out, "%q: %s%sUploads,\n", action.selector, page.prefix(), action.form)
+					}
+				}
+				out.WriteString("},\n")
+			}
 		}
 		writeRouteContext(&out, page.node)
 		out.WriteString("},\n")

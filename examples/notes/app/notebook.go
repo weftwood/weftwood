@@ -14,10 +14,21 @@ import (
 
 type Note struct{ ID, Title, Text string }
 
+type Attachment struct {
+	ID          string
+	Caption     string
+	Name        string
+	Size        int64
+	ContentType string
+	Payload     []byte
+}
+
 type notebook struct {
-	mu     sync.Mutex
-	nextID int
-	notes  map[string]Note
+	mu             sync.Mutex
+	nextID         int
+	nextAttachment int
+	notes          map[string]Note
+	attachments    []Attachment
 }
 
 type notebookKey struct{}
@@ -84,4 +95,19 @@ func (b *notebook) delete(id string) bool {
 	}
 	delete(b.notes, id)
 	return true
+}
+
+func (b *notebook) listAttachments() []Attachment {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return slices.Clone(b.attachments)
+}
+
+func (b *notebook) addAttachment(item Attachment) Attachment {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.nextAttachment++
+	item.ID = fmt.Sprintf("attachment-%d", b.nextAttachment)
+	b.attachments = append(b.attachments, item)
+	return item
 }

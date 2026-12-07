@@ -21,6 +21,7 @@ component Layout(head render.Children) {
 			<nav aria-label="Main">
 				<a href={Path.Root()}>Home</a>
 				<a href={Path.Notes()}>Notes</a>
+				<a href={Path.Attachments()}>Attachments</a>
 				<a href={Path.About()}>About</a>
 				<a href={Path.DocsBySlugParts("getting-started", "links")}>Docs</a>
 			</nav>

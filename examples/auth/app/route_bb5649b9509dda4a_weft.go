@@ -198,6 +198,7 @@ type weftRoutebb5649b9509dda4aRevokeFormState struct {
 	Fields    weftRoutebb5649b9509dda4aRevokeFormFields
 	Values    weftRoutebb5649b9509dda4aRevokeForm
 	URL       string
+	Enctype   string
 	Error     string
 	Submitted bool
 }
@@ -215,6 +216,7 @@ func weftRoutebb5649b9509dda4aRevokeFormForPage(r *__weftHTTP.Request) weftRoute
 		s.Fields = weftRoutebb5649b9509dda4aRevokeFormFields{}
 	}
 	s.URL = Action.Dashboard().Revoke()
+	s.Enctype = "application/x-www-form-urlencoded"
 	return s
 }
 func weftRoutebb5649b9509dda4aRevokeFormSubmit(r *__weftHTTP.Request, input __weftURL.Values) (any, error) {

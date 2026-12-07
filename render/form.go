@@ -10,6 +10,7 @@ type FormFieldSpec struct {
 	Name, ID, Type             string
 	MinLength, MaxLength       string
 	Min, Max, Step, Pattern    string
+	Accept                     string
 	Required, Multiple, Secret bool
 }
 
@@ -23,7 +24,7 @@ type FormField struct {
 
 // NewFormField binds submitted values and an error to a generated field.
 func NewFormField(spec *FormFieldSpec, values []string, message string) FormField {
-	if spec.Secret {
+	if spec.Secret || spec.Type == "file" {
 		values = nil
 	}
 	return FormField{spec: spec, values: values, message: message}
@@ -31,7 +32,7 @@ func NewFormField(spec *FormFieldSpec, values []string, message string) FormFiel
 
 // InitialFormField binds a scalar initial value to a generated field.
 func InitialFormField(spec *FormFieldSpec, value string) FormField {
-	if spec.Secret {
+	if spec.Secret || spec.Type == "file" {
 		value = ""
 	}
 	return FormField{spec: spec, initial: value}
@@ -61,7 +62,7 @@ func (f FormField) Value() string {
 
 // HasValue reports whether an option was submitted or initially selected.
 func (f FormField) HasValue(value string) bool {
-	if f.spec == nil || f.spec.Secret {
+	if f.spec == nil || f.spec.Secret || f.spec.Type == "file" {
 		return false
 	}
 	if len(f.values) > 0 {
@@ -76,7 +77,7 @@ func FormControl(w io.Writer, tag string, field FormField) error {
 	if s == nil {
 		return nil
 	}
-	attrs := make([]formAttribute, 0, 12)
+	attrs := make([]formAttribute, 0, 13)
 	add := func(name, value string) {
 		if value != "" {
 			attrs = append(attrs, formAttribute{name, value})
@@ -86,9 +87,12 @@ func FormControl(w io.Writer, tag string, field FormField) error {
 	add("id", s.ID)
 	if tag == "input" {
 		add("type", s.Type)
-		if s.Type == "checkbox" {
+		switch s.Type {
+		case "checkbox":
 			add("value", "on")
-		} else {
+		case "file":
+			add("accept", s.Accept)
+		default:
 			add("value", field.Value())
 		}
 		add("min", s.Min)
@@ -122,7 +126,7 @@ func FormControl(w io.Writer, tag string, field FormField) error {
 	}{
 		{s.Required, " required"},
 		{tag == "input" && s.Type == "checkbox" && (len(field.values) != 0 || field.initial != ""), " checked"},
-		{tag == "select" && s.Multiple, " multiple"},
+		{(tag == "select" || (tag == "input" && s.Type == "file")) && s.Multiple, " multiple"},
 	} {
 		if attr.active {
 			if _, err := io.WriteString(w, attr.name); err != nil {

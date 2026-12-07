@@ -195,6 +195,7 @@ type weftRouteed57407ef0415afbFormState struct {
 	Fields    weftRouteed57407ef0415afbFormFields
 	Values    weftRouteed57407ef0415afbForm
 	URL       string
+	Enctype   string
 	Error     string
 	Submitted bool
 }
@@ -242,6 +243,7 @@ func weftRouteed57407ef0415afbFormForPage(r *__weftHTTP.Request) weftRouteed5740
 		}
 	}
 	s.URL = Action.Root().Default()
+	s.Enctype = "application/x-www-form-urlencoded"
 	return s
 }
 func weftRouteed57407ef0415afbFormSubmit(r *__weftHTTP.Request, input __weftURL.Values) (any, error) {

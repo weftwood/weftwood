@@ -42,7 +42,7 @@ func writeRouteForm(b *strings.Builder, src *routeSource, a routeAction, prefix 
 	for _, f := range a.fields {
 		fmt.Fprintf(b, "%s %sRender.FormField\n", f.name, prefix)
 	}
-	fmt.Fprintf(b, "}\ntype %s struct {\nFields %s\nValues %s\nURL string\nError string\nSubmitted bool\n}\n",
+	fmt.Fprintf(b, "}\ntype %s struct {\nFields %s\nValues %s\nURL string\nEnctype string\nError string\nSubmitted bool\n}\n",
 		a.state, a.fieldsType, a.form)
 	for _, field := range a.fields {
 		writeFormFieldSpec(b, src, a, field, prefix)
@@ -74,13 +74,20 @@ func writeRouteForm(b *strings.Builder, src *routeSource, a routeAction, prefix 
 	if len(args) != 0 {
 		fmt.Fprintf(b, "params := %sParamsFor(r)\n", src.prefix())
 	}
-	fmt.Fprintf(b, "s.URL = Action.%s(%s).%s()\nreturn s\n}\n",
-		pathMethod(src.node.segments), strings.Join(args, ", "), a.method)
+	enctype := "application/x-www-form-urlencoded"
+	if a.hasFiles() {
+		enctype = "multipart/form-data"
+	}
+	fmt.Fprintf(b, "s.URL = Action.%s(%s).%s()\ns.Enctype = %q\nreturn s\n}\n",
+		pathMethod(src.node.segments), strings.Join(args, ", "), a.method, enctype)
 
 	fmt.Fprintf(b, "func %sSubmit(r *%sHTTP.Request, input %sURL.Values) (any, error) {\nvar values %s\nerrs := %sRoute.NewFormErrors(%sFieldHandles[:])\n",
 		base, prefix, prefix, a.form, prefix, base)
 	if len(a.fields) != 0 {
 		fmt.Fprintf(b, "fields := %s()\n", a.fieldNames)
+	}
+	if a.hasFiles() {
+		fmt.Fprintf(b, "files := %sRoute.SubmittedFiles(r)\n", prefix)
 	}
 	for _, field := range a.fields {
 		writeFormFieldParser(b, base, field, prefix)
@@ -95,13 +102,23 @@ func writeRouteForm(b *strings.Builder, src *routeSource, a routeAction, prefix 
 	fmt.Fprintf(b, "return %s{Values: values, Submitted: true, Error: errs.Form(), Fields: %s{\n", a.state, a.fieldsType)
 	for _, field := range a.fields {
 		raw := fmt.Sprintf("input[%q]", field.key)
-		if field.secret {
+		if field.secret || field.isFile() {
 			raw = "nil"
 		}
 		fmt.Fprintf(b, "%s: %sRender.NewFormField(&%s_%sSpec, %s, errs.Field(fields.%s)),\n",
 			field.name, prefix, base, field.name, raw, field.name)
 	}
 	b.WriteString("}}, nil\n}\n")
+	if a.hasFiles() {
+		// The route table passes this list to the router as Endpoint.Uploads.
+		fmt.Fprintf(b, "var %sUploads = []%sRoute.UploadField{\n", base, prefix)
+		for _, field := range a.fields {
+			if field.isFile() {
+				fmt.Fprintf(b, "{Name: %q, MaxSize: %d},\n", field.key, field.maxSize)
+			}
+		}
+		b.WriteString("}\n")
+	}
 }
 
 func writeFormFieldHandles(b *strings.Builder, a routeAction, base, prefix string) {
@@ -123,7 +140,7 @@ func writeFormFieldHandles(b *strings.Builder, a routeAction, base, prefix strin
 func writeRedactedForm(b *strings.Builder, a routeAction, target string) {
 	declared := false
 	for _, f := range a.fields {
-		if f.secret {
+		if f.secret || f.isFile() {
 			if !declared {
 				fmt.Fprintf(b, "var redacted %s\n", a.form)
 				declared = true
@@ -146,6 +163,8 @@ func writeFormFieldSpec(b *strings.Builder, src *routeSource, a routeAction, f f
 		}
 	case f.kind == "bool":
 		inputType = "checkbox"
+	case f.isFile():
+		inputType = "file"
 	case f.kind == "string" || f.kind == "text":
 		if f.secret && inputType == "" {
 			inputType = "password"
@@ -153,6 +172,7 @@ func writeFormFieldSpec(b *strings.Builder, src *routeSource, a routeAction, f f
 	}
 	for _, attr := range []struct{ field, value string }{
 		{"Type", inputType}, {"Min", f.min}, {"Max", f.max}, {"Step", step}, {"Pattern", f.htmlPattern},
+		{"Accept", strings.Join(f.accept, ",")},
 		{"MinLength", formLength(f.minLength)}, {"MaxLength", formLength(f.maxLength)},
 	} {
 		if attr.value != "" {
@@ -165,10 +185,20 @@ func writeFormFieldSpec(b *strings.Builder, src *routeSource, a routeAction, f f
 	if f.secret {
 		b.WriteString("Secret:true,\n")
 	}
-	if f.kind == "list" {
+	if f.kind == "list" || f.kind == "files" {
 		b.WriteString("Multiple:true,\n")
 	}
 	b.WriteString("}\n")
+	if len(f.accept) != 0 {
+		fmt.Fprintf(b, "var %sAccept = []string{", base)
+		for i, pattern := range f.accept {
+			if i > 0 {
+				b.WriteString(", ")
+			}
+			fmt.Fprintf(b, "%q", pattern)
+		}
+		b.WriteString("}\n")
+	}
 	if f.pattern != "" {
 		fmt.Fprintf(b, "var %sPattern = %sRegexp.MustCompile(%q)\n", base, prefix, f.pattern)
 	}
@@ -194,7 +224,7 @@ func (f formField) hasNumberRule() bool {
 func writeInitialFormField(b *strings.Builder, base string, f formField, prefix string) {
 	spec := "&" + base + "_" + f.name + "Spec"
 	dst, value := "s.Fields."+f.name, "values."+f.name
-	if f.secret {
+	if f.secret || f.isFile() {
 		fmt.Fprintf(b, "%s = %sRender.NewFormField(%s, nil, \"\")\n", dst, prefix, spec)
 		return
 	}
@@ -237,6 +267,20 @@ func writeInitialFormField(b *strings.Builder, base string, f formField, prefix 
 
 func writeFormFieldParser(b *strings.Builder, base string, f formField, prefix string) {
 	dst := "values." + f.name
+	if f.isFile() {
+		accept := "nil"
+		if len(f.accept) != 0 {
+			accept = base + "_" + f.name + "Accept"
+		}
+		if f.kind == "files" {
+			fmt.Fprintf(b, "%s = %sRoute.MultiFormFiles(files[%q], %t, %d, %s, &errs, fields.%s)\n",
+				dst, prefix, f.key, f.required, f.maxSize, accept, f.name)
+		} else {
+			fmt.Fprintf(b, "if parsed, ok := %sRoute.SingleFormFile(files[%q], %t, %d, %s, &errs, fields.%s); ok {\n%s = parsed\n}\n",
+				prefix, f.key, f.required, f.maxSize, accept, f.name, dst)
+		}
+		return
+	}
 	if f.kind == "list" {
 		fmt.Fprintf(b, "%s = %sSlices.Clone(input[%q])\n%sRoute.CheckFormList(%s, %t, &errs, fields.%s)\n", dst, prefix, f.key, prefix, dst, f.required, f.name)
 		return

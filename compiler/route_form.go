@@ -3,6 +3,7 @@ package compiler
 import (
 	"fmt"
 	"go/ast"
+	"math"
 	"math/big"
 	"regexp"
 	"slices"
@@ -12,6 +13,10 @@ import (
 
 	"github.com/weftwood/weftwood/route"
 )
+
+func init() {
+	formControlAttrs["accept"] = true
+}
 
 const (
 	routeActionError = "WEFT0023"
@@ -26,12 +31,18 @@ type routeAction struct {
 	validate                                  bool
 }
 
+func (a routeAction) hasFiles() bool {
+	return slices.ContainsFunc(a.fields, func(f formField) bool { return f.isFile() })
+}
+
 type formField struct {
 	name, key, kind, inputType string
 	optional, required, secret bool
 	minLength, maxLength       int
 	min, max, step             string
 	pattern, htmlPattern       string
+	accept                     []string
+	maxSize                    int64
 }
 
 var (
@@ -92,7 +103,7 @@ func planRouteActions(p *parser, src *routeSource, file *ast.File, pos func(ast.
 				p.error(pos(obj.Decl.(ast.Node)), routeActionError, "%s is generated for %s; remove this declaration", name, a.function)
 			}
 		}
-		a.fields = planFormFields(p, pos, structure)
+		a.fields = planFormFields(p, pos, structure, imports)
 		a.validate = findFormValidator(p, file, pos, imports, a.form)
 		actions = append(actions, a)
 	}
@@ -120,7 +131,7 @@ func findFormValidator(p *parser, file *ast.File, pos func(ast.Node) int, import
 	return found
 }
 
-func planFormFields(p *parser, pos func(ast.Node) int, structure *ast.StructType) []formField {
+func planFormFields(p *parser, pos func(ast.Node) int, structure *ast.StructType, imports map[string]string) []formField {
 	var fields []formField
 	seen := make(map[string]bool)
 	for _, field := range structure.Fields.List {
@@ -130,7 +141,7 @@ func planFormFields(p *parser, pos func(ast.Node) int, structure *ast.StructType
 		}
 		name := field.Names[0].Name
 		f := formField{name: name, key: strings.ToLower(name), minLength: -1, maxLength: -1}
-		f.kind, f.optional = formFieldKind(field.Type)
+		f.kind, f.optional = formFieldKind(field.Type, imports)
 		if f.kind == "" {
 			p.error(pos(field.Type), formSchemaError, "%s must be a supported form field type or implement encoding.TextUnmarshaler", name)
 			continue
@@ -154,7 +165,10 @@ func planFormFields(p *parser, pos func(ast.Node) int, structure *ast.StructType
 	return fields
 }
 
-func formFieldKind(expr ast.Expr) (kind string, optional bool) {
+func formFieldKind(expr ast.Expr, imports map[string]string) (kind string, optional bool) {
+	if routeType(expr, imports) == routeImport+".File" {
+		return "file", false
+	}
 	switch t := ast.Unparen(expr).(type) {
 	case *ast.Ident:
 		switch t.Name {
@@ -166,11 +180,16 @@ func formFieldKind(expr ast.Expr) (kind string, optional bool) {
 	case *ast.SelectorExpr, *ast.IndexExpr, *ast.IndexListExpr:
 		return "text", false
 	case *ast.ArrayType:
-		if id, ok := ast.Unparen(t.Elt).(*ast.Ident); t.Len == nil && ok && id.Name == "string" {
-			return "list", false
+		if t.Len == nil {
+			if id, ok := ast.Unparen(t.Elt).(*ast.Ident); ok && id.Name == "string" {
+				return "list", false
+			}
+			if routeType(t.Elt, imports) == routeImport+".File" {
+				return "files", false
+			}
 		}
 	case *ast.StarExpr:
-		if kind, optional := formFieldKind(t.X); !optional {
+		if kind, optional := formFieldKind(t.X, imports); !optional {
 			switch kind {
 			case "text", "int", "int64", "uint", "float64":
 				return kind, true
@@ -182,6 +201,10 @@ func formFieldKind(expr ast.Expr) (kind string, optional bool) {
 
 func (f formField) number() bool {
 	return f.kind == "int" || f.kind == "int64" || f.kind == "uint" || f.kind == "float64"
+}
+
+func (f formField) isFile() bool {
+	return f.kind == "file" || f.kind == "files"
 }
 
 func (f *formField) parseTags(raw string) error {
@@ -289,10 +312,116 @@ func (f *formField) setTag(key, value string) error {
 			}
 			f.step = value
 		}
+	case "accept":
+		if !f.isFile() {
+			return fmt.Errorf("accept requires a route.File field")
+		}
+		patterns, err := parseAcceptTag(value)
+		if err != nil {
+			return err
+		}
+		f.accept = patterns
+	case "maxsize":
+		if !f.isFile() {
+			return fmt.Errorf("maxsize requires a route.File field")
+		}
+		size, err := parseMaxSizeTag(value)
+		if err != nil {
+			return err
+		}
+		f.maxSize = size
 	default:
 		return fmt.Errorf("unknown form tag %q", key)
 	}
 	return nil
+}
+
+func parseAcceptTag(value string) ([]string, error) {
+	if strings.TrimSpace(value) == "" {
+		return nil, fmt.Errorf("accept must list one or more MIME types such as image/png or image/*")
+	}
+	var patterns []string
+	seen := make(map[string]bool)
+	for part := range strings.SplitSeq(value, ",") {
+		entry := strings.ToLower(strings.TrimSpace(part))
+		if !validAcceptEntry(entry) {
+			return nil, fmt.Errorf("invalid accept MIME type %q; use type/subtype or type/*", strings.TrimSpace(part))
+		}
+		if !seen[entry] {
+			seen[entry] = true
+			patterns = append(patterns, entry)
+		}
+	}
+	return patterns, nil
+}
+
+func validAcceptEntry(entry string) bool {
+	if entry == "*/*" {
+		return true
+	}
+	major, minor, ok := strings.Cut(entry, "/")
+	if !ok || !validMIMEToken(major) {
+		return false
+	}
+	if minor == "*" {
+		return true
+	}
+	return validMIMEToken(minor)
+}
+
+func validMIMEToken(s string) bool {
+	if s == "" || len(s) > 127 {
+		return false
+	}
+	for i := range len(s) {
+		c := s[i]
+		if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') {
+			continue
+		}
+		switch c {
+		case '!', '#', '$', '&', '-', '^', '_', '.', '+':
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+func parseMaxSizeTag(value string) (int64, error) {
+	i := 0
+	for i < len(value) && value[i] >= '0' && value[i] <= '9' {
+		i++
+	}
+	if i == 0 || i == len(value) {
+		return 0, fmt.Errorf("maxsize %q must be a positive integer followed by B, KB, MB, GB, KiB, MiB, or GiB", value)
+	}
+	n, err := strconv.ParseUint(value[:i], 10, 64)
+	if err != nil || n == 0 {
+		return 0, fmt.Errorf("maxsize %q must be a positive size", value)
+	}
+	var mult uint64
+	switch value[i:] {
+	case "B":
+		mult = 1
+	case "KB":
+		mult = 1_000
+	case "MB":
+		mult = 1_000_000
+	case "GB":
+		mult = 1_000_000_000
+	case "KiB":
+		mult = 1 << 10
+	case "MiB":
+		mult = 1 << 20
+	case "GiB":
+		mult = 1 << 30
+	default:
+		return 0, fmt.Errorf("maxsize %q has unsupported unit %q; use B, KB, MB, GB, KiB, MiB, or GiB", value, value[i:])
+	}
+	if n > uint64(math.MaxInt64)/mult {
+		return 0, fmt.Errorf("maxsize %q overflows int64", value)
+	}
+	return int64(n * mult), nil
 }
 
 func validFormBound(value string) bool {

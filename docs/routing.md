@@ -341,6 +341,7 @@ when you build the page.
 | Any | `name`, `required:"true"`, `secret:"true"` |
 | String and text unmarshaler | `minlength`, `maxlength`, `pattern`, `type:"email"`, `type:"url"`, `type:"text"`, `type:"password"` |
 | `int`, `int64`, `uint`, `float64` and their pointers | `min`, `max`, `step` with a positive number or `any` |
+| `route.File` and `[]route.File` | `accept:"image/png,image/jpeg"` (MIME types or wildcards such as `image/*`), `maxsize:"5MB"` (`B`, `KB`, `MB`, `GB`, `KiB`, `MiB`, `GiB`) |
 
 A checkbox uses `bool`. Absence means false. A `[]string` accepts repeated
 keys, and a generated select for it sets `multiple`. Repeated scalar values
@@ -385,16 +386,52 @@ return nil for a 303 to the same page with the submitted query preserved
 except for the action selector. Use `route.Redirect(location, http.StatusSeeOther)`
 for a different destination. The page loader runs on the follow-up GET.
 
-POST accepts URL-encoded bodies and text fields in multipart bodies. The
-default body limit is 1 MiB and can be set with `route.Options.MaxFormBytes`.
-Both encodings allow 256 fields, including repeats and unknown keys.
-Multipart retains at most 256 KiB of text field names and values. Limits
-return 413, malformed bodies return 400, and unsupported content types
-return 415. Multipart file uploads are deferred and receive 415.
+POST accepts URL-encoded bodies and multipart bodies. For forms without file
+fields, the default body limit is 1 MiB and can be set with
+`route.Options.MaxFormBytes`; any file part on such a form receives 415. Forms
+with `route.File` or `[]route.File` fields allow multipart bodies up to 32 MiB
+(set with `route.Options.MaxUploadBytes`) and up to 16 uploaded files per request, while file parts sent for non-file
+fields still receive 415. Both encodings allow at most 256 parts or fields, and
+multipart retains at most 256 KiB of text field names and values. Limits return
+413 without reading the rest of the body into memory, malformed bodies return
+400, and unsupported content types return 415.
+
+### File uploads
+
+Use `route.File` for a single file input and `[]route.File` for `multiple`.
+Set `enctype={form.Enctype}` on `<form>` — generated form state sets
+`form.Enctype` to `"multipart/form-data"` when the form has file fields and
+`"application/x-www-form-urlencoded"` otherwise. `<input weft:field={...}>`
+emits `type="file"`, `accept`, `required`, and `multiple` automatically and
+never echoes a file value on a 422 re-render (text fields still keep their
+submitted values).
+
+`route.File` exposes:
+
+- `Name`: the client filename sanitized for display only (path separators,
+  control characters, and BiDi overrides removed; never use it as a filesystem
+  path)
+- `Size`: uploaded size in bytes
+- `ContentType`: lowercase `type/subtype` sniffed from the leading bytes with
+  `http.DetectContentType`
+- `ClientContentType`: the client's `Content-Type` header for reference only
+  (never trusted for validation)
+- `Empty() bool`, `Open() (io.ReadCloser, error)`, and `Bytes() ([]byte, error)`
+
+An empty file part (no file selected in the browser) is treated as absent, and
+a URL-encoded POST to a form with a required file field produces a normal 422
+field error. `accept` validates against the sniffed `ContentType`, not the
+client header. Uploaded files up to 64 KiB are spooled in memory; larger files
+spill to a temporary file created with `os.CreateTemp` and removed
+automatically when the request ends, including on validation failures, action
+errors, and panics. Copy any file contents you want to keep before the action
+returns.
 
 Wrap the routes with `http.NewCrossOriginProtection().Handler(handler)`
 to protect actions from cross-origin form submissions. See the create,
-edit, and delete flows in the [notes example](../examples/notes/app/notes/page.weft).
+edit, delete, and image upload flows in the
+[notes example](../examples/notes/app/notes/page.weft) and
+[attachments example](../examples/notes/app/attachments/page.weft).
 
 ## Typed links
 

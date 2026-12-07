@@ -332,6 +332,7 @@ type weftRoutee0b31a2770191233EditFormState struct {
 	Fields    weftRoutee0b31a2770191233EditFormFields
 	Values    weftRoutee0b31a2770191233EditForm
 	URL       string
+	Enctype   string
 	Error     string
 	Submitted bool
 }
@@ -365,6 +366,7 @@ func weftRoutee0b31a2770191233EditFormForPage(r *__weftHTTP.Request) weftRoutee0
 	}
 	params := weftRoutee0b31a2770191233ParamsFor(r)
 	s.URL = Action.NotesByID(params.ID).Edit()
+	s.Enctype = "application/x-www-form-urlencoded"
 	return s
 }
 func weftRoutee0b31a2770191233EditFormSubmit(r *__weftHTTP.Request, input __weftURL.Values) (any, error) {
@@ -408,6 +410,7 @@ type weftRoutee0b31a2770191233DeleteFormState struct {
 	Fields    weftRoutee0b31a2770191233DeleteFormFields
 	Values    weftRoutee0b31a2770191233DeleteForm
 	URL       string
+	Enctype   string
 	Error     string
 	Submitted bool
 }
@@ -426,6 +429,7 @@ func weftRoutee0b31a2770191233DeleteFormForPage(r *__weftHTTP.Request) weftRoute
 	}
 	params := weftRoutee0b31a2770191233ParamsFor(r)
 	s.URL = Action.NotesByID(params.ID).Delete()
+	s.Enctype = "application/x-www-form-urlencoded"
 	return s
 }
 func weftRoutee0b31a2770191233DeleteFormSubmit(r *__weftHTTP.Request, input __weftURL.Values) (any, error) {

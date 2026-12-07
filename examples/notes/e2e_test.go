@@ -1,12 +1,17 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/textproto"
 	"net/url"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -353,5 +358,261 @@ func TestE2EChromeNotesForms(t *testing.T) {
 	mu.Unlock()
 	if n != 2 {
 		t.Fatalf("Back repeated the submission: %d POSTs", n)
+	}
+}
+
+var samplePNG = []byte{
+	0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+	0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+	0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+	0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+	0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41,
+	0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+	0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00,
+	0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+	0x42, 0x60, 0x82,
+}
+
+var sampleJPEG = []byte{0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 'J', 'F', 'I', 'F', 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0xff, 0xd9}
+
+func TestE2ENotesUploadsHTTP(t *testing.T) {
+	server := httptest.NewServer(newHandler())
+	t.Cleanup(server.Close)
+	client := *server.Client()
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+
+	res, err := client.Get(server.URL + app.Path.Attachments())
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := io.ReadAll(res.Body)
+	res.Body.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pageHTML := string(body)
+	for _, want := range []string{
+		"<h1>Attachments</h1>",
+		`enctype="multipart/form-data"`,
+		`type="file"`,
+		`accept="image/png,image/jpeg"`,
+		" required",
+	} {
+		if res.StatusCode != 200 || !strings.Contains(pageHTML, want) || strings.Contains(pageHTML, "<script") {
+			t.Fatalf("GET /attachments missing %q: %s %s", want, res.Status, pageHTML)
+		}
+	}
+
+	postMultipart := func(caption, filename, contentType string, data []byte) (*http.Response, string) {
+		t.Helper()
+		var buf bytes.Buffer
+		mw := multipart.NewWriter(&buf)
+		if err := mw.WriteField("caption", caption); err != nil {
+			t.Fatal(err)
+		}
+		h := make(textproto.MIMEHeader)
+		h.Set("Content-Disposition", fmt.Sprintf(`form-data; name="image"; filename=%q`, filename))
+		h.Set("Content-Type", contentType)
+		pw, err := mw.CreatePart(h)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pw.Write(data); err != nil {
+			t.Fatal(err)
+		}
+		if err := mw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		req, err := http.NewRequest(http.MethodPost, server.URL+app.Action.Attachments().Default(), &buf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp, string(b)
+	}
+
+	// Urlencoded POST without a file returns 422 and preserves caption.
+	res, err = client.PostForm(server.URL+app.Action.Attachments().Default(), url.Values{"caption": {"Missing image"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != 422 || !strings.Contains(string(b), "This field is required.") || !strings.Contains(string(b), `value="Missing image"`) {
+		t.Fatalf("urlencoded upload: %s %s", res.Status, b)
+	}
+
+	// Spoofed Content-Type is rejected based on sniffed bytes.
+	res, text := postMultipart("Spoofed", "fake.png", "image/png", []byte("NOT_A_PNG_PAYLOAD"))
+	if res.StatusCode != 422 || !strings.Contains(text, "Choose a file of an accepted type.") ||
+		!strings.Contains(text, `value="Spoofed"`) || strings.Contains(text, "NOT_A_PNG_PAYLOAD") {
+		t.Fatalf("spoof upload: %s %s", res.Status, text)
+	}
+
+	// Oversized file (> 2 MB) returns 422 and preserves caption.
+	oversized := make([]byte, 2_100_000)
+	copy(oversized, samplePNG)
+	res, text = postMultipart("Too big", "large.png", "image/png", oversized)
+	if res.StatusCode != 422 || !strings.Contains(text, "Choose a smaller file.") || !strings.Contains(text, `value="Too big"`) {
+		t.Fatalf("oversize upload: %s %s", res.Status, text)
+	}
+
+	// Valid PNG with traversal filename is sanitized and stored.
+	res, text = postMultipart("Diagram", "../../etc/diagram.png", "image/png", samplePNG)
+	if res.StatusCode != 303 || res.Header.Get("Location") != app.Path.Attachments() {
+		t.Fatalf("valid PNG upload: %s %v %s", res.Status, res.Header, text)
+	}
+
+	// Valid JPEG is also accepted and sniffed.
+	res, text = postMultipart("Photo", "snap.jpg", "image/jpeg", sampleJPEG)
+	if res.StatusCode != 303 || res.Header.Get("Location") != app.Path.Attachments() {
+		t.Fatalf("valid JPEG upload: %s %v %s", res.Status, res.Header, text)
+	}
+
+	res, err = client.Get(server.URL + app.Path.Attachments())
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ = io.ReadAll(res.Body)
+	res.Body.Close()
+	got := string(b)
+	for _, want := range []string{
+		"<strong>Diagram</strong>",
+		`<span class="attachment-name">diagram.png</span>`,
+		`<span class="attachment-type">image/png</span>`,
+		fmt.Sprintf(`<span class="attachment-size">%d bytes</span>`, len(samplePNG)),
+		"<strong>Photo</strong>",
+		`<span class="attachment-name">snap.jpg</span>`,
+		`<span class="attachment-type">image/jpeg</span>`,
+		fmt.Sprintf(`<span class="attachment-size">%d bytes</span>`, len(sampleJPEG)),
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("GET /attachments missing %q: %s", want, got)
+		}
+	}
+	if strings.Contains(got, "../") {
+		t.Errorf("GET /attachments leaked path traversal: %s", got)
+	}
+}
+
+func TestE2EChromeNotesUploads(t *testing.T) {
+	chrome := os.Getenv("CHROME_PATH")
+	if testing.Short() || chrome == "" {
+		t.Skip("set CHROME_PATH and run without -short for the notes upload Chrome E2E")
+	}
+
+	tmpDir := t.TempDir()
+	fakePath := filepath.Join(tmpDir, "fake.png")
+	if err := os.WriteFile(fakePath, []byte("plain text pretending to be png"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pngPath := filepath.Join(tmpDir, "sample.png")
+	if err := os.WriteFile(pngPath, samplePNG, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var mu sync.Mutex
+	var posts int
+	handler := newHandler()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			mu.Lock()
+			posts++
+			mu.Unlock()
+		}
+		handler.ServeHTTP(w, r)
+	}))
+	t.Cleanup(server.Close)
+
+	options := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
+	options = append(options, chromedp.ExecPath(chrome))
+	alloc, cancelAlloc := chromedp.NewExecAllocator(t.Context(), options...)
+	t.Cleanup(cancelAlloc)
+	ctx, closeBrowser := chromedp.NewContext(alloc)
+	t.Cleanup(closeBrowser)
+	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	t.Cleanup(cancel)
+
+	var saw422, saw303 bool
+	chromedp.ListenTarget(ctx, func(event any) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch e := event.(type) {
+		case *network.EventResponseReceived:
+			if e.Type == network.ResourceTypeDocument && e.Response.URL == server.URL+app.Path.Attachments() && e.Response.Status == 422 {
+				saw422 = true
+			}
+		case *network.EventRequestWillBeSent:
+			if e.Type == network.ResourceTypeDocument && e.RedirectResponse != nil && e.RedirectResponse.Status == 303 &&
+				e.RedirectResponse.URL == server.URL+app.Path.Attachments() && e.Request.Method == http.MethodGet {
+				saw303 = true
+			}
+		}
+	})
+	run := func(actions ...chromedp.Action) {
+		t.Helper()
+		if err := chromedp.Run(ctx, actions...); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	const (
+		caption = "#attach-image input[name=caption]"
+		fileIn  = "#attach-image input[name=image]"
+		submit  = "#attach-image button[type=submit]"
+	)
+
+	// Zero-JS browser test: native HTML constraints + real file upload via SetUploadFiles.
+	run(network.Enable(), emulation.SetScriptExecutionDisabled(true),
+		chromedp.Navigate(server.URL+app.Path.Attachments()),
+		chromedp.WaitVisible(`#attach-image[enctype="multipart/form-data"]`, chromedp.ByQuery),
+		chromedp.WaitVisible(fileIn+`[type="file"][accept="image/png,image/jpeg"][required]`, chromedp.ByQuery),
+		chromedp.Click(submit, chromedp.ByQuery),
+		chromedp.WaitVisible(caption+":invalid:focus", chromedp.ByQuery))
+	mu.Lock()
+	n := posts
+	mu.Unlock()
+	if n != 0 {
+		t.Fatalf("required validation allowed %d POSTs", n)
+	}
+
+	// Upload spoofed fake.png -> server sniffs text/plain and returns 422, keeping caption.
+	var errMsg, keptCaption string
+	run(chromedp.SendKeys(caption, "Chrome Screenshot", chromedp.ByQuery),
+		chromedp.SetUploadFiles(fileIn, []string{fakePath}, chromedp.ByQuery),
+		chromedp.Click(submit, chromedp.ByQuery),
+		chromedp.WaitVisible(fileIn+`[aria-invalid="true"][aria-describedby]`, chromedp.ByQuery),
+		chromedp.Text("#attach-image [role=alert]", &errMsg, chromedp.ByQuery),
+		chromedp.Value(caption, &keptCaption, chromedp.ByQuery))
+	mu.Lock()
+	got422 := saw422
+	mu.Unlock()
+	if !got422 || errMsg != "Choose a file of an accepted type." || keptCaption != "Chrome Screenshot" {
+		t.Fatalf("spoofed upload in Chrome: saw422=%t err=%q caption=%q", got422, errMsg, keptCaption)
+	}
+
+	// Upload real PNG -> 303 redirect and rendered attachment metadata.
+	var nameText, typeText, sizeText string
+	run(chromedp.SetUploadFiles(fileIn, []string{pngPath}, chromedp.ByQuery),
+		chromedp.Click(submit, chromedp.ByQuery),
+		chromedp.WaitVisible("#attachments li[data-attachment='attachment-1']", chromedp.ByQuery),
+		chromedp.Text("#attachments .attachment-name", &nameText, chromedp.ByQuery),
+		chromedp.Text("#attachments .attachment-type", &typeText, chromedp.ByQuery),
+		chromedp.Text("#attachments .attachment-size", &sizeText, chromedp.ByQuery))
+	mu.Lock()
+	got303, totalPosts := saw303, posts
+	mu.Unlock()
+	wantSize := fmt.Sprintf("%d bytes", len(samplePNG))
+	if !got303 || totalPosts != 2 || nameText != "sample.png" || typeText != "image/png" || sizeText != wantSize {
+		t.Fatalf("real PNG upload in Chrome: saw303=%t posts=%d name=%q type=%q size=%q", got303, totalPosts, nameText, typeText, sizeText)
 	}
 }
