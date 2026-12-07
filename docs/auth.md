@@ -96,9 +96,14 @@ requests receive a `303 See Other` redirect to `/login?next=<validated path>`.
 - **Shared caching:** Send `Cache-Control: private, no-store` on authenticated
   HTML responses so CDNs and shared proxies never cache user-specific pages.
 - **Distributed rate limiting and proxy IPs:** `MemoryRateLimiter` is local to
-  one Go process and keys on `r.RemoteAddr`. Multi-instance deployments or apps
-  behind a reverse proxy should supply a shared `RateLimiter` (for example
-  backed by Redis or Postgres) that extracts the trusted client IP.
+  one Go process and keys on `r.RemoteAddr` by default. Behind a reverse proxy
+  every visitor shares the proxy's address, so set `AuthConfig.ClientIP` to
+  read the client IP from your proxy's trusted header. Otherwise five bad
+  attempts lock an email out for everyone. Multi-instance deployments should
+  also supply a shared `RateLimiter` (for example backed by Redis or Postgres).
+- **Login CPU cost:** each login attempt runs a 600,000-iteration PBKDF2
+  (tens of milliseconds of CPU). The recipe limits attempts per `(IP, email)`,
+  so put a per-IP request limit at your proxy or edge too.
 - **Account lifecycle features:** Email verification, password reset tokens,
   MFA / passkeys, OAuth/OIDC, signup abuse protection, and authorization/RBAC
   are application concerns. Note that the default signup form reports when an
@@ -162,7 +167,9 @@ Expiration is enforced server-side inside the authenticated payload (`iat`,
 `exp`, and optional `idle`), not just via browser `Max-Age`. Enabling
 `Options.IdleTimeout` slides the idle deadline forward on activity (via
 `route.SetCookie` on routed requests, or `GetResponse` on plain handlers) while
-still enforcing the absolute `MaxAge` cap.
+still enforcing the absolute `MaxAge` cap. The cookie is re-issued only after a
+tenth of the idle window (at least one second) has passed, so busy sessions do
+not send a `Set-Cookie` header on every response.
 
 ### Revocation patterns
 
@@ -185,7 +192,9 @@ your layout loader:
 
 The recipe's `MemoryRateLimiter` limits failed logins per `(IP, email)` and
 returns `429 Too Many Requests` with a `Retry-After` header before running
-`password.Verify`. Implement the three-method `app.RateLimiter` interface
+`password.Verify`. When its table is full it evicts the entry closest to
+expiry, never the whole table, so flooding it with random emails cannot reset
+another account's lockout. Implement the three-method `app.RateLimiter` interface
 (`Allow`, `RecordFailure`, `Reset`) and pass it via `AuthConfig.Limiter` to
 swap in a Redis or database-backed limiter.
 

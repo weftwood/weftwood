@@ -69,6 +69,12 @@ type AuthConfig struct {
 	Sessions       *session.Store[Session]
 	Limiter        RateLimiter
 	AfterLoginPath string
+
+	// ClientIP returns the address the login limiter keys on. The default is
+	// the TCP peer (r.RemoteAddr). Behind a reverse proxy every visitor shares
+	// the proxy's address, so five bad attempts would lock an email out for
+	// everyone: return the client IP from your proxy's trusted header instead.
+	ClientIP func(*http.Request) string
 }
 
 type authRuntime struct {
@@ -76,6 +82,7 @@ type authRuntime struct {
 	sessions       *session.Store[Session]
 	limiter        RateLimiter
 	afterLoginPath string
+	clientIP       func(*http.Request) string
 }
 
 type authContextKey struct{}
@@ -103,6 +110,10 @@ func WithAuth(next http.Handler, cfg AuthConfig) http.Handler {
 		sessions:       cfg.Sessions,
 		limiter:        limiter,
 		afterLoginPath: afterLogin,
+		clientIP:       cfg.ClientIP,
+	}
+	if rt.clientIP == nil {
+		rt.clientIP = remoteIP
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), authContextKey{}, rt)))
@@ -164,6 +175,10 @@ func normalizeEmail(email string) string {
 }
 
 func clientIP(r *http.Request) string {
+	return authFor(r).clientIP(r)
+}
+
+func remoteIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err == nil && host != "" {
 		return host
@@ -257,8 +272,17 @@ func (l *MemoryRateLimiter) RecordFailure(ip, email string) {
 				delete(l.entries, k)
 			}
 		}
-		if len(l.entries) >= maxRateLimiterEntries {
-			clear(l.entries)
+		// Still full: evict the entry closest to expiry. Never clear the whole
+		// table, or flooding it with random emails would reset every lockout.
+		for len(l.entries) >= maxRateLimiterEntries {
+			var oldest string
+			var oldestAt time.Time
+			for k, e := range l.entries {
+				if oldest == "" || e.resetAt.Before(oldestAt) {
+					oldest, oldestAt = k, e.resetAt
+				}
+			}
+			delete(l.entries, oldest)
 		}
 	}
 	k := l.key(ip, email)

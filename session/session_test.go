@@ -673,3 +673,44 @@ func BenchmarkGet(b *testing.B) {
 		}
 	}
 }
+
+func TestShadowedCookieAndRefreshThrottle(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	store, err := New[string](Options{
+		Keys:        [][]byte{[]byte("0123456789abcdef0123456789abcdef")},
+		IdleTimeout: 10 * time.Minute,
+		Now:         func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	if err := store.SaveResponse(rec, httptest.NewRequest(http.MethodGet, "/", nil), "alice"); err != nil {
+		t.Fatal(err)
+	}
+	good := rec.Result().Cookies()[0]
+
+	// A junk cookie with the same name placed first must not hide the real one.
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.Header.Set("Cookie", good.Name+"=junk; "+good.Name+"="+good.Value)
+	if v, ok := store.GetResponse(httptest.NewRecorder(), r); !ok || v != "alice" {
+		t.Fatalf("shadowed session = %q, %v", v, ok)
+	}
+
+	// Within a tenth of the idle window no new cookie is sent; after it, one is.
+	for _, tc := range []struct {
+		advance time.Duration
+		refresh bool
+	}{{30 * time.Second, false}, {2 * time.Minute, true}} {
+		now = time.Unix(1_700_000_000, 0).Add(tc.advance)
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		r.AddCookie(good)
+		rec := httptest.NewRecorder()
+		if _, ok := store.GetResponse(rec, r); !ok {
+			t.Fatalf("+%v: session rejected", tc.advance)
+		}
+		if got := len(rec.Result().Cookies()) == 1; got != tc.refresh {
+			t.Fatalf("+%v: refreshed=%v, want %v", tc.advance, got, tc.refresh)
+		}
+	}
+}

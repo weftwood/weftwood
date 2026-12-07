@@ -24,7 +24,7 @@
     },
     "app/auth.go": {
       "component": "auth",
-      "sha256": "f9df042bc1f671b562626a65ee3a9225f046149a3e65328c8135fb9840f3e786",
+      "sha256": "4f65182466d9c800b2c853e7114b3b8e941fd7c2fe483d37b687a7427e495767",
       "registryVersion": "0.1.0",
       "source": "github.com/weftwood/weftwood/ui/registry/auth/auth.go.tmpl",
       "license": "MIT"

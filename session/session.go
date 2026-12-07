@@ -411,11 +411,14 @@ func (s *Store[T]) buildSaveCookie(r *http.Request, v T, renew bool) (*http.Cook
 }
 
 func (s *Store[T]) readRequest(r *http.Request, cookieName string, now time.Time) (envelope[T], bool) {
-	c, err := r.Cookie(cookieName)
-	if err != nil || c == nil {
-		return envelope[T]{}, false
+	// A cookie set for a parent domain or path can shadow ours with the same
+	// name, so try each one rather than only the first.
+	for _, c := range r.CookiesNamed(cookieName) {
+		if env, ok := s.decode(cookieName, c.Value, now); ok {
+			return env, true
+		}
 	}
-	return s.decode(cookieName, c.Value, now)
+	return envelope[T]{}, false
 }
 
 func (s *Store[T]) encode(cookieName string, env envelope[T]) (string, error) {
@@ -487,6 +490,11 @@ func (s *Store[T]) decode(cookieName, value string, now time.Time) (envelope[T],
 
 func (s *Store[T]) slideIdle(env envelope[T], now time.Time) (envelope[T], bool) {
 	nextIdle := min(now.Add(s.idleTimeout).UnixMilli(), env.EXP)
+	// Re-issue the cookie only after a tenth of the idle window has passed,
+	// so busy sessions don't send a new Set-Cookie on every request.
+	if nextIdle-env.Idle < max(s.idleTimeout/10, time.Second).Milliseconds() && nextIdle < env.EXP {
+		return env, false
+	}
 	if nextIdle <= env.Idle {
 		return env, false
 	}
