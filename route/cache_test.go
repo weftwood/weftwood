@@ -247,7 +247,7 @@ func TestCacheControlDefaults(t *testing.T) {
 			contentType: "application/x-www-form-urlencoded",
 			ifNoneMatch: "*",
 			wantStatus:  http.StatusUnprocessableEntity,
-			wantCC:      NoStore,
+			wantCC:      PrivateNoCache,
 			wantETag:    false,
 		},
 		{

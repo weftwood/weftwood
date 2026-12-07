@@ -339,7 +339,10 @@ func (req *request) write(w http.ResponseWriter, status int) {
 
 	isCacheable := status == http.StatusOK && (req.r.Method == http.MethodGet || req.r.Method == http.MethodHead)
 	defaultPolicy := noStoreHeader
-	if isCacheable {
+	// A 422 re-render answers a POST, which shared caches never reuse. Keep it
+	// out of no-store so Back after fixing a form returns to the page instead
+	// of Chrome's "Confirm Form Resubmission" screen.
+	if isCacheable || status == http.StatusUnprocessableEntity {
 		defaultPolicy = privateNoCacheHeader
 	}
 	noStore := applyCacheControl(header, defaultPolicy)
