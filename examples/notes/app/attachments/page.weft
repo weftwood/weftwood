@@ -1,0 +1,94 @@
+package app
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+type Data = []Attachment
+
+func load(r *http.Request, _ Params) (Data, error) {
+	return notebookFor(r).listAttachments(), nil
+}
+
+type Form struct {
+	Caption string     `required:"true" minlength:"2" maxlength:"80"`
+	Image   route.File `accept:"image/png,image/jpeg" maxsize:"2MB" required:"true"`
+}
+
+func (f Form) Validate(errs *route.FormErrors) {
+	if strings.TrimSpace(f.Caption) == "" {
+		errs.SetField(FormFieldNames().Caption, "Enter an image caption.")
+	}
+}
+
+func action(r *http.Request, _ Params, form Form, _ *route.FormErrors) error {
+	rc, err := form.Image.Open()
+	if err != nil {
+		return err
+	}
+	defer rc.Close()
+	data, err := io.ReadAll(rc)
+	if err != nil {
+		return err
+	}
+	notebookFor(r).addAttachment(Attachment{
+		Caption:     strings.TrimSpace(form.Caption),
+		Name:        form.Image.Name,
+		Size:        form.Image.Size,
+		ContentType: form.Image.ContentType,
+		Payload:     data,
+	})
+	return nil
+}
+
+func metadata(_ Params, _ Data) route.Metadata {
+	return route.Metadata{Title: "Attachments", Meta: map[string]string{"description": "Attach PNG or JPEG images to the notebook."}}
+}
+
+component Page(data Data, form FormState) {
+	<h1>Attachments</h1>
+	if len(data) == 0 {
+		<p>No images attached yet.</p>
+	} else {
+		<ul id="attachments">
+			for _, item := range data {
+				<li data-attachment={item.ID}>
+					<strong>{item.Caption}</strong>
+					{" — "}
+					<span class="attachment-name">{item.Name}</span>
+					{" ("}
+					<span class="attachment-type">{item.ContentType}</span>
+					{", "}
+					<span class="attachment-size">{fmt.Sprintf("%d bytes", item.Size)}</span>
+					{")"}
+				</li>
+			}
+		</ul>
+	}
+	<h2>Attach image</h2>
+	<form method="post" action={form.URL} enctype={form.Enctype} id="attach-image">
+		if form.Error != "" {
+			<p role="alert">{form.Error}</p>
+		}
+		<p>
+			<label for={form.Fields.Caption.ID()}>Caption</label>
+			<input weft:field={form.Fields.Caption}>
+			if form.Fields.Caption.Error() != "" {
+				<span id={form.Fields.Caption.ErrorID()} role="alert">{form.Fields.Caption.Error()}</span>
+			}
+		</p>
+		<p>
+			<label for={form.Fields.Image.ID()}>Image (PNG or JPEG, up to 2 MB)</label>
+			<input weft:field={form.Fields.Image}>
+			if form.Fields.Image.Error() != "" {
+				<span id={form.Fields.Image.ErrorID()} role="alert">{form.Fields.Image.Error()}</span>
+			}
+		</p>
+		<button type="submit">Attach image</button>
+	</form>
+}

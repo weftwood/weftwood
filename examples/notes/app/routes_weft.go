@@ -19,6 +19,17 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare}, Layouts: 1},
 		},
 		{
+			Pattern: "/attachments", Page: weftRouting.Stage{Prepare: weftRoute119839b85dbb87f8Prepare},
+			Actions: map[string]weftRouting.Action{
+				"": weftRoute119839b85dbb87f8FormSubmit,
+			},
+			Layouts: []weftRouting.Stage{
+				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare},
+			},
+			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare}, Layouts: 1},
+			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare}, Layouts: 1},
+		},
+		{
 			Pattern: "/docs/{slug...}", Page: weftRouting.Stage{Prepare: weftRoute5171bb9b8d6f9786Prepare},
 			Layouts: []weftRouting.Stage{
 				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare},
@@ -76,6 +87,9 @@ var Path weftPaths
 func (weftPaths) About() string {
 	return "/about"
 }
+func (weftPaths) Attachments() string {
+	return "/attachments"
+}
 func (weftPaths) DocsBySlugParts(slug ...string) string {
 	tail := weftRouting.EscapeCatchAll(slug)
 	if tail == "" {
@@ -100,6 +114,13 @@ type weftActions struct{}
 
 // Action builds URLs for the app's declared page actions.
 var Action weftActions
+
+type weftRoute119839b85dbb87f8Actions struct{ path string }
+
+func (weftActions) Attachments() weftRoute119839b85dbb87f8Actions {
+	return weftRoute119839b85dbb87f8Actions{Path.Attachments()}
+}
+func (a weftRoute119839b85dbb87f8Actions) Default() string { return weftRouting.ActionURL(a.path, "") }
 
 type weftRoutee0b31a2770191233Actions struct{ path string }
 
