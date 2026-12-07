@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/weftwood/weftwood/examples/workbench/components"
 	"github.com/weftwood/weftwood/examples/workbench/webassets"
 	"github.com/weftwood/weftwood/render"
 )
@@ -125,7 +126,9 @@ func CreateTask(w io.Writer, component CreateTaskProps, _ render.Children) error
 	b.WriteString(`</select>`)
 	fieldError(b, "priority-error", props.PriorityError)
 	b.WriteString(`</div>`)
-	assigneeWidget(b, props.Assignee, props.AssigneeError, props.Module)
+	if err := assigneeWidget(b, props.Assignee, props.AssigneeError, props.Module); err != nil {
+		return err
+	}
 	b.WriteString(`<button type="submit">Create task</button><p data-create-error role="status"></p></form></section>`)
 	_, err := io.WriteString(w, b.String())
 	return err
@@ -155,42 +158,18 @@ func fieldError(b *strings.Builder, id, message string) {
 	b.WriteString(`</p>`)
 }
 
-// The closed widget attributes match the pinned Zag connect output.
-func assigneeWidget(b *strings.Builder, value, message, module string) {
-	b.WriteString(`<div id="combobox:assignee" class="assignee" data-scope="combobox" data-part="root"`)
-	render.IslandAttrs(b, "Assignee", render.OnInteraction, nil, module)
-	zagInvalidAttr(b, message)
-	b.WriteString(`><label id="combobox:assignee:label" for="combobox:assignee:input" data-scope="combobox" data-part="label"`)
-	zagInvalidAttr(b, message)
-	b.WriteString(`>Assignee</label><div id="combobox:assignee:control" data-scope="combobox" data-part="control" data-state="closed"`)
-	zagInvalidAttr(b, message)
-	b.WriteString(`><input id="combobox:assignee:input" data-scope="combobox" data-part="input" data-state="closed" name="assignee" type="text" list="assignee-suggestions" role="combobox" aria-autocomplete="list" aria-controls="combobox:assignee:content" aria-expanded="false" aria-describedby="assignee-error" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" value="`)
-	render.Text(b, value)
-	b.WriteString(`"`)
-	invalidAttr(b, message)
-	zagInvalidAttr(b, message)
-	b.WriteString(`></div><datalist id="assignee-suggestions">`)
-	for _, name := range assignees {
-		option(b, name, false)
+func assigneeWidget(b *strings.Builder, value, message, module string) error {
+	b.WriteString(`<div class="assignee"`)
+	if err := render.IslandAttrs(b, "Assignee", render.OnInteraction, nil, module); err != nil {
+		return err
 	}
-	b.WriteString(`</datalist><ul id="combobox:assignee:content" data-scope="combobox" data-part="content" role="listbox" tabindex="-1" hidden data-state="closed" aria-labelledby="combobox:assignee:label">`)
-	for _, name := range assignees {
-		selected := name == value
-		check := "unchecked"
-		if selected {
-			check = "checked"
-		}
-		fmt.Fprintf(b, `<li id="combobox:assignee:option:%s" data-scope="combobox" data-part="item" role="option" tabindex="-1" data-state="%s" aria-selected="%t" data-value="%s">`, name, check, selected, name)
-		render.Text(b, name)
-		b.WriteString(`</li>`)
+	b.WriteByte('>')
+	if err := components.Combobox(b, components.ComboboxProps{
+		ID: "combobox:assignee", DatalistID: "assignee-suggestions", ErrorID: "assignee-error",
+		Name: "assignee", Label: "Assignee", Value: value, Error: message, Options: assignees,
+	}, nil); err != nil {
+		return err
 	}
-	b.WriteString(`</ul><span class="visually-hidden" data-announcement="selection" aria-live="assertive" aria-atomic="true" role="alert"></span><span class="visually-hidden" data-announcement="results" aria-live="polite" aria-atomic="true" role="status"></span>`)
-	fieldError(b, "assignee-error", message)
 	b.WriteString(`</div>`)
-}
-
-func zagInvalidAttr(b *strings.Builder, message string) {
-	if message != "" {
-		b.WriteString(` data-invalid=""`)
-	}
+	return nil
 }

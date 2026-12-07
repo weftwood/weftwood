@@ -1,0 +1,12 @@
+package components
+
+component Dialog(ID, Title, Trigger string) {
+    <button class="ui-button" data-variant="outline" type="button" command="show-modal" commandfor={ID} aria-haspopup="dialog">{Trigger}</button>
+    <dialog class="ui-dialog ui-card" id={ID} aria-labelledby={ID + "-title"}>
+        <h2 id={ID + "-title"}>{Title}</h2>
+        {children}
+        <div class="ui-dialog-actions">
+            <button class="ui-button" type="button" command="close" commandfor={ID} autofocus>Close</button>
+        </div>
+    </dialog>
+}

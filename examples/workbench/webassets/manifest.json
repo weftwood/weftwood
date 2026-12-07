@@ -1,10 +1,10 @@
 {
   "generator": "weft build",
   "entries": {
-    "combobox": "/assets/combobox-F33THZO2.js",
+    "combobox": "/assets/combobox-JB5IH3AT.js",
     "sort": "/assets/sort-TGPB4CAF.js",
-    "style": "/assets/style-e7664cf8a8f05c3b.css",
-    "workbench": "/assets/workbench-OTLKGEQ2.js"
+    "style": "/assets/style-a1a212b427003100.css",
+    "workbench": "/assets/workbench-DVDTMAP6.js"
   },
   "preloads": {
     "sort": [

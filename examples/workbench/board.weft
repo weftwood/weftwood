@@ -46,7 +46,6 @@ island component Workbench(props boardWire) {
         const error = form.querySelector("[data-create-error]");
         function showErrors(errors = {}) {
           for (const field of ["title", "priority", "assignee"]) fieldError(form.elements[field], errors[field]);
-          assignee.dispatchEvent(new Event("assignee-invalid"));
         }
 
         form.addEventListener("submit", async (event) => {
@@ -67,7 +66,7 @@ island component Workbench(props boardWire) {
             form.elements.title.value = "";
             form.elements.priority.value = "low";
             assignee.value = "";
-            assignee.dispatchEvent(new Event("assignee-reset"));
+            assignee.dispatchEvent(new Event("change", { bubbles: true }));
           } catch {
             if (!signal.aborted) error.textContent = "Could not create the task. Try again.";
           } finally {
@@ -165,7 +164,7 @@ island component Workbench(props boardWire) {
                                 <button type="submit" disabled={pending}>Save status</button>
                             </form>
                             <form method="post" data-action="rename" action={"/tasks/" + row.Task.ID + "/rename"} on:submit={submit}>
-                                <label><span class="visually-hidden">New title</span><input name="title" required aria-describedby={"rename-error-" + row.Task.ID} value={draft} aria-invalid={errorMessage != ""} on:input={readDraft}></label>
+                                <label><span class="ui-sr-only">New title</span><input name="title" required aria-describedby={"rename-error-" + row.Task.ID} value={draft} aria-invalid={errorMessage != ""} on:input={readDraft}></label>
                                 <button type="submit" disabled={pending}>Rename</button>
                             </form>
                             <form method="post" data-action="delete" action={"/tasks/" + row.Task.ID + "/delete"} on:submit={submit}>

@@ -1,0 +1,40 @@
+package app
+
+import (
+    "net/http"
+
+    "github.com/weftwood/weftwood/examples/ui-gallery/components"
+    "github.com/weftwood/weftwood/render"
+    "github.com/weftwood/weftwood/route"
+)
+
+type Data = route.Theme
+
+func load(r *http.Request, _ Params) (Data, error) {
+    return route.ThemeFromRequest(r), nil
+}
+
+func metadata(_ Params, _ Data) route.Metadata {
+    return route.Metadata{Title: "Weftwood UI gallery"}
+}
+
+var ThemeToggle = components.ThemeToggle
+type ThemeToggleProps = components.ThemeToggleProps
+
+component Layout(head render.Children, data Data) {
+    <!doctype html>
+    <html lang="en" data-theme={string(data)}>
+        <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            {head}
+        </head>
+        <body class="bg-ui-background text-ui-foreground">
+            <header class="gallery-header">
+                <a href="/">Weftwood UI</a>
+                <ThemeToggle Action="/theme" Theme={data} />
+            </header>
+            <main class="gallery-shell">{children}</main>
+        </body>
+    </html>
+}

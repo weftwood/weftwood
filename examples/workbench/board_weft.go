@@ -48,22 +48,22 @@ func Workbench(__weftW __weftIO.Writer /*line board.weft:9:27*/, props /*line bo
 	if _, __weftErr := __weftIO.WriteString(__weftW, "><!--w:o1-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line board.weft:99:16*/ CreateTask(__weftW, CreateTaskProps{
-		/*line board.weft:99:27*/ Form: /*line board.weft:99:33*/ props.Create,
+	if __weftErr := /*line board.weft:98:16*/ CreateTask(__weftW, CreateTaskProps{
+		/*line board.weft:98:27*/ Form: /*line board.weft:98:33*/ props.Create,
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:o1--><section class=\"board\" aria-labelledby=\"task-heading\"><header data-w-b=\"2\"><h2 id=\"task-heading\">Task list</h2><!--w:o3-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line board.weft:103:24*/ SortControl(__weftW, SortControlProps{}, __weftRender.NoChildren()); __weftErr != __weftOK {
+	if __weftErr := /*line board.weft:102:24*/ SortControl(__weftW, SortControlProps{}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:o3--></header><p data-row-error=\"\" role=\"status\"><!--w:t4-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line board.weft:105:48*/ string(__weftState3)),
+		( /*line board.weft:104:48*/ string(__weftState3)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -71,18 +71,18 @@ func Workbench(__weftW __weftIO.Writer /*line board.weft:9:27*/, props /*line bo
 		return __weftErr
 	}
 	__weftSeen5 := make(map[string]struct{})
-	for _, __weftItem5 := range /*line board.weft:107:36*/ __weftState2 {
+	for _, __weftItem5 := range /*line board.weft:106:36*/ __weftState2 {
 		__weftKey5 := __weftRender.IslandKey(
-			( /*line board.weft:107:46*/ string(__weftItem5.Task.ID)),
+			( /*line board.weft:106:46*/ string(__weftItem5.Task.ID)),
 		)
 		if __weftErr := __weftRender.UniqueIslandKey(__weftSeen5, __weftKey5); __weftErr != __weftOK {
 			return __weftErr
 		}
-		__weftItem5State0 := /*line board.weft:108:34*/ string(__weftItem5.Draft)
+		__weftItem5State0 := /*line board.weft:107:34*/ string(__weftItem5.Draft)
 		_ = __weftItem5State0
-		__weftItem5State1 := /*line board.weft:109:41*/ string(__weftItem5.Error)
+		__weftItem5State1 := /*line board.weft:108:41*/ string(__weftItem5.Error)
 		_ = __weftItem5State1
-		__weftItem5State2 := /*line board.weft:110:36*/ false
+		__weftItem5State2 := /*line board.weft:109:36*/ false
 		_ = __weftItem5State2
 		if _, __weftErr := __weftIO.WriteString(__weftW, "<li data-k=\""); __weftErr != __weftOK {
 			return __weftErr
@@ -96,7 +96,7 @@ func Workbench(__weftW __weftIO.Writer /*line board.weft:9:27*/, props /*line bo
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line board.weft:152:51*/ string(__weftItem5.Task.Title)),
+			( /*line board.weft:151:51*/ string(__weftItem5.Task.Title)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -104,14 +104,14 @@ func Workbench(__weftW __weftIO.Writer /*line board.weft:9:27*/, props /*line bo
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line board.weft:153:52*/ string(__weftItem5.Task.Priority)),
+			( /*line board.weft:152:52*/ string(__weftItem5.Task.Priority)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t7--></span><span data-assignee=\"\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if /*line board.weft:155:35*/ string(__weftItem5.Task.Assignee) == "" {
+		if /*line board.weft:154:35*/ string(__weftItem5.Task.Assignee) == "" {
 			if _, __weftErr := __weftIO.WriteString(__weftW, "<!--w:b8:1-->Unassigned"); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -120,7 +120,7 @@ func Workbench(__weftW __weftIO.Writer /*line board.weft:9:27*/, props /*line bo
 				return __weftErr
 			}
 			if __weftErr := __weftRender.IslandValue(__weftW,
-				( /*line board.weft:158:37*/ string(__weftItem5.Task.Assignee)),
+				( /*line board.weft:157:37*/ string(__weftItem5.Task.Assignee)),
 			); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -132,19 +132,19 @@ func Workbench(__weftW __weftIO.Writer /*line board.weft:9:27*/, props /*line bo
 			return __weftErr
 		}
 		if __weftErr := __weftRender.URL(__weftW,
-			/*line board.weft:163:77*/ (("/tasks/" + string(__weftItem5.Task.ID)) + "/toggle"),
+			/*line board.weft:162:77*/ (("/tasks/" + string(__weftItem5.Task.ID)) + "/toggle"),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if _, __weftErr := __weftIO.WriteString(__weftW, "\"><label><input data-w-b=\"11\" type=\"checkbox\" name=\"done\" value=\"true\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if /*line board.weft:164:96*/ bool(__weftItem5.Task.Done) {
+		if /*line board.weft:163:96*/ bool(__weftItem5.Task.Done) {
 			if _, __weftErr := __weftIO.WriteString(__weftW, " checked"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		}
-		if /*line board.weft:164:121*/ bool(__weftItem5State2) {
+		if /*line board.weft:163:121*/ bool(__weftItem5State2) {
 			if _, __weftErr := __weftIO.WriteString(__weftW, " disabled"); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -152,7 +152,7 @@ func Workbench(__weftW __weftIO.Writer /*line board.weft:9:27*/, props /*line bo
 		if _, __weftErr := __weftIO.WriteString(__weftW, "> Done</label><button data-w-b=\"12\" type=\"submit\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if /*line board.weft:165:64*/ bool(__weftItem5State2) {
+		if /*line board.weft:164:64*/ bool(__weftItem5State2) {
 			if _, __weftErr := __weftIO.WriteString(__weftW, " disabled"); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -161,15 +161,15 @@ func Workbench(__weftW __weftIO.Writer /*line board.weft:9:27*/, props /*line bo
 			return __weftErr
 		}
 		if __weftErr := __weftRender.URL(__weftW,
-			/*line board.weft:167:77*/ (("/tasks/" + string(__weftItem5.Task.ID)) + "/rename"),
+			/*line board.weft:166:77*/ (("/tasks/" + string(__weftItem5.Task.ID)) + "/rename"),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "\"><label><span class=\"visually-hidden\">New title</span><input data-w-b=\"14\" name=\"title\" required aria-describedby=\""); __weftErr != __weftOK {
+		if _, __weftErr := __weftIO.WriteString(__weftW, "\"><label><span class=\"ui-sr-only\">New title</span><input data-w-b=\"14\" name=\"title\" required aria-describedby=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			/*line board.weft:168:132*/ ("rename-error-" + string(__weftItem5.Task.ID)),
+			/*line board.weft:167:127*/ ("rename-error-" + string(__weftItem5.Task.ID)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -177,7 +177,7 @@ func Workbench(__weftW __weftIO.Writer /*line board.weft:9:27*/, props /*line bo
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandInputValue(__weftW,
-			( /*line board.weft:168:170*/ string(__weftItem5State0)),
+			( /*line board.weft:167:165*/ string(__weftItem5State0)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -185,14 +185,14 @@ func Workbench(__weftW __weftIO.Writer /*line board.weft:9:27*/, props /*line bo
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			/*line board.weft:168:191*/ (string(__weftItem5State1) != ""),
+			/*line board.weft:167:186*/ (string(__weftItem5State1) != ""),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if _, __weftErr := __weftIO.WriteString(__weftW, "\"></label><button data-w-b=\"15\" type=\"submit\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if /*line board.weft:169:64*/ bool(__weftItem5State2) {
+		if /*line board.weft:168:64*/ bool(__weftItem5State2) {
 			if _, __weftErr := __weftIO.WriteString(__weftW, " disabled"); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -201,14 +201,14 @@ func Workbench(__weftW __weftIO.Writer /*line board.weft:9:27*/, props /*line bo
 			return __weftErr
 		}
 		if __weftErr := __weftRender.URL(__weftW,
-			/*line board.weft:171:77*/ (("/tasks/" + string(__weftItem5.Task.ID)) + "/delete"),
+			/*line board.weft:170:77*/ (("/tasks/" + string(__weftItem5.Task.ID)) + "/delete"),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if _, __weftErr := __weftIO.WriteString(__weftW, "\"><button data-w-b=\"17\" type=\"submit\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if /*line board.weft:172:64*/ bool(__weftItem5State2) {
+		if /*line board.weft:171:64*/ bool(__weftItem5State2) {
 			if _, __weftErr := __weftIO.WriteString(__weftW, " disabled"); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -217,7 +217,7 @@ func Workbench(__weftW __weftIO.Writer /*line board.weft:9:27*/, props /*line bo
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			/*line board.weft:175:31*/ ("rename-error-" + string(__weftItem5.Task.ID)),
+			/*line board.weft:174:31*/ ("rename-error-" + string(__weftItem5.Task.ID)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -225,7 +225,7 @@ func Workbench(__weftW __weftIO.Writer /*line board.weft:9:27*/, props /*line bo
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line board.weft:175:91*/ string(__weftItem5State1)),
+			( /*line board.weft:174:91*/ string(__weftItem5State1)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}

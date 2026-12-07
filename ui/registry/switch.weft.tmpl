@@ -1,0 +1,8 @@
+package components
+
+component Switch(ID, Name string, Checked, Disabled bool) {
+    <label class="ui-choice">
+        <input class="ui-switch" id={ID} name={Name} type="checkbox" role="switch" value="on" checked={Checked} disabled={Disabled}>
+        <span>{children}</span>
+    </label>
+}

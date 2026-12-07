@@ -1,0 +1,173 @@
+# Weftwood UI kit
+
+The UI kit is a copy-in registry of Weftwood components. The application owns
+the installed source and can customize it. Run the gallery to try every
+component in light and dark and submit a native form.
+
+```sh
+go run ./examples/ui-gallery
+# http://127.0.0.1:8080
+```
+
+## Install and maintain components
+
+From your app directory, with the `weft` CLI installed:
+
+```sh
+weft add button input label textarea card badge checkbox switch dialog combobox theme-toggle
+weft build
+weft diff
+weft diff combobox
+weft update
+weft update input
+```
+
+Use `-dir path/to/app` before the component names to target an app from
+another directory. For example, from the Weftwood repository root run
+`go run ./cmd/weft add -dir examples/ui-gallery button`.
+
+- `add` copies the named components and their dependencies into
+  `components/`. The directory is a Go package. Each component includes the
+  shared theme and its MIT license. Input and Textarea also install FieldError.
+  A rerun preserves tracked files and reports collisions with differing
+  untracked files.
+- `diff` prints registry-to-local unified diffs for all installed components
+  or a named component and its dependencies. A reported difference is
+  successful output.
+- `update` compares each local file with its recorded installation hash.
+  It installs new files and refreshes unchanged ones. A modified or missing
+  tracked file stays in place and causes a nonzero exit status. An update can
+  apply other files in the same run. Review changes with `weft diff` and merge
+  any customizations by hand.
+- Commit `weft-ui.lock.json` beside the copied source and the generated build
+  output. The lock records the last applied registry version and each file's
+  baseline SHA-256, registry version, source path and license. Per-file versions
+  track partial updates.
+
+The sources are embedded in the CLI. The kit has original Weftwood source
+under MIT, with no vendored widget, animation package, or runtime dependency.
+The workbench and gallery builds need Go and standalone Tailwind v4.3.5.
+The repository's [build guide](build.md#tailwind-css-v4) describes the CLI pin.
+
+## Styles and server-selected theme
+
+Enable Tailwind for an app's main CSS entry in `weft.json` and add these
+imports. Use `@source` for directories containing the app's markup.
+
+```css
+@import "tailwindcss" source(none);
+@import "./components/ui.css";
+@source "./app";
+@source "./components";
+```
+
+The stylesheet defines shadcn-style OKLCH variables such as
+`--ui-background`, `--ui-card`, `--ui-border` and `--ui-primary`. Use them
+directly or via Tailwind utilities such as `bg-ui-background` and
+`text-ui-foreground`. The light and dark values use the element's color
+scheme, so an explicit `data-theme` on a section can preview another theme.
+The stylesheet includes a short dialog entrance animation and a
+reduced-motion rule.
+
+For a routed app, read `route.ThemeFromRequest(r)` in the root layout loader
+and render its value on `<html data-theme={string(data)}>`. Include the
+stylesheet in the document head and give themed HTML a private cache policy
+such as `Cache-Control: private, no-store`. A missing or invalid
+`weft-theme` cookie defaults to `system`. The stylesheet follows
+`prefers-color-scheme` for System. The browser has the selected theme in the
+initial document and a render-blocking stylesheet for the first paint.
+[Gallery layout](../examples/ui-gallery/app/layout.weft).
+
+Mount `route.ThemeHandler("/")` at `/theme` inside the app's
+`http.NewCrossOriginProtection()` wrapper and render
+`<ThemeToggle Action="/theme" Theme={data} />`. The form posts the selected
+value, sets a same-site, HTTP-only cookie, and follows a 303 redirect to
+the app-supplied URL. The server sets Secure on HTTPS requests.
+[Gallery handler](../examples/ui-gallery/main.go).
+
+## Components
+
+Render the component tags within the `components` package or call their
+generated Go functions with the corresponding `Props` struct. A routed
+template can expose a copied component under a local name with
+`var Input = components.Input` and `type InputProps = components.InputProps`.
+The gallery uses that approach to call composed components from its page
+and layout.
+
+| Component | Props and behavior |
+| --- | --- |
+| Button | `Type`, `Variant`, `Disabled`, and child content. Defaults to `type="button"`. Variants include `secondary` and `outline`. |
+| Input | `Field render.FormField`, `Placeholder`, `Autocomplete`, and `Disabled`. Renders the bound field and its server error. |
+| Label | `For` links child content to the input ID. |
+| Textarea | `Field render.FormField`, `Placeholder`, and `Disabled`. Renders the bound field and its server error. |
+| Card | Wraps child content in a styled surface. The child content supplies section headings when appropriate. |
+| Badge | `Variant` and child content. Variants include `secondary` and `outline`. |
+| Checkbox | `ID`, `Name`, `Checked`, `Disabled`, and a child label. Submits `on` when checked. |
+| Switch | Same props and form behavior as Checkbox, with `role="switch"`. |
+| Dialog | `ID`, `Title`, `Trigger`, and child content. Uses declarative `commandfor` buttons and native modal focus handling. |
+| Combobox | `ID`, `Name`, `Label`, `Options []string`, plus optional `Value` and `Error`. `DatalistID` and `ErrorID` can override the generated IDs. |
+| ThemeToggle | `Action` and `Theme route.Theme` render a native POST form. |
+
+Give Dialog and Combobox distinct ID bases within a document. Combobox
+option values should be unique. Dialog works without JavaScript in browsers
+with the HTML Invoker Commands API. [Browser support](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API#browser_compatibility).
+
+### Typed form fields
+
+Pass the generated field as a regular typed prop and keep `weft:field` on
+the native element inside the copied component.
+
+```go
+<Label For={form.Fields.Email.ID()}>Email</Label>
+<Input Field={form.Fields.Email} Autocomplete="email" />
+<Textarea Field={form.Fields.Notes} />
+```
+
+The compiler gives the inner control its value, ID, name, applicable constraints,
+and error attributes. FieldError renders the message at the ID referenced by
+`aria-describedby`. The same path handles initial values and 422 responses.
+The directive itself is native-element syntax. Use `Field={...}` on the
+component call because component attributes must be Go prop identifiers.
+[Gallery form](../examples/ui-gallery/components/gallery.weft),
+[route form binding](routing.md#forms-and-actions).
+
+### Enhance a Combobox
+
+The server emits a text field and datalist for native use even if the module
+is unavailable. Bundle the optional adapter as an external ES module.
+For eager mounting, your entry can use:
+
+```typescript
+import { mountCombobox } from "../components/combobox.ts";
+
+for (const widget of document.querySelectorAll<HTMLElement>("[data-ui-combobox]")) {
+  mountCombobox(widget);
+}
+```
+
+The adapter manages the listbox with DOM attributes and text properties.
+It keeps DOM focus on the input, filters suggestions, navigates with
+up/down arrows, accepts with Enter and dismisses with Escape. Text editing
+keys retain their native behavior. Composition events defer filtering until
+the IME commit. The live region announces result counts and selected values.
+Without a selection the typed value remains available to the server for
+validation. [WAI-ARIA combobox keyboard pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/).
+
+`mountCombobox` returns a cleanup function that restores the native datalist.
+The workbench calls it from an interaction island to keep the adapter out of
+the eager bundle. Its eager entry records composition state so activation can
+adopt text and focus in the middle of a deferred load.
+[Workbench island entry](../examples/workbench/client/combobox.js).
+
+## Development checks
+
+```sh
+go run ./cmd/weft build -check ./examples/workbench ./examples/ui-gallery
+go test ./examples/workbench ./examples/ui-gallery -run E2E -v
+```
+
+Set `CHROME_PATH` if Chrome is installed in a nonstandard location. The
+gallery checks the first rendered theme, no-JS theme and form submissions,
+modal focus return, accessible 422 errors, and Japanese IME input. The
+workbench checks native behavior while its deferred module loads and when
+the load fails, keyboard selection, and focus across board updates.
