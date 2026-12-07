@@ -182,12 +182,16 @@ func TestE2EChromeDev(t *testing.T) {
 	waitFor("ok clears the overlay on the same document", `!document.querySelector("weft-dev-overlay") && window.weftMarker === "same page"`)
 
 	view := read("counter.weft")
+	beforeWeft := goBuilds()
 	measure(".weft", func(i int) time.Duration {
 		text := fmt.Sprintf("Edited counter %d", i)
 		start := write("counter.weft", strings.Replace(view, ">Counter</h2>", ">"+text+"</h2>", 1))
 		waitFor("template reload", fmt.Sprintf(`document.querySelector("#counter-heading")?.textContent === %q && window.weftMarker === undefined`, text))
 		return time.Since(start)
 	})
+	if got := goBuilds(); got != beforeWeft {
+		t.Fatalf("text-only .weft edits triggered Go builds: %d → %d", beforeWeft, got)
+	}
 
 	write("counter.weft", strings.Replace(view, "</h2>", "</bad>", 1))
 	waitFor("template error overlay", `(() => {
@@ -197,6 +201,15 @@ func TestE2EChromeDev(t *testing.T) {
 	})()`)
 	write("counter.weft", view)
 	waitFor("fixed template reload", `document.querySelector("#counter-heading")?.textContent === "Counter" && !document.querySelector("weft-dev-overlay")`)
+
+	beforeDynamic := goBuilds()
+	write("counter.weft", strings.Replace(view, `id="counter-heading">Counter</h2>`, `id="counter-heading" data-weft-dyn="yes">Dynamic counter</h2>`, 1))
+	waitFor("structural .weft edit triggers rebuild", `document.querySelector("#counter-heading")?.textContent === "Dynamic counter" && document.querySelector("#counter-heading")?.dataset.weftDyn === "yes"`)
+	if got := goBuilds(); got != beforeDynamic+1 {
+		t.Fatalf("structural .weft edit Go build count: %d → %d", beforeDynamic, got)
+	}
+	write("counter.weft", view)
+	waitFor("restored template rebuilds", `document.querySelector("#counter-heading")?.textContent === "Counter" && !document.querySelector("#counter-heading")?.dataset.weftDyn`)
 
 	main := read("main.go")
 	write("main.go", main+"\nvar _ = undefinedDevBuildSymbol\n")
@@ -269,10 +282,14 @@ func TestE2EChromeDev(t *testing.T) {
 		return fmt.Sprintf(`Array.from(document.querySelector('link[rel="stylesheet"]')?.sheet?.cssRules || [])
 			.some(rule => rule.cssText.replace(/\s/g, "").includes(%q))`, declaration)
 	}
+	beforeClass := strings.Count(restartLog.String(), "weft dev: go build #")
 	write("counter.weft", strings.Replace(view, `class="text-xl font-semibold" id="counter-heading"`,
 		`class="text-xl font-semibold [--weft-dev-template:1789]" id="counter-heading"`, 1))
-	waitFor("new .weft utility is applied after the Go swap", `getComputedStyle(document.querySelector("#counter-heading"))
+	waitFor("new .weft utility is applied without a Go rebuild", `getComputedStyle(document.querySelector("#counter-heading"))
 		.getPropertyValue("--weft-dev-template").trim() === "1789"`)
+	if got := strings.Count(restartLog.String(), "weft dev: go build #"); got != beforeClass {
+		t.Fatalf("class-only .weft edit triggered Go builds: %d → %d", beforeClass, got)
+	}
 	write("main.go", main+"\n// [--weft-dev-go:1827]\n")
 	waitFor("new Go utility is in the stylesheet", styleHas("--weft-dev-go:1827"))
 	waitFor("updated Go child is serving", `document.title === "Counter and tasks"`)

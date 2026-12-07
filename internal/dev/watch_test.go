@@ -65,13 +65,36 @@ func TestSnapshotChanges(t *testing.T) {
 	}
 	batch := make(edits)
 	if !batch.compare(prev, next, "webassets") || len(batch) != 3 ||
-		batch["entry.js"] != scriptSource || batch["view.weft"] != templateSource || batch["app.css"] != styleSource {
+		batch["entry.js"].kind != scriptSource || batch["view.weft"].kind != templateSource || !batch["view.weft"].deleted ||
+		batch["app.css"].kind != styleSource || !batch["app.css"].created {
 		t.Fatalf("unexpected batch: %v", batch)
 	}
 	var plan changes
 	plan.add(batch)
 	if !plan.goBuild || !plan.scripts || !plan.styles || !plan.packages["."] || plan.full {
 		t.Fatalf("unexpected pipeline actions: %+v", plan)
+	}
+
+	// Modifying an existing .weft file marks weft without forcing goBuild.
+	write("view.weft", "v1")
+	prev, err = snapshot(t.Context(), dir, "webassets", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write("view.weft", "v2!")
+	next, err = snapshot(t.Context(), dir, "webassets", prev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	batch = make(edits)
+	if !batch.compare(prev, next, "webassets") || len(batch) != 1 ||
+		batch["view.weft"].kind != templateSource || batch["view.weft"].created || batch["view.weft"].deleted {
+		t.Fatalf("unexpected weft edit batch: %v", batch)
+	}
+	plan = changes{}
+	plan.add(batch)
+	if !plan.weft || plan.goBuild || plan.full || !plan.packages["."] {
+		t.Fatalf("expected weft-only plan, got %+v", plan)
 	}
 }
 

@@ -41,12 +41,13 @@ type child struct {
 }
 
 type backends struct {
-	mu       sync.Mutex
-	active   *child
-	changed  chan struct{}
-	closed   bool
-	building bool
-	wg       sync.WaitGroup
+	mu         sync.Mutex
+	active     *child
+	changed    chan struct{}
+	closed     bool
+	building   bool
+	publishing bool
+	wg         sync.WaitGroup
 
 	events *events
 	log    *log.Logger
@@ -65,8 +66,8 @@ func (b *backends) current() *child {
 func (b *backends) acquire(ctx context.Context) (*child, string, <-chan struct{}, error) {
 	for {
 		b.mu.Lock()
-		p, changed, closed := b.active, b.changed, b.closed
-		if p != nil {
+		p, changed, closed, publishing := b.active, b.changed, b.closed, b.publishing
+		if p != nil && !publishing {
 			p.requests++
 			revision := b.events.revision()
 			b.mu.Unlock()
@@ -74,7 +75,7 @@ func (b *backends) acquire(ctx context.Context) (*child, string, <-chan struct{}
 		}
 		// With no build running, a failed app will not recover until the next
 		// edit, so answer with the error page instead of holding the request.
-		failed := !b.building && b.events.failed()
+		failed := !publishing && !b.building && b.events.failed()
 		b.mu.Unlock()
 		if closed {
 			return nil, "", nil, net.ErrClosed
@@ -104,8 +105,13 @@ func (b *backends) release(p *child) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	p.requests--
-	if p.retired && p.requests == 0 {
-		close(p.drained)
+	if p.requests == 0 {
+		if p.retired {
+			close(p.drained)
+		}
+		if b.publishing {
+			b.notify()
+		}
 	}
 }
 
@@ -141,6 +147,60 @@ func (b *backends) swap(ctx context.Context, next *child) bool {
 		b.wg.Go(func() { old.stop(ctx) })
 	}
 	return true
+}
+
+const literalQuiesceTimeout = 100 * time.Millisecond
+
+// publishLiterals pauses new requests briefly while in-flight requests on p
+// drain so the new literal snapshot is atomically visible before SSE reload
+// and no request observes a torn read across files.
+func (b *backends) publishLiterals(ctx context.Context, p *child, write func() error, pairs []cssPair, reload bool) error {
+	b.mu.Lock()
+	if b.closed || p != b.active {
+		b.mu.Unlock()
+		return errors.New("active child changed before literal publish")
+	}
+	b.publishing = true
+	deadline := time.NewTimer(literalQuiesceTimeout)
+	defer deadline.Stop()
+	for p.requests > 0 && p == b.active && !b.closed {
+		changed := b.changed
+		b.mu.Unlock()
+		select {
+		case <-changed:
+		case <-deadline.C:
+			b.mu.Lock()
+			goto publish
+		case <-ctx.Done():
+			b.mu.Lock()
+			b.publishing = false
+			b.notify()
+			b.mu.Unlock()
+			return ctx.Err()
+		}
+		b.mu.Lock()
+	}
+publish:
+	defer func() {
+		b.publishing = false
+		b.notify()
+		b.mu.Unlock()
+	}()
+	if b.closed || p != b.active {
+		return errors.New("active child changed before literal publish")
+	}
+	if err := write(); err != nil {
+		return err
+	}
+	switch {
+	case reload:
+		b.events.update("reload", nil)
+	case len(pairs) != 0:
+		b.events.update("css", pairs)
+	default:
+		b.events.clearFailure()
+	}
+	return nil
 }
 
 func (b *backends) publish(p *child, pairs []cssPair, reload bool) {

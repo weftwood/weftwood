@@ -41,7 +41,7 @@ directory, and generated `_weft.go` and `_weft.client.ts` files are excluded.
 
 | Edit | Dev action |
 | --- | --- |
-| `.weft` | Regenerate the affected packages. Rebundle JavaScript if generated client modules changed. Build and swap Go, then reload. |
+| `.weft` | Regenerate the affected packages. If the structural skeleton matches the running child, publish a new literal snapshot, update assets if needed, and reload without rebuilding Go. Otherwise rebundle JS if needed, build and swap Go, then reload. |
 | Go source or module files | Refresh generated components in the affected packages, since they can refer to package Go types. Build and swap Go, then reload. |
 | HTML | Build and swap Go to cover templates embedded into the app, then reload. |
 | JavaScript or TypeScript | Rebuild the JS bundle incrementally and reload the page. |
@@ -52,7 +52,45 @@ When a file is added, renamed, or removed in the
 [file-based routes tree](routing.md), dev regenerates the complete route
 table and its browser entries. The next Go child serves the updated routes.
 
-The build uses `go build -tags weftdev -ldflags=-w -buildvcs=false`. A
+### Literal fast path
+
+Generated `*_weft.go` files emit static HTML chunks through `render.WriteStatic`
+with a stable module-relative file ID and slot index. Production builds
+(`!weftdev`) inline `render.WriteStatic` directly to `io.WriteString` and never
+read environment variables or snapshot files. Under `-tags weftdev`, the child
+reads live literal overrides from a per-build snapshot file (`WEFT_DEV_LITERALS`
+and `WEFT_DEV_LITERALS_BUILD`) stored in an `atomic.Pointer` and falls back to
+the compiled literal.
+
+After each successful Go build, `weft dev` records a structural skeleton hash
+for every compiled `.weft` file (hashing the post-`scopeRoute` Go tokens with
+`WriteStatic` string literals blanked and `//line` numbers normalized, plus the
+markup tags, attribute names, `<input type>`, and island binding plan/markers).
+On a batch containing only in-place edits to existing `.weft` files, `weft dev`
+still writes the updated `*_weft.go` files (keeping `weft gen -check` clean) and
+checks every skeleton hash:
+
+- **Fast path (no Go build or child restart):** pure text edits (including
+  multiline text), whitespace text that keeps existing chunk boundaries, HTML
+  comments, and static attribute values such as `class`, `id`, `aria-*`,
+  `data-*`, or literal URLs (captured after `render.SafeURL` and HTML escaping).
+  Fixed island markup skips both `go build` and JS rebundling; static edits
+  inside reactive island branches or keyed rows rebundle JS while still
+  skipping `go build`. Tailwind watch continues scanning `.weft` files and
+  publishes CSS updates when classes change.
+- **Full Go rebuild fallback:** any Go code, import, prop, or type change;
+  dynamic `{expr}` or control-flow edits; tag renames; adding, removing, or
+  renaming attributes; `<input type=...>` changes; component or prop changes;
+  island marker or binding-plan changes; adding, removing, or renaming `.weft`
+  or route files; or any error publishing the literal snapshot.
+
+Before sending the SSE `reload` event, the proxy briefly pauses new requests and
+lets in-flight requests on the active child drain while atomically replacing the
+per-build snapshot file, so the reloaded page always sees the new literals and
+no single request observes a torn read across files.
+
+The build uses `go build -tags weftdev -ldflags="-s -w" -buildvcs=false` with
+`GOGC=off` set only on the `go build` subprocess. A
 `weftdev` binary reads assets from disk, so the Go build runs in parallel with
 any asset rebuild once the generated asset package exists. Publication waits
 for Go to finish reading the package. On Unix, two alternating paths in a temporary directory hold the binaries. The proxy
@@ -211,6 +249,23 @@ dominated by `go build` and the new child's first accept on macOS and
 varies by more than 100 ms between runs of the same binary, so it does not
 show a difference. Pausing the Tailwind watcher or disabling its settle
 check did not change the p90 beyond that noise either.
+
+### Literal fast-path latency
+
+Measured on the same `examples/notes` harness (`TestDevEditLatency`, 30 timed
+saves after 3 warm-ups, Tailwind enabled, darwin/arm64, Go 1.26.0) comparing a
+text-only `.weft` edit (`app/page.weft`) before and after the literal fast path
+(p50 / p90 / max, ms):
+
+| Build | Go edit | `.weft` text edit |
+| --- | ---: | ---: |
+| Before literal fast path | 595.8 / 624.0 / 661.1 | 650.5 / 819.3 / 1026.6 |
+| After literal fast path | 623.1 / 848.9 / 1860.9 | 63.2 / 82.3 / 84.4 |
+
+Text-only `.weft` edits skip both `go build` and the child restart, dropping
+median latency from 650.5 ms to 63.2 ms (p90 from 819.3 ms to 82.3 ms). On
+`examples/counter-weft` (`TestE2EChromeDev`, 5 samples), text-only `.weft`
+edits measured a 36.1 ms median.
 
 To rerun, build a `weft` binary and point the opt-in harness at it:
 
