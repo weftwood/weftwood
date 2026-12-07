@@ -26,10 +26,8 @@ func newHandler() http.Handler {
 		pages.ServeHTTP(w, r)
 	}))
 	handler := http.NewCrossOriginProtection().Handler(webassets.Build.Mount(mux))
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Security-Policy", contentSecurityPolicy)
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		handler.ServeHTTP(w, r)
+	return route.SecureHeaders(handler, route.SecureHeadersOptions{
+		ContentSecurityPolicy: contentSecurityPolicy,
 	})
 }
 

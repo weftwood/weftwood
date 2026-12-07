@@ -11,12 +11,13 @@ import (
 	"github.com/weftwood/weftwood/route"
 )
 
+const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+
 func newHandler() http.Handler {
 	pages := app.Routes(route.Options{Assets: webassets.Build, Styles: []string{"style"}})
 	handler := http.NewCrossOriginProtection().Handler(webassets.Build.Mount(app.WithNotebook(pages)))
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
-		handler.ServeHTTP(w, r)
+	return route.SecureHeaders(handler, route.SecureHeadersOptions{
+		ContentSecurityPolicy: contentSecurityPolicy,
 	})
 }
 

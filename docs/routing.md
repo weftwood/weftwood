@@ -112,8 +112,9 @@ component Layout(head render.Children) {
 ```
 
 With no custom root layout, the router supplies a minimal HTML document and
-includes the same head fragment. This lets a route tree start with a single
-page. A custom root controls where the fragment appears.
+includes the same head fragment. Set `route.Options.Lang` to change the default
+`<html lang="en">` attribute (the value is HTML-escaped). This lets a route tree
+start with a single page. A custom root controls where the fragment appears.
 
 Metadata is optional in any route file. Use
 `func metadata(p Params) route.Metadata`, or
@@ -132,31 +133,148 @@ the routes package namespace. Avoid name collisions across route files.
 
 The generated Go package exposes `Routes(route.Options) http.Handler`. Mount
 it through the generated asset handler and wrap it with middleware as usual.
-The notes example uses CSP and Go's CrossOriginProtection.
-[Notes main.go](../examples/notes/main.go)
+The notes example wraps its handler with `route.SecureHeaders` and Go's
+`CrossOriginProtection`. See [security.md](security.md) and
+[Notes main.go](../examples/notes/main.go).
 
 Matched pages accept GET and HEAD. Pages with actions also accept POST.
 Other methods receive `405 Method Not Allowed` with the supported methods
 in `Allow`. HEAD prepares and renders
 the representation to compute its headers and omits the body.
 `route.Redirect(location, code)` accepts 301, 302, 303, 307, and 308 with a
-local URL or explicit HTTP(S) URL. Loaders can wrap redirect and not-found
-errors using `%w`.
+local URL or explicit HTTP(S) URL. Loaders and actions can wrap redirect,
+not-found, and status errors using `%w`.
 
-A loader that returns `route.NotFound()` selects the nearest
-`not-found.weft` and responds with 404. Other errors and render panics select
-the nearest `error.weft` and respond with 500. Each boundary uses the enclosing
+A loader or action that returns `route.NotFound()` (or `route.Status(404)`)
+selects the nearest `not-found.weft` and responds with 404. Returning
+`route.Status(code)` for another 4xx or 5xx status selects the nearest
+`error.weft` with that status. Other errors and panics select the nearest
+`error.weft` and respond with 500. Each boundary uses the enclosing
 layouts at its own location. If a layout fails, only the successfully
 prepared layouts above it can wrap the boundary. Loaders that already
 succeeded are reused during recovery. Unmatched requests use the root 404
 boundary. The router supplies a generic response when a boundary is absent
 and a generic 500 when a status component fails.
 
-Rendering is buffered before headers are written. A failure discards the
-partially rendered document. Error messages go to the server logger
-(`route.Options.Logger` accepts a `*slog.Logger`). In dev, generation and
-compilation diagnostics appear in the existing overlay. Request-time errors
-continue to use the server log and status UI.
+## Cookies, headers and status
+
+Because loaders and actions do not take an `http.ResponseWriter`, the router
+attaches a per-request response accumulator to `r.Context()` before running any
+stage:
+
+- `route.Header(r)` returns the `http.Header` map for the current request.
+- `route.SetCookie(r, cookie)` appends a `Set-Cookie` header.
+- `route.Status(code)` returns a control error for HTTP statuses `400`–`599`
+  excluding `422` (which is reserved for form validation re-renders). Passing a
+  code outside that range returns an ordinary error that becomes `500`.
+- `route.ErrorStatus(r)` returns the active status code inside a `not-found.weft`
+  or `error.weft` loader (for example `403`, `429`, or `500`), or `0` outside a
+  status boundary.
+
+```go
+func load(r *http.Request, p Params) (Data, error) {
+    if limited(r) {
+        route.Header(r).Set("Retry-After", "60")
+        return Data{}, route.Status(http.StatusTooManyRequests)
+    }
+    return Data{}, nil
+}
+```
+
+Accumulated headers and cookies are applied to every response the router writes
+for that request: `200`, `422` form re-renders, `not-found.weft` and
+`error.weft` boundaries, `route.Redirect`, action PRG `303` redirects, form
+protocol errors (`400`/`413`/`415`), and generic `404`/`500` fallbacks.
+Router-owned headers (`Content-Type`, `Content-Length`, and `Location`) always
+win over values placed in `route.Header(r)`. Calling `route.Header`,
+`route.SetCookie`, or `route.ErrorStatus` on a nil or non-routed request is a
+safe no-op and never panics.
+
+**Failure rollback rule:** Headers and cookies set by a stage are kept when
+that stage completes normally or returns a control error (`route.Redirect`,
+`route.NotFound`, or `route.Status`). If a stage fails with an unexpected error
+or panics during `load`, `action`, or render, the headers and cookies written
+by that failed stage (and any inner stage beneath a failed layout) are
+discarded, while those from earlier completed stages are preserved. For
+example, a session cookie refreshed in a layout survives if the page loader
+fails, whereas a `Cache-Control` header set by the failing page is dropped
+before the `500` error boundary is written.
+
+## Passing data from layouts
+
+Use a typed `route.Key[T]` created with `route.NewKey[T]()` to pass request
+data from a layout loader down to nested layouts, pages, actions, `422`
+re-renders, and status boundaries:
+
+```go
+package app
+
+import (
+    "net/http"
+
+    "github.com/weftwood/weftwood/route"
+)
+
+var currentUser = route.NewKey[User]()
+
+// In layout.weft:
+func load(r *http.Request, _ Params) (Data, error) {
+    user, err := loadSessionUser(r)
+    if err != nil {
+        return Data{}, err
+    }
+    currentUser.Set(r, user)
+    return Data{User: user}, nil
+}
+
+// In page.weft, action, or error.weft:
+func load(r *http.Request, _ Params) (Data, error) {
+    user, ok := currentUser.Get(r)
+    ...
+}
+```
+
+Values are scoped to a single request and never leak across concurrent
+requests. They follow the same rollback rule as headers and cookies: values set
+by a stage that fails unexpectedly or panics are discarded, while values from
+completed ancestor layouts remain available to the error boundary. Calling
+`Set` or `Get` on a nil or non-routed request is a safe no-op.
+
+## Errors and observability
+
+Rendering is buffered before headers are written. A failure or panic discards
+the partially rendered document and never writes error text or stack traces
+into the HTML response.
+
+Recovered panics in loaders, actions, and component renders are wrapped in
+`*route.PanicError`, which preserves both `Value` and the `Stack` trace from
+`runtime/debug.Stack()`. Panicking with a control error (such as
+`panic(route.NotFound())`) is still treated as a `500` panic, not a `404`.
+
+Set `route.Options.OnError` (`func(r *http.Request, status int, err error)`) to
+report every `5xx` response (including `route.Status(503)` and failed
+boundaries) and every recovered panic to Sentry, OpenTelemetry, or a custom
+sink. `4xx` responses (such as `403`, `404`, `422`, and `429`) do not invoke
+`OnError`.
+
+```go
+app.Routes(route.Options{
+    OnError: func(r *http.Request, status int, err error) {
+        var pe *route.PanicError
+        if errors.As(err, &pe) {
+            reportPanic(r, status, pe.Value, pe.Stack)
+            return
+        }
+        reportError(r, status, err)
+    },
+})
+```
+
+When `Options.OnError` is nil, the router logs `5xx` errors and panics to
+`Options.Logger` (defaulting to `slog.Default()`) with `method`, `path`,
+`status`, `error`, and (for panics) `stack`. In dev, generation and compilation
+diagnostics appear in the existing overlay; request-time errors continue to use
+the server error handler and status UI.
 
 ## Forms and actions
 

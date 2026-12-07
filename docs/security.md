@@ -1,0 +1,107 @@
+# Security headers and HTTPS detection
+
+Weftwood relies on Go's standard library and strict browser defaults rather
+than third-party security packages. Wrap your mounted application handler with
+`route.SecureHeaders` and `http.NewCrossOriginProtection()`, and use
+`route.IsHTTPS` as the single source of truth for transport security.
+
+## `route.SecureHeaders`
+
+`route.SecureHeaders(next, opts)` is a stdlib-only middleware that applies
+baseline security headers without overwriting any header already set (or
+explicitly suppressed with a `nil` slice) by an inner handler or outer
+middleware:
+
+| Header | Default | Option field |
+| --- | --- | --- |
+| `X-Content-Type-Options` | `nosniff` | `ContentTypeOptions` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | `ReferrerPolicy` |
+| `Cross-Origin-Opener-Policy` | `same-origin` | `CrossOriginOpenerPolicy` |
+| `X-Frame-Options` | `DENY` | `FrameOptions` |
+| `Content-Security-Policy` | *(omitted)* | `ContentSecurityPolicy` |
+| `Strict-Transport-Security` | *(omitted; HTTPS only)* | `StrictTransportSecurity` |
+
+```go
+const csp = "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+
+handler := http.NewCrossOriginProtection().Handler(webassets.Build.Mount(pages))
+handler = route.SecureHeaders(handler, route.SecureHeadersOptions{
+    ContentSecurityPolicy:   csp,
+    StrictTransportSecurity: "max-age=63072000; includeSubDomains",
+})
+```
+
+`Strict-Transport-Security` is emitted only when `StrictTransportSecurity` is
+non-empty **and** `route.IsHTTPS(r)` is `true`, so plain-HTTP local
+development servers never send HSTS.
+
+Because `SecureHeaders` wraps `http.ResponseWriter` (and implements `Unwrap()`
+for `http.ResponseController`), a route loader can override a header per page
+with `route.Header(r).Set(...)` without `SecureHeaders` clobbering it.
+
+## HTTPS detection and the proxy trust model
+
+`route.IsHTTPS(r)` is the single source of truth used by `SecureHeaders` (for
+HSTS) and `ThemeHandler` (for the `Secure` cookie flag), and you should use it
+when setting session or auth cookies:
+
+```go
+route.SetCookie(r, &http.Cookie{
+    Name:     "session",
+    Value:    token,
+    Path:     "/",
+    HttpOnly: true,
+    Secure:   route.IsHTTPS(r),
+    SameSite: http.SameSiteLaxMode,
+})
+```
+
+By default, `route.IsHTTPS(r)` returns `true` **only** when `r.TLS != nil`. It
+**never** trusts `X-Forwarded-Proto` unless the application explicitly opts in
+with `route.TrustProxyProto`.
+
+Trusting `X-Forwarded-Proto` unconditionally is unsafe: any client talking
+directly to a Go HTTP server can forge `X-Forwarded-Proto: https` to trigger
+HSTS or alter security-sensitive redirect and cookie logic.
+
+### Deploying behind a TLS-terminating reverse proxy
+
+When your Go binary listens on loopback or a private network behind a trusted
+TLS-terminating reverse proxy (such as Caddy, nginx, Fly.io, Cloud Run, or an
+ALB):
+
+1. Configure the proxy to **overwrite or strip** any client-supplied
+   `X-Forwarded-Proto` header and set it to the actual client-facing scheme
+   (`http` or `https`).
+2. Ensure untrusted clients cannot connect directly to the Go server bypassing
+   the proxy.
+3. Wrap the outermost middleware with `route.TrustProxyProto`:
+
+```go
+handler := http.NewCrossOriginProtection().Handler(webassets.Build.Mount(pages))
+handler = route.SecureHeaders(handler, route.SecureHeadersOptions{
+    ContentSecurityPolicy:   csp,
+    StrictTransportSecurity: "max-age=63072000; includeSubDomains",
+})
+if behindTrustedProxy {
+    handler = route.TrustProxyProto(handler)
+}
+```
+
+Mount `TrustProxyProto` **outside** `SecureHeaders`, `ThemeHandler`, and your
+routes so all of them observe `route.IsHTTPS(r) == true` on proxied HTTPS
+requests. If multiple `X-Forwarded-Proto` values are present, `IsHTTPS`
+evaluates the rightmost value (added by the closest proxy) so a spoofed
+leftmost value cannot force HTTPS.
+
+## Theme handler and open-redirect protection
+
+`route.ThemeHandler(returnTo)` uses `route.IsHTTPS(r)` for its `weft-theme`
+cookie's `Secure` attribute. It also accepts an optional `return` POST form
+field so a theme switcher on any page can redirect back to the current URL.
+
+`return` is strictly validated before redirecting: it must be a single form
+value starting with a single `/`, with no `//`, no backslashes, no scheme or
+host, no spaces, and no control characters. Any invalid, missing, or duplicated
+`return` value falls back to the fixed `returnTo` path while still saving the
+theme cookie. Always mount `ThemeHandler` behind `http.NewCrossOriginProtection()`.
