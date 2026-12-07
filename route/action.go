@@ -9,8 +9,10 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"reflect"
 	"runtime/debug"
 	"strings"
+	"sync"
 )
 
 const (
@@ -24,6 +26,44 @@ const (
 // It returns the typed page state when the submission needs a 422 response.
 // A nil state and nil error indicate success.
 type Action func(*http.Request, url.Values) (any, error)
+
+type uploadConfig struct {
+	fields map[string]int64
+}
+
+var (
+	uploadActionsMu sync.RWMutex
+	uploadActions   = make(map[uintptr]*uploadConfig)
+)
+
+// RegisterUploadAction associates a generated top-level Action function with
+// its declared file upload fields. It is for generated code only.
+func RegisterUploadAction(action Action, fields []UploadField) {
+	if action == nil || len(fields) == 0 {
+		return
+	}
+	cfg := &uploadConfig{fields: make(map[string]int64, len(fields))}
+	for _, f := range fields {
+		cfg.fields[f.Name] = f.MaxSize
+	}
+	pc := reflect.ValueOf(action).Pointer()
+	uploadActionsMu.Lock()
+	uploadActions[pc] = cfg
+	uploadActionsMu.Unlock()
+}
+
+func lookupUploadConfig(action Action) *uploadConfig {
+	if action == nil {
+		return nil
+	}
+	pc := reflect.ValueOf(action).Pointer()
+	uploadActionsMu.RLock()
+	cfg := uploadActions[pc]
+	uploadActionsMu.RUnlock()
+	return cfg
+}
+
+type testUploadLimitKey struct{}
 
 type submittedFormKey struct{}
 
@@ -52,7 +92,11 @@ func (rt *router) servePost(w http.ResponseWriter, r *http.Request, endpoint *En
 	var req request
 	req.init(rt, r, buf)
 
-	status, err := req.submit(w, endpoint, rt.opts.MaxFormBytes)
+	var uploads uploadCleanup
+	defer uploads.removeAll()
+
+	// TODO(route.Options): pass rt.opts.MaxUploadBytes once Options adds it.
+	status, err := req.submit(w, endpoint, rt.opts.MaxFormBytes, 0, &uploads)
 	if err != nil {
 		status = rt.handleError(&req, w, err)
 		if status == 0 {
@@ -73,7 +117,7 @@ func (rt *router) servePost(w http.ResponseWriter, r *http.Request, endpoint *En
 	}
 }
 
-func (req *request) submit(w http.ResponseWriter, endpoint *Endpoint, limit int64) (status int, err error) {
+func (req *request) submit(w http.ResponseWriter, endpoint *Endpoint, formLimit, uploadLimit int64, uploads *uploadCleanup) (status int, err error) {
 	if err := req.prepareLayouts(endpoint.Layouts); err != nil {
 		return 0, err
 	}
@@ -83,14 +127,31 @@ func (req *request) submit(w http.ResponseWriter, endpoint *Endpoint, limit int6
 	if !ok || action == nil {
 		return 0, NotFound()
 	}
-	if limit <= 0 {
-		limit = defaultFormBytes
+	if formLimit <= 0 {
+		formLimit = defaultFormBytes
 	}
-	values, status := readForm(w, req.r, limit)
+	if uploadLimit <= 0 {
+		if override, ok := req.r.Context().Value(testUploadLimitKey{}).(int64); ok && override > 0 {
+			uploadLimit = override
+		} else {
+			uploadLimit = defaultUploadBytes
+		}
+	}
+	uploadCfg := lookupUploadConfig(action)
+	values, files, status, err := readForm(w, req.r, formLimit, uploadLimit, uploadCfg, uploads)
+	if err != nil {
+		return 0, err
+	}
 	if status != 0 {
 		return status, nil
 	}
+
+	original := req.r
+	if len(files) != 0 {
+		req.r = withSubmittedFiles(original, files)
+	}
 	state, err := req.runAction(action, values)
+	req.r = original
 	if err != nil {
 		return 0, err
 	}
@@ -103,7 +164,6 @@ func (req *request) submit(w http.ResponseWriter, endpoint *Endpoint, limit int6
 		return 0, nil
 	}
 
-	original := req.r
 	req.r = original.WithContext(context.WithValue(original.Context(), submittedFormKey{}, state))
 	defer func() { req.r = original }()
 	return http.StatusUnprocessableEntity, req.attempt(endpoint.Layouts, endpoint.Page)
@@ -152,21 +212,28 @@ func actionQuery(raw string) (name, query string, ok bool) {
 	return name, strings.Join(kept, "&"), true
 }
 
-func readForm(w http.ResponseWriter, r *http.Request, limit int64) (url.Values, int) {
-	if r.ContentLength > limit {
-		return nil, http.StatusRequestEntityTooLarge
+func readForm(w http.ResponseWriter, r *http.Request, formLimit, uploadLimit int64, uploadCfg *uploadConfig, uploads *uploadCleanup) (url.Values, map[string][]File, int, error) {
+	maxLimit := formLimit
+	if uploadCfg != nil && uploadLimit > maxLimit {
+		maxLimit = uploadLimit
+	}
+	if r.ContentLength > maxLimit {
+		return nil, nil, http.StatusRequestEntityTooLarge, nil
 	}
 	kind, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil {
-		return nil, http.StatusUnsupportedMediaType
+		return nil, nil, http.StatusUnsupportedMediaType, nil
 	}
-	body := http.MaxBytesReader(w, r.Body, limit)
-	defer body.Close()
 	switch kind {
 	case "application/x-www-form-urlencoded":
+		if r.ContentLength > formLimit {
+			return nil, nil, http.StatusRequestEntityTooLarge, nil
+		}
+		body := http.MaxBytesReader(w, r.Body, formLimit)
+		defer body.Close()
 		data, err := io.ReadAll(body)
 		if err != nil {
-			return nil, formReadStatus(err)
+			return nil, nil, formReadStatus(err), nil
 		}
 		raw := string(data)
 		count := 0
@@ -175,62 +242,94 @@ func readForm(w http.ResponseWriter, r *http.Request, limit int64) (url.Values, 
 				count++
 			}
 			if count > maxFormFields {
-				return nil, http.StatusRequestEntityTooLarge
+				return nil, nil, http.StatusRequestEntityTooLarge, nil
 			}
 		}
 		values, err := url.ParseQuery(raw)
 		if err != nil {
-			return nil, http.StatusBadRequest
+			return nil, nil, http.StatusBadRequest, nil
 		}
-		return values, 0
+		return values, nil, 0, nil
 	case "multipart/form-data":
-		if params["boundary"] == "" {
-			return nil, http.StatusBadRequest
+		limit := formLimit
+		if uploadCfg != nil {
+			limit = uploadLimit
 		}
-		return readMultipartForm(body, params["boundary"])
+		if r.ContentLength > limit {
+			return nil, nil, http.StatusRequestEntityTooLarge, nil
+		}
+		if params["boundary"] == "" {
+			return nil, nil, http.StatusBadRequest, nil
+		}
+		body := http.MaxBytesReader(w, r.Body, limit)
+		defer body.Close()
+		return readMultipartForm(body, params["boundary"], uploadCfg, uploads)
 	default:
-		return nil, http.StatusUnsupportedMediaType
+		return nil, nil, http.StatusUnsupportedMediaType, nil
 	}
 }
 
-func readMultipartForm(body io.Reader, boundary string) (url.Values, int) {
+func readMultipartForm(body io.Reader, boundary string, uploadCfg *uploadConfig, uploads *uploadCleanup) (url.Values, map[string][]File, int, error) {
 	reader := multipart.NewReader(body, boundary)
 	values := make(url.Values)
+	var files map[string][]File
 	remaining := int64(maxMultipartTextBytes)
+	fileCount := 0
 	for count := 0; ; count++ {
 		part, err := reader.NextPart()
 		if err == io.EOF {
 			// Include the epilogue in the request body limit.
 			if _, err := io.Copy(io.Discard, body); err != nil {
-				return nil, formReadStatus(err)
+				return nil, nil, formReadStatus(err), nil
 			}
-			return values, 0
+			return values, files, 0, nil
 		}
 		if err != nil {
-			return nil, formReadStatus(err)
+			return nil, nil, formReadStatus(err), nil
 		}
 		if count == maxFormFields {
-			return nil, http.StatusRequestEntityTooLarge
+			return nil, nil, http.StatusRequestEntityTooLarge, nil
 		}
 		kind, params, err := mime.ParseMediaType(part.Header.Get("Content-Disposition"))
 		if err != nil || kind != "form-data" || params["name"] == "" {
-			return nil, http.StatusBadRequest
-		}
-		if _, file := params["filename"]; file {
-			return nil, http.StatusUnsupportedMediaType
+			return nil, nil, http.StatusBadRequest, nil
 		}
 		name := params["name"]
+		if rawFilename, isFile := params["filename"]; isFile {
+			if uploadCfg == nil {
+				return nil, nil, http.StatusUnsupportedMediaType, nil
+			}
+			maxSize, allowed := uploadCfg.fields[name]
+			if !allowed {
+				return nil, nil, http.StatusUnsupportedMediaType, nil
+			}
+			f, present, status, err := readFilePart(part, rawFilename, maxSize, fileCount < maxUploadFiles, uploads)
+			if err != nil {
+				return nil, nil, 0, err
+			}
+			if status != 0 {
+				return nil, nil, status, nil
+			}
+			if present {
+				fileCount++
+				if files == nil {
+					files = make(map[string][]File)
+				}
+				files[name] = append(files[name], f)
+			}
+			continue
+		}
 		remaining -= int64(len(name))
 		if remaining < 0 {
-			return nil, http.StatusRequestEntityTooLarge
+			return nil, nil, http.StatusRequestEntityTooLarge, nil
 		}
 		data, err := io.ReadAll(io.LimitReader(part, remaining+1))
 		if err != nil {
-			return nil, formReadStatus(err)
+			return nil, nil, formReadStatus(err), nil
 		}
 		remaining -= int64(len(data))
 		if remaining < 0 {
-			return nil, http.StatusRequestEntityTooLarge
+			return nil, nil, http.StatusRequestEntityTooLarge, nil
 		}
 		values[name] = append(values[name], string(data))
 	}
