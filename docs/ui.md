@@ -29,8 +29,9 @@ another directory. For example, from the Weftwood repository root run
 - `add` copies the named components and their dependencies into
   `components/`. The directory is a Go package. Each component includes the
   shared theme and its MIT license. Input and Textarea also install FieldError.
-  A rerun preserves tracked files and reports collisions with differing
-  untracked files.
+  Recipes such as `weft add auth` can also install route files into the app's
+  routes directory (see [auth.md](auth.md)). A rerun preserves tracked files
+  and reports collisions with differing untracked files.
 - `diff` prints registry-to-local unified diffs for all installed components
   or a named component and its dependencies. A reported difference is
   successful output.
