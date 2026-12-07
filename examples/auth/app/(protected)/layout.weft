@@ -1,0 +1,14 @@
+package app
+
+import "net/http"
+
+type Data = User
+
+// load guards every page and action under app/(protected)/.
+func load(r *http.Request, _ Params) (Data, error) {
+	return RequireUser(r)
+}
+
+component Layout() {
+	{children}
+}

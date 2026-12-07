@@ -1,0 +1,55 @@
+package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/render"
+	"github.com/weftwood/weftwood/route"
+)
+
+type Data struct {
+	SignedIn bool
+	Email    string
+}
+
+func load(r *http.Request, _ Params) (Data, error) {
+	route.Header(r).Set("Cache-Control", "private, no-store")
+	user, ok, err := LoadUser(r)
+	if err != nil {
+		return Data{}, err
+	}
+	return Data{SignedIn: ok, Email: user.Email}, nil
+}
+
+func metadata(_ Params, _ Data) route.Metadata {
+	return route.Metadata{Title: "Weftwood Auth"}
+}
+
+component Layout(head render.Children, data Data) {
+	<!doctype html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8">
+			<meta name="viewport" content="width=device-width, initial-scale=1">
+			{head}
+		</head>
+		<body class="bg-ui-background text-ui-foreground">
+			<header class="site-header">
+				<a class="site-brand" href={Path.Root()}>Weftwood Auth</a>
+				<nav class="site-nav" aria-label="Primary">
+					<a href={Path.Dashboard()}>Dashboard</a>
+					if data.SignedIn {
+						<span>{data.Email}</span>
+						<form method="post" action={Action.Logout().Default()}>
+							<AuthButton Type="submit" Variant="outline">Sign out</AuthButton>
+						</form>
+					} else {
+						<a href={Path.Login()}>Sign in</a>
+						<a href={Path.Signup()}>Sign up</a>
+					}
+				</nav>
+			</header>
+			<main class="page-shell">{children}</main>
+		</body>
+	</html>
+}

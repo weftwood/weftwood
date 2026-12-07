@@ -1,0 +1,13 @@
+package app
+
+component Page() {
+	<section class="hero">
+		<h1>Session authentication</h1>
+		<p>Encrypted, authenticated cookie sessions and PBKDF2-HMAC-SHA256 passwords using only the Go standard library.</p>
+		<div class="auth-actions">
+			<a href={Path.Signup()}>Create account</a>
+			<a href={Path.Login()}>Sign in</a>
+			<a href={Path.Dashboard()}>Open dashboard</a>
+		</div>
+	</section>
+}

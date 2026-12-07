@@ -2,25 +2,55 @@
 package uikit
 
 import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"go/token"
 	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"text/template"
 
 	"github.com/weftwood/weftwood/ui"
 )
 
 const version = "0.1.0"
 
+type targetKind uint8
+
+const (
+	targetComponents targetKind = iota
+	targetRoutes
+)
+
+type entryFile struct {
+	source string
+	dest   string
+	target targetKind
+	tmpl   bool
+}
+
 type component struct {
-	files []string
-	deps  []string
+	files   []string
+	entries []entryFile
+	deps    []string
 }
 
 type registry struct {
 	version string
 	source  fs.FS
 	items   map[string]component
+}
+
+type appContext struct {
+	RoutesPackage    string
+	ComponentsImport string
 }
 
 var builtin = registry{version, ui.Source, map[string]component{
@@ -37,6 +67,15 @@ var builtin = registry{version, ui.Source, map[string]component{
 	"dialog":       {files: []string{"dialog.weft"}, deps: []string{"theme"}},
 	"theme-toggle": {files: []string{"theme-toggle.weft"}, deps: []string{"theme"}},
 	"combobox":     {files: []string{"combobox.weft", "combobox.ts"}, deps: []string{"theme"}},
+	"auth": {
+		entries: []entryFile{
+			{source: "auth/auth.go.tmpl", dest: "auth.go", target: targetRoutes, tmpl: true},
+			{source: "auth/login.weft.tmpl", dest: "(auth)/login/page.weft", target: targetRoutes, tmpl: true},
+			{source: "auth/signup.weft.tmpl", dest: "(auth)/signup/page.weft", target: targetRoutes, tmpl: true},
+			{source: "auth/logout.weft.tmpl", dest: "(auth)/logout/page.weft", target: targetRoutes, tmpl: true},
+		},
+		deps: []string{"input", "button", "label", "card", "field-error"},
+	},
 }}
 
 type sourceFile struct {
@@ -45,7 +84,26 @@ type sourceFile struct {
 	record
 }
 
-func (r registry) files(names []string) ([]sourceFile, error) {
+func (c component) allEntries() []entryFile {
+	if len(c.files) == 0 {
+		return c.entries
+	}
+	out := make([]entryFile, 0, len(c.files)+len(c.entries))
+	for _, filename := range c.files {
+		src := filename
+		if strings.HasSuffix(filename, ".weft") {
+			src += ".tmpl"
+		}
+		out = append(out, entryFile{
+			source: src,
+			dest:   filename,
+			target: targetComponents,
+		})
+	}
+	return append(out, c.entries...)
+}
+
+func (r registry) files(names []string, ctx appContext) ([]sourceFile, error) {
 	var files []sourceFile
 	seen := make(map[string]bool)
 	var visit func(string) error
@@ -63,16 +121,23 @@ func (r registry) files(names []string) ([]sourceFile, error) {
 				return err
 			}
 		}
-		for _, filename := range item.files {
-			source := "registry/" + filename
-			if strings.HasSuffix(filename, ".weft") {
-				source += ".tmpl"
-			}
+		for _, entry := range item.allEntries() {
+			source := "registry/" + entry.source
 			data, err := fs.ReadFile(r.source, source)
 			if err != nil {
 				return err
 			}
-			files = append(files, sourceFile{"components/" + filename, data, record{
+			if entry.tmpl {
+				data, err = renderTemplate(source, data, ctx)
+				if err != nil {
+					return err
+				}
+			}
+			destDir := "components"
+			if entry.target == targetRoutes {
+				destDir = ctx.RoutesPackage
+			}
+			files = append(files, sourceFile{destDir + "/" + entry.dest, data, record{
 				Component: name, SHA256: digest(data), RegistryVersion: r.version,
 				Source: "github.com/weftwood/weftwood/ui/" + source, License: "MIT",
 			}})
@@ -86,4 +151,112 @@ func (r registry) files(names []string) ([]sourceFile, error) {
 	}
 	slices.SortFunc(files, func(a, b sourceFile) int { return strings.Compare(a.path, b.path) })
 	return files, nil
+}
+
+func renderTemplate(name string, src []byte, ctx appContext) ([]byte, error) {
+	tmpl, err := template.New(name).Option("missingkey=error").Parse(string(src))
+	if err != nil {
+		return nil, fmt.Errorf("parse template %s: %w", name, err)
+	}
+	var buf bytes.Buffer
+	if err := tmpl.Execute(&buf, ctx); err != nil {
+		return nil, fmt.Errorf("render template %s: %w", name, err)
+	}
+	return buf.Bytes(), nil
+}
+
+func resolveAppContext(root *os.Root, dir string) (appContext, error) {
+	routesDir, err := resolveRoutesDir(root)
+	if err != nil {
+		return appContext{}, err
+	}
+	compImport := resolveComponentsImport(dir)
+	return appContext{
+		RoutesPackage:    routesDir,
+		ComponentsImport: compImport,
+	}, nil
+}
+
+func resolveRoutesDir(root *os.Root) (string, error) {
+	routesDir := "app"
+	data, err := root.ReadFile("weft.json")
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("read weft.json: %w", err)
+	}
+	if err == nil {
+		var cfg struct {
+			Routes string `json:"routes"`
+		}
+		if err := json.Unmarshal(data, &cfg); err != nil {
+			return "", fmt.Errorf("parse weft.json: %w", err)
+		}
+		if cfg.Routes != "" {
+			routesDir = cfg.Routes
+		}
+	}
+	if !token.IsIdentifier(routesDir) || routesDir == "main" || routesDir == "_" ||
+		strings.HasPrefix(routesDir, "_") || routesDir == "vendor" {
+		return "", fmt.Errorf("weft.json: routes %q must name a Go package in a direct child directory", routesDir)
+	}
+	return routesDir, nil
+}
+
+func resolveComponentsImport(dir string) string {
+	absDir, err := filepath.Abs(dir)
+	if err != nil {
+		return "example.com/app/components"
+	}
+	cur := absDir
+	for {
+		modFile := filepath.Join(cur, "go.mod")
+		if modPath, ok := readModulePath(modFile); ok {
+			rel, err := filepath.Rel(cur, absDir)
+			if err == nil {
+				rel = filepath.ToSlash(rel)
+				if rel == "." {
+					return path.Join(modPath, "components")
+				}
+				return path.Join(modPath, rel, "components")
+			}
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			break
+		}
+		cur = parent
+	}
+	return "example.com/app/components"
+}
+
+func readModulePath(goModPath string) (string, bool) {
+	f, err := os.Open(goModPath)
+	if err != nil {
+		return "", false
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		line := sc.Text()
+		if idx := strings.Index(line, "//"); idx >= 0 {
+			line = line[:idx]
+		}
+		line = strings.TrimSpace(line)
+		rest, ok := strings.CutPrefix(line, "module")
+		if !ok || len(rest) == 0 || (rest[0] != ' ' && rest[0] != '\t') {
+			continue
+		}
+		mod := strings.TrimSpace(rest)
+		if strings.HasPrefix(mod, `"`) {
+			unquoted, err := strconv.Unquote(mod)
+			if err != nil || unquoted == "" {
+				return "", false
+			}
+			return unquoted, true
+		}
+		if fields := strings.Fields(mod); len(fields) == 1 {
+			return fields[0], true
+		}
+		return "", false
+	}
+	return "", false
 }

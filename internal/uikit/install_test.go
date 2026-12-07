@@ -79,3 +79,88 @@ func TestUpdateRegistryVersion(t *testing.T) {
 		t.Fatalf("diff after update = %q, %v", diff.String(), err)
 	}
 }
+
+func TestRouteRecipeInstallDiffUpdate(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module github.com/acme/saas\n\ngo 1.26\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "weft.json"), []byte(`{"output":"webassets","routes":"pages"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	if err := Run("add", dir, []string{"auth"}, &out); err != nil {
+		t.Fatalf("add auth: %v", err)
+	}
+
+	for _, rel := range []string{
+		"components/input.weft",
+		"components/button.weft",
+		"components/label.weft",
+		"components/card.weft",
+		"components/field-error.weft",
+		"components/ui.css",
+		"components/LICENSE",
+		"pages/auth.go",
+		"pages/(auth)/login/page.weft",
+		"pages/(auth)/signup/page.weft",
+		"pages/(auth)/logout/page.weft",
+	} {
+		if _, err := os.Stat(filepath.Join(dir, rel)); err != nil {
+			t.Errorf("missing installed file %s: %v", rel, err)
+		}
+	}
+
+	authGo, err := os.ReadFile(filepath.Join(dir, "pages/auth.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(authGo), "package pages\n") {
+		t.Errorf("auth.go did not use configured routes package: %s", authGo)
+	}
+	if !strings.Contains(string(authGo), `"github.com/acme/saas/components"`) {
+		t.Errorf("auth.go did not resolve components import from go.mod: %s", authGo)
+	}
+
+	var diff bytes.Buffer
+	if err := Run("diff", dir, nil, &diff); err != nil || diff.Len() != 0 {
+		t.Fatalf("fresh auth install diff = %q, %v", diff.String(), err)
+	}
+
+	// Local edit to a route file is shown by diff and preserved by update.
+	loginPath := filepath.Join(dir, "pages/(auth)/login/page.weft")
+	orig, err := os.ReadFile(loginPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := append(orig, []byte("\n// custom login edit\n")...)
+	if err := os.WriteFile(loginPath, edited, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	diff.Reset()
+	if err := Run("diff", dir, []string{"auth"}, &diff); err != nil {
+		t.Fatalf("diff auth: %v", err)
+	}
+	if !strings.Contains(diff.String(), "+++ local/pages/(auth)/login/page.weft") || !strings.Contains(diff.String(), "+// custom login edit") {
+		t.Errorf("unexpected diff output:\n%s", diff.String())
+	}
+	if err := Run("update", dir, []string{"auth"}, io.Discard); err == nil || !strings.Contains(err.Error(), "pages/(auth)/login/page.weft is locally modified") {
+		t.Fatalf("update modified route file = %v, want conflict", err)
+	}
+	got, err := os.ReadFile(loginPath)
+	if err != nil || !bytes.Equal(got, edited) {
+		t.Fatalf("update overwrote locally modified login page")
+	}
+}
+
+func TestInvalidRoutesConfigRejected(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "weft.json"), []byte(`{"routes":"../escape"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Run("add", dir, []string{"auth"}, io.Discard); err == nil {
+		t.Fatal("expected invalid routes path to be rejected")
+	}
+}

@@ -1,0 +1,97 @@
+@import "tailwindcss" source(none);
+@import "./components/ui.css";
+@source "./app";
+@source "./components";
+
+@layer base {
+  body { min-block-size: 100vh; margin: 0; font-family: system-ui, -apple-system, sans-serif; }
+  h1, h2 { line-height: 1.2; }
+  a { color: var(--ui-primary); }
+}
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .85rem max(1rem, calc((100% - 56rem) / 2));
+  border-block-end: 1px solid var(--ui-border);
+  background: var(--ui-card);
+}
+
+.site-brand {
+  font-weight: 700;
+  color: var(--ui-foreground);
+  text-decoration: none;
+}
+
+.site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem 1rem;
+  font-size: .875rem;
+}
+
+.site-nav form { margin: 0; }
+
+.page-shell {
+  max-inline-size: 56rem;
+  margin-inline: auto;
+  padding: clamp(1.5rem, 4vw, 3rem) 1rem 3rem;
+}
+
+.auth-shell {
+  max-inline-size: 26rem;
+  margin-inline: auto;
+}
+
+.auth-shell h1 {
+  margin: 0 0 1rem;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.auth-form {
+  display: grid;
+  gap: .9rem;
+}
+
+.auth-field {
+  display: grid;
+  gap: .35rem;
+}
+
+.auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+  margin-block-start: .25rem;
+}
+
+.auth-switch {
+  margin: 1rem 0 0;
+  color: var(--ui-muted-foreground);
+  font-size: .875rem;
+}
+
+.hero {
+  display: grid;
+  gap: .9rem;
+  max-inline-size: 38rem;
+}
+
+.hero h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); font-weight: 700; margin: 0; }
+.hero p { margin: 0; color: var(--ui-muted-foreground); }
+
+.dashboard-card {
+  display: grid;
+  gap: 1rem;
+  max-inline-size: 36rem;
+}
+
+.dashboard-card h1 { margin: 0; font-size: 1.5rem; font-weight: 700; }
+.dashboard-meta { margin: 0; color: var(--ui-muted-foreground); font-size: .9rem; }
+.dashboard-actions { display: flex; flex-wrap: wrap; gap: .75rem; }

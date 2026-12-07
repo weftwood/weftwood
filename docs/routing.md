@@ -240,6 +240,10 @@ by a stage that fails unexpectedly or panics are discarded, while values from
 completed ancestor layouts remain available to the error boundary. Calling
 `Set` or `Get` on a nil or non-routed request is a safe no-op.
 
+For a complete layout-guarded authentication setup using `route.Key`,
+`route.LocalPath`, encrypted cookie sessions, and password hashing, see
+[auth.md](auth.md).
+
 ## Errors and observability
 
 Rendering is buffered before headers are written. A failure or panic discards

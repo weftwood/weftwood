@@ -105,7 +105,11 @@ func (r registry) run(command, dir string, names []string, output io.Writer) err
 			}
 		}
 	}
-	files, err := r.files(names)
+	ctx, err := resolveAppContext(root, dir)
+	if err != nil {
+		return err
+	}
+	files, err := r.files(names, ctx)
 	if err != nil {
 		return err
 	}

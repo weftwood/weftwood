@@ -1,0 +1,106 @@
+package {{.RoutesPackage}}
+
+import (
+	"errors"
+	"net/http"
+	"unicode/utf8"
+
+	"github.com/weftwood/weftwood/password"
+	"github.com/weftwood/weftwood/route"
+)
+
+type Data struct {
+	Next string
+}
+
+func load(r *http.Request, _ Params) (Data, error) {
+	if _, ok, err := LoadUser(r); err != nil {
+		return Data{}, err
+	} else if ok {
+		dest := authFor(r).afterLoginPath
+		if next, valid := route.LocalPath(r.URL.Query().Get("next")); valid {
+			dest = next
+		}
+		return Data{}, route.Redirect(dest, http.StatusSeeOther)
+	}
+	next, _ := route.LocalPath(r.URL.Query().Get("next"))
+	return Data{Next: next}, nil
+}
+
+func metadata(_ Params, _ Data) route.Metadata {
+	return route.Metadata{Title: "Create account"}
+}
+
+type Form struct {
+	Email    string `required:"true" type:"email" maxlength:"254"`
+	Password string `required:"true" type:"password" minlength:"8" maxlength:"1024"`
+	Next     string `maxlength:"2048"`
+}
+
+func action(r *http.Request, _ Params, form Form, errs *route.FormErrors) error {
+	if utf8.RuneCountInString(form.Password) < password.MinLength {
+		errs.SetField(FormFieldNames().Password, "Password must be at least 8 characters.")
+		return nil
+	}
+	if len(form.Password) > password.MaxBytes {
+		errs.SetField(FormFieldNames().Password, "Password is too long.")
+		return nil
+	}
+
+	rt := authFor(r)
+	hash, err := password.Hash(form.Password)
+	if err != nil {
+		return err
+	}
+	user, err := rt.users.Create(r.Context(), normalizeEmail(form.Email), hash)
+	if errors.Is(err, ErrEmailTaken) {
+		errs.SetField(FormFieldNames().Email, "An account with this email already exists.")
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+
+	if err := rt.sessions.Renew(r, Session{
+		UserID:         user.ID,
+		SessionVersion: user.SessionVersion,
+	}); err != nil {
+		return err
+	}
+
+	dest := rt.afterLoginPath
+	if safe, valid := route.LocalPath(form.Next); valid {
+		dest = safe
+	} else if safe, valid := route.LocalPath(r.URL.Query().Get("next")); valid {
+		dest = safe
+	}
+	return route.Redirect(dest, http.StatusSeeOther)
+}
+
+component Page(data Data, form FormState) {
+	<section class="auth-shell" aria-labelledby="signup-heading">
+		<AuthCard>
+			<h1 id="signup-heading">Create account</h1>
+			<form class="auth-form" method="post" action={form.URL}>
+				if safeNext, ok := route.LocalPath(form.WithInitial(Form{Next: data.Next}).Fields.Next.Value()); ok {
+					<input type="hidden" name="next" value={safeNext}>
+				}
+				if form.Error != "" {
+					<p class="ui-error" role="alert">{form.Error}</p>
+				}
+				<div class="auth-field">
+					<AuthLabel For={form.Fields.Email.ID()}>Email</AuthLabel>
+					<AuthInput Field={form.Fields.Email} Autocomplete="email" Placeholder="you@example.com" />
+				</div>
+				<div class="auth-field">
+					<AuthLabel For={form.Fields.Password.ID()}>Password</AuthLabel>
+					<AuthInput Field={form.Fields.Password} Autocomplete="new-password" />
+				</div>
+				<div class="auth-actions">
+					<AuthButton Type="submit">Create account</AuthButton>
+				</div>
+			</form>
+			<p class="auth-switch">Already have an account? <a href={Path.Login()}>Sign in</a></p>
+		</AuthCard>
+	</section>
+}

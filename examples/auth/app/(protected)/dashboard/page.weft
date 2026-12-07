@@ -1,0 +1,66 @@
+package app
+
+import (
+	"context"
+	"net/http"
+	"strconv"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+type Data struct {
+	Email          string
+	SessionVersion string
+	Tab            string
+}
+
+func load(r *http.Request, _ Params) (Data, error) {
+	user, _ := currentUser.Get(r)
+	return Data{
+		Email:          user.Email,
+		SessionVersion: strconv.Itoa(user.SessionVersion),
+		Tab:            r.URL.Query().Get("tab"),
+	}, nil
+}
+
+func metadata(_ Params, _ Data) route.Metadata {
+	return route.Metadata{Title: "Dashboard"}
+}
+
+type RevokeForm struct{}
+
+func actionRevoke(r *http.Request, _ Params, _ RevokeForm, _ *route.FormErrors) error {
+	user, ok := currentUser.Get(r)
+	if !ok {
+		return route.Redirect(Path.Login(), http.StatusSeeOther)
+	}
+	if revoker, ok := authFor(r).users.(interface {
+		RevokeSessions(context.Context, string) error
+	}); ok {
+		if err := revoker.RevokeSessions(r.Context(), user.ID); err != nil {
+			return err
+		}
+	}
+	authFor(r).sessions.Clear(r)
+	return route.Redirect(Path.Login(), http.StatusSeeOther)
+}
+
+component Page(data Data, revokeForm RevokeFormState) {
+	<section class="dashboard-card" aria-labelledby="dashboard-heading">
+		<AuthCard>
+			<h1 id="dashboard-heading">Dashboard</h1>
+			<p class="dashboard-meta">Signed in as <strong id="user-email">{data.Email}</strong> (session v{data.SessionVersion}).</p>
+			if data.Tab != "" {
+				<p class="dashboard-meta">Active tab: {data.Tab}</p>
+			}
+			<div class="dashboard-actions">
+				<form method="post" action={Action.Logout().Default()}>
+					<AuthButton Type="submit" Variant="outline">Sign out</AuthButton>
+				</form>
+				<form method="post" action={revokeForm.URL}>
+					<AuthButton Type="submit" Variant="secondary">Sign out all sessions</AuthButton>
+				</form>
+			</div>
+		</AuthCard>
+	</section>
+}

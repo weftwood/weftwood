@@ -104,8 +104,13 @@ leftmost value cannot force HTTPS.
 cookie's `Secure` attribute. It also accepts an optional `return` POST form
 field so a theme switcher on any page can redirect back to the current URL.
 
-`return` is strictly validated before redirecting: it must be a single form
-value starting with a single `/`, with no `//`, no backslashes, no scheme or
-host, no spaces, and no control characters. Any invalid, missing, or duplicated
-`return` value falls back to the fixed `returnTo` path while still saving the
-theme cookie. Always mount `ThemeHandler` behind `http.NewCrossOriginProtection()`.
+`return` is strictly validated via `route.LocalPath` before redirecting: it must
+be a single form value starting with a single `/`, with no `//`, no backslashes,
+no scheme or host, no spaces, and no control characters. Any invalid, missing,
+or duplicated `return` value falls back to the fixed `returnTo` path while still
+saving the theme cookie. Always mount `ThemeHandler` behind
+`http.NewCrossOriginProtection()`.
+
+Use `route.LocalPath(s)` for your own `?next=` login redirects as well. For
+encrypted cookie sessions, password hashing, and the `weft add auth` recipe, see
+[auth.md](auth.md).

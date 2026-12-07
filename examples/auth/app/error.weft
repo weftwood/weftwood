@@ -1,0 +1,44 @@
+package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+type Data struct {
+	Status int
+}
+
+func load(r *http.Request, _ Params) (Data, error) {
+	status := route.ErrorStatus(r)
+	if status == 0 {
+		status = http.StatusInternalServerError
+	}
+	return Data{Status: status}, nil
+}
+
+func errorHeading(status int) string {
+	switch status {
+	case http.StatusTooManyRequests:
+		return "Too many attempts"
+	case http.StatusMethodNotAllowed:
+		return "Method not allowed"
+	default:
+		return http.StatusText(status)
+	}
+}
+
+component Error(data Data) {
+	<section class="auth-shell">
+		<AuthCard>
+			<h1>{errorHeading(data.Status)}</h1>
+			if data.Status == http.StatusTooManyRequests {
+				<p>Too many failed sign-in attempts. Please wait before trying again.</p>
+			} else {
+				<p>The request could not be completed.</p>
+			}
+			<p class="auth-switch"><a href={Path.Root()}>Return home</a></p>
+		</AuthCard>
+	</section>
+}

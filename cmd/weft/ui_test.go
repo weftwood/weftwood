@@ -99,3 +99,27 @@ func TestUIAddCollision(t *testing.T) {
 		}
 	}
 }
+
+func TestUIAddAuth(t *testing.T) {
+	dir := t.TempDir()
+	var stdout, stderr bytes.Buffer
+	if status := runUI("add", []string{"-dir", dir, "auth"}, &stdout, &stderr); status != 0 {
+		t.Fatalf("add auth returned %d: %s", status, stderr.String())
+	}
+	for _, rel := range []string{
+		"components/input.weft",
+		"components/button.weft",
+		"components/label.weft",
+		"components/card.weft",
+		"components/field-error.weft",
+		"app/auth.go",
+		"app/(auth)/login/page.weft",
+		"app/(auth)/signup/page.weft",
+		"app/(auth)/logout/page.weft",
+		"weft-ui.lock.json",
+	} {
+		if _, err := os.Stat(filepath.Join(dir, rel)); err != nil {
+			t.Errorf("missing %s: %v", rel, err)
+		}
+	}
+}
