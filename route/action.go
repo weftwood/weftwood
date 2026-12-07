@@ -4,12 +4,12 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"mime"
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"runtime/debug"
 	"strings"
 )
 
@@ -49,31 +49,31 @@ func ActionURL(path, name string) string {
 func (rt *router) servePost(w http.ResponseWriter, r *http.Request, endpoint *Endpoint) {
 	buf := buffers.Get().(*bytes.Buffer)
 	defer releaseBuffer(buf)
-	req := request{r: r, buf: buf, document: Document{opts: &rt.opts}, failedLayout: -1}
+	var req request
+	req.init(rt, r, buf)
 
 	status, err := req.submit(w, endpoint, rt.opts.MaxFormBytes)
 	if err != nil {
-		status = rt.errorStatus(w, r, err)
-		if status != 0 {
-			status = rt.renderStatus(&req, endpoint, status)
+		status = rt.handleError(&req, w, err)
+		if status == 0 {
+			return
 		}
+		status = rt.renderStatus(&req, endpoint, status)
+		req.write(w, status)
+		return
 	}
 	switch status {
 	case 0:
 		// A redirect has already been written.
-	case http.StatusUnprocessableEntity, http.StatusNotFound, http.StatusInternalServerError:
+	case http.StatusUnprocessableEntity:
 		req.write(w, status)
 	default:
+		req.state.apply(w)
 		http.Error(w, http.StatusText(status), status)
 	}
 }
 
 func (req *request) submit(w http.ResponseWriter, endpoint *Endpoint, limit int64) (status int, err error) {
-	defer func() {
-		if value := recover(); value != nil {
-			err = fmt.Errorf("route action panicked: %v", value)
-		}
-	}()
 	if err := req.prepareLayouts(endpoint.Layouts); err != nil {
 		return 0, err
 	}
@@ -90,7 +90,7 @@ func (req *request) submit(w http.ResponseWriter, endpoint *Endpoint, limit int6
 	if status != 0 {
 		return status, nil
 	}
-	state, err := action(req.r, values)
+	state, err := req.runAction(action, values)
 	if err != nil {
 		return 0, err
 	}
@@ -99,7 +99,7 @@ func (req *request) submit(w http.ResponseWriter, endpoint *Endpoint, limit int6
 		if query != "" {
 			location += "?" + query
 		}
-		http.Redirect(w, req.r, location, http.StatusSeeOther)
+		req.redirect(w, location, http.StatusSeeOther)
 		return 0, nil
 	}
 
@@ -107,6 +107,22 @@ func (req *request) submit(w http.ResponseWriter, endpoint *Endpoint, limit int6
 	req.r = original.WithContext(context.WithValue(original.Context(), submittedFormKey{}, state))
 	defer func() { req.r = original }()
 	return http.StatusUnprocessableEntity, req.attempt(endpoint.Layouts, endpoint.Page)
+}
+
+func (req *request) runAction(action Action, values url.Values) (state any, err error) {
+	mark := req.state.beginStage()
+	defer func() {
+		if value := recover(); value != nil {
+			if value == http.ErrAbortHandler {
+				panic(value)
+			}
+			err = &PanicError{where: "action", Value: value, Stack: debug.Stack()}
+		}
+		if err != nil && !isControlError(err) {
+			req.state.rollbackTo(mark)
+		}
+	}()
+	return action(req.r, values)
 }
 
 // Strip only selector keys so repeated, encoded, and unordered application

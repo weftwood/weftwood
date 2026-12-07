@@ -62,7 +62,7 @@ func (d *Document) Head(w io.Writer) error {
 			return err
 		}
 	}
-	if d.opts.Assets == nil {
+	if d.opts == nil || d.opts.Assets == nil {
 		return nil
 	}
 	entries := d.opts.Scripts
@@ -103,8 +103,18 @@ func tag(w io.Writer, before, value, after string) error {
 // PrepareDocument renders a default root layout for apps without layout.weft.
 func PrepareDocument(_ *http.Request, document *Document) (View, error) {
 	return View{Render: func(w io.Writer, children render.Children) error {
-		if _, err := io.WriteString(w, `<!doctype html><html lang="en"><head><meta charset="utf-8">`); err != nil {
-			return err
+		lang := "en"
+		if document != nil && document.opts != nil && document.opts.Lang != "" {
+			lang = document.opts.Lang
+		}
+		if lang == "en" {
+			if _, err := io.WriteString(w, `<!doctype html><html lang="en"><head><meta charset="utf-8">`); err != nil {
+				return err
+			}
+		} else {
+			if err := tag(w, `<!doctype html><html lang="`, lang, `"><head><meta charset="utf-8">`); err != nil {
+				return err
+			}
 		}
 		if err := document.Head(w); err != nil {
 			return err
