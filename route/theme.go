@@ -3,6 +3,9 @@ package route
 import (
 	"mime"
 	"net/http"
+	"net/url"
+	"strings"
+	"unicode"
 )
 
 // Theme is the preference rendered in the root element's data-theme attribute.
@@ -19,6 +22,25 @@ func validTheme(theme Theme) bool {
 	return theme == ThemeLight || theme == ThemeDark || theme == ThemeSystem
 }
 
+func isSafeReturnPath(s string) bool {
+	if s == "" || s[0] != '/' {
+		return false
+	}
+	if strings.Contains(s, "//") || strings.ContainsRune(s, '\\') {
+		return false
+	}
+	for _, r := range s {
+		if r < 0x20 || r == 0x7f || r == ' ' || unicode.IsControl(r) {
+			return false
+		}
+	}
+	u, err := url.Parse(s)
+	if err != nil || u.Scheme != "" || u.Opaque != "" || u.Host != "" || u.User != nil {
+		return false
+	}
+	return strings.HasPrefix(u.Path, "/")
+}
+
 // ThemeFromRequest reads the saved preference for a server-rendered layout.
 // An absent or unrecognized cookie defaults to the system color scheme.
 func ThemeFromRequest(r *http.Request) Theme {
@@ -29,8 +51,9 @@ func ThemeFromRequest(r *http.Request) Theme {
 }
 
 // ThemeHandler accepts a native form POST containing one theme value and
-// redirects to the application-supplied return URL. Mount it behind the
-// same cross-origin protection as the application's other form handlers.
+// redirects to the validated "return" form field if present, or to the
+// application-supplied returnTo URL otherwise. Mount it behind the same
+// cross-origin protection as the application's other form handlers.
 func ThemeHandler(returnTo string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -56,8 +79,12 @@ func ThemeHandler(returnTo string) http.Handler {
 		}
 		http.SetCookie(w, &http.Cookie{
 			Name: themeCookie, Value: values[0], Path: "/", MaxAge: 365 * 24 * 60 * 60,
-			HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode,
+			HttpOnly: true, Secure: IsHTTPS(r), SameSite: http.SameSiteLaxMode,
 		})
-		http.Redirect(w, r, returnTo, http.StatusSeeOther)
+		target := returnTo
+		if ret := r.PostForm["return"]; len(ret) == 1 && isSafeReturnPath(ret[0]) {
+			target = ret[0]
+		}
+		http.Redirect(w, r, target, http.StatusSeeOther)
 	})
 }

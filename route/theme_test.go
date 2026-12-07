@@ -3,6 +3,7 @@ package route
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -58,5 +59,105 @@ func TestThemeHandler(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: themeCookie, Value: "other"})
 	if ThemeFromRequest(req) != ThemeSystem {
 		t.Fatal("invalid cookie did not default to system")
+	}
+}
+
+func TestThemeHandlerHTTPSCookie(t *testing.T) {
+	base := ThemeHandler("/")
+	for _, tc := range []struct {
+		name       string
+		target     string
+		trustProxy bool
+		xfp        string
+		wantSecure bool
+	}{
+		{"plain HTTP", "http://example.test/theme", false, "", false},
+		{"untrusted X-Forwarded-Proto", "http://example.test/theme", false, "https", false},
+		{"direct HTTPS", "https://example.test/theme", false, "", true},
+		{"trusted proxy HTTPS", "http://example.test/theme", true, "https", true},
+		{"trusted proxy HTTP", "http://example.test/theme", true, "http", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest("POST", tc.target, strings.NewReader("theme=dark"))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			if tc.xfp != "" {
+				req.Header.Set("X-Forwarded-Proto", tc.xfp)
+			}
+			h := base
+			if tc.trustProxy {
+				h = TrustProxyProto(h)
+			}
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			res := rec.Result()
+			res.Body.Close()
+			cookies := res.Cookies()
+			if res.StatusCode != 303 || len(cookies) != 1 {
+				t.Fatalf("got %d, cookies %v", res.StatusCode, cookies)
+			}
+			if cookies[0].Secure != tc.wantSecure {
+				t.Errorf("cookie.Secure = %v, want %v", cookies[0].Secure, tc.wantSecure)
+			}
+		})
+	}
+}
+
+func TestThemeHandlerReturnValidation(t *testing.T) {
+	const fallback = "/settings"
+	handler := ThemeHandler(fallback)
+
+	for _, tc := range []struct {
+		name         string
+		target       string
+		body         string
+		wantLocation string
+	}{
+		{"valid root", "/theme", "theme=dark&return=%2F", "/"},
+		{"valid local path", "/theme", "theme=dark&return=" + url.QueryEscape("/notes/welcome"), "/notes/welcome"},
+		{"valid path with query and fragment", "/theme", "theme=dark&return=" + url.QueryEscape("/notes?page=2&sort=asc#top"), "/notes?page=2&sort=asc#top"},
+		{"valid path with at-sign", "/theme", "theme=dark&return=" + url.QueryEscape("/@alice"), "/@alice"},
+		{"empty return falls back", "/theme", "theme=dark&return=", fallback},
+		{"query param return ignored", "/theme?return=/other", "theme=dark", fallback},
+		{"duplicate return falls back", "/theme", "theme=dark&return=%2Fa&return=%2Fb", fallback},
+		{"protocol relative //", "/theme", "theme=dark&return=" + url.QueryEscape("//evil.example"), fallback},
+		{"triple slash ///", "/theme", "theme=dark&return=" + url.QueryEscape("///evil.example"), fallback},
+		{"interior double slash", "/theme", "theme=dark&return=" + url.QueryEscape("/foo//bar"), fallback},
+		{"backslash after slash", "/theme", "theme=dark&return=" + url.QueryEscape(`/\evil.example`), fallback},
+		{"leading backslash", "/theme", "theme=dark&return=" + url.QueryEscape(`\evil.example`), fallback},
+		{"interior backslash", "/theme", "theme=dark&return=" + url.QueryEscape(`/foo\bar`), fallback},
+		{"absolute https", "/theme", "theme=dark&return=" + url.QueryEscape("https://evil.example/"), fallback},
+		{"absolute http", "/theme", "theme=dark&return=" + url.QueryEscape("http://evil.example/"), fallback},
+		{"scheme without slashes", "/theme", "theme=dark&return=" + url.QueryEscape("https:evil.example"), fallback},
+		{"javascript scheme", "/theme", "theme=dark&return=" + url.QueryEscape("javascript:alert(1)"), fallback},
+		{"data scheme", "/theme", "theme=dark&return=" + url.QueryEscape("data:text/html,hi"), fallback},
+		{"relative without leading slash", "/theme", "theme=dark&return=" + url.QueryEscape("notes/1"), fallback},
+		{"leading space", "/theme", "theme=dark&return=" + url.QueryEscape(" /notes"), fallback},
+		{"interior space", "/theme", "theme=dark&return=" + url.QueryEscape("/notes page"), fallback},
+		{"CRLF injection", "/theme", "theme=dark&return=" + url.QueryEscape("/ok\r\nX-Injected: 1"), fallback},
+		{"newline injection", "/theme", "theme=dark&return=" + url.QueryEscape("/ok\nfoo"), fallback},
+		{"tab control char", "/theme", "theme=dark&return=" + url.QueryEscape("/\t/evil.example"), fallback},
+		{"NUL control char", "/theme", "theme=dark&return=" + url.QueryEscape("/ok\x00"), fallback},
+		{"DEL control char", "/theme", "theme=dark&return=" + url.QueryEscape("/ok\x7f"), fallback},
+		{"C1 control char", "/theme", "theme=dark&return=" + url.QueryEscape("/ok\u0085"), fallback},
+		{"invalid percent escape", "/theme", "theme=dark&return=" + url.QueryEscape("/bad/%ZZ"), fallback},
+		{"slash before scheme with //", "/theme", "theme=dark&return=" + url.QueryEscape("/https://evil.example"), fallback},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest("POST", "https://example.test"+tc.target, strings.NewReader(tc.body))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			res := rec.Result()
+			res.Body.Close()
+			if res.StatusCode != http.StatusSeeOther {
+				t.Fatalf("status = %d, want 303", res.StatusCode)
+			}
+			if got := res.Header.Get("Location"); got != tc.wantLocation {
+				t.Errorf("Location = %q, want %q", got, tc.wantLocation)
+			}
+			if len(res.Cookies()) != 1 || res.Cookies()[0].Value != "dark" {
+				t.Errorf("expected dark theme cookie, got %v", res.Cookies())
+			}
+		})
 	}
 }
