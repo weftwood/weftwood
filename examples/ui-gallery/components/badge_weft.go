@@ -18,19 +18,19 @@ func Badge(__weftW __weftIO.Writer, __weftProps BadgeProps, __weftChildren __wef
 	var __weftOK __weftError
 	Variant := __weftProps.Variant
 	_ = Variant
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<span class=\"ui-badge\" data-variant=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/badge.weft", 0, "<span class=\"ui-badge\" data-variant=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line badge.weft:4:41*/ (__weftW, ( /*line badge.weft:4:41*/ Variant)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/badge.weft", 1, "\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteChildren(__weftW, __weftChildren); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</span>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/badge.weft", 2, "</span>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

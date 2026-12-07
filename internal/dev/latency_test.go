@@ -71,7 +71,7 @@ func TestDevEditLatency(t *testing.T) {
 	originalMain, originalView, originalCSS := read(main), read(view), read(css)
 	// A header lets the browser distinguish Go generations without altering
 	// the original app's markup or polling a second URL.
-	if !strings.Contains(originalMain, `w.Header().Set("Content-Security-Policy",`) ||
+	if latencyGoEdit(originalMain, "") == originalMain ||
 		!strings.Contains(originalView, ">"+original+"<") {
 		t.Fatal("fixture edit targets changed")
 	}
@@ -126,8 +126,7 @@ func TestDevEditLatency(t *testing.T) {
 	goEdit := edit{"Go", main, func(i int) (string, string) {
 		// document.cookie records this navigation's response header.
 		value := fmt.Sprintf("weft-latency=%d", i)
-		source := strings.Replace(originalMain, `w.Header().Set("Content-Security-Policy",`,
-			fmt.Sprintf("w.Header().Set(\"Set-Cookie\", %q)\n\t\tw.Header().Set(\"Content-Security-Policy\",", value+"; Path=/"), 1)
+		source := latencyGoEdit(originalMain, value+"; Path=/")
 		return source, fmt.Sprintf("document.cookie.split('; ').includes(%q) && !window.weftLatencyPage", value)
 	}}
 	weftEdit := edit{".weft", view, func(i int) (string, string) {
@@ -187,4 +186,23 @@ func TestDevEditLatency(t *testing.T) {
 	if path := os.Getenv("WEFT_DEV_LATENCY_LOG"); path != "" {
 		write(path, log.String())
 	}
+}
+
+// latencyGoEdit makes main.go set a Set-Cookie response header, so the browser
+// can tell Go generations apart. It supports apps that set their CSP inline
+// and apps that wrap their handler with route.SecureHeaders. It returns source
+// unchanged when neither anchor is present.
+func latencyGoEdit(source, cookie string) string {
+	const inline = `w.Header().Set("Content-Security-Policy",`
+	if strings.Contains(source, inline) {
+		return strings.Replace(source, inline,
+			fmt.Sprintf("w.Header().Set(\"Set-Cookie\", %q)\n\t\t%s", cookie, inline), 1)
+	}
+	const wrapped = "return route.SecureHeaders(handler,"
+	if strings.Contains(source, wrapped) {
+		return strings.Replace(source, wrapped, fmt.Sprintf(
+			"latencyInner := handler\n\thandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {\n\t\tw.Header().Set(\"Set-Cookie\", %q)\n\t\tlatencyInner.ServeHTTP(w, r)\n\t})\n\t%s",
+			cookie, wrapped), 1)
+	}
+	return source
 }

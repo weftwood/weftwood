@@ -27,13 +27,13 @@ type weftRoute24a1f6db5fc425f7NotFoundProps struct {
 func weftRoute24a1f6db5fc425f7NotFound(__weftW __weftIO.Writer, __weftProps weftRoute24a1f6db5fc425f7NotFoundProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<h1>Note not found</h1><p><a href=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/not-found.weft", 0, "<h1>Note not found</h1><p><a href=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.URL /*line notes/not-found.weft:9:13*/ (__weftW, ( /*line notes/not-found.weft:9:13*/ Path.Notes())); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\">See all notes</a></p>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/not-found.weft", 1, "\">See all notes</a></p>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

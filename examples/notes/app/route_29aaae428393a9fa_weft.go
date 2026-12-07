@@ -40,31 +40,31 @@ func weftRoute29aaae428393a9faLayout(__weftW __weftIO.Writer, __weftProps weftRo
 	var __weftOK __weftError
 	data := __weftProps.data
 	_ = data
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<section aria-label=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/layout.weft", 0, "<section aria-label=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line notes/layout.weft:20:22*/ (__weftW, ( /*line notes/layout.weft:20:22*/ data.Section)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\"><p><a href=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/layout.weft", 1, "\"><p><a href=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.URL /*line notes/layout.weft:21:14*/ (__weftW, ( /*line notes/layout.weft:21:14*/ Path.Notes())); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/layout.weft", 2, "\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line notes/layout.weft:21:29*/ (__weftW, ( /*line notes/layout.weft:21:29*/ data.Section)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</a></p>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/layout.weft", 3, "</a></p>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteChildren(__weftW, __weftChildren); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</section>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/layout.weft", 4, "</section>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

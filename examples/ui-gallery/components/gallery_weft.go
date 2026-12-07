@@ -57,19 +57,19 @@ func Preferences(__weftW __weftIO.Writer, __weftProps PreferencesProps, __weftCh
 	SavedUpdates := __weftProps.SavedUpdates
 	_ = SavedUpdates
 	if __weftErr := /*line gallery.weft:6:5*/ Card(__weftW, CardProps{}, func(__weftW __weftIO.Writer) __weftError {
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<section aria-labelledby=\"preferences-heading\"><h2 id=\"preferences-heading\">Preferences</h2><form class=\"gallery-form\" action=\""); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 0, "<section aria-labelledby=\"preferences-heading\"><h2 id=\"preferences-heading\">Preferences</h2><form class=\"gallery-form\" action=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.URL /*line gallery.weft:9:47*/ (__weftW, ( /*line gallery.weft:9:47*/ Action)); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "\" method=\"post\"><div class=\"gallery-field\">"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 1, "\" method=\"post\"><div class=\"gallery-field\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := /*line gallery.weft:11:21*/ Label(__weftW, LabelProps{
 			/*line gallery.weft:11:27*/ For: /*line gallery.weft:11:32*/ DisplayName.ID(),
 		}, func(__weftW __weftIO.Writer) __weftError {
-			if _, __weftErr := __weftIO.WriteString(__weftW, "Display name"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 2, "Display name"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			return __weftOK
@@ -83,13 +83,13 @@ func Preferences(__weftW __weftIO.Writer, __weftProps PreferencesProps, __weftCh
 		}, __weftRender.NoChildren()); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "</div><div class=\"gallery-field\">"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 3, "</div><div class=\"gallery-field\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := /*line gallery.weft:15:21*/ Label(__weftW, LabelProps{
 			/*line gallery.weft:15:27*/ For: /*line gallery.weft:15:32*/ Notes.ID(),
 		}, func(__weftW __weftIO.Writer) __weftError {
-			if _, __weftErr := __weftIO.WriteString(__weftW, "Notes"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 4, "Notes"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			return __weftOK
@@ -102,7 +102,7 @@ func Preferences(__weftW __weftIO.Writer, __weftProps PreferencesProps, __weftCh
 		}, __weftRender.NoChildren()); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "</div><div class=\"gallery-choices\">"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 5, "</div><div class=\"gallery-choices\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := /*line gallery.weft:19:21*/ Checkbox(__weftW, CheckboxProps{
@@ -110,7 +110,7 @@ func Preferences(__weftW __weftIO.Writer, __weftProps PreferencesProps, __weftCh
 			/*line gallery.weft:19:42*/ Name:/*line gallery.weft:19:48*/ "digest",
 			/*line gallery.weft:19:56*/ Checked:/*line gallery.weft:19:65*/ Digest,
 		}, func(__weftW __weftIO.Writer) __weftError {
-			if _, __weftErr := __weftIO.WriteString(__weftW, "Weekly digest"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 6, "Weekly digest"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			return __weftOK
@@ -122,20 +122,20 @@ func Preferences(__weftW __weftIO.Writer, __weftProps PreferencesProps, __weftCh
 			/*line gallery.weft:20:41*/ Name:/*line gallery.weft:20:47*/ "updates",
 			/*line gallery.weft:20:56*/ Checked:/*line gallery.weft:20:65*/ Updates,
 		}, func(__weftW __weftIO.Writer) __weftError {
-			if _, __weftErr := __weftIO.WriteString(__weftW, "Product updates"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 7, "Product updates"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			return __weftOK
 		}); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "</div><div class=\"gallery-actions\">"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 8, "</div><div class=\"gallery-actions\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := /*line gallery.weft:23:21*/ Button(__weftW, ButtonProps{
 			/*line gallery.weft:23:28*/ Type: /*line gallery.weft:23:34*/ "submit",
 		}, func(__weftW __weftIO.Writer) __weftError {
-			if _, __weftErr := __weftIO.WriteString(__weftW, "Save preferences"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 9, "Save preferences"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			return __weftOK
@@ -143,23 +143,23 @@ func Preferences(__weftW __weftIO.Writer, __weftProps PreferencesProps, __weftCh
 			return __weftErr
 		}
 		if /*line gallery.weft:24:23*/ Saved {
-			if _, __weftErr := __weftIO.WriteString(__weftW, "<p id=\"preferences-saved\" role=\"status\">Weekly digest: "); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 10, "<p id=\"preferences-saved\" role=\"status\">Weekly digest: "); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.Value /*line gallery.weft:25:80*/ (__weftW, ( /*line gallery.weft:25:80*/ preferenceState(SavedDigest))); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if _, __weftErr := __weftIO.WriteString(__weftW, ". Product updates: "); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 11, ". Product updates: "); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.Value /*line gallery.weft:25:129*/ (__weftW, ( /*line gallery.weft:25:129*/ preferenceState(SavedUpdates))); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if _, __weftErr := __weftIO.WriteString(__weftW, ".</p>"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 12, ".</p>"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "</div></form></section>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 13, "</div></form></section>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		return __weftOK
@@ -183,39 +183,39 @@ func ThemePreview(__weftW __weftIO.Writer, __weftProps ThemePreviewProps, __weft
 	_ = ID
 	Title := __weftProps.Title
 	_ = Title
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<section class=\"gallery-preview bg-ui-background text-ui-foreground\" data-theme=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 14, "<section class=\"gallery-preview bg-ui-background text-ui-foreground\" data-theme=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line gallery.weft:34:85*/ (__weftW, ( /*line gallery.weft:34:85*/ ID)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\" aria-labelledby=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 15, "\" aria-labelledby=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line gallery.weft:34:106*/ (__weftW, ( /*line gallery.weft:34:106*/ ID + "-preview")); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\"><h3 id=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 16, "\"><h3 id=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line gallery.weft:35:16*/ (__weftW, ( /*line gallery.weft:35:16*/ ID + "-preview")); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 17, "\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line gallery.weft:35:34*/ (__weftW, ( /*line gallery.weft:35:34*/ Title)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</h3>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 18, "</h3>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := /*line gallery.weft:36:9*/ Card(__weftW, CardProps{}, func(__weftW __weftIO.Writer) __weftError {
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<div class=\"gallery-sample\"><div class=\"gallery-actions\">"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 19, "<div class=\"gallery-sample\"><div class=\"gallery-actions\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := /*line gallery.weft:39:21*/ Badge(__weftW, BadgeProps{}, func(__weftW __weftIO.Writer) __weftError {
-			if _, __weftErr := __weftIO.WriteString(__weftW, "Ready"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 20, "Ready"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			return __weftOK
@@ -225,7 +225,7 @@ func ThemePreview(__weftW __weftIO.Writer, __weftProps ThemePreviewProps, __weft
 		if __weftErr := /*line gallery.weft:40:21*/ Badge(__weftW, BadgeProps{
 			/*line gallery.weft:40:27*/ Variant: /*line gallery.weft:40:36*/ "secondary",
 		}, func(__weftW __weftIO.Writer) __weftError {
-			if _, __weftErr := __weftIO.WriteString(__weftW, "Draft"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 21, "Draft"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			return __weftOK
@@ -235,20 +235,20 @@ func ThemePreview(__weftW __weftIO.Writer, __weftProps ThemePreviewProps, __weft
 		if __weftErr := /*line gallery.weft:41:21*/ Badge(__weftW, BadgeProps{
 			/*line gallery.weft:41:27*/ Variant: /*line gallery.weft:41:36*/ "outline",
 		}, func(__weftW __weftIO.Writer) __weftError {
-			if _, __weftErr := __weftIO.WriteString(__weftW, "Archived"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 22, "Archived"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			return __weftOK
 		}); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "</div><div class=\"gallery-field\">"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 23, "</div><div class=\"gallery-field\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := /*line gallery.weft:44:21*/ Label(__weftW, LabelProps{
 			/*line gallery.weft:44:27*/ For: /*line gallery.weft:44:32*/ ID + "-name",
 		}, func(__weftW __weftIO.Writer) __weftError {
-			if _, __weftErr := __weftIO.WriteString(__weftW, "Display name"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 24, "Display name"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			return __weftOK
@@ -260,13 +260,13 @@ func ThemePreview(__weftW __weftIO.Writer, __weftProps ThemePreviewProps, __weft
 		}, __weftRender.NoChildren()); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "</div><div class=\"gallery-field\">"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 25, "</div><div class=\"gallery-field\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := /*line gallery.weft:48:21*/ Label(__weftW, LabelProps{
 			/*line gallery.weft:48:27*/ For: /*line gallery.weft:48:32*/ ID + "-notes",
 		}, func(__weftW __weftIO.Writer) __weftError {
-			if _, __weftErr := __weftIO.WriteString(__weftW, "Notes"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 26, "Notes"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			return __weftOK
@@ -279,7 +279,7 @@ func ThemePreview(__weftW __weftIO.Writer, __weftProps ThemePreviewProps, __weft
 		}, __weftRender.NoChildren()); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "</div>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 27, "</div>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := /*line gallery.weft:51:17*/ Combobox(__weftW, ComboboxProps{
@@ -290,7 +290,7 @@ func ThemePreview(__weftW __weftIO.Writer, __weftProps ThemePreviewProps, __weft
 		}, __weftRender.NoChildren()); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<div class=\"gallery-choices\">"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 28, "<div class=\"gallery-choices\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := /*line gallery.weft:53:21*/ Checkbox(__weftW, CheckboxProps{
@@ -298,7 +298,7 @@ func ThemePreview(__weftW __weftIO.Writer, __weftProps ThemePreviewProps, __weft
 			/*line gallery.weft:53:50*/ Name:/*line gallery.weft:53:56*/ "digest",
 			/*line gallery.weft:53:64*/ Checked: true,
 		}, func(__weftW __weftIO.Writer) __weftError {
-			if _, __weftErr := __weftIO.WriteString(__weftW, "Weekly digest"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 29, "Weekly digest"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			return __weftOK
@@ -310,20 +310,20 @@ func ThemePreview(__weftW __weftIO.Writer, __weftProps ThemePreviewProps, __weft
 			/*line gallery.weft:54:49*/ Name:/*line gallery.weft:54:55*/ "updates",
 			/*line gallery.weft:54:64*/ Checked: true,
 		}, func(__weftW __weftIO.Writer) __weftError {
-			if _, __weftErr := __weftIO.WriteString(__weftW, "Product updates"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 30, "Product updates"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			return __weftOK
 		}); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "</div><div class=\"gallery-actions\">"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 31, "</div><div class=\"gallery-actions\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := /*line gallery.weft:57:21*/ Button(__weftW, ButtonProps{
 			/*line gallery.weft:57:28*/ Disabled: true,
 		}, func(__weftW __weftIO.Writer) __weftError {
-			if _, __weftErr := __weftIO.WriteString(__weftW, "Save"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 32, "Save"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			return __weftOK
@@ -335,21 +335,21 @@ func ThemePreview(__weftW __weftIO.Writer, __weftProps ThemePreviewProps, __weft
 			/*line gallery.weft:58:48*/ Title:/*line gallery.weft:58:55*/ "Notification settings",
 			/*line gallery.weft:58:78*/ Trigger:/*line gallery.weft:58:87*/ "Preview dialog",
 		}, func(__weftW __weftIO.Writer) __weftError {
-			if _, __weftErr := __weftIO.WriteString(__weftW, "<p>These controls update your weekly digest and product notifications.</p>"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 33, "<p>These controls update your weekly digest and product notifications.</p>"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			return __weftOK
 		}); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "</div></div>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 34, "</div></div>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		return __weftOK
 	}); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</section>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 35, "</section>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

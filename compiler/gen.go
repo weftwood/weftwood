@@ -38,13 +38,36 @@ func RunGen(args []string, stderr io.Writer) int {
 	return status
 }
 
+// DevFile holds the literal-override metadata for one compiled .weft source.
+type DevFile struct {
+	Path         string
+	FileID       string
+	Literals     []string
+	SkeletonHash [32]byte
+	Route        bool
+}
+
+// DevGenResult summarizes one development generation pass.
+type DevGenResult struct {
+	ClientChanged     bool
+	RouteTableChanged bool
+	Files             []DevFile
+}
+
 // GenerateDev generates an app or a single package and removes owned outputs
 // for deleted sources. It reports whether any generated client module changed.
 func GenerateDev(dir string, recursive bool, stderr io.Writer) (clientChanged bool, status int) {
+	res, status := generateDir(dir, recursive, false, false, true, stderr)
+	return res.ClientChanged, status
+}
+
+// GenerateDevFiles generates an app or a single package, removes owned outputs
+// for deleted sources, and returns per-file literal metadata for dev mode.
+func GenerateDevFiles(dir string, recursive bool, stderr io.Writer) (DevGenResult, int) {
 	return generateDir(dir, recursive, false, false, true, stderr)
 }
 
-func generateDir(dir string, recursive, check, asJSON, prune bool, stderr io.Writer) (clientChanged bool, status int) {
+func generateDir(dir string, recursive, check, asJSON, prune bool, stderr io.Writer) (res DevGenResult, status int) {
 	dir = filepath.Clean(dir)
 	encoder := json.NewEncoder(stderr)
 	fail := func(err error) {
@@ -70,11 +93,11 @@ func generateDir(dir string, recursive, check, asJSON, prune bool, stderr io.Wri
 		root, err := owningRoutes(dir)
 		if err != nil {
 			fail(err)
-			return false, status
+			return DevGenResult{}, status
 		}
 		if root != "" {
-			clientChanged = generateRoutes(root, check, report, fail)
-			return clientChanged, status
+			res = generateRoutes(root, check, report, fail)
+			return res, status
 		}
 	}
 	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
@@ -85,7 +108,10 @@ func generateDir(dir string, recursive, check, asJSON, prune bool, stderr io.Wri
 		name := entry.Name()
 		if entry.IsDir() {
 			if roots[path] {
-				clientChanged = generateRoutes(path, check, report, fail) || clientChanged
+				routes := generateRoutes(path, check, report, fail)
+				res.ClientChanged = res.ClientChanged || routes.ClientChanged
+				res.RouteTableChanged = res.RouteTableChanged || routes.RouteTableChanged
+				res.Files = append(res.Files, routes.Files...)
 				return filepath.SkipDir
 			}
 			if path != dir && (!recursive || name == "vendor" || name == "node_modules" ||
@@ -125,7 +151,7 @@ func generateDir(dir string, recursive, check, asJSON, prune bool, stderr io.Wri
 				if err != nil {
 					fail(err)
 				}
-				clientChanged = clientChanged || removed && suffix == "_weft.client.ts"
+				res.ClientChanged = res.ClientChanged || removed && suffix == "_weft.client.ts"
 				return nil
 			}
 			if !check && !prune {
@@ -135,7 +161,7 @@ func generateDir(dir string, recursive, check, asJSON, prune bool, stderr io.Wri
 			if err != nil {
 				fail(err)
 			}
-			clientChanged = clientChanged || (removed && suffix == "_weft.client.ts")
+			res.ClientChanged = res.ClientChanged || (removed && suffix == "_weft.client.ts")
 		}
 		if !strings.HasSuffix(name, ".weft") {
 			return nil
@@ -165,14 +191,20 @@ func generateDir(dir string, recursive, check, asJSON, prune bool, stderr io.Wri
 			if err != nil {
 				fail(err)
 			}
-			clientChanged = clientChanged || changed
+			res.ClientChanged = res.ClientChanged || changed
+			res.Files = append(res.Files, DevFile{
+				Path:         path,
+				FileID:       out.FileID,
+				Literals:     out.Literals,
+				SkeletonHash: out.SkeletonHash,
+			})
 		}
 		return nil
 	})
 	if err != nil {
 		fail(err)
 	}
-	return clientChanged, status
+	return res, status
 }
 
 func generatedSuffix(name string) string {

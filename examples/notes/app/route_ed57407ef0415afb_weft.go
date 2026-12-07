@@ -20,13 +20,13 @@ type weftRouteed57407ef0415afbPageProps struct {
 func weftRouteed57407ef0415afbPage(__weftW __weftIO.Writer, __weftProps weftRouteed57407ef0415afbPageProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<h1>Notebook</h1><p>Read a note or explore the routing guide.</p><p><a href=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/page.weft", 0, "<h1>Notebook</h1><p>Read a note or explore the routing guide.</p><p><a href=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.URL /*line page.weft:6:13*/ (__weftW, ( /*line page.weft:6:13*/ Path.NotesByID("welcome"))); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\">Read the welcome note</a></p>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/page.weft", 1, "\">Read the welcome note</a></p>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

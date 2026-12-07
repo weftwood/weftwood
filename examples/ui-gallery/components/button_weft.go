@@ -32,33 +32,33 @@ func Button(__weftW __weftIO.Writer, __weftProps ButtonProps, __weftChildren __w
 	_ = Variant
 	Disabled := __weftProps.Disabled
 	_ = Disabled
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<button class=\"ui-button\" data-variant=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/button.weft", 0, "<button class=\"ui-button\" data-variant=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line button.weft:4:44*/ (__weftW, ( /*line button.weft:4:44*/ Variant)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\" type=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/button.weft", 1, "\" type=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line button.weft:4:59*/ (__weftW, ( /*line button.weft:4:59*/ buttonType(Type))); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/button.weft", 2, "\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if /*line button.weft:4:87*/ Disabled {
-		if _, __weftErr := __weftIO.WriteString(__weftW, " disabled"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/button.weft", 3, " disabled"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, ">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/button.weft", 4, ">"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteChildren(__weftW, __weftChildren); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</button>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/button.weft", 5, "</button>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

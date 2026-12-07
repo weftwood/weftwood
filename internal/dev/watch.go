@@ -130,19 +130,37 @@ func snapshot(ctx context.Context, dir, output string, prev map[string]stamp) (m
 	return next, err
 }
 
-type edits map[string]change
+type edit struct {
+	kind    change
+	created bool
+	deleted bool
+}
+
+type edits map[string]edit
 
 func (e edits) compare(prev, next map[string]stamp, output string) bool {
 	changed := false
 	for path, current := range next {
-		if old, exists := prev[path]; !exists || old.hash != current.hash {
-			e[path] = classify(path)
+		old, exists := prev[path]
+		if !exists {
+			ev := e[path]
+			ev.kind = classify(path)
+			ev.created = true
+			e[path] = ev
+			changed = true
+		} else if old.hash != current.hash {
+			ev := e[path]
+			ev.kind = classify(path)
+			e[path] = ev
 			changed = true
 		}
 	}
 	for path := range prev {
 		if _, exists := next[path]; !exists && !ignored(path, output) {
-			e[path] = classify(path)
+			ev := e[path]
+			ev.kind = classify(path)
+			ev.deleted = true
+			e[path] = ev
 			changed = true
 		}
 	}
@@ -192,21 +210,36 @@ func watch(ctx context.Context, dir string, output func() string, prev map[strin
 }
 
 type changes struct {
-	full, goBuild, scripts, styles bool
-	packages                       map[string]bool
+	full, goBuild, weft, scripts, styles, routeStruct bool
+	packages                                          map[string]bool
+}
+
+func (c *changes) addPackage(dir string) {
+	if c.packages == nil {
+		c.packages = make(map[string]bool)
+	}
+	c.packages[dir] = true
 }
 
 func (c *changes) add(batch edits) {
-	for path, kind := range batch {
-		switch kind {
+	for path, ev := range batch {
+		switch ev.kind {
 		case configSource:
 			c.full = true
-		case templateSource, goSource:
+		case goSource:
 			c.goBuild = true
-			if c.packages == nil {
-				c.packages = make(map[string]bool)
+			c.addPackage(filepath.Dir(path))
+			if ev.created || ev.deleted {
+				c.routeStruct = true
 			}
-			c.packages[filepath.Dir(path)] = true
+		case templateSource:
+			c.addPackage(filepath.Dir(path))
+			if ev.created || ev.deleted {
+				c.goBuild = true
+				c.routeStruct = true
+			} else {
+				c.weft = true
+			}
 		case htmlSource:
 			c.goBuild = true
 		case scriptSource:

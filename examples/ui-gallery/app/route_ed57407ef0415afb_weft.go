@@ -102,7 +102,7 @@ func GalleryPage(__weftW __weftIO.Writer, __weftProps GalleryPageProps, __weftCh
 	_ = Data
 	Form := __weftProps.Form
 	_ = Form
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<header class=\"gallery-intro\"><h1>Component gallery</h1><p>Native controls and copy-in components from the Weftwood UI kit.</p></header>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/app/page.weft", 0, "<header class=\"gallery-intro\"><h1>Component gallery</h1><p>Native controls and copy-in components from the Weftwood UI kit.</p></header>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := /*line page.weft:58:5*/ Preferences(__weftW, PreferencesProps{
@@ -117,7 +117,7 @@ func GalleryPage(__weftW __weftIO.Writer, __weftProps GalleryPageProps, __weftCh
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<section aria-labelledby=\"appearance-heading\" class=\"gallery-comparison\"><h2 id=\"appearance-heading\">Appearance</h2><div class=\"gallery-grid\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/app/page.weft", 1, "<section aria-labelledby=\"appearance-heading\" class=\"gallery-comparison\"><h2 id=\"appearance-heading\">Appearance</h2><div class=\"gallery-grid\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := /*line page.weft:64:13*/ ThemePreview(__weftW, ThemePreviewProps{
@@ -132,7 +132,7 @@ func GalleryPage(__weftW __weftIO.Writer, __weftProps GalleryPageProps, __weftCh
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</div></section>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/app/page.weft", 2, "</div></section>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

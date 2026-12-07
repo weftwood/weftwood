@@ -57,13 +57,13 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 	_ = __weftState3
 	__weftState4 := /*line fixture.weft:33:20*/ bool(props.Enabled)
 	_ = __weftState4
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<section data-w-b=\"1\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 0, "<section data-w-b=\"1\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.GeneratedIslandAttrs(__weftW, "Fixture", __weftWire, __weftChildren, __weftConfig); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "><output id=\"expr\"><!--w:t2-->"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 1, "><output id=\"expr\"><!--w:t2-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
@@ -71,7 +71,7 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t2-->|<!--w:t3-->"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 2, "<!--/w:t2-->|<!--w:t3-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
@@ -79,7 +79,7 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t3-->|<!--w:t4-->"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 3, "<!--/w:t3-->|<!--w:t4-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
@@ -87,7 +87,7 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t4-->|<!--w:t5-->"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 4, "<!--/w:t4-->|<!--w:t5-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
@@ -95,7 +95,7 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t5-->|<!--w:t6-->"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 5, "<!--/w:t5-->|<!--w:t6-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
@@ -103,7 +103,7 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t6-->|<!--w:t7-->"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 6, "<!--/w:t6-->|<!--w:t7-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
@@ -111,7 +111,7 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t7-->|<!--w:t8-->"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 7, "<!--/w:t7-->|<!--w:t8-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
@@ -119,7 +119,7 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t8-->|<!--w:t9-->"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 8, "<!--/w:t8-->|<!--w:t9-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
@@ -127,7 +127,7 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t9-->|<!--w:t10-->"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 9, "<!--/w:t9-->|<!--w:t10-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
@@ -135,7 +135,7 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t10--></output><a data-w-b=\"11\" id=\"url\" href=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 10, "<!--/w:t10--></output><a data-w-b=\"11\" id=\"url\" href=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.URL(__weftW,
@@ -143,7 +143,7 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\" title=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 11, "\" title=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
@@ -151,7 +151,7 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\"><!--w:t12-->"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 12, "\"><!--w:t12-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
@@ -159,7 +159,7 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t12--></a><input data-w-b=\"13\" id=\"control\" value=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 13, "<!--/w:t12--></a><input data-w-b=\"13\" id=\"control\" value=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandInputValue(__weftW,
@@ -167,23 +167,23 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 14, "\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if /*line fixture.weft:47:51*/ !bool(__weftState4) {
-		if _, __weftErr := __weftIO.WriteString(__weftW, " disabled"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 15, " disabled"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "><input data-w-b=\"14\" id=\"check\" type=\"checkbox\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 16, "><input data-w-b=\"14\" id=\"check\" type=\"checkbox\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if /*line fixture.weft:48:51*/ bool(__weftState4) {
-		if _, __weftErr := __weftIO.WriteString(__weftW, " checked"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 17, " checked"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "><p id=\"adjacent\">before<!--w:t15-->"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 18, "><p id=\"adjacent\">before<!--w:t15-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
@@ -191,7 +191,7 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t15--><!--w:t16-->"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 19, "<!--/w:t15--><!--w:t16-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
@@ -199,31 +199,31 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t16-->after</p><!--w:o17-->"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 20, "<!--/w:t16-->after</p><!--w:o17-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	for /*line fixture.weft:50:12*/ _, label := range goOnlyValues(props.Enabled) {
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<aside>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 21, "<aside>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.Value /*line fixture.weft:51:20*/ (__weftW, ( /*line fixture.weft:51:20*/ label)); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "</aside>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 22, "</aside>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:o17-->"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 23, "<!--/w:o17-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if /*line fixture.weft:53:11*/ showServer(props.Divisor > 0) {
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--w:b18:1--><div id=\"fixed-branch\" class=\""); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 24, "<!--w:b18:1--><div id=\"fixed-branch\" class=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.Value /*line fixture.weft:54:42*/ (__weftW, ( /*line fixture.weft:54:42*/ serverClass())); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "\"><!--w:t19-->"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 25, "\"><!--w:t19-->"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
@@ -231,23 +231,23 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t19--></div>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 26, "<!--/w:t19--></div>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	} else {
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--w:b18:0-->"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 27, "<!--w:b18:0-->"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:b18--><table><tbody>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 28, "<!--/w:b18--><table><tbody>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if /*line fixture.weft:57:15*/ int64(__weftState0) > int64(0) {
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--w:b20:1--><tr><td>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 29, "<!--w:b20:1--><tr><td>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if /*line fixture.weft:59:23*/ bool(__weftState4) {
-			if _, __weftErr := __weftIO.WriteString(__weftW, "<!--w:b21:1--><b id=\"nested\"><!--w:t22-->"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 30, "<!--w:b21:1--><b id=\"nested\"><!--w:t22-->"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.IslandValue(__weftW,
@@ -255,7 +255,7 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 			); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t22--></b><svg data-w-b=\"23\" id=\"fixture-icon\" viewBox=\"0 0 12 12\" width=\""); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 31, "<!--/w:t22--></b><svg data-w-b=\"23\" id=\"fixture-icon\" viewBox=\"0 0 12 12\" width=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.IslandValue(__weftW,
@@ -263,7 +263,7 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 			); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if _, __weftErr := __weftIO.WriteString(__weftW, "\" aria-label=\""); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 32, "\" aria-label=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.IslandValue(__weftW,
@@ -271,7 +271,7 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 			); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if _, __weftErr := __weftIO.WriteString(__weftW, "\"><title>Fixture</title><path data-w-b=\"24\" stroke=\"currentColor\" stroke-width=\""); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 33, "\"><title>Fixture</title><path data-w-b=\"24\" stroke=\"currentColor\" stroke-width=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.IslandValue(__weftW,
@@ -279,11 +279,11 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 			); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if _, __weftErr := __weftIO.WriteString(__weftW, "\" d=\"M2 2h8\"/></svg>"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 34, "\" d=\"M2 2h8\"/></svg>"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		} else {
-			if _, __weftErr := __weftIO.WriteString(__weftW, "<!--w:b21:0--><i id=\"nested\"><!--w:t25-->"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 35, "<!--w:b21:0--><i id=\"nested\"><!--w:t25-->"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.IslandValue(__weftW,
@@ -291,23 +291,23 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 			); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t25--></i>"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 36, "<!--/w:t25--></i>"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:b21--></td></tr>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 37, "<!--/w:b21--></td></tr>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	} else {
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--w:b20:0-->"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 38, "<!--w:b20:0-->"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:b20--></tbody></table><select id=\"options\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 39, "<!--/w:b20--></tbody></table><select id=\"options\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if /*line fixture.weft:71:15*/ int64(__weftState0) > int64(0) {
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--w:b26:1--><option data-w-b=\"27\" value=\""); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 40, "<!--w:b26:1--><option data-w-b=\"27\" value=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
@@ -315,7 +315,7 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "\"><!--w:t28-->"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 41, "\"><!--w:t28-->"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
@@ -323,15 +323,15 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t28--></option>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 42, "<!--/w:t28--></option>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	} else {
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--w:b26:0--><option value=\"empty\">Empty</option>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 43, "<!--w:b26:0--><option value=\"empty\">Empty</option>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:b26--></select><table><tbody data-w-b=\"34\" id=\"rows\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 44, "<!--/w:b26--></select><table><tbody data-w-b=\"34\" id=\"rows\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	__weftSeen29 := make(map[string]struct{})
@@ -342,7 +342,7 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 		if __weftErr := __weftRender.UniqueIslandKey(__weftSeen29, __weftKey29); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<tr data-k=\""); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 45, "<tr data-k=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
@@ -350,15 +350,15 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "\"><td><input data-w-b=\"30\" type=\"checkbox\""); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 46, "\"><td><input data-w-b=\"30\" type=\"checkbox\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if /*line fixture.weft:80:56*/ bool(__weftItem29.Checked) {
-			if _, __weftErr := __weftIO.WriteString(__weftW, " checked"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 47, " checked"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "></td><td><input data-w-b=\"31\" value=\""); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 48, "></td><td><input data-w-b=\"31\" value=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandInputValue(__weftW,
@@ -366,7 +366,7 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "\"></td><td><!--w:t32-->"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 49, "\"></td><td><!--w:t32-->"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
@@ -374,23 +374,23 @@ func Fixture(__weftW __weftIO.Writer /*line fixture.weft:28:25*/, props /*line f
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t32--></td><td>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 50, "<!--/w:t32--></td><td>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if /*line fixture.weft:84:27*/ bool(__weftItem29.Checked) {
-			if _, __weftErr := __weftIO.WriteString(__weftW, "<!--w:b33:1--><span>Checked</span>"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 51, "<!--w:b33:1--><span>Checked</span>"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		} else {
-			if _, __weftErr := __weftIO.WriteString(__weftW, "<!--w:b33:0-->"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 52, "<!--w:b33:0-->"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:b33--></td></tr>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 53, "<!--/w:b33--></td></tr>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</tbody></table></section>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 54, "</tbody></table></section>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK
@@ -404,7 +404,7 @@ type WidgetProps struct {
 func Widget(__weftW __weftIO.Writer, __weftProps WidgetProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<div data-island=\"FixtureWidget\" data-on=\"interaction\" data-w-b=\"1\"><input id=\"widget-field\"></div>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 55, "<div data-island=\"FixtureWidget\" data-on=\"interaction\" data-w-b=\"1\"><input id=\"widget-field\"></div>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK
@@ -424,19 +424,19 @@ func RowState(__weftW __weftIO.Writer /*line fixture.weft:105:26*/, props /*line
 	_ = __weftState1
 	__weftState2 := /*line fixture.weft:108:20*/ __weftRender.SortIslandBy(__weftState0, bool(__weftState1), func(__weftSortItem1 Row) string { return string(__weftSortItem1.Title) }, "first", "second")
 	_ = __weftState2
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<section data-w-b=\"1\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 56, "<section data-w-b=\"1\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.GeneratedIslandAttrs(__weftW, "RowState", __weftWire, __weftChildren, __weftConfig); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "><!--w:o2-->"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 57, "><!--w:o2-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := /*line fixture.weft:114:16*/ Widget(__weftW, WidgetProps{}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:o2--><ul data-w-b=\"9\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 58, "<!--/w:o2--><ul data-w-b=\"9\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	__weftSeen3 := make(map[string]struct{})
@@ -455,7 +455,7 @@ func RowState(__weftW __weftIO.Writer /*line fixture.weft:105:26*/, props /*line
 		_ = __weftItem3State2
 		__weftItem3State3 := /*line fixture.weft:120:35*/ (string(__weftItem3State1) != "")
 		_ = __weftItem3State3
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<li data-w-b=\"4\" data-k=\""); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 59, "<li data-w-b=\"4\" data-k=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
@@ -463,7 +463,7 @@ func RowState(__weftW __weftIO.Writer /*line fixture.weft:105:26*/, props /*line
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "\"><strong><!--w:t5-->"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 60, "\"><strong><!--w:t5-->"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
@@ -471,7 +471,7 @@ func RowState(__weftW __weftIO.Writer /*line fixture.weft:105:26*/, props /*line
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t5--></strong><input data-w-b=\"6\" value=\""); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 61, "<!--/w:t5--></strong><input data-w-b=\"6\" value=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandInputValue(__weftW,
@@ -479,7 +479,7 @@ func RowState(__weftW __weftIO.Writer /*line fixture.weft:105:26*/, props /*line
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "\" aria-invalid=\""); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 62, "\" aria-invalid=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
@@ -487,15 +487,15 @@ func RowState(__weftW __weftIO.Writer /*line fixture.weft:105:26*/, props /*line
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "\"><button data-w-b=\"7\" type=\"button\""); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 63, "\"><button data-w-b=\"7\" type=\"button\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if /*line fixture.weft:137:52*/ bool(__weftItem3State2) {
-			if _, __weftErr := __weftIO.WriteString(__weftW, " disabled"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 64, " disabled"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, ">Save</button><output><!--w:t8-->"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 65, ">Save</button><output><!--w:t8-->"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
@@ -503,11 +503,11 @@ func RowState(__weftW __weftIO.Writer /*line fixture.weft:105:26*/, props /*line
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if _, __weftErr := __weftIO.WriteString(__weftW, "<!--/w:t8--></output></li>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 66, "<!--/w:t8--></output></li>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if _, __weftErr := __weftIO.WriteString(__weftW, "</ul></section>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/islands/fixture.weft", 67, "</ul></section>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

@@ -2,6 +2,7 @@
 package dev
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -151,12 +152,14 @@ type pipeline struct {
 	output              atomic.Value // string, read by the watcher
 	assets              *appbuild.DevAssets
 
-	config         appbuild.Config
-	tree           map[string][]byte
-	files          map[string]bool
-	builds         int
-	slot           int
-	tailwindFailed bool
+	config            appbuild.Config
+	tree              map[string][]byte
+	files             map[string]bool
+	builds            int
+	slot              int
+	tailwindFailed    bool
+	literals          literalState
+	publishLiteralsFn func(path string, data []byte) error
 }
 
 // tailwindSettle is the quiet period before checking Tailwind watch output.
@@ -207,13 +210,13 @@ func (p *pipeline) run(ctx context.Context, batches <-chan edits) {
 				}
 				continue
 			}
-			if fallback != nil || (pending.full || pending.goBuild) && !p.tailwindFailed {
+			if fallback != nil || (pending.full || pending.goBuild || pending.weft) && !p.tailwindFailed {
 				continue
 			}
 			pending.styles = true
 		case <-fallback:
 			fallback = nil
-			if (pending.full || pending.goBuild) && !p.tailwindFailed {
+			if (pending.full || pending.goBuild || pending.weft) && !p.tailwindFailed {
 				continue
 			}
 			pending.styles = true
@@ -248,6 +251,10 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 		}
 		return false
 	}
+	var compiled []compiler.DevFile
+	var genFull bool
+	var genDirs []string
+	var routeTableChanged bool
 	if pending.full {
 		cfg, err := appbuild.ReadConfig(p.dir)
 		if err != nil {
@@ -255,17 +262,26 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 		}
 		p.config = cfg
 		p.output.Store(cfg.Output)
-		if _, status := compiler.GenerateDev(p.dir, true, &log); status != 0 {
+		res, status := compiler.GenerateDevFiles(p.dir, true, &log)
+		if status != 0 {
 			return fail("GEN", errors.New("weft gen failed"))
 		}
+		compiled = res.Files
+		genFull = true
 	} else if touchesRoutes(p.config.Routes, pending.packages) {
 		// Rebuild the entire route table for additions, removals and moves.
 		// A deleted directory may also have taken a generated module with it.
-		if _, status := compiler.GenerateDev(p.dir, true, &log); status != 0 {
+		res, status := compiler.GenerateDevFiles(p.dir, true, &log)
+		if status != 0 {
 			return fail("GEN", errors.New("weft gen failed"))
 		}
-		pending.scripts = true
-	} else {
+		compiled = res.Files
+		genFull = true
+		routeTableChanged = res.RouteTableChanged
+		if pending.routeStruct || res.ClientChanged {
+			pending.scripts = true
+		}
+	} else if len(pending.packages) > 0 {
 		dirs := make([]string, 0, len(pending.packages))
 		for dir := range pending.packages {
 			dirs = append(dirs, dir)
@@ -273,21 +289,32 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 		slices.Sort(dirs)
 		failed := false
 		for _, dir := range dirs {
-			dir = filepath.Join(p.dir, dir)
-			if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
+			absDir := filepath.Join(p.dir, dir)
+			if _, err := os.Stat(absDir); errors.Is(err, os.ErrNotExist) {
+				pending.goBuild = true
 				continue
 			}
-			changed, status := compiler.GenerateDev(dir, false, &log)
-			pending.scripts = pending.scripts || changed
+			res, status := compiler.GenerateDevFiles(absDir, false, &log)
+			pending.scripts = pending.scripts || res.ClientChanged
 			failed = failed || status != 0
+			compiled = append(compiled, res.Files...)
+			genDirs = append(genDirs, absDir)
 		}
 		if failed {
 			return fail("GEN", errors.New("weft gen failed"))
 		}
 	}
 	current := p.pool.current()
-	rebuild := pending.full || pending.goBuild || current == nil
-	assetsChanged := pending.full || pending.scripts || pending.styles || (pending.goBuild && p.config.HasTailwind()) || p.tree == nil
+	rebuild := pending.full || pending.goBuild || routeTableChanged || current == nil
+	literalUpdate := false
+	if !rebuild && pending.weft {
+		if p.literals.matchesSkeletons(compiled, genFull, genDirs) {
+			literalUpdate = true
+		} else {
+			rebuild = true
+		}
+	}
+	assetsChanged := pending.full || pending.scripts || pending.styles || ((pending.goBuild || pending.weft) && p.config.HasTailwind()) || p.tree == nil
 	previous := p.tree
 	// Bundle in parallel with Go when the generated package exists.
 	// Publish only after Go is done reading it, since publication moves
@@ -302,8 +329,9 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 		if runtime.GOOS == "windows" {
 			binary = filepath.Join(p.temp, fmt.Sprintf("app-%d.exe", p.builds))
 		}
-		cmd := execgroup.CommandContext(ctx, "go", "build", "-tags", "weftdev", "-ldflags=-w", "-buildvcs=false", "-o", binary, ".")
+		cmd := execgroup.CommandContext(ctx, "go", "build", "-tags", "weftdev", "-ldflags=-s -w", "-buildvcs=false", "-o", binary, ".")
 		cmd.Dir, cmd.Stdout, cmd.Stderr = p.dir, &goLog, &goLog
+		cmd.Env = append(cmd.Environ(), "GOGC=off")
 		done := make(chan error, 1)
 		if err := cmd.Start(); err != nil {
 			done <- err
@@ -344,12 +372,40 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 		}
 	}
 	if !rebuild {
-		if err := publishFile(filepath.Join(p.assetDir, current.manifest), p.tree["manifest.json"]); err != nil {
-			p.tree = previous
-			return fail("ASSET", err)
+		if literalUpdate {
+			nextLiterals := p.literals.withLiterals(compiled)
+			nextGen := p.literals.gen + 1
+			payload := encodeLiteralsSnapshot(p.literals.token, nextGen, nextLiterals)
+			writeFn := p.publishLiteralsFn
+			if writeFn == nil {
+				writeFn = publishFile
+			}
+			manifestChanged := assetsChanged && (previous == nil || !bytes.Equal(previous["manifest.json"], p.tree["manifest.json"]))
+			err := p.pool.publishLiterals(ctx, current, func() error {
+				if manifestChanged {
+					if err := publishFile(filepath.Join(p.assetDir, current.manifest), p.tree["manifest.json"]); err != nil {
+						return err
+					}
+				}
+				return writeFn(p.literals.path, payload)
+			}, cssChanges(previous, p.tree), true)
+			if err == nil {
+				p.literals.literals = nextLiterals
+				p.literals.gen = nextGen
+				p.log.Printf("weft dev: literals updated")
+				return true
+			}
+			p.log.Printf("weft dev: literal publish failed (%v); rebuilding", err)
+			rebuild = true
+			startGo()
+		} else {
+			if err := publishFile(filepath.Join(p.assetDir, current.manifest), p.tree["manifest.json"]); err != nil {
+				p.tree = previous
+				return fail("ASSET", err)
+			}
+			p.pool.publish(current, cssChanges(previous, p.tree), pending.scripts)
+			return true
 		}
-		p.pool.publish(current, cssChanges(previous, p.tree), pending.scripts)
-		return true
 	}
 
 	if goBuild != nil {
@@ -363,18 +419,35 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 	if err := publishFile(filepath.Join(p.assetDir, manifest), p.tree["manifest.json"]); err != nil {
 		return fail("ASSET", err)
 	}
+	literalsPath := filepath.Join(p.temp, fmt.Sprintf("literals-%d.bin", p.builds))
+	buildToken := newBuildToken()
 	addr, err := childAddr()
 	if err != nil {
 		return fail("APP", err)
 	}
 	cmd := exec.Command(binary, p.config.DevArgs(addr)...)
 	cmd.Dir = p.dir
-	cmd.Env = append(cmd.Environ(), "WEFT_DEV_ASSETS="+p.assetDir, "WEFT_DEV_MANIFEST="+manifest)
+	cmd.Env = append(cmd.Environ(),
+		"WEFT_DEV_ASSETS="+p.assetDir,
+		"WEFT_DEV_MANIFEST="+manifest,
+		"WEFT_DEV_LITERALS="+literalsPath,
+		"WEFT_DEV_LITERALS_BUILD="+buildToken,
+	)
 	next, err := p.pool.start(cmd, addr, manifest)
 	if err != nil {
 		return fail("APP", err)
 	}
 	if err = next.waitReady(ctx); err == nil && p.pool.swap(ctx, next) {
+		nextState := p.literals.clone()
+		if genFull {
+			nextState.applyFull(compiled)
+		} else if len(genDirs) > 0 {
+			nextState.applyDirs(genDirs, compiled)
+		}
+		nextState.path = literalsPath
+		nextState.token = buildToken
+		nextState.gen = 0
+		p.literals = nextState
 		p.slot = 1 - p.slot
 		p.log.Printf("weft dev: app ready")
 		return true
