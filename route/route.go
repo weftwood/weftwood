@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,6 +25,15 @@ type Options struct {
 	Styles  []string
 	Scripts []string
 	Logger  *slog.Logger
+
+	// OnError handles every 5xx response and recovered panic. When nil, the
+	// router logs them to Logger with method, path, status, error, and (for
+	// panics) stack trace.
+	OnError func(r *http.Request, status int, err error)
+
+	// Lang sets the <html lang="..."> attribute for the default root document
+	// rendered by PrepareDocument. Empty defaults to "en".
+	Lang string
 
 	// MaxFormBytes limits an action request body. Nonpositive uses 1 MiB.
 	MaxFormBytes int64
@@ -61,6 +71,39 @@ var notFound = errors.New("route not found")
 // NotFound asks the router to render the nearest 404 boundary.
 func NotFound() error { return notFound }
 
+type statusError struct {
+	code int
+}
+
+func (e statusError) Error() string {
+	return fmt.Sprintf("route status %d", e.code)
+}
+
+// Status asks the router to render the nearest status boundary with code.
+// Valid codes are 400 through 599 excluding 422. Status 404 uses the nearest
+// NotFound boundary; other valid codes use the nearest Error boundary.
+// Codes outside that range return an ordinary error that results in 500.
+func Status(code int) error {
+	if code < 400 || code > 599 || code == http.StatusUnprocessableEntity {
+		return fmt.Errorf("invalid route status %d", code)
+	}
+	if code == http.StatusNotFound {
+		return notFound
+	}
+	return statusError{code: code}
+}
+
+// PanicError wraps a recovered panic value together with its stack trace.
+type PanicError struct {
+	Value any
+	Stack []byte
+	where string
+}
+
+func (e *PanicError) Error() string {
+	return fmt.Sprintf("route %s panicked: %v", e.where, e.Value)
+}
+
 type redirect struct {
 	location string
 	status   int
@@ -83,6 +126,16 @@ func Redirect(location string, status int) error {
 		return errors.New("invalid route redirect URL")
 	}
 	return redirect{location, status}
+}
+
+func isControlError(err error) bool {
+	var pe *PanicError
+	if errors.As(err, &pe) {
+		return false
+	}
+	var target redirect
+	var se statusError
+	return errors.As(err, &target) || errors.Is(err, notFound) || errors.As(err, &se)
 }
 
 var buffers = sync.Pool{New: func() any { return new(bytes.Buffer) }}
@@ -191,12 +244,13 @@ func (rt *router) serve(w http.ResponseWriter, r *http.Request, endpoint *Endpoi
 	buf := buffers.Get().(*bytes.Buffer)
 	defer releaseBuffer(buf)
 
-	req := request{r: r, buf: buf, document: Document{opts: &rt.opts}, failedLayout: -1}
+	var req request
+	req.init(rt, r, buf)
 	status := http.StatusOK
 	if unmatched {
 		status = http.StatusNotFound
 	} else if err := req.attempt(endpoint.Layouts, endpoint.Page); err != nil {
-		status = rt.errorStatus(w, r, err)
+		status = rt.handleError(&req, w, err)
 		if status == 0 {
 			return
 		}
@@ -207,23 +261,35 @@ func (rt *router) serve(w http.ResponseWriter, r *http.Request, endpoint *Endpoi
 	req.write(w, status)
 }
 
-func (rt *router) errorStatus(w http.ResponseWriter, r *http.Request, err error) int {
-	var target redirect
-	switch {
-	case errors.As(err, &target):
-		http.Redirect(w, r, target.location, target.status)
-		return 0
-	case errors.Is(err, notFound):
-		return http.StatusNotFound
-	default:
-		rt.log(r, err)
+func (rt *router) handleError(req *request, w http.ResponseWriter, err error) int {
+	var pe *PanicError
+	if errors.As(err, &pe) {
+		rt.reportError(req.r, http.StatusInternalServerError, err)
 		return http.StatusInternalServerError
 	}
+	var target redirect
+	if errors.As(err, &target) {
+		req.redirect(w, target.location, target.status)
+		return 0
+	}
+	if errors.Is(err, notFound) {
+		return http.StatusNotFound
+	}
+	var se statusError
+	if errors.As(err, &se) {
+		if se.code >= http.StatusInternalServerError {
+			rt.reportError(req.r, se.code, err)
+		}
+		return se.code
+	}
+	rt.reportError(req.r, http.StatusInternalServerError, err)
+	return http.StatusInternalServerError
 }
 
 func (rt *router) renderStatus(req *request, endpoint *Endpoint, status int) int {
 	buf := req.buf
 	buf.Reset()
+	req.state.setErrorStatus(status)
 	boundary := endpoint.Error
 	if status == http.StatusNotFound {
 		boundary = endpoint.NotFound
@@ -233,20 +299,36 @@ func (rt *router) renderStatus(req *request, endpoint *Endpoint, status int) int
 		if req.failedLayout >= 0 {
 			n = min(n, req.failedLayout)
 		}
+		boundaryMark := req.state.beginStage()
 		if err := req.attempt(endpoint.Layouts[:n], boundary.Stage); err != nil {
-			rt.log(req.r, err)
+			req.state.rollbackTo(boundaryMark)
+			rt.reportError(req.r, http.StatusInternalServerError, err)
 			buf.Reset()
 			status = http.StatusInternalServerError
 		}
 	}
 	if buf.Len() == 0 {
-		fmt.Fprintf(buf, "<!doctype html><title>%s</title><h1>%s</h1>", http.StatusText(status), http.StatusText(status))
+		text := http.StatusText(status)
+		if text == "" {
+			text = strconv.Itoa(status)
+		}
+		fmt.Fprintf(buf, "<!doctype html><title>%s</title><h1>%s</h1>", text, text)
 	}
 	return status
 }
 
+func (req *request) redirect(w http.ResponseWriter, location string, status int) {
+	req.state.apply(w)
+	h := w.Header()
+	h.Del("Content-Type")
+	h.Del("Content-Length")
+	h.Del("Location")
+	http.Redirect(w, req.r, location, status)
+}
+
 func (req *request) write(w http.ResponseWriter, status int) {
 	buf := req.buf
+	req.state.apply(w)
 	header := w.Header()
 	header.Set("Content-Type", "text/html; charset=utf-8")
 	header.Set("Content-Length", strconv.Itoa(buf.Len()))
@@ -256,61 +338,132 @@ func (req *request) write(w http.ResponseWriter, status int) {
 	}
 }
 
-func (rt *router) log(r *http.Request, err error) {
-	rt.opts.Logger.ErrorContext(r.Context(), "route request failed", "path", r.URL.EscapedPath(), "error", err)
+func (rt *router) reportError(r *http.Request, status int, err error) {
+	if rt.opts.OnError != nil {
+		rt.opts.OnError(r, status, err)
+		return
+	}
+	var pe *PanicError
+	if errors.As(err, &pe) {
+		rt.opts.Logger.ErrorContext(r.Context(), "route request failed",
+			"method", r.Method,
+			"path", r.URL.EscapedPath(),
+			"status", status,
+			"error", err,
+			"stack", string(pe.Stack),
+		)
+		return
+	}
+	rt.opts.Logger.ErrorContext(r.Context(), "route request failed",
+		"method", r.Method,
+		"path", r.URL.EscapedPath(),
+		"status", status,
+		"error", err,
+	)
+}
+
+type preparedLayout struct {
+	view  View
+	stage int
 }
 
 type request struct {
-	r            *http.Request
-	buf          *bytes.Buffer
-	document     Document
-	layouts      []View
-	failedLayout int
+	r             *http.Request
+	buf           *bytes.Buffer
+	document      Document
+	state         *reqState
+	layouts       []preparedLayout
+	inlineLayouts [4]preparedLayout
+	failedLayout  int
 }
 
-func (req *request) attempt(layouts []Stage, leaf Stage) (err error) {
-	defer func() {
-		if value := recover(); value != nil {
-			err = fmt.Errorf("route component panicked: %v", value)
-		}
-	}()
+func (req *request) init(rt *router, r *http.Request, buf *bytes.Buffer) {
+	req.r, req.state = withState(r)
+	req.buf = buf
+	req.document = Document{opts: &rt.opts}
+	req.layouts = req.inlineLayouts[:0]
+	req.failedLayout = -1
+}
 
+func (req *request) attempt(layouts []Stage, leaf Stage) error {
 	if err := req.prepareLayouts(layouts); err != nil {
 		return err
 	}
-	view, err := leaf.Prepare(req.r, &req.document)
+	leafMark := req.state.beginStage()
+	view, err := req.prepareStage(leaf)
 	if err != nil {
+		if !isControlError(err) {
+			req.state.rollbackTo(leafMark)
+		}
 		return err
 	}
 	req.document.reset()
 	for i, layout := range layouts {
-		req.document.add(req.layouts[i].Metadata, layout.Entry)
+		req.document.add(req.layouts[i].view.Metadata, layout.Entry)
 	}
 	req.document.add(view.Metadata, leaf.Entry)
-	return req.render(req.buf, req.layouts[:len(layouts)], view, 0)
+	if err := req.renderRoot(req.layouts[:len(layouts)], view); err != nil {
+		if !isControlError(err) {
+			if req.failedLayout >= 0 {
+				req.state.rollbackTo(req.layouts[req.failedLayout].stage)
+			} else {
+				req.state.rollbackTo(leafMark)
+			}
+		}
+		return err
+	}
+	return nil
 }
 
 func (req *request) prepareLayouts(layouts []Stage) error {
 	req.layouts = slices.Grow(req.layouts, max(0, len(layouts)-len(req.layouts)))
 	for i := len(req.layouts); i < len(layouts); i++ {
 		req.failedLayout = i
-		view, err := layouts[i].Prepare(req.r, &req.document)
+		mark := req.state.beginStage()
+		view, err := req.prepareStage(layouts[i])
 		if err != nil {
+			if !isControlError(err) {
+				req.state.rollbackTo(mark)
+			}
 			return err
 		}
-		req.layouts = append(req.layouts, view)
+		req.layouts = append(req.layouts, preparedLayout{view: view, stage: mark})
 	}
 	req.failedLayout = -1
 	return nil
 }
 
-func (req *request) render(w io.Writer, layouts []View, leaf View, index int) error {
+func (req *request) prepareStage(stage Stage) (view View, err error) {
+	defer func() {
+		if value := recover(); value != nil {
+			if value == http.ErrAbortHandler {
+				panic(value)
+			}
+			err = &PanicError{where: "component", Value: value, Stack: debug.Stack()}
+		}
+	}()
+	return stage.Prepare(req.r, &req.document)
+}
+
+func (req *request) renderRoot(layouts []preparedLayout, leaf View) (err error) {
+	defer func() {
+		if value := recover(); value != nil {
+			if value == http.ErrAbortHandler {
+				panic(value)
+			}
+			err = &PanicError{where: "component", Value: value, Stack: debug.Stack()}
+		}
+	}()
+	return req.render(req.buf, layouts, leaf, 0)
+}
+
+func (req *request) render(w io.Writer, layouts []preparedLayout, leaf View, index int) error {
 	if index == len(layouts) {
 		req.failedLayout = -1
 		return leaf.Render(w, nil)
 	}
 	req.failedLayout = index
-	return layouts[index].Render(w, func(w io.Writer) error {
+	return layouts[index].view.Render(w, func(w io.Writer) error {
 		err := req.render(w, layouts, leaf, index+1)
 		if err == nil {
 			req.failedLayout = index

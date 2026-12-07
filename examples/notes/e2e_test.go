@@ -55,8 +55,12 @@ func TestE2ENotesHTTP(t *testing.T) {
 			strings.Contains(value, "<script") != tc.js || strings.Contains(value, "modulepreload") != tc.js {
 			t.Errorf("%s: %s %s", tc.path, res.Status, value)
 		}
-		if !strings.Contains(res.Header.Get("Content-Security-Policy"), "script-src 'self'; style-src 'self'") {
-			t.Errorf("missing CSP on %s", tc.path)
+		if res.Header.Get("Content-Security-Policy") != contentSecurityPolicy ||
+			res.Header.Get("X-Content-Type-Options") != "nosniff" ||
+			res.Header.Get("Referrer-Policy") != "strict-origin-when-cross-origin" ||
+			res.Header.Get("Cross-Origin-Opener-Policy") != "same-origin" ||
+			res.Header.Get("X-Frame-Options") != "DENY" {
+			t.Errorf("missing security headers on %s: %v", tc.path, res.Header)
 		}
 	}
 	req, err := http.NewRequest(http.MethodPost, server.URL+app.Action.Notes().Default(),

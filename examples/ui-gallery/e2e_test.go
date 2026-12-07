@@ -38,10 +38,14 @@ func TestE2EThemeResponse(t *testing.T) {
 			t.Fatalf("theme=%s: got %d, error %v", theme, resp.StatusCode, err)
 		}
 		if resp.Header.Get("Content-Security-Policy") != contentSecurityPolicy ||
+			resp.Header.Get("X-Content-Type-Options") != "nosniff" ||
+			resp.Header.Get("Referrer-Policy") != "strict-origin-when-cross-origin" ||
+			resp.Header.Get("Cross-Origin-Opener-Policy") != "same-origin" ||
+			resp.Header.Get("X-Frame-Options") != "DENY" ||
 			resp.Header.Get("Cache-Control") != "private, no-store" ||
 			strings.Contains(string(body), `<style`) || strings.Contains(string(body), ` style="`) ||
 			strings.Count(string(body), `<script`) != strings.Count(string(body), `<script type="module" src="/assets/`) {
-			t.Fatal("personalized HTML lacks its CSP or cache policy, or uses inline assets")
+			t.Fatal("personalized HTML lacks its security headers or cache policy, or uses inline assets")
 		}
 	}
 	req := httptest.NewRequest("POST", "/theme", strings.NewReader("theme=dark"))
