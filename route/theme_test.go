@@ -161,3 +161,53 @@ func TestThemeHandlerReturnValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestLocalPath(t *testing.T) {
+	valid := []string{
+		"/",
+		"/dashboard",
+		"/notes/welcome",
+		"/notes?page=2&sort=asc#top",
+		"/@alice",
+		"/items/a%20b?next=%2Fhome",
+	}
+	for _, in := range valid {
+		got, ok := LocalPath(in)
+		if !ok || got != in {
+			t.Errorf("LocalPath(%q) = (%q, %v), want (%q, true)", in, got, ok, in)
+		}
+	}
+
+	invalid := []string{
+		"",
+		"dashboard",
+		"//evil.example",
+		"//evil.example/path",
+		"///evil.example",
+		"/foo//bar",
+		`/\evil.example`,
+		`\evil.example`,
+		`/foo\bar`,
+		"https://evil.example/",
+		"http://evil.example/dashboard",
+		"https:evil.example",
+		"javascript:alert(1)",
+		"data:text/html,hi",
+		" /dashboard",
+		"/dashboard page",
+		"/ok\r\nX-Injected: 1",
+		"/ok\nfoo",
+		"/\t/evil.example",
+		"/ok\x00",
+		"/ok\x7f",
+		"/ok\u0085",
+		"/bad/%ZZ",
+		"/https://evil.example",
+	}
+	for _, in := range invalid {
+		got, ok := LocalPath(in)
+		if ok || got != "" {
+			t.Errorf("LocalPath(%q) = (%q, %v), want (\"\", false)", in, got, ok)
+		}
+	}
+}

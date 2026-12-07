@@ -22,6 +22,18 @@ func validTheme(theme Theme) bool {
 	return theme == ThemeLight || theme == ThemeDark || theme == ThemeSystem
 }
 
+// LocalPath reports whether s is a safe same-origin path suitable for local
+// redirects (such as ?next= or form return URLs). It requires a leading single
+// slash with no "//", no backslashes, no spaces or control characters, and no
+// scheme, host, or userinfo. It returns (s, true) when valid, or ("", false)
+// otherwise.
+func LocalPath(s string) (string, bool) {
+	if !isSafeReturnPath(s) {
+		return "", false
+	}
+	return s, true
+}
+
 func isSafeReturnPath(s string) bool {
 	if s == "" || s[0] != '/' {
 		return false
@@ -82,8 +94,10 @@ func ThemeHandler(returnTo string) http.Handler {
 			HttpOnly: true, Secure: IsHTTPS(r), SameSite: http.SameSiteLaxMode,
 		})
 		target := returnTo
-		if ret := r.PostForm["return"]; len(ret) == 1 && isSafeReturnPath(ret[0]) {
-			target = ret[0]
+		if ret := r.PostForm["return"]; len(ret) == 1 {
+			if safe, ok := LocalPath(ret[0]); ok {
+				target = safe
+			}
 		}
 		http.Redirect(w, r, target, http.StatusSeeOther)
 	})
