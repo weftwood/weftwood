@@ -79,6 +79,11 @@ func generateRoutes(root string, check bool, report func(Diagnostic), fail func(
 		return DevGenResult{}
 	}
 
+	navigation, err := configuredNavigation(root)
+	if err != nil {
+		fail(err)
+		return DevGenResult{}
+	}
 	goFile, err := routeTable(pkg, tree)
 	if err != nil {
 		fail(err)
@@ -89,6 +94,10 @@ func generateRoutes(root string, check bool, report func(Diagnostic), fail func(
 	if islands {
 		outputs[filepath.Join(root, routeJSFile)] = []byte(routeHeader +
 			"import { start } from \"@weftwood/runtime\";\nstart();\n")
+	}
+	if navigation {
+		outputs[filepath.Join(root, routeNavJSFile)] = []byte(routeHeader +
+			"import { startNav } from \"@weftwood/runtime/nav\";\nstartNav();\n")
 	}
 	for _, path := range slices.Sorted(maps.Keys(outputs)) {
 		if err := checkRouteOutput(path); err != nil {
@@ -179,7 +188,7 @@ func routeTable(pkg string, tree routeTree) ([]byte, error) {
 	for _, page := range tree.pages {
 		out.WriteString("{\n")
 		fmt.Fprintf(&out, "Pattern: %q, Page: ", routePattern(page.node.segments))
-		writeRouteStage(&out, page)
+		writeRouteStage(&out, page, false)
 		out.WriteString(",\n")
 		if len(page.actions) != 0 {
 			out.WriteString("Actions: map[string]weftRouting.Action{\n")
@@ -218,14 +227,21 @@ func routeTable(pkg string, tree routeTree) ([]byte, error) {
 	return format.Source([]byte(out.String()))
 }
 
-func writeRouteStage(out *strings.Builder, src *routeSource) {
+func writeRouteStage(out *strings.Builder, src *routeSource, withID bool) {
 	if src == nil {
+		if withID {
+			out.WriteString(`weftRouting.Stage{Prepare: weftRouting.PrepareDocument, ID: "default"}`)
+			return
+		}
 		out.WriteString("weftRouting.Stage{Prepare: weftRouting.PrepareDocument}")
 		return
 	}
 	fmt.Fprintf(out, "weftRouting.Stage{Prepare: %sPrepare", src.prefix())
 	if src.entry != "" {
 		fmt.Fprintf(out, ", Entry: %q", src.entry)
+	}
+	if withID {
+		fmt.Fprintf(out, ", ID: %q", src.id)
 	}
 	out.WriteString("}")
 }
@@ -256,7 +272,7 @@ func writeRouteContext(out *strings.Builder, node *routeNode) {
 	}
 	out.WriteString("Layouts: []weftRouting.Stage{\n")
 	for _, layout := range layouts {
-		writeRouteStage(out, layout)
+		writeRouteStage(out, layout, true)
 		out.WriteString(",\n")
 	}
 	out.WriteString("},\n")
@@ -266,7 +282,7 @@ func writeRouteContext(out *strings.Builder, node *routeNode) {
 	}{{"NotFound", missing}, {"Error", failure}} {
 		if status.src != nil {
 			fmt.Fprintf(out, "%s: weftRouting.Boundary{Stage: ", status.field)
-			writeRouteStage(out, status.src)
+			writeRouteStage(out, status.src, false)
 			fmt.Fprintf(out, ", Layouts: %d},\n", status.layouts)
 		}
 	}

@@ -269,8 +269,10 @@ export const ABI_VERSION = "0";
 const defs = Object.create(null);
 const pending = new WeakMap();
 const active = new WeakMap();
+const cancel = new WeakMap();
 const loading = new WeakSet();
 const mismatches = new WeakSet();
+const listened = new WeakSet();
 const modules = new Map();
 
 function report(el, error) {
@@ -327,9 +329,15 @@ function load(url) {
   return record.promise;
 }
 
+const stop = (el) => {
+  cancel.get(el)?.();
+  cancel.delete(el);
+};
+
 /** Activate one island in place, importing its definition when necessary. */
 export function activate(el) {
   if (active.has(el) || loading.has(el) || !compatible(el)) return;
+  stop(el);
   const { island: name, module } = el.dataset;
   const setup = defs[name];
   if (module) {
@@ -346,11 +354,12 @@ export function activate(el) {
     if (!setup || modules.has(url.href)) {
       loading.add(el);
       load(url).then(() => {
+        if (!el.isConnected) return;
         if (!defs[name]) throw new Error(`weftwood: module did not register ${name}`);
         if (compatible(el)) mount(el, defs[name]);
       }).then(() => loading.delete(el), (error) => {
         loading.delete(el);
-        report(el, error);
+        if (el.isConnected) report(el, error);
       });
       return;
     }
@@ -360,6 +369,8 @@ export function activate(el) {
 
 /** Dispose an active island's effects and cleanups, leaving its DOM in place. */
 export function deactivate(el) {
+  stop(el);
+  pending.delete(el);
   active.get(el)?.();
 }
 
@@ -383,24 +394,35 @@ function capture(ev) {
   queueMicrotask(() => activate(el));
 }
 
-/** Start load/idle/visible activation and listen for interaction triggers. */
-export function start(root = document) {
-  for (const type of ["click", "input", "submit", "keydown", "focusin", "pointerdown"]) {
-    root.addEventListener(type, capture, true);
-  }
+/** Schedule and activate islands within root without re-attaching listeners. */
+export function activateTree(root = document) {
   for (const el of root.querySelectorAll("[data-island]")) {
-    if (!compatible(el)) continue;
+    if (active.has(el) || cancel.has(el) || !compatible(el)) continue;
     const on = el.dataset.on || "load";
     if (on === "load" || (on === "visible" && !globalThis.IntersectionObserver)) activate(el);
-    else if (on === "idle") (globalThis.requestIdleCallback || setTimeout)(() => activate(el));
-    else if (on === "visible") {
-      const io = new IntersectionObserver((entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          io.disconnect();
-          activate(el);
+    else if (on === "idle") {
+      const id = (globalThis.requestIdleCallback || setTimeout)(() => cancel.delete(el) && el.isConnected && activate(el));
+      cancel.set(el, () => (globalThis.cancelIdleCallback || clearTimeout)(id));
+    } else if (on === "visible") {
+      const io = new IntersectionObserver((e) => {
+        if (e.some((x) => x.isIntersecting)) {
+          stop(el);
+          if (el.isConnected) activate(el);
         }
       });
+      cancel.set(el, () => io.disconnect());
       io.observe(el);
     }
   }
+}
+
+/** Start load/idle/visible activation and listen for interaction triggers. */
+export function start(root = document) {
+  if (!listened.has(root)) {
+    listened.add(root);
+    for (const type of ["click", "input", "submit", "keydown", "focusin", "pointerdown"]) {
+      root.addEventListener(type, capture, true);
+    }
+  }
+  activateTree(root);
 }

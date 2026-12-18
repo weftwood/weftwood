@@ -2,6 +2,8 @@
 package assets
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"io/fs"
@@ -28,7 +30,13 @@ type Manifest struct {
 type Build struct {
 	files        fs.FS
 	manifest     Manifest
-	liveManifest func() Manifest
+	buildID      string
+	liveManifest func() (Manifest, string)
+}
+
+func manifestBuildID(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:8])
 }
 
 // FromFS opens a generated asset tree. It panics if its embedded manifest is
@@ -42,7 +50,15 @@ func FromFS(files fs.FS) *Build {
 	if err := json.Unmarshal(data, &b.manifest); err != nil {
 		panic(err)
 	}
+	b.buildID = manifestBuildID(data)
 	return b
+}
+
+// BuildID returns a stable 16-character hex fingerprint derived from the
+// current asset manifest.
+func (b *Build) BuildID() string {
+	_, id := b.currentState()
+	return id
 }
 
 // Manifest returns a copy of the logical entry URLs and preload graph.
@@ -103,10 +119,15 @@ func (m Manifest) preloads(entries []string) []string {
 }
 
 func (b *Build) currentManifest() Manifest {
+	m, _ := b.currentState()
+	return m
+}
+
+func (b *Build) currentState() (Manifest, string) {
 	if b.liveManifest != nil {
 		return b.liveManifest()
 	}
-	return b.manifest
+	return b.manifest, b.buildID
 }
 
 // Mount routes assets before a ServeMux can redirect noncanonical paths.

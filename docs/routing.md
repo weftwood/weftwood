@@ -467,7 +467,9 @@ the file its own browser entry when it contains islands. The router includes
 entries for the rendered layout chain and the selected page or status
 component, followed by one startup module. The build splits the runtime and
 other shared imports and emits modulepreloads only for the selected entries.
-The island-free parts of the tree need no JavaScript.
+The island-free parts of the tree need no JavaScript, unless the app turns on
+[enhanced navigation](navigation.md), which adds one small module to every page
+and swaps pages in place while keeping unchanged layouts and their islands.
 
 Asset selection is per source file. Islands declared in a route file belong
 to that stage's entry, including when a markup branch skips an island. For a

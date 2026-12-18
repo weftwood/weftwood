@@ -25,6 +25,8 @@ Go package.
   to an existing `app/`. Build derives the registration entries for route
   islands and a startup module from the routes tree. Routed apps may omit
   both `js` and `css`. Generated entries reserve the `weft-route-` prefix.
+- `navigation` (routed apps only) bundles the [enhanced navigation](navigation.md)
+  module as the startup entry. Also set `route.Options.Navigation`.
 - `css` names stylesheets. The build copies a plain CSS input as-is. Set
   `tailwind` to compile a stylesheet with the standalone CLI.
 - `output` names a direct child directory and Go package. Keep the directory

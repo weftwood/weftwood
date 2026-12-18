@@ -4,6 +4,7 @@ package assets
 
 import (
 	"encoding/json"
+	"io"
 	"io/fs"
 	"os"
 	"sync"
@@ -18,25 +19,34 @@ func FromDevDir(dir, manifestName string) *Build {
 	files := os.DirFS(dir)
 	var mu sync.Mutex
 	var current Manifest
+	var currentID string
 	var last fs.FileInfo
-	load := func() Manifest {
+	load := func() (Manifest, string) {
 		mu.Lock()
 		defer mu.Unlock()
 		info, err := fs.Stat(files, manifestName)
 		if err != nil || (last != nil && os.SameFile(last, info) &&
 			last.ModTime() == info.ModTime() && last.Size() == info.Size()) {
-			return current
+			return current, currentID
 		}
 		file, err := files.Open(manifestName)
 		if err != nil {
-			return current
+			return current, currentID
 		}
 		defer file.Close()
-		var next Manifest
-		if info, err := file.Stat(); err == nil && json.NewDecoder(file).Decode(&next) == nil {
-			current, last = next, info
+		info, err = file.Stat()
+		if err != nil {
+			return current, currentID
 		}
-		return current
+		data, err := io.ReadAll(file)
+		if err != nil {
+			return current, currentID
+		}
+		var next Manifest
+		if json.Unmarshal(data, &next) == nil {
+			current, currentID, last = next, manifestBuildID(data), info
+		}
+		return current, currentID
 	}
 	return &Build{files: files, liveManifest: load}
 }

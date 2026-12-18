@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -26,8 +27,20 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"github.com/weftwood/weftwood/examples/notes/app"
-	"github.com/weftwood/weftwood/examples/notes/webassets"
 )
+
+var (
+	layoutMarker = regexp.MustCompile(`<!--/?w:l:[^>]*-->`)
+	islandScript = regexp.MustCompile(`<script type="module" src="/assets/weft-route-[0-9a-f]{16}-`)
+)
+
+// withoutLayoutMarkers drops the enhanced-navigation layout boundary comments
+// so assertions can match the HTML a component wrote.
+func withoutLayoutMarkers(html string) string { return layoutMarker.ReplaceAllString(html, "") }
+
+// hasIslandScript reports whether a page loads a route island module (every
+// page loads the navigation module).
+func hasIslandScript(html string) bool { return islandScript.MatchString(html) }
 
 func TestE2ENotesHTTP(t *testing.T) {
 	server := httptest.NewServer(newHandler())
@@ -39,9 +52,9 @@ func TestE2ENotesHTTP(t *testing.T) {
 		js   bool
 	}{
 		{app.Path.Root(), 200, "<h1>Notebook</h1>", false},
-		{app.Path.Notes(), 200, "Notebook index", false},
+		{app.Path.Notes(), 200, "Notebook index", true},
 		{app.Path.NotesByID("welcome"), 200, "<title>Welcome</title>", true},
-		{app.Path.NotesByID("absent"), 404, "<h1>Note not found</h1>", false},
+		{app.Path.NotesByID("absent"), 404, "<h1>Note not found</h1>", true},
 		{app.Path.About(), 200, "<h1>About</h1>", false},
 		{app.Path.DocsBySlugParts("a/b", "c"), 200, "<li>a/b</li><li>c</li>", false},
 		{"/absent", 404, "<h1>Page not found</h1>", false},
@@ -55,9 +68,9 @@ func TestE2ENotesHTTP(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		value := string(body)
+		value := withoutLayoutMarkers(string(body))
 		if res.StatusCode != tc.code || !strings.Contains(value, tc.body) || !strings.Contains(value, "rel=\"stylesheet\"") ||
-			strings.Contains(value, "<script") != tc.js || strings.Contains(value, "modulepreload") != tc.js {
+			hasIslandScript(value) != tc.js || !strings.Contains(value, "/assets/weft-route-nav-") {
 			t.Errorf("%s: %s %s", tc.path, res.Status, value)
 		}
 		if res.Header.Get("Content-Security-Policy") != contentSecurityPolicy ||
@@ -187,7 +200,10 @@ func TestE2EChromeNotes(t *testing.T) {
 	}
 	run(runtime.Enable(), network.Enable(), network.SetCacheDisabled(true), runtime.AddBinding("reportCSP"),
 		chromedp.ActionFunc(func(ctx context.Context) error {
+			// This test covers plain navigation: hide the Navigation API so
+			// enhanced navigation stays off (as in browsers without it).
 			_, err := page.AddScriptToEvaluateOnNewDocument(`
+				Object.defineProperty(globalThis, "navigation", { value: undefined });
 				document.addEventListener("securitypolicyviolation", event => reportCSP(event.violatedDirective + ": " + event.blockedURI))
 			`).Do(ctx)
 			return err
@@ -196,38 +212,36 @@ func TestE2EChromeNotes(t *testing.T) {
 	check := func(path, heading string, status int64, scripts bool) {
 		t.Helper()
 		var location, got string
+		var declared []string
 		run(chromedp.WaitVisible("main h1", chromedp.ByQuery),
 			chromedp.Poll("document.readyState === 'complete' && document.querySelector('main h1')?.textContent === "+strconv.Quote(heading), nil),
-			chromedp.Location(&location), chromedp.Text("main h1", &got, chromedp.ByQuery))
+			chromedp.Location(&location), chromedp.Text("main h1", &got, chromedp.ByQuery),
+			chromedp.Evaluate(`[...document.querySelectorAll("script[type=module][src],link[rel=modulepreload]")].map(e => new URL(e.src || e.href).pathname)`, &declared))
 		want := server.URL + path
 		mu.Lock()
 		defer mu.Unlock()
 		if location != want || got != heading || statuses[want] != status {
 			t.Errorf("navigation to %s: %s %d %q", want, location, statuses[want], got)
 		}
-		if !scripts && len(requests[want]) != 0 {
-			t.Errorf("unexpected JavaScript requests on %s: %v", want, requests[want])
+		// Every page loads the navigation module; island pages also load
+		// their route modules. A page requests exactly what its head declares.
+		slices.Sort(declared)
+		requested := slices.Sorted(slices.Values(requests[want]))
+		if !slices.Equal(slices.Compact(requested), declared) {
+			t.Errorf("JavaScript on %s: requested %v, declared %v", want, requested, declared)
 		}
-		if scripts {
-			for _, url := range webassets.Build.Manifest().Entries {
-				if strings.HasSuffix(url, ".js") && !slices.Contains(requests[want], url) {
-					t.Errorf("missing route script %s on %s: %v", url, want, requests[want])
-				}
-			}
-			for _, urls := range webassets.Build.Manifest().Preloads {
-				for _, url := range urls {
-					if !slices.Contains(requests[want], url) {
-						t.Errorf("missing route chunk %s on %s: %v", url, want, requests[want])
-					}
-				}
-			}
+		island := slices.ContainsFunc(declared, func(url string) bool {
+			return strings.HasPrefix(url, "/assets/weft-route-") && !strings.HasPrefix(url, "/assets/weft-route-nav-")
+		})
+		if island != scripts {
+			t.Errorf("island scripts on %s: got %v, want %v (%v)", want, island, scripts, declared)
 		}
 	}
 
 	run(chromedp.Navigate(server.URL + app.Path.Root()))
 	check(app.Path.Root(), "Notebook", 200, false)
 	run(chromedp.Click(`nav a[href="/notes"]`, chromedp.ByQuery))
-	check(app.Path.Notes(), "Notes", 200, false)
+	check(app.Path.Notes(), "Notes", 200, true)
 	run(chromedp.Click(`main li a[href="/notes/welcome"]`, chromedp.ByQuery))
 	check(app.Path.NotesByID("welcome"), "Welcome", 200, true)
 	var layouts int
@@ -239,7 +253,7 @@ func TestE2EChromeNotes(t *testing.T) {
 		chromedp.Poll(`document.querySelector("article output").textContent === "1"`, nil))
 
 	run(chromedp.Navigate(server.URL + app.Path.NotesByID("absent")))
-	check(app.Path.NotesByID("absent"), "Note not found", 404, false)
+	check(app.Path.NotesByID("absent"), "Note not found", 404, true)
 	run(chromedp.Click(`nav a[href="/docs/getting-started/links"]`, chromedp.ByQuery))
 	check(app.Path.DocsBySlugParts("getting-started", "links"), "Docs", 200, false)
 	var links string
@@ -390,7 +404,7 @@ func TestE2ENotesUploadsHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pageHTML := string(body)
+	pageHTML := withoutLayoutMarkers(string(body))
 	for _, want := range []string{
 		"<h1>Attachments</h1>",
 		`enctype="multipart/form-data"`,
@@ -398,7 +412,7 @@ func TestE2ENotesUploadsHTTP(t *testing.T) {
 		`accept="image/png,image/jpeg"`,
 		" required",
 	} {
-		if res.StatusCode != 200 || !strings.Contains(pageHTML, want) || strings.Contains(pageHTML, "<script") {
+		if res.StatusCode != 200 || !strings.Contains(pageHTML, want) || hasIslandScript(pageHTML) {
 			t.Fatalf("GET /attachments missing %q: %s %s", want, res.Status, pageHTML)
 		}
 	}

@@ -28,11 +28,12 @@ import (
 
 // Config describes the app's weft.json.
 type Config struct {
-	Output string         `json:"output"`
-	Routes string         `json:"routes"`
-	JS     map[string]js  `json:"js"`
-	CSS    map[string]css `json:"css"`
-	Dev    *dev           `json:"dev"`
+	Output     string         `json:"output"`
+	Routes     string         `json:"routes"`
+	Navigation bool           `json:"navigation"`
+	JS         map[string]js  `json:"js"`
+	CSS        map[string]css `json:"css"`
+	Dev        *dev           `json:"dev"`
 }
 
 type dev struct {
@@ -119,6 +120,9 @@ func ReadConfig(dir string) (Config, error) {
 	root, err := compiler.ResolveRoutes(dir, cfg.Routes, cfg.Output)
 	if err != nil {
 		return cfg, err
+	}
+	if cfg.Navigation && root == "" {
+		return cfg, errors.New("weft.json: navigation requires file-based routes")
 	}
 	if root == "" && len(cfg.JS)+len(cfg.CSS) == 0 {
 		return cfg, errors.New("weft.json: at least one JS or CSS entry is required")

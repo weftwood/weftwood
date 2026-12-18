@@ -29,6 +29,12 @@ func weftRoute29aaae428393a9fametadata(_ weftRoute29aaae428393a9faParams, data w
 	return route.Metadata{Title: data.Section}
 }
 
+//line notes/layout.weft:27:1
+type TallyProps struct{ Start int }
+
+// Tally lives in the notes layout. With enhanced navigation its count
+// survives moves between notes because the layout is never re-rendered.
+
 // LayoutProps holds the props for Layout.
 type weftRoute29aaae428393a9faLayoutProps struct {
 	/*line notes/layout.weft:19:17*/ data /*line notes/layout.weft:19:22*/ weftRoute29aaae428393a9faData
@@ -61,10 +67,45 @@ func weftRoute29aaae428393a9faLayout(__weftW __weftIO.Writer, __weftProps weftRo
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/layout.weft", 3, "</a></p>"); __weftErr != __weftOK {
 		return __weftErr
 	}
+	if __weftErr := /*line notes/layout.weft:22:3*/ Tally(__weftW, TallyProps{
+		/*line notes/layout.weft:22:9*/ Start: /*line notes/layout.weft:22:16*/ 0,
+	}, __weftRender.NoChildren()); __weftErr != __weftOK {
+		return __weftErr
+	}
 	if __weftErr := __weftRender.WriteChildren(__weftW, __weftChildren); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/layout.weft", 4, "</section>"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	return __weftOK
+}
+
+//line notes/layout.weft:31:13
+func Tally(__weftW __weftIO.Writer /*line notes/layout.weft:31:23*/, props /*line notes/layout.weft:31:29*/ TallyProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
+	var __weftOK error
+	defer __weftRender.CatchIslandExpression(&__weftResult)
+	__weftWire, __weftErr := __weftRender.WireState(props)
+	if __weftErr != __weftOK {
+		return __weftErr
+	}
+	__weftState0 := /*line notes/layout.weft:32:15*/ int64(props.Start)
+	_ = __weftState0
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/layout.weft", 5, "<p"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.GeneratedIslandAttrs(__weftW, "weftRoute29aaae428393a9fa_Tally", __weftWire, __weftChildren, __weftConfig); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/layout.weft", 6, " class=\"tally\"><button data-w-b=\"1\" type=\"button\">Tally</button><output><!--w:t2-->"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.IslandValue(__weftW,
+		( /*line notes/layout.weft:35:11*/ int64(__weftState0)),
+	); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/layout.weft", 7, "<!--/w:t2--></output></p>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

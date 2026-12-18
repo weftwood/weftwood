@@ -445,3 +445,78 @@ test("load mode imports a deferred entry and reports its throwing setup", async 
   assert.equal(el.textContent, "SSR");
   assert.equal(rt.isActive(el), false);
 });
+
+test("start attaches capture listeners once per root; activateTree only schedules new islands", () => {
+  const root = document.createElement("div");
+  let listeners = 0;
+  const add = root.addEventListener;
+  root.addEventListener = function (...args) { listeners++; return add.apply(this, args); };
+  let setups = 0;
+  rt.island("Once", () => setups++);
+  root.innerHTML = '<div data-island="Once"></div>';
+  rt.start(root);
+  rt.start(root);
+  assert.equal(listeners, 6);
+  assert.equal(setups, 1);
+  root.insertAdjacentHTML("beforeend", '<div data-island="Once"></div>');
+  rt.activateTree(root);
+  assert.equal(setups, 2);
+  assert.equal(listeners, 6);
+});
+
+test("deactivate cancels pending idle and visible activation; removed lazy islands never mount", async (t) => {
+  const originalIdle = globalThis.requestIdleCallback;
+  const originalCancel = globalThis.cancelIdleCallback;
+  const originalObserver = globalThis.IntersectionObserver;
+  t.after(() => {
+    globalThis.requestIdleCallback = originalIdle;
+    globalThis.cancelIdleCallback = originalCancel;
+    globalThis.IntersectionObserver = originalObserver;
+  });
+  let idle, cancelled = 0, disconnected = 0, intersect;
+  globalThis.requestIdleCallback = (callback) => ((idle = callback), 7);
+  globalThis.cancelIdleCallback = (id) => id === 7 && cancelled++;
+  globalThis.IntersectionObserver = class {
+    constructor(callback) { intersect = callback; }
+    observe() {}
+    disconnect() { disconnected++; }
+  };
+  let setups = 0;
+  rt.island("Pending", () => setups++);
+  document.body.innerHTML = '<div data-island="Pending" data-on="idle"></div><div data-island="Pending" data-on="visible"></div>';
+  const [idleIsland, visibleIsland] = document.body.children;
+  rt.activateTree(document.body);
+  rt.deactivate(idleIsland);
+  rt.deactivate(visibleIsland);
+  assert.equal(cancelled, 1);
+  assert.equal(disconnected, 1);
+  document.body.replaceChildren();
+  idle();
+  intersect([{ isIntersecting: true }]);
+  assert.equal(setups, 0);
+
+  // A lazy module that resolves after its island left the page does not mount
+  // it and reports nothing.
+  let release;
+  globalThis.testDetachGate = new Promise((resolve) => (release = resolve));
+  t.after(() => delete globalThis.testDetachGate);
+  moduleHook(t, "detach.js", () => `
+    import { island } from ${JSON.stringify(runtimeURL)};
+    await globalThis.testDetachGate;
+    island("Detach", () => { globalThis.testDetachMounted = true; });
+  `);
+  const errors = [];
+  document.body.innerHTML = '<div data-island="Detach" data-on="load" data-module="/assets/detach.js"></div>';
+  const lazy = document.body.firstElementChild;
+  // The element is detached when the module settles, so listen on it.
+  lazy.addEventListener("weftwood:island-error", (e) => errors.push(e));
+  rt.activateTree(document.body);
+  rt.deactivate(lazy);
+  lazy.remove();
+  release();
+  await tick();
+  await tick();
+  assert.equal(globalThis.testDetachMounted, undefined);
+  assert.equal(rt.isActive(lazy), false);
+  assert.deepEqual(errors, []);
+});

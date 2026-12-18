@@ -16,7 +16,7 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 				"": weftRouted93279eb1b454017FormSubmit,
 			},
 			Layouts: []weftRouting.Stage{
-				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare},
+				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, ID: "e276ac0e29ff9ae6"},
 			},
 			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare}, Layouts: 1},
 			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare}, Layouts: 1},
@@ -27,7 +27,7 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 				"": weftRoute56869665061284fbFormSubmit,
 			},
 			Layouts: []weftRouting.Stage{
-				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare},
+				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, ID: "e276ac0e29ff9ae6"},
 			},
 			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare}, Layouts: 1},
 			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare}, Layouts: 1},
@@ -38,7 +38,7 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 				"": weftRoute3f8d1602112acca7FormSubmit,
 			},
 			Layouts: []weftRouting.Stage{
-				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare},
+				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, ID: "e276ac0e29ff9ae6"},
 			},
 			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare}, Layouts: 1},
 			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare}, Layouts: 1},
@@ -49,8 +49,8 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 				"revoke": weftRoutebb5649b9509dda4aRevokeFormSubmit,
 			},
 			Layouts: []weftRouting.Stage{
-				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare},
-				weftRouting.Stage{Prepare: weftRoute4426b5501f5007a4Prepare},
+				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, ID: "e276ac0e29ff9ae6"},
+				weftRouting.Stage{Prepare: weftRoute4426b5501f5007a4Prepare, ID: "4426b5501f5007a4"},
 			},
 			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare}, Layouts: 1},
 			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare}, Layouts: 1},
@@ -58,14 +58,14 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 		{
 			Pattern: "/{$}", Page: weftRouting.Stage{Prepare: weftRouteed57407ef0415afbPrepare},
 			Layouts: []weftRouting.Stage{
-				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare},
+				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, ID: "e276ac0e29ff9ae6"},
 			},
 			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare}, Layouts: 1},
 			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare}, Layouts: 1},
 		},
 	}, weftRouting.Endpoint{
 		Layouts: []weftRouting.Stage{
-			weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare},
+			weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, ID: "e276ac0e29ff9ae6"},
 		},
 		NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare}, Layouts: 1},
 		Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare}, Layouts: 1},

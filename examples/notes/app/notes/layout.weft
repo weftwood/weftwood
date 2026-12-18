@@ -19,6 +19,19 @@ func metadata(_ Params, data Data) route.Metadata {
 component Layout(data Data) {
 	<section aria-label={data.Section}>
 		<p><a href={Path.Notes()}>{data.Section}</a></p>
+		<Tally Start={0}/>
 		{children}
 	</section>
+}
+
+type TallyProps struct{ Start int }
+
+// Tally lives in the notes layout. With enhanced navigation its count
+// survives moves between notes because the layout is never re-rendered.
+island component Tally(props TallyProps) {
+	state count = props.Start
+	<p class="tally">
+		<button type="button" on:click={() => count.update(n => n + 1)}>Tally</button>
+		<output>{count}</output>
+	</p>
 }

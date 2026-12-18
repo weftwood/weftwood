@@ -25,9 +25,10 @@ const (
 	routeGoError        = "WEFT0021"
 	routeParamError     = "WEFT0022"
 
-	routeHeader = generatedHeader + "// weft file routes\n"
-	routeGoFile = "routes_weft.go"
-	routeJSFile = "routes_weft.client.ts"
+	routeHeader    = generatedHeader + "// weft file routes\n"
+	routeGoFile    = "routes_weft.go"
+	routeJSFile    = "routes_weft.client.ts"
+	routeNavJSFile = "routes_nav_weft.client.ts"
 )
 
 type routeKind string
@@ -139,6 +140,24 @@ func configuredRoutes(dir string) (string, error) {
 		return "", fmt.Errorf("%s: %w", filepath.Join(dir, "weft.json"), err)
 	}
 	return ResolveRoutes(dir, cfg.Routes, cfg.Output)
+}
+
+func configuredNavigation(root string) (bool, error) {
+	var cfg struct {
+		Navigation bool `json:"navigation"`
+	}
+	path := filepath.Join(filepath.Dir(root), "weft.json")
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", path, err)
+	}
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		return false, fmt.Errorf("%s: %w", path, err)
+	}
+	return cfg.Navigation, nil
 }
 
 // A direct invocation on a route subdirectory regenerates its owning package.
@@ -369,6 +388,14 @@ func RouteEntries(root string) (map[string]string, error) {
 	}
 	if len(entries) != 0 {
 		entries[route.StartEntry] = filepath.Join(root, routeJSFile)
+	}
+	navFile := filepath.Join(root, routeNavJSFile)
+	ownedNav, err := hasHeader(navFile, routeHeader)
+	if err != nil {
+		return nil, err
+	}
+	if ownedNav {
+		entries[route.NavEntry] = navFile
 	}
 	return entries, nil
 }
