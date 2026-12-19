@@ -1,7 +1,10 @@
 {
   "generator": "weft build",
   "entries": {
-    "style": "/assets/style-20adf2a8fe2a07f3.css"
+    "style": "/assets/style-20adf2a8fe2a07f3.css",
+    "weft-route-nav": "/assets/weft-route-nav-5HZMKGHO.js"
   },
-  "preloads": {}
+  "preloads": {
+    "weft-route-nav": []
+  }
 }

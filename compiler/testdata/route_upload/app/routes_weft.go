@@ -19,12 +19,12 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 				"": weftRouteed57407ef0415afbFormUploads,
 			},
 			Layouts: []weftRouting.Stage{
-				weftRouting.Stage{Prepare: weftRouting.PrepareDocument},
+				weftRouting.Stage{Prepare: weftRouting.PrepareDocument, ID: "default"},
 			},
 		},
 	}, weftRouting.Endpoint{
 		Layouts: []weftRouting.Stage{
-			weftRouting.Stage{Prepare: weftRouting.PrepareDocument},
+			weftRouting.Stage{Prepare: weftRouting.PrepareDocument, ID: "default"},
 		},
 	})
 }

@@ -51,8 +51,9 @@ func newHandler(opts handlerOptions) (http.Handler, *session.Store[app.Session],
 		return nil, nil, err
 	}
 	pages := app.Routes(route.Options{
-		Assets: webassets.Build,
-		Styles: []string{"style"},
+		Assets:     webassets.Build,
+		Styles:     []string{"style"},
+		Navigation: true,
 	})
 	authed := app.WithAuth(pages, app.AuthConfig{
 		Users:          users,

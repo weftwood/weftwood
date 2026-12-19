@@ -3,8 +3,11 @@ package route
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"log/slog"
 	"net/http"
@@ -41,6 +44,11 @@ type Options struct {
 	// MaxUploadBytes limits a multipart request body for actions that declare
 	// route.File fields. Nonpositive uses 32 MiB.
 	MaxUploadBytes int64
+
+	// Navigation enables progressive client-side enhanced navigation for
+	// same-origin links and forms. Set "navigation": true in weft.json so
+	// weft build bundles the navigation entry.
+	Navigation bool
 }
 
 // View is a component ready to render with its loaded props.
@@ -53,6 +61,7 @@ type View struct {
 type Stage struct {
 	Prepare func(*http.Request, *Document) (View, error)
 	Entry   string
+	ID      string
 }
 
 // Boundary describes a status component and the number of enclosing layouts.
@@ -145,12 +154,20 @@ func isControlError(err error) bool {
 	return errors.As(err, &target) || errors.Is(err, notFound) || errors.As(err, &se)
 }
 
-var buffers = sync.Pool{New: func() any { return new(bytes.Buffer) }}
+type renderBuf struct {
+	buf    bytes.Buffer
+	hasher hash.Hash
+	sum    [sha256.Size]byte
+}
 
-func releaseBuffer(buf *bytes.Buffer) {
-	if buf.Cap() <= 64<<10 {
-		buf.Reset()
-		buffers.Put(buf)
+var buffers = sync.Pool{New: func() any {
+	return &renderBuf{hasher: sha256.New()}
+}}
+
+func releaseBuffer(rb *renderBuf) {
+	if rb.buf.Cap() <= 64<<10 {
+		rb.buf.Reset()
+		buffers.Put(rb)
 	}
 }
 
@@ -252,11 +269,11 @@ func (rt *router) serve(w http.ResponseWriter, r *http.Request, endpoint *Endpoi
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
-	buf := buffers.Get().(*bytes.Buffer)
-	defer releaseBuffer(buf)
+	rb := buffers.Get().(*renderBuf)
+	defer releaseBuffer(rb)
 
 	var req request
-	req.init(rt, r, buf)
+	req.init(rt, r, rb)
 	status := http.StatusOK
 	if unmatched {
 		status = http.StatusNotFound
@@ -336,7 +353,27 @@ func (req *request) redirect(w http.ResponseWriter, location string, status int)
 	h.Del("Content-Type")
 	h.Del("Content-Length")
 	h.Del("Location")
+	h.Del("Weft-Redirect")
+	if req.document.opts != nil && req.document.opts.Navigation &&
+		req.r.Header.Get("Weft-Nav") == "1" && isCrossOriginRedirect(req.r, location) {
+		h.Set("Weft-Redirect", location)
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	http.Redirect(w, req.r, location, status)
+}
+
+func isCrossOriginRedirect(r *http.Request, location string) bool {
+	u, err := url.Parse(location)
+	if err != nil || (u.Scheme == "" && u.Host == "") {
+		return false // path-relative: same origin
+	}
+	scheme := "http"
+	if IsHTTPS(r) {
+		scheme = "https"
+	}
+	// Scheme-relative "//host/path" keeps the request scheme.
+	return (u.Scheme != "" && !strings.EqualFold(u.Scheme, scheme)) || !strings.EqualFold(u.Host, r.Host)
 }
 
 func (req *request) write(w http.ResponseWriter, status int) {
@@ -409,22 +446,29 @@ func (rt *router) reportError(r *http.Request, status int, err error) {
 type preparedLayout struct {
 	view  View
 	stage int
+	id    string
+	slot  layoutSlot
 }
 
 type request struct {
 	r             *http.Request
+	rb            *renderBuf
 	buf           *bytes.Buffer
 	document      Document
 	state         *reqState
 	layouts       []preparedLayout
 	inlineLayouts [4]preparedLayout
 	failedLayout  int
+	// The layouts and leaf being rendered, shared by every layoutSlot.
+	renderLayouts []preparedLayout
+	leaf          View
 }
 
-func (req *request) init(rt *router, r *http.Request, buf *bytes.Buffer) {
+func (req *request) init(rt *router, r *http.Request, rb *renderBuf) {
 	req.r, req.state = withState(r)
-	req.buf = buf
-	req.document = Document{opts: &rt.opts}
+	req.rb = rb
+	req.buf = &rb.buf
+	req.document = Document{opts: &rt.opts, buf: &rb.buf, headStart: -1, headEnd: -1}
 	req.layouts = req.inlineLayouts[:0]
 	req.failedLayout = -1
 }
@@ -471,7 +515,11 @@ func (req *request) prepareLayouts(layouts []Stage) error {
 			}
 			return err
 		}
-		req.layouts = append(req.layouts, preparedLayout{view: view, stage: mark})
+		id := ""
+		if isSafeLayoutID(layouts[i].ID) {
+			id = layouts[i].ID
+		}
+		req.layouts = append(req.layouts, preparedLayout{view: view, stage: mark, id: id})
 	}
 	req.failedLayout = -1
 	return nil
@@ -498,20 +546,133 @@ func (req *request) renderRoot(layouts []preparedLayout, leaf View) (err error) 
 			err = &PanicError{where: "component", Value: value, Stack: debug.Stack()}
 		}
 	}()
-	return req.render(req.buf, layouts, leaf, 0)
+	return req.render(req.buf, layouts, leaf, 0, req.document.opts != nil && req.document.opts.Navigation)
 }
 
-func (req *request) render(w io.Writer, layouts []preparedLayout, leaf View, index int) error {
+const markerHashPlaceholder = "0000000000000000"
+
+var shellHashSep = [1]byte{0}
+
+func isSafeLayoutID(id string) bool {
+	if id == "" {
+		return false
+	}
+	for i := range len(id) {
+		c := id[i]
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-') {
+			return false
+		}
+	}
+	return true
+}
+
+func (req *request) render(w io.Writer, layouts []preparedLayout, leaf View, index int, mark bool) error {
 	if index == len(layouts) {
 		req.failedLayout = -1
 		return leaf.Render(w, nil)
 	}
 	req.failedLayout = index
-	return layouts[index].view.Render(w, func(w io.Writer) error {
-		err := req.render(w, layouts, leaf, index+1)
-		if err == nil {
-			req.failedLayout = index
-		}
+	l := &layouts[index]
+	req.renderLayouts, req.leaf = layouts, leaf
+	l.slot = layoutSlot{
+		req: req, index: int32(index),
+		mark:  mark && w == req.buf && l.id != "",
+		start: int32(req.buf.Len()),
+	}
+	// l.children is the only per-layout allocation, as with a plain closure.
+	if err := l.view.Render(w, l.children); err != nil {
 		return err
-	})
+	}
+	if sl := &l.slot; sl.mark && sl.calls == 1 && sl.closeEnd > sl.open {
+		req.patchShellHash(int(sl.start), int(sl.open), int(sl.closeEnd), req.buf.Len(), int(sl.hashAt))
+	}
+	return nil
+}
+
+// layoutSlot tracks where one layout wrote its children, so the router can
+// wrap them in boundary markers and hash the layout's own output. Offsets
+// index the render buffer, which buffers are capped well below 2 GiB.
+type layoutSlot struct {
+	req          *request
+	index, calls int32
+	mark         bool
+	// Layout start, opening marker, its hash, children, end of closing marker.
+	start, open, hashAt, childStart, childEnd, closeEnd int32
+}
+
+func (l *preparedLayout) children(w io.Writer) error {
+	sl := &l.slot
+	req := sl.req
+	sl.calls++
+	if sl.calls > 1 || !sl.mark || w != req.buf {
+		if sl.closeEnd > sl.open {
+			// Children rendered twice: markers would be ambiguous.
+			req.stripMarkers(int(sl.open), int(sl.childStart), int(sl.childEnd), int(sl.closeEnd))
+			sl.open, sl.childStart, sl.childEnd, sl.closeEnd = 0, 0, 0, 0
+		}
+		sl.mark = false
+		if err := req.render(w, req.renderLayouts, req.leaf, int(sl.index)+1, false); err != nil {
+			return err
+		}
+		req.failedLayout = int(sl.index)
+		return nil
+	}
+	buf := req.buf
+	sl.open = int32(buf.Len())
+	buf.WriteString("<!--w:l:")
+	buf.WriteString(l.id)
+	buf.WriteByte(':')
+	sl.hashAt = int32(buf.Len())
+	buf.WriteString(markerHashPlaceholder)
+	buf.WriteString("-->")
+	sl.childStart = int32(buf.Len())
+	if err := req.render(w, req.renderLayouts, req.leaf, int(sl.index)+1, true); err != nil {
+		return err
+	}
+	sl.childEnd = int32(buf.Len())
+	buf.WriteString("<!--/w:l:")
+	buf.WriteString(l.id)
+	buf.WriteString("-->")
+	sl.closeEnd = int32(buf.Len())
+	req.failedLayout = int(sl.index)
+	return nil
+}
+
+func (req *request) stripMarkers(openStart, childStart, childEnd, closeEnd int) {
+	b := req.buf.Bytes()
+	openLen := childStart - openStart
+	closeLen := closeEnd - childEnd
+	childLen := childEnd - childStart
+	copy(b[openStart:], b[childStart:childEnd])
+	copy(b[openStart+childLen:], b[closeEnd:])
+	req.buf.Truncate(len(b) - openLen - closeLen)
+	if req.document.headStart >= closeEnd {
+		req.document.headStart -= openLen + closeLen
+		req.document.headEnd -= openLen + closeLen
+	} else if req.document.headStart >= childStart && req.document.headEnd <= childEnd {
+		req.document.headStart -= openLen
+		req.document.headEnd -= openLen
+	}
+}
+
+func (req *request) patchShellHash(layoutStart, openStart, closeEnd, layoutEnd, hashOffset int) {
+	b := req.buf.Bytes()
+	h := req.rb.hasher
+	h.Reset()
+	hs, he := req.document.headStart, req.document.headEnd
+	writeExcluding(h, b, layoutStart, openStart, hs, he)
+	_, _ = h.Write(shellHashSep[:])
+	writeExcluding(h, b, closeEnd, layoutEnd, hs, he)
+	sum := h.Sum(req.rb.sum[:0])
+	hex.Encode(b[hashOffset:hashOffset+16], sum[:8])
+}
+
+func writeExcluding(h hash.Hash, b []byte, start, end, exclStart, exclEnd int) {
+	if exclStart >= start && exclEnd <= end && exclEnd >= exclStart {
+		_, _ = h.Write(b[start:exclStart])
+		_, _ = h.Write(shellHashSep[:])
+		_, _ = h.Write(b[exclEnd:end])
+		return
+	}
+	_, _ = h.Write(b[start:end])
 }

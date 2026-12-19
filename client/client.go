@@ -19,3 +19,11 @@ const DOMImportPath = ImportPath + "/dom"
 //
 //go:embed src/dom.js
 var DOMSource string
+
+// NavImportPath is the module specifier for enhanced navigation.
+const NavImportPath = ImportPath + "/nav"
+
+// NavSource is the enhanced navigation module (client/src/nav.js).
+//
+//go:embed src/nav.js
+var NavSource string

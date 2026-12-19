@@ -1,0 +1,199 @@
+# Enhanced navigation
+
+Enhanced navigation makes same-origin links and form submissions feel like a
+single-page app while keeping plain HTML underneath. On a click or submit,
+Weftwood fetches the server-rendered page and swaps in only the part below the
+deepest layout that did not change:
+
+- Layouts that stay the same keep their DOM and their islands, so state, focus,
+  open menus, and scroll positions inside them survive.
+- A layout whose server output changed is replaced. A header that shows a
+  different signed-in user after a login, for example, is never left stale.
+- The browser does not tear down the page, re-parse CSS, or re-run scripts.
+
+It is progressive enhancement. With JavaScript off, in browsers without the
+[Navigation API](https://developer.mozilla.org/docs/Web/API/Navigation_API),
+or whenever anything unexpected happens, the browser navigates normally.
+
+## Turning it on
+
+Enable it in both `weft.json` (so `weft build` bundles the navigation module)
+and the router options:
+
+```json
+{
+  "output": "webassets",
+  "routes": "app",
+  "navigation": true
+}
+```
+
+```go
+pages := app.Routes(route.Options{
+	Assets:     webassets.Build,
+	Styles:     []string{"style"},
+	Navigation: true,
+})
+```
+
+Every page then loads the navigation module (about 2.9 KB min+gzip, on top of
+the 2.5 KB runtime). Apps that do not enable it ship nothing extra.
+
+## What is enhanced
+
+| Interaction | Behavior |
+| --- | --- |
+| Same-origin link click, `navigation.navigate()` | Fetch, swap, push a history entry |
+| Back / Forward | Fetch the entry's URL, swap, restore its scroll position |
+| `GET` form | Like a link to the form's URL with its query |
+| `POST` form | Fetch with the same encoding the browser would use (multipart only when the form or submitter asks for it). `303` follows to the result; `422` re-renders in place |
+| Status pages (404, 500, ...) | Swapped like any page; the URL updates |
+
+Not enhanced (the browser handles them): links with modifier keys,
+`target` other than `_self`, `download`, `rel="external"`, other origins,
+hash-only jumps on the same page, reloads, `/assets/` and `/__weft/` URLs, and
+anything inside an element with `data-weft-nav="off"`:
+
+```html
+<a href="/export.csv" data-weft-nav="off">Download CSV</a>
+<form method="post" action="/billing" data-weft-nav="off">...</form>
+```
+
+## How the swap works
+
+When navigation is on, the router wraps each layout's `{children}` in comment
+markers that carry the layout's id and a hash of that layout's own output:
+
+```html
+<main><!--w:l:e276ac0e29ff9ae6:643294bcc963526d-->
+  ...page or nested layout...
+<!--/w:l:e276ac0e29ff9ae6--></main>
+```
+
+- The id comes from the layout file's path and is fixed at build time.
+- The hash covers everything the layout wrote except its children and the
+  document `<head>` (title, meta, and assets are merged separately). For the
+  root layout this includes the `<html>` and `<body>` attributes, so a theme
+  attribute change also counts.
+- Comments never change the HTML content model, so layouts can put
+  `{children}` anywhere, including inside tables and lists.
+
+The client compares the marker chain of the current page with the new one. The
+first layout whose id or hash differs is the swap boundary: everything inside
+the layout above it is replaced, and everything outside it is kept. If no
+layout matches, the whole `<body>` is replaced.
+
+The server always runs every layout's loader. Layout guards (such as a
+`RequireUser` layout), cookies, and headers behave exactly as on a full load;
+only the client-side DOM work is skipped.
+
+Responses are the same full HTML documents a normal request gets, byte for
+byte. That keeps `ETag` / `304` revalidation, [caching](caching.md), and CDNs
+correct with no `Vary` header. Markers and hashes cost the server about 90 ns per
+layout and one allocation per request.
+
+A layout that renders `{children}` twice or not at all gets no markers; pages
+under it fall back to replacing the whole body.
+
+## Head, scripts, and styles
+
+Before swapping, the client:
+
+1. Updates `document.title` and the named `<meta>` tags.
+2. Adds new stylesheets and waits for them to load, so there is no flash of
+   unstyled content. Stylesheets the new page does not use are removed after
+   the swap.
+3. Imports the new page's island modules with `import()`, which is allowed by
+   `script-src 'self'` and shares the browser's module map. Each module runs
+   once per page lifetime.
+
+Islands in the replaced region are deactivated bottom-up (each in its own
+`try`, so one failing cleanup cannot block the others) before the old nodes are
+removed. Islands in the new region are then activated as on a full load.
+
+Everything stays strict-CSP clean: no inline scripts, no inline styles, no
+`element.style`. The screen-reader announcer and focus styles use a
+constructed stylesheet (`adoptedStyleSheets`).
+
+## Focus, scroll, and announcements
+
+- After a navigation, focus moves to the first `[autofocus]` in the new
+  content, otherwise its first `<h1>`, otherwise the swapped container. A
+  temporary `tabindex="-1"` is removed on blur, and mouse users see no focus
+  ring.
+- After a `422`, focus moves to the first `[aria-invalid="true"]` field (or
+  `[role="alert"]`) in the form.
+- A visually hidden `role="status"` region announces the new page title.
+- New entries scroll to the URL's fragment target or the top. Back and Forward
+  restore the saved position.
+
+## Pending state
+
+While a navigation is in flight, `<html>` has `data-weft-pending`, and a
+submitted form has it too. After 120 ms `<html>` also gets `data-weft-slow`, so
+a progress indicator can appear only for slow responses:
+
+```css
+html[data-weft-slow] body::before {
+  content: ""; position: fixed; inset: 0 0 auto; height: 2px;
+  background: var(--color-ui-primary);
+}
+```
+
+A form ignores further submits while its request is in flight, so double
+clicks reach the server once.
+
+## Failures and fallbacks
+
+| Situation | `GET` | `POST` |
+| --- | --- | --- |
+| Network error | Full load of the URL | No resubmit: URL restored, form kept, `weft:error` fired on the form |
+| Response is not Weftwood HTML (wrong content type, no `weft-build` meta) | Full load | `weft:error` (or full load of the redirect target if the POST redirected) |
+| New deploy (the `weft-build` meta differs) | Full load | `303`: full load of the result (the mutation already happened). `422`: errors are shown, and the next navigation is a full load |
+| Redirect to another origin | Full load | See below |
+| A newer navigation starts | The older request is aborted and never painted | Same |
+
+A `POST` is never resubmitted automatically. To show a message when a
+submission fails, listen for `weft:error`:
+
+```js
+form.addEventListener("weft:error", () => banner.hidden = false);
+```
+
+### Cross-origin redirects from actions
+
+`fetch` cannot follow a redirect to another origin (for example a payment
+provider). When an action returns `route.Redirect` to another origin and the
+request came from enhanced navigation (it sends `Weft-Nav: 1`), the router
+answers `204 No Content` with `Weft-Redirect: <url>` instead of a `303`. The
+client then navigates there with `location.assign`, and only for `http:` and
+`https:` URLs. Requests without the header get the normal `303`.
+
+## What is verified
+
+The Chrome end-to-end tests in `examples/notes` and `examples/auth` check:
+
+- **Parity:** for every ordered pair of pages (including nested layouts,
+  parameterized routes, catch-alls, uploads, and both 404 boundaries), the DOM
+  after an enhanced navigation equals a fresh load of the same URL. The
+  comparison covers attributes, text, comments, form values, title, meta tags,
+  stylesheets, and scripts.
+- **Preservation:** unchanged layouts keep the same DOM nodes and island state;
+  leaving a layout replaces it; signing in or out replaces the header.
+- **Random walks:** seeded sequences of clicks, Back, Forward, valid and invalid
+  form posts, and island clicks. After every step the page equals a fresh load
+  (or a native form post), islands count each click exactly once, and there are
+  no CSP violations, exceptions, or console errors. Rerun a failure with
+  `WEFT_NAV_SEED=<seed>`; lengthen walks with `WEFT_NAV_STEPS`.
+- **Leaks:** 150 navigations that mount and unmount islands leave the counts of
+  documents, DOM nodes, and event listeners unchanged.
+- **Failures:** double submits, dropped requests, superseded navigations, deploy
+  skew, `Weft-Redirect` (including refusing `javascript:`), and comment-marker
+  injection in user content.
+
+## Not yet
+
+Planned for later versions: prefetching on hover or pointer down, server-side
+partial responses (sending only the changed part), View Transitions, keeping
+specific elements (such as a playing video) alive across layout changes, and
+upload progress events.

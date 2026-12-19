@@ -1,7 +1,6 @@
 package route
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -59,10 +58,10 @@ func ActionURL(path, name string) string {
 }
 
 func (rt *router) servePost(w http.ResponseWriter, r *http.Request, endpoint *Endpoint) {
-	buf := buffers.Get().(*bytes.Buffer)
-	defer releaseBuffer(buf)
+	rb := buffers.Get().(*renderBuf)
+	defer releaseBuffer(rb)
 	var req request
-	req.init(rt, r, buf)
+	req.init(rt, r, rb)
 
 	var uploads uploadCleanup
 	defer uploads.removeAll()

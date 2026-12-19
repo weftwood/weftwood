@@ -1,6 +1,7 @@
 package route
 
 import (
+	"bytes"
 	"io"
 	"maps"
 	"net/http"
@@ -12,6 +13,9 @@ import (
 // StartEntry is the generated startup module, loaded after registrations.
 const StartEntry = "weft-route-start"
 
+// NavEntry is the generated enhanced navigation startup module.
+const NavEntry = "weft-route-nav"
+
 // Metadata is merged from the outermost layout to the selected page or
 // boundary. A nonempty title and each named meta value override earlier ones.
 type Metadata struct {
@@ -21,14 +25,19 @@ type Metadata struct {
 
 // Document carries the merged metadata and the selected modules for a render.
 type Document struct {
-	opts    *Options
-	meta    Metadata
-	entries []string
+	opts      *Options
+	meta      Metadata
+	entries   []string
+	buf       *bytes.Buffer
+	headStart int
+	headEnd   int
 }
 
 func (d *Document) reset() {
 	d.meta = Metadata{}
 	d.entries = d.entries[:0]
+	d.headStart = -1
+	d.headEnd = -1
 }
 
 func (d *Document) add(meta Metadata, entry string) {
@@ -49,6 +58,10 @@ func (d *Document) add(meta Metadata, entry string) {
 // Head writes the document title, named meta tags, and asset tags. The root
 // layout places this fragment in its head element.
 func (d *Document) Head(w io.Writer) error {
+	trackHead := d.buf != nil && w == d.buf
+	if trackHead {
+		d.headStart = d.buf.Len()
+	}
 	if d.meta.Title != "" {
 		if err := tag(w, "<title>", d.meta.Title, "</title>"); err != nil {
 			return err
@@ -62,29 +75,44 @@ func (d *Document) Head(w io.Writer) error {
 			return err
 		}
 	}
-	if d.opts == nil || d.opts.Assets == nil {
-		return nil
-	}
-	entries := d.opts.Scripts
-	if len(d.entries) != 0 {
-		entries = append(slices.Clone(entries), d.entries...)
-		entries = append(entries, StartEntry)
-	}
-	styles, preloads, scripts := d.opts.Assets.Resolve(d.opts.Styles, entries)
-	for _, url := range styles {
-		if err := tag(w, `<link rel="stylesheet" href="`, url, `">`); err != nil {
-			return err
+	if d.opts != nil && d.opts.Assets != nil {
+		if d.opts.Navigation {
+			if id := d.opts.Assets.BuildID(); id != "" {
+				if err := tag(w, `<meta name="weft-build" content="`, id, `">`); err != nil {
+					return err
+				}
+			}
+		}
+		entries := d.opts.Scripts
+		hasNav := d.opts.Navigation && d.opts.Assets.URL(NavEntry) != ""
+		if len(d.entries) != 0 || hasNav {
+			entries = slices.Clone(entries)
+			entries = append(entries, d.entries...)
+			if hasNav {
+				entries = append(entries, NavEntry)
+			} else if len(d.entries) != 0 {
+				entries = append(entries, StartEntry)
+			}
+		}
+		styles, preloads, scripts := d.opts.Assets.Resolve(d.opts.Styles, entries)
+		for _, url := range styles {
+			if err := tag(w, `<link rel="stylesheet" href="`, url, `">`); err != nil {
+				return err
+			}
+		}
+		for _, url := range preloads {
+			if err := tag(w, `<link rel="modulepreload" href="`, url, `">`); err != nil {
+				return err
+			}
+		}
+		for _, url := range scripts {
+			if err := tag(w, `<script type="module" src="`, url, `"></script>`); err != nil {
+				return err
+			}
 		}
 	}
-	for _, url := range preloads {
-		if err := tag(w, `<link rel="modulepreload" href="`, url, `">`); err != nil {
-			return err
-		}
-	}
-	for _, url := range scripts {
-		if err := tag(w, `<script type="module" src="`, url, `"></script>`); err != nil {
-			return err
-		}
+	if trackHead {
+		d.headEnd = d.buf.Len()
 	}
 	return nil
 }
