@@ -54,6 +54,7 @@ func newProxy(addr string) *httputil.ReverseProxy {
 type devHandler struct {
 	backends *backends
 	events   *events
+	inbox    *inbox
 	port     string
 	hosts    map[string]bool
 }
@@ -97,6 +98,10 @@ func (h devHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h devHandler) serveDev(w http.ResponseWriter, r *http.Request) {
+	if path := r.URL.Path; path == "/__weft/mail" || path == "/__weft/mail.css" || strings.HasPrefix(path, "/__weft/mail/") {
+		h.inbox.ServeHTTP(w, r)
+		return
+	}
 	switch r.URL.Path {
 	case "/__weft/dev.js":
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {

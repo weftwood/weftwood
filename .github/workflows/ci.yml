@@ -18,10 +18,15 @@ jobs:
       - name: Check generated .weft code is current
         run: go run ./cmd/weft gen -check
       - run: go test -short ./...
+      - name: Test mail in production and development builds
+        run: |
+          go test ./mail
+          go test -tags weftdev ./mail ./render
+          go test ./internal/dev -run '^TestMail'
       - run: go build ./...
       - name: Check production example dependencies
         run: |
-          for app in ./examples/{workbench,counter-weft,todos,hello-weft,notes,ui-gallery,auth}; do
+          for app in ./mail ./examples/{workbench,counter-weft,todos,hello-weft,notes,ui-gallery,auth}; do
             deps=$(go list -deps -f '{{if .Standard}}stdlib{{else}}{{.ImportPath}}{{end}}' "$app")
             awk -v app="$app" '
               $0 == "stdlib" { standard++; next }

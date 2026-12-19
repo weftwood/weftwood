@@ -27,6 +27,7 @@ type targetKind uint8
 const (
 	targetComponents targetKind = iota
 	targetRoutes
+	targetEmails
 )
 
 type entryFile struct {
@@ -76,6 +77,12 @@ var builtin = registry{version, ui.Source, map[string]component{
 		},
 		deps: []string{"input", "button", "label", "card", "field-error"},
 	},
+	"email": {entries: []entryFile{
+		{source: "LICENSE", dest: "LICENSE", target: targetEmails},
+		{source: "email/layout.weft.tmpl", dest: "layout.weft", target: targetEmails},
+		{source: "email/button.weft.tmpl", dest: "button.weft", target: targetEmails},
+		{source: "email/welcome.weft.tmpl", dest: "welcome.weft", target: targetEmails},
+	}},
 }}
 
 type sourceFile struct {
@@ -134,8 +141,11 @@ func (r registry) files(names []string, ctx appContext) ([]sourceFile, error) {
 				}
 			}
 			destDir := "components"
-			if entry.target == targetRoutes {
+			switch entry.target {
+			case targetRoutes:
 				destDir = ctx.RoutesPackage
+			case targetEmails:
+				destDir = "emails"
 			}
 			files = append(files, sourceFile{destDir + "/" + entry.dest, data, record{
 				Component: name, SHA256: digest(data), RegistryVersion: r.version,

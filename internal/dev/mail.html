@@ -1,0 +1,55 @@
+{{define "head"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<link rel="stylesheet" href="/__weft/mail.css">
+{{end}}
+
+{{define "list"}}{{template "head"}}<meta http-equiv="refresh" content="3">
+<title>Mail ({{len .}})</title>
+</head>
+<body>
+<main>
+<h1>Development mail</h1>
+{{if .}}<table>
+<thead><tr><th>Subject</th><th>To</th><th>Sent</th></tr></thead>
+<tbody>
+{{range .}}<tr><td><a href="/__weft/mail/{{.ID}}">{{.Subject}}</a></td><td>{{.To}}</td><td>{{if not .Date.IsZero}}{{.Date.Format "15:04:05"}}{{end}}</td></tr>
+{{end}}</tbody>
+</table>
+{{else}}<p>No mail yet. Messages your app sends appear here and are not delivered.</p>
+{{end}}</main>
+</body>
+</html>
+{{end}}
+
+{{define "message"}}{{template "head"}}<title>{{.Subject}}</title>
+</head>
+<body>
+<main>
+<p><a href="/__weft/mail">All mail</a></p>
+<h1>{{.Subject}}</h1>
+<dl>
+<dt>From</dt><dd>{{.From}}</dd>
+{{with .To}}<dt>To</dt><dd>{{.}}</dd>{{end}}
+{{with .Cc}}<dt>Cc</dt><dd>{{.}}</dd>{{end}}
+{{with .Bcc}}<dt>Bcc</dt><dd>{{.}}</dd>{{end}}
+{{with .ReplyTo}}<dt>Reply to</dt><dd>{{.}}</dd>{{end}}
+<dt>Sent</dt><dd>{{.Date.Format "2006-01-02 15:04:05"}}</dd>
+</dl>
+{{if .HTML}}<h2>HTML</h2>
+<p>{{.Size}}</p>
+{{if .Clipped}}<p class="warning">Gmail clips messages over 102 KB. The end of this one will be hidden.</p>
+{{end}}<iframe title="HTML preview" sandbox="allow-popups allow-popups-to-escape-sandbox" src="/__weft/mail/{{.ID}}/html"></iframe>
+{{end}}{{if .Text}}<h2>Plain text</h2>
+<pre>{{.Text}}</pre>
+{{end}}{{if .Attachments}}<h2>Attachments</h2>
+<ul>
+{{range $i, $a := .Attachments}}<li><a href="/__weft/mail/{{$.ID}}/attachment/{{$i}}">{{$a.Name}}</a> ({{$a.Type}}, {{$a.Size}})</li>
+{{end}}</ul>
+{{end}}<p><a href="/__weft/mail/{{.ID}}/raw">Source</a></p>
+</main>
+</body>
+</html>
+{{end}}

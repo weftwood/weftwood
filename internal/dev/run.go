@@ -104,6 +104,10 @@ func serve(ctx context.Context, listener net.Listener, dir string, hosts map[str
 	if err := os.Mkdir(assetDir, 0o755); err != nil {
 		return err
 	}
+	mail, err := newInbox(filepath.Join(temp, "mail"))
+	if err != nil {
+		return err
+	}
 	events := newEvents()
 	logger := log.New(stderr, "", 0)
 	pool := newBackends(events, logger)
@@ -116,7 +120,7 @@ func serve(ctx context.Context, listener net.Listener, dir string, hosts map[str
 	}
 	port := strconv.Itoa(listener.Addr().(*net.TCPAddr).Port)
 	server := &http.Server{
-		Handler:           devHandler{backends: pool, events: events, port: port, hosts: hosts},
+		Handler:           devHandler{backends: pool, events: events, inbox: mail, port: port, hosts: hosts},
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 		ReadHeaderTimeout: 5 * time.Second,
 	}
@@ -134,11 +138,17 @@ func serve(ctx context.Context, listener net.Listener, dir string, hosts map[str
 			logger.Printf("weft dev: watch: %v", err)
 		})
 	}()
+	reading := make(chan struct{})
+	go func() {
+		defer close(reading)
+		mail.watch(ctx, "http://"+listener.Addr().String(), logger)
+	}()
 	p.run(ctx, batches)
 	cancel()
 	_ = server.Close()
 	pool.close(ctx)
 	<-watching
+	<-reading
 	if err := <-done; !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
@@ -432,6 +442,7 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 		"WEFT_DEV_MANIFEST="+manifest,
 		"WEFT_DEV_LITERALS="+literalsPath,
 		"WEFT_DEV_LITERALS_BUILD="+buildToken,
+		"WEFT_DEV_MAIL="+filepath.Join(p.temp, "mail"),
 	)
 	next, err := p.pool.start(cmd, addr, manifest)
 	if err != nil {
