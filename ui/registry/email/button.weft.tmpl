@@ -1,0 +1,13 @@
+package emails
+
+// Button is a link that looks like a button, in Outlook too. Href must be an
+// absolute URL.
+component Button(Href string) {
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 24px 0;">
+        <tbody>
+            <tr>
+                <td class="email-button" bgcolor="#18181b" style="background-color: #18181b; border-radius: 8px; mso-padding-alt: 12px 24px;"><a href={Href} style="display: inline-block; padding: 12px 24px; color: #fafafa; font-weight: 600; text-decoration: none;">{children}</a></td>
+            </tr>
+        </tbody>
+    </table>
+}

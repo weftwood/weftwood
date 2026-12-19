@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/weftwood/weftwood/compiler"
 )
 
 func TestUpdateRegistryVersion(t *testing.T) {
@@ -162,5 +164,31 @@ func TestInvalidRoutesConfigRejected(t *testing.T) {
 	}
 	if err := Run("add", dir, []string{"auth"}, io.Discard); err == nil {
 		t.Fatal("expected invalid routes path to be rejected")
+	}
+}
+
+func TestEmailRecipe(t *testing.T) {
+	dir := t.TempDir()
+	if err := Run("add", dir, []string{"email"}, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"LICENSE", "layout.weft", "button.weft", "welcome.weft"} {
+		if _, err := os.Stat(filepath.Join(dir, "emails", name)); err != nil {
+			t.Error(err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "components")); !os.IsNotExist(err) {
+		t.Errorf("the email recipe touched components: %v", err)
+	}
+	var stderr bytes.Buffer
+	if status := compiler.RunGen([]string{dir}, &stderr); status != 0 || stderr.Len() != 0 {
+		t.Fatalf("weft gen: %s", stderr.String())
+	}
+	var diff bytes.Buffer
+	if err := Run("diff", dir, nil, &diff); err != nil || diff.Len() != 0 {
+		t.Fatalf("fresh install diff = %q, %v", diff.String(), err)
+	}
+	if err := Run("update", dir, nil, io.Discard); err != nil {
+		t.Fatal(err)
 	}
 }

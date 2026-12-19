@@ -47,6 +47,9 @@ The examples commit their generated assets. Run
 `go test ./examples/workbench -run E2E -v` for the HTTP and Chrome tests.
 Set `CHROME_PATH` if Chrome is installed outside its usual locations.
 
+Emails are `.weft` components too. `weft dev` shows them in the browser instead of
+sending them. See the [mail guide](docs/mail.md).
+
 Use `weft build` to regenerate the embedded assets or build your own app.
 The [build guide](docs/build.md) covers the configuration, Tailwind, and deployment.
 
@@ -62,6 +65,7 @@ go run ./cmd/weft bundle -minify -o app.js path/to/entry.js
 | --- | --- |
 | `client/` | Browser runtime ("bark"): signals, islands, keyed lists. JS, tested with `node --test`. |
 | `render/` | Go helpers compiled components use to write HTML and islands. |
+| `mail/` | Emails from `.weft` components, sent by SMTP. |
 | `assets/` | Standard-library HTTP handler and embedded manifest. |
 | `bundle/` | Build-time esbuild bundling with the embedded runtime. |
 | `cmd/weft/` | The `weft` CLI. |

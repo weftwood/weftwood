@@ -29,6 +29,9 @@ The example `dev.args` is also the default. Use a single argument such as
 through the generated `webassets.Build.Mount(mux)` handler. Resolve entry URLs
 with `Build.URL` and `Build.Preloads` during page rendering.
 
+Emails the app sends with the `mail` package appear at `/__weft/mail` and are
+not delivered. See the [mail guide](mail.md#development-inbox).
+
 ## Edits and rebuilds
 
 The source watcher scans the app directory every 35 ms and groups changes with

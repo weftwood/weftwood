@@ -1,0 +1,266 @@
+package dev
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/weftwood/weftwood/internal/uikit"
+	"github.com/weftwood/weftwood/mail"
+)
+
+const (
+	mailID    = "00001797709260305039-0a1b2c3d"
+	brokenID  = "00001797709260305040-0a1b2c3d"
+	evilText  = `"><script>alert(1)</script>`
+	evilProps = "X-Weft-Mail-From: a@b.test\r\nX-Weft-Rcpt-To: ada@example.com\r\nX-Weft-Rcpt-To: hidden@example.com\r\n"
+)
+
+func testInbox(t *testing.T) devHandler {
+	t.Helper()
+	b, err := newInbox(filepath.Join(t.TempDir(), "mail"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &mail.Message{
+		From:    mail.Address{Name: evilText, Address: "app@example.com"},
+		To:      []mail.Address{{Address: "ada@example.com"}},
+		Subject: "é " + evilText,
+		HTML:    "<html><head><title>x</title></head><body><header>" + strings.Repeat("x", mailClip) + "</header></body></html>",
+		Text:    evilText,
+		Attachments: []mail.Attachment{
+			{Name: evilText + ".html", ContentType: "text/html", Data: []byte("<script>alert(1)</script>")},
+		},
+	}
+	data, err := m.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, content := range map[string]string{mailID: evilProps + string(data), brokenID: "broken"} {
+		if err := os.WriteFile(filepath.Join(b.dir, id+".eml"), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(filepath.Dir(b.dir), "secret.eml"), []byte("Subject: secret\r\n\r\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return devHandler{inbox: b, port: "4321"}
+}
+
+func TestMailInbox(t *testing.T) {
+	h := testInbox(t)
+	request := func(method, host, path string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, path, nil)
+		r.Host = host
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	get := func(method, path string) *httptest.ResponseRecorder { return request(method, "localhost:4321", path) }
+	page := "/__weft/mail/" + mailID
+	for path, wants := range map[string][]string{
+		"/__weft/mail":     {"é &#34;&gt;&lt;script&gt;", "Unreadable message", `href="` + page + `"`, `http-equiv="refresh"`},
+		page:               {"<dt>Bcc</dt><dd>hidden@example.com</dd>", "Gmail clips", `sandbox="allow-popups allow-popups-to-escape-sandbox"`, page + "/attachment/0"},
+		"/__weft/mail.css": {"color-scheme"},
+	} {
+		w := get("GET", path)
+		body, csp := w.Body.String(), w.Header().Get("Content-Security-Policy")
+		for _, want := range wants {
+			if w.Code != http.StatusOK || !strings.Contains(body, want) {
+				t.Errorf("%s: status %d, missing %q", path, w.Code, want)
+			}
+		}
+		if strings.Contains(body, "<script") || strings.Contains(csp, "unsafe") || !strings.Contains(csp, "default-src 'none'") ||
+			w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("X-Content-Type-Options") != "nosniff" || w.Header().Get("Referrer-Policy") != "no-referrer" {
+			t.Errorf("%s: unsafe page, headers %v", path, w.Header())
+		}
+	}
+
+	w := get("GET", page+"/html")
+	if csp := w.Header().Get("Content-Security-Policy"); !strings.HasPrefix(csp, "sandbox allow-popups allow-popups-to-escape-sandbox; default-src 'none';") ||
+		strings.Contains(csp, "allow-scripts") || strings.Contains(csp, "allow-same-origin") ||
+		!strings.HasPrefix(w.Body.String(), `<html><head><base target="_blank"><title>`) {
+		t.Errorf("preview: %v, %.80s", csp, w.Body)
+	}
+	w = get("GET", page+"/raw")
+	if w.Header().Get("Content-Type") != "text/plain; charset=utf-8" || !strings.HasPrefix(w.Body.String(), evilProps) {
+		t.Errorf("raw: %v", w.Header())
+	}
+	w = get("GET", page+"/attachment/0")
+	if w.Header().Get("Content-Type") != "application/octet-stream" || !strings.HasPrefix(w.Header().Get("Content-Disposition"), "attachment") ||
+		w.Body.String() != "<script>alert(1)</script>" {
+		t.Errorf("attachment: %v %q", w.Header(), w.Body)
+	}
+
+	for path, want := range map[string]int{
+		page + "/attachment/1":                     404,
+		page + "/attachment/-1":                    404,
+		page + "/other":                            404,
+		"/__weft/mail/..%2fsecret":                 404,
+		"/__weft/mail/..%2fsecret/raw":             404,
+		"/__weft/mail/secret/raw":                  404,
+		"/__weft/mail/" + mailID + ".eml/raw":      404,
+		"/__weft/mail/" + mailID + "%0a/raw":       404,
+		"/__weft/mail/" + brokenID:                 500,
+		"/__weft/mail/99" + mailID[2:] + "/raw":    404,
+		"/__weft/mail/" + mailID + "%2f..%2fx/raw": 404,
+	} {
+		if w := get("GET", path); w.Code != want {
+			t.Errorf("%s: status %d, want %d", path, w.Code, want)
+		}
+	}
+	for _, path := range []string{"/__weft/mail", page, page + "/html", page + "/raw"} {
+		if w := get("POST", path); w.Code != http.StatusMethodNotAllowed {
+			t.Errorf("POST %s: status %d", path, w.Code)
+		}
+		if w := request("GET", "evil.test:4321", path); w.Code != http.StatusForbidden {
+			t.Errorf("rebound Host reached %s", path)
+		}
+	}
+}
+
+func TestMailWatchLogsOnceAndPrunes(t *testing.T) {
+	b, err := newInbox(filepath.Join(t.TempDir(), "mail"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range mailKeep + 5 {
+		name := fmt.Sprintf("%020d-00000000.eml", i)
+		content := "X-Weft-Rcpt-To: a@b.test\r\nSubject: =?utf-8?b?G1szMW0=?=\r\n\r\nx"
+		if err := os.WriteFile(filepath.Join(b.dir, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out bytes.Buffer
+	ctx, cancel := context.WithTimeout(t.Context(), 4*mailPoll)
+	defer cancel()
+	b.watch(ctx, "http://localhost:3000", log.New(&out, "", 0))
+	if n := strings.Count(out.String(), "\n"); n != mailKeep+5 || strings.Contains(out.String(), "\x1b") {
+		t.Errorf("%d log lines, want %d: %.200q", n, mailKeep+5, out.String())
+	}
+	if ids := b.ids(); len(ids) != mailKeep || !strings.HasPrefix(ids[0], fmt.Sprintf("%020d", 5)) {
+		t.Errorf("%d messages kept, first %s", len(ids), ids[0])
+	}
+}
+
+func TestMailFromDevApp(t *testing.T) {
+	if testing.Short() {
+		t.Skip("compiles and runs a child binary")
+	}
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := t.TempDir()
+	for name, content := range map[string]string{
+		"go.mod": "module example.test/app\n\ngo 1.26\nrequire github.com/weftwood/weftwood v0.0.0\n" +
+			"replace github.com/weftwood/weftwood => " + strconv.Quote(root) + "\n",
+		"weft.json": `{"output":"webassets","css":{"style":{"path":"app.css"}}}`,
+		"app.css":   "body { color: black; }\n",
+		"main.go": `package main
+
+import (
+	"flag"
+	"log"
+	"net/http"
+
+	"example.test/app/emails"
+	"example.test/app/webassets"
+	"github.com/weftwood/weftwood/mail"
+)
+
+func main() {
+	addr := flag.String("addr", "", "listen address")
+	flag.Parse()
+	// No server is configured, which is fine under weft dev.
+	sender, err := mail.NewSMTP(mail.SMTPOptions{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /send", func(w http.ResponseWriter, r *http.Request) {
+		m, err := mail.New(emails.Welcome, emails.WelcomeProps{Name: "Ada", URL: "https://example.com/start"})
+		if err == nil {
+			m.To = []mail.Address{{Name: "Ada", Address: "ada@example.com"}}
+			err = sender.Send(r.Context(), m)
+		}
+		if err != nil {
+			http.Error(w, err.Error(), 500)
+		}
+	})
+	log.Fatal(http.ListenAndServe(*addr, webassets.Build.Mount(mux)))
+}
+`,
+	} {
+		if err := os.WriteFile(filepath.Join(app, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := uikit.Run("add", app, []string{"email"}, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := "http://" + listener.Addr().String()
+	ctx, cancel := context.WithCancel(t.Context())
+	var out devLog
+	done := make(chan error, 1)
+	go func() { done <- serve(ctx, listener, app, nil, &out) }()
+	defer func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Errorf("serve: %v", err)
+		}
+	}()
+
+	client := &http.Client{Timeout: time.Minute}
+	fetch := func(method, path string) string {
+		t.Helper()
+		req, err := http.NewRequest(method, base+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := client.Do(req)
+		if err != nil {
+			t.Fatalf("%v\n%s", err, out.String())
+		}
+		defer res.Body.Close()
+		body, err := io.ReadAll(res.Body)
+		if err != nil || res.StatusCode != http.StatusOK {
+			t.Fatalf("%s %s: %d %v %s\n%s", method, path, res.StatusCode, err, body, out.String())
+		}
+		return string(body)
+	}
+	fetch("POST", "/send")
+	list := fetch("GET", "/__weft/mail")
+	link := regexp.MustCompile(`/__weft/mail/[0-9]{20}-[0-9a-f]{8}`).FindString(list)
+	if link == "" || !strings.Contains(list, "Welcome, Ada") {
+		t.Fatalf("inbox: %s", list)
+	}
+	if page := fetch("GET", link); !strings.Contains(page, "Get started (https://example.com/start)") || !strings.Contains(page, "dev@localhost") {
+		t.Errorf("message page: %s", page)
+	}
+	if html := fetch("GET", link+"/html"); !strings.Contains(html, `<base target="_blank">`) || !strings.Contains(html, ">Get started</a>") {
+		t.Errorf("preview: %s", html)
+	}
+	want := `weft dev: mail to "ada@example.com": "Welcome, Ada" ` + base + link
+	for deadline := time.Now().Add(5 * time.Second); !strings.Contains(out.String(), want); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("log has no %q:\n%s", want, out.String())
+		}
+	}
+}
