@@ -2,6 +2,7 @@
 //
 //	weft version
 //	weft build [-check] [dirs...]
+//	weft retain [-keep n] [-from dir] [dir]
 //	weft dev [-addr addr] [-host host] [dir]
 //	weft gen [-check] [-json] [dirs...]
 //	weft bundle [-minify] [-o out.js] entry.js
@@ -28,6 +29,7 @@ const usage = `weft: the Weftwood toolchain (early, experimental)
 Usage:
   weft version                          print the version
   weft build [-check] [dirs...]         build embedded browser assets from weft.json
+  weft retain [-keep n] [-from dir] [dir] keep the live build's files for open pages
   weft dev [-addr addr] [-host host]   run an app with browser reloads
   weft gen [-check] [-json] [dirs...]   generate Go and island TypeScript from .weft components
   weft bundle [-minify] [-o out] entry  bundle browser code with the embedded runtime (no Node.js)
@@ -46,6 +48,8 @@ func main() {
 		fmt.Println("weft", version)
 	case "build":
 		os.Exit(appbuild.Run(os.Args[2:], os.Stderr))
+	case "retain":
+		os.Exit(appbuild.RunRetain(os.Args[2:], os.Stderr))
 	case "dev":
 		os.Exit(dev.Run(os.Args[2:], os.Stderr))
 	case "gen":

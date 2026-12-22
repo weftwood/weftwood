@@ -44,7 +44,7 @@ func FromDevDir(dir, manifestName string) *Build {
 		}
 		var next Manifest
 		if json.Unmarshal(data, &next) == nil {
-			current, currentID, last = next, manifestBuildID(data), info
+			current, currentID, last = next, ManifestID(data), info
 		}
 		return current, currentID
 	}

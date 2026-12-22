@@ -48,6 +48,9 @@ TypeScript, manifest, and assets for byte equality and reports missing or
 orphaned output. The check leaves the source tree untouched. A first check
 with Tailwind enabled can populate the Tailwind cache.
 
+`weft retain` keeps the files of earlier builds in the same package for pages
+that are open during a deploy. See [deploy.md](deploy.md#pages-that-are-open-during-a-deploy).
+
 ## Serving a build
 
 Import the generated package and use `webassets.Build.Mount(mux)` as your

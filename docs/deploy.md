@@ -87,6 +87,51 @@ pages carry no CSRF token, the usual target, because
 `http.NewCrossOriginProtection` checks request headers. If a page prints an
 API key next to a value from the URL, use `no-transform` for that page.
 
+## Pages that are open during a deploy
+
+Asset file names contain a content hash, so a new build has new names. A page
+opened before a deploy still asks for the old ones when an island loads its
+code on first use. Without the old files that island stays inactive until the
+page is reloaded.
+
+`weft retain` copies the files of the live build into the generated asset
+package, and later builds embed them next to their own:
+
+```sh
+weft build && go build -o app . && ./deploy.sh   # your deploy step
+weft retain                                      # then keep what is now live
+```
+
+Commit the result with the rest of the generated package. The last 3 builds
+are kept, which `-keep` changes, and files they share are stored once. `-keep
+0` removes them all. Retaining does not change the build ID or the current
+file names, and `weft build -check` covers the retained files too.
+
+Run it while the generated package still matches what is live, before the next
+`weft build` or `weft dev`. When a CI job builds each release, point `-from`
+at the live version instead. Nothing needs to be committed back if the job
+saves its generated package for next time:
+
+```sh
+weft build
+weft retain -from path/to/live/webassets   # saved by the previous release
+go build -o app .
+```
+
+With [enhanced navigation](navigation.md), an open page switches to the new
+build by itself at the next link, because the build ID differs.
+
+### Rolling deploys
+
+While old and new servers run side by side, a new page can ask an old server
+for a new file and get a 404. `weft retain` cannot help, because the old
+server has never seen that file. Use one of these:
+
+- switch all traffic at once (blue-green), or
+- keep each visitor on one server during the rollout (sticky sessions).
+
+These 404s are sent with `no-store`, so a CDN does not keep them.
+
 ## Checklist
 
 - Terminate TLS at a proxy and wrap the handler in `route.TrustProxyProto`.
@@ -97,6 +142,5 @@ API key next to a value from the URL, use `no-transform` for that page.
 - Build with the latest patch release of Go. Security fixes in the standard
   library reach your app only through a rebuild. `govulncheck` reports what
   applies to your binary.
-- A deploy removes the previous build's asset files. A page opened before the
-  deploy keeps working, but an island that loads its code on first use needs a
-  page reload.
+- Run `weft retain` after each deploy, so pages that are already open keep
+  working through the next one.
