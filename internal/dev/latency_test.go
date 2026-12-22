@@ -43,7 +43,7 @@ func TestDevEditLatency(t *testing.T) {
 	}
 	work := t.TempDir()
 	// Keep generated files and all benchmark edits outside the checkout.
-	for _, path := range []string{"assets", "render", "route", "client/src", "examples/" + example} {
+	for _, path := range []string{"assets", "render", "route", "serve", "internal/negotiate", "client/src", "examples/" + example} {
 		if err := os.CopyFS(filepath.Join(work, path), os.DirFS(filepath.Join(root, path))); err != nil {
 			t.Fatal(err)
 		}

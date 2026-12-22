@@ -14,6 +14,8 @@ jobs:
           go-version: "1.26"
       - name: Check embedded builds are current
         run: go run ./cmd/weft build -check ./examples/todos ./examples/workbench ./examples/counter-weft ./examples/notes ./examples/ui-gallery ./examples/auth
+      - name: Check formatting
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
       - run: go vet ./...
       - name: Check generated .weft code is current
         run: go run ./cmd/weft gen -check
@@ -26,7 +28,7 @@ jobs:
       - run: go build ./...
       - name: Check production example dependencies
         run: |
-          for app in ./mail ./examples/{workbench,counter-weft,todos,hello-weft,notes,ui-gallery,auth}; do
+          for app in ./mail ./serve ./examples/{workbench,counter-weft,todos,hello-weft,notes,ui-gallery,auth}; do
             deps=$(go list -deps -f '{{if .Standard}}stdlib{{else}}{{.ImportPath}}{{end}}' "$app")
             awk -v app="$app" '
               $0 == "stdlib" { standard++; next }
@@ -38,6 +40,24 @@ jobs:
               }
             ' <<< "$deps"
           done
+
+  race:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - run: go test -race -short ./...
+
+  vulnerabilities:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
   runtime:
     runs-on: ubuntu-latest

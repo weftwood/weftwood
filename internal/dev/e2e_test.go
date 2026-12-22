@@ -32,7 +32,7 @@ func TestE2EChromeDev(t *testing.T) {
 		t.Fatal(err)
 	}
 	work := t.TempDir()
-	for _, name := range []string{"assets", "render", "examples/counter-weft"} {
+	for _, name := range []string{"assets", "render", "serve", "internal/negotiate", "examples/counter-weft"} {
 		if err := os.CopyFS(filepath.Join(work, name), os.DirFS(filepath.Join(root, name))); err != nil {
 			t.Fatal(err)
 		}
@@ -391,7 +391,7 @@ func TestE2EDevRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	work := t.TempDir()
-	for _, name := range []string{"assets", "render", "route", "examples/notes"} {
+	for _, name := range []string{"assets", "render", "route", "serve", "internal/negotiate", "examples/notes"} {
 		if err := os.CopyFS(filepath.Join(work, name), os.DirFS(filepath.Join(root, name))); err != nil {
 			t.Fatal(err)
 		}

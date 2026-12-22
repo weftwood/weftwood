@@ -4,6 +4,8 @@ import (
 	"log"
 	"net/http"
 	"strings"
+
+	"github.com/weftwood/weftwood/serve"
 )
 
 func home(w http.ResponseWriter, r *http.Request) {
@@ -24,6 +26,7 @@ func home(w http.ResponseWriter, r *http.Request) {
 func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", home)
-	log.Print("listening on http://localhost:8080")
-	log.Fatal(http.ListenAndServe(":8080", mux))
+	if err := serve.Run(mux, serve.Options{}); err != nil {
+		log.Fatal(err)
+	}
 }

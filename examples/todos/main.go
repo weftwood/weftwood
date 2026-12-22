@@ -14,6 +14,7 @@ import (
 
 	"github.com/weftwood/weftwood/examples/todos/webassets"
 	"github.com/weftwood/weftwood/render"
+	"github.com/weftwood/weftwood/serve"
 )
 
 // Todo is the server-side model. It is never sent to the browser directly.
@@ -96,6 +97,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", page)
-	log.Printf("weftwood todos example on http://%s", *addr)
-	log.Fatal(http.ListenAndServe(*addr, webassets.Build.Mount(mux)))
+	if err := serve.Run(webassets.Build.Mount(mux), serve.Options{Addr: *addr}); err != nil {
+		log.Fatal(err)
+	}
 }

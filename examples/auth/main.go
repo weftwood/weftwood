@@ -15,6 +15,7 @@ import (
 	"github.com/weftwood/weftwood/examples/auth/app"
 	"github.com/weftwood/weftwood/examples/auth/webassets"
 	"github.com/weftwood/weftwood/route"
+	"github.com/weftwood/weftwood/serve"
 	"github.com/weftwood/weftwood/session"
 )
 
@@ -110,7 +111,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	server := &http.Server{Addr: *addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second}
-	log.Printf("auth: http://%s", *addr)
-	log.Fatal(server.ListenAndServe())
+	if err := serve.Run(handler, serve.Options{Addr: *addr, LivePath: "/livez", ReadyPath: "/readyz"}); err != nil {
+		log.Fatal(err)
+	}
 }

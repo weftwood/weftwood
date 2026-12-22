@@ -146,13 +146,17 @@ page render from the final body bytes:
   validator with `route.Header(r).Set("ETag", ...)` or suppress automatic ETag
   generation on a single route with `route.Header(r)["ETag"] = nil`.
 
-## `Vary`
+## Compression and `Vary`
 
-The router does not add or modify `Vary`. Leave it unset unless your route
-varies its rendered HTML on a request header (such as `Accept-Language` or
-`HX-Request`), in which case set it explicitly with
-`route.Header(r).Add("Vary", ...)`. Any `Vary` header you set is preserved on
-both `200` and `304` responses.
+Pages of at least 1,400 bytes are gzipped when the request allows it, and
+carry `Vary: Accept-Encoding` whether or not this response was compressed. The
+`ETag` becomes weak (`W/"..."`) on a compressed response, because a strong
+validator names exact bytes. Revalidation works across both forms. See
+[deploy.md](deploy.md#compression) for how to turn compression off.
+
+If your route varies its HTML on another request header, such as
+`Accept-Language`, add it with `route.Header(r).Add("Vary", ...)`. Your values
+are kept on both `200` and `304` responses.
 
 ## Interaction with hashed assets
 
@@ -162,7 +166,7 @@ completely separate from routed HTML caching:
 - `/assets/*` files are served with
   `Cache-Control: public, max-age=31536000, immutable` and
   `Vary: Accept-Encoding`.
-- Routed HTML pages default to `Cache-Control: private, no-cache` with a strong
+- Routed HTML pages default to `Cache-Control: private, no-cache` with an
   `ETag`.
 
 This pairing gives you instant deploys with minimal transfer cost: browsers
