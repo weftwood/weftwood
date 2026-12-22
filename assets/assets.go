@@ -36,7 +36,8 @@ type Build struct {
 	liveManifest func() (Manifest, string)
 }
 
-func manifestBuildID(data []byte) string {
+// ManifestID returns the BuildID of a build with this manifest file.
+func ManifestID(data []byte) string {
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:8])
 }
@@ -52,7 +53,7 @@ func FromFS(files fs.FS) *Build {
 	if err := json.Unmarshal(data, &b.manifest); err != nil {
 		panic(err)
 	}
-	b.buildID = manifestBuildID(data)
+	b.buildID = ManifestID(data)
 	return b
 }
 
@@ -146,20 +147,21 @@ func (b *Build) Mount(next http.Handler) http.Handler {
 func (b *Build) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	name, ok := strings.CutPrefix(r.URL.Path, Prefix)
 	if !ok || !fs.ValidPath(name) || name == "." || r.URL.EscapedPath() != r.URL.Path {
-		http.NotFound(w, r)
+		notFound(w, r)
 		return
 	}
-	raw, err := b.files.Open("raw/" + name)
-	if err != nil {
-		http.NotFound(w, r)
-		return
+	// Pages opened before a deploy still ask for the files of their build,
+	// which weft retain keeps in the same layout.
+	root := ""
+	raw, info := b.open("raw/" + name)
+	if raw == nil {
+		root = "retained/"
+		if raw, info = b.open(root + "raw/" + name); raw == nil {
+			notFound(w, r)
+			return
+		}
 	}
 	defer raw.Close()
-	info, err := raw.Stat()
-	if err != nil || !info.Mode().IsRegular() {
-		http.NotFound(w, r)
-		return
-	}
 	h := w.Header()
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		h.Set("Allow", "GET, HEAD")
@@ -170,12 +172,10 @@ func (b *Build) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	size := info.Size()
 	h.Add("Vary", "Accept-Encoding")
 	if negotiate.Gzip(r.Header.Values("Accept-Encoding")) {
-		if gz, err := b.files.Open("gzip/" + name); err == nil {
+		if gz, compressed := b.open(root + "gzip/" + name); gz != nil {
 			defer gz.Close()
-			if compressed, err := gz.Stat(); err == nil && compressed.Mode().IsRegular() {
-				body, size = gz, compressed.Size()
-				h.Set("Content-Encoding", "gzip")
-			}
+			body, size = gz, compressed.Size()
+			h.Set("Content-Encoding", "gzip")
 		}
 	}
 	h.Set("Content-Length", strconv.FormatInt(size, 10))
@@ -184,6 +184,28 @@ func (b *Build) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		_, _ = io.Copy(w, body)
 	}
+}
+
+// open returns a regular file, or nil.
+func (b *Build) open(name string) (fs.File, fs.FileInfo) {
+	file, err := b.files.Open(name)
+	if err != nil {
+		return nil, nil
+	}
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		file.Close()
+		return nil, nil
+	}
+	return file, info
+}
+
+// notFound forbids caching. While a deploy rolls out, a server on the old
+// build can get a request for a new file, and a CDN that stored the 404 would
+// keep breaking the page after the deploy.
+func notFound(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	http.NotFound(w, r)
 }
 
 func contentType(name string) string {

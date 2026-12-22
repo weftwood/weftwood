@@ -23,12 +23,16 @@ func TestHTTP(t *testing.T) {
 	}
 
 	build := FromFS(fstest.MapFS{
-		"manifest.json":            {Data: []byte(`{"entries":{"main":"/assets/main-ABC.js"},"preloads":{}}`)},
-		"raw/main-ABC.js":          {Data: raw},
-		"gzip/main-ABC.js":         {Data: compressed.Bytes()},
-		"raw/chunks/shared-ABC.js": {Data: raw},
-		"raw/style-ABC.css":        {Data: []byte("body{}")},
-		"raw/photo-ABC.png":        {Data: []byte("png bytes")},
+		"manifest.json":             {Data: []byte(`{"entries":{"main":"/assets/main-ABC.js"},"preloads":{}}`)},
+		"raw/main-ABC.js":           {Data: raw},
+		"gzip/main-ABC.js":          {Data: compressed.Bytes()},
+		"raw/chunks/shared-ABC.js":  {Data: raw},
+		"raw/style-ABC.css":         {Data: []byte("body{}")},
+		"raw/photo-ABC.png":         {Data: []byte("png bytes")},
+		"retained/builds.json":      {Data: []byte("{}")},
+		"retained/raw/main-OLD.js":  {Data: []byte("old bytes")},
+		"retained/gzip/main-OLD.js": {Data: compressed.Bytes()},
+		"retained/raw/main-ABC.js":  {Data: []byte("never served")},
 	})
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -70,10 +74,11 @@ func TestHTTP(t *testing.T) {
 		"/assets//main-ABC.js", "/assets/chunks%2fshared-ABC.js", "/assets/%6dain-ABC.js",
 		"/assets/%2e%2e/", "/assets/%252e%252e/main-ABC.js", "/%61ssets/main-ABC.js",
 		"/assets/%5Cmain-ABC.js", "/assets/manifest.json", "/assets/gzip/main-ABC.js",
+		"/assets/retained/builds.json", "/assets/builds.json", "/assets/retained/raw/main-OLD.js",
 	} {
 		t.Run(p, func(t *testing.T) {
 			r, _ := request(t, http.MethodGet, p)
-			if r.StatusCode != http.StatusNotFound || r.Header.Get("Cache-Control") != "" {
+			if r.StatusCode != http.StatusNotFound || r.Header.Get("Cache-Control") != "no-store" {
 				t.Fatalf("GET %s: %d %v", p, r.StatusCode, r.Header)
 			}
 		})
@@ -128,6 +133,13 @@ func TestHTTP(t *testing.T) {
 		r, _ := request(t, http.MethodGet, "/assets/"+p, "gzip, identity;q=0")
 		if r.StatusCode != 200 || r.Header.Get("Content-Type") != media || r.Header.Get("Content-Encoding") != "" {
 			t.Fatalf("%s: %d %v", p, r.StatusCode, r.Header)
+		}
+	}
+	for encoding, want := range map[string][]byte{"identity": []byte("old bytes"), "gzip": compressed.Bytes()} {
+		r, data := request(t, http.MethodGet, "/assets/main-OLD.js", encoding)
+		if r.StatusCode != 200 || !bytes.Equal(data, want) || r.Header.Get("Cache-Control") != immutable ||
+			(r.Header.Get("Content-Encoding") == "gzip") != (encoding == "gzip") {
+			t.Fatalf("retained %s: %d %q %v", encoding, r.StatusCode, data, r.Header)
 		}
 	}
 }

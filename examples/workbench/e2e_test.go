@@ -642,7 +642,7 @@ func TestE2EAssetCache(t *testing.T) {
 	for file := range seen {
 		get("/assets/"+file, 200, "text/javascript", immutable)
 	}
-	get("/assets/missing-ABCDEFGH.js", 404, "text/plain", "")
+	get("/assets/missing-ABCDEFGH.js", 404, "text/plain", "no-store")
 
 	preloadRE := regexp.MustCompile(`<link rel="modulepreload" href="(/assets/[^"]+)"`)
 	preloads := preloadRE.FindAllStringSubmatch(html, -1)

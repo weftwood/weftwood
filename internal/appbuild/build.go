@@ -312,7 +312,6 @@ func generate(ctx context.Context, dir string, cfg Config, app *bundle.App,
 	}
 
 	tree := make(map[string][]byte)
-	hasGzip := false
 	for url, data := range files {
 		name := strings.TrimPrefix(url, assets.Prefix)
 		if !publicPath.MatchString(name) {
@@ -329,7 +328,6 @@ func generate(ctx context.Context, dir string, cfg Config, app *bundle.App,
 				return nil, err
 			}
 			tree["gzip/"+name] = buf.Bytes()
-			hasGzip = true
 		}
 	}
 	data, err := json.MarshalIndent(struct {
@@ -340,30 +338,14 @@ func generate(ctx context.Context, dir string, cfg Config, app *bundle.App,
 		return nil, err
 	}
 	tree[manifestFile] = append(data, '\n')
-	patterns := "manifest.json"
-	if len(files) != 0 {
-		patterns += " all:raw"
-	}
-	if hasGzip {
-		patterns += " all:gzip"
-	}
-	tree[generatedFile], err = format.Source(fmt.Appendf(nil, `%s//go:build !weftdev
-
-package %s
-
-import (
-	"embed"
-
-	"github.com/weftwood/weftwood/assets"
-)
-
-//go:embed %s
-var files embed.FS
-
-// Build contains the embedded assets and their manifest.
-var Build = assets.FromFS(files)
-`, generatedHeader, cfg.Output, patterns))
+	previous, err := readRetained(filepath.Join(dir, cfg.Output))
 	if err != nil {
+		return nil, err
+	}
+	if err := previous.addTo(tree); err != nil {
+		return nil, err
+	}
+	if tree[generatedFile], err = embedSource(cfg.Output, tree); err != nil {
 		return nil, err
 	}
 	tree["assets_dev_gen.go"], err = format.Source(fmt.Appendf(nil, `%s//go:build weftdev
@@ -380,6 +362,35 @@ import (
 var Build = assets.FromDevDir(os.Getenv("WEFT_DEV_ASSETS"), os.Getenv("WEFT_DEV_MANIFEST"))
 `, generatedHeader, cfg.Output))
 	return tree, err
+}
+
+// embedSource generates the production package for the files in tree.
+func embedSource(pkg string, tree map[string][]byte) ([]byte, error) {
+	patterns := manifestFile
+	for _, dir := range []string{"raw", "gzip", strings.TrimSuffix(retainedDir, "/")} {
+		for name := range tree {
+			if strings.HasPrefix(name, dir+"/") {
+				patterns += " all:" + dir
+				break
+			}
+		}
+	}
+	return format.Source(fmt.Appendf(nil, `%s//go:build !weftdev
+
+package %s
+
+import (
+	"embed"
+
+	"github.com/weftwood/weftwood/assets"
+)
+
+//go:embed %s
+var files embed.FS
+
+// Build contains the embedded assets and their manifest.
+var Build = assets.FromFS(files)
+`, generatedHeader, pkg, patterns))
 }
 
 func compressible(name string) bool {

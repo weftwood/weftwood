@@ -187,7 +187,9 @@ SSR and client-created branches and rows keep the same compiler markers.
 - The manifest lists the transitive static module imports of each eager
   entry. A page can use these lists for `modulepreload` links to shared
   dependencies. Dynamic imports and deferred entries are outside these lists.
-- `assets.Build` serves exact, canonical paths. Unknown paths return 404.
+- `assets.Build` serves exact, canonical paths, from the current build first and
+  then from builds kept by `weft retain`. Unknown paths return 404 with
+  `Cache-Control: no-store`.
   Known paths accept GET and HEAD and respond with 405 and `Allow: GET, HEAD`
   to other methods. Successful responses include the asset's content type,
   its representation's byte length and
@@ -218,8 +220,7 @@ SSR and client-created branches and rows keep the same compiler markers.
 - The compiler validates common parser repairs and context-sensitive parents.
   Full HTML content-model validation and cross-component parent validation
   remain open.
-- Rolling deploys could retain prior asset generations or require old documents
-  to reload. Entry retry changes the entry URL, while failed static dependencies
-  can keep their original failed URL in the browser's module map.
+- Entry retry changes the entry URL, while failed static dependencies can keep
+  their original failed URL in the browser's module map.
 - Cleanup callback exceptions currently propagate. Options include documenting
   callbacks as non-throwing or completing disposal and reporting accumulated errors.
