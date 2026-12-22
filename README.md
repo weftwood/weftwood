@@ -73,6 +73,7 @@ go run ./cmd/weft bundle -minify -o app.js path/to/entry.js
 | `serve/` | Production server: timeouts, health probes, graceful shutdown. |
 | `session/`, `password/` | Encrypted cookie sessions and password hashing. |
 | `mail/` | Emails as components, sent over SMTP. |
+| `jobs/` | Background jobs and schedules, stored in the app's PostgreSQL or SQLite database. |
 | `cmd/weft/` | The `weft` CLI. |
 | `examples/todos/` | First end-to-end example. |
 | `examples/workbench/` | Team tasks with native form fallback and Chrome coverage. |

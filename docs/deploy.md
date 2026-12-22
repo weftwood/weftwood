@@ -12,7 +12,9 @@ func main() {
         LivePath:  "/livez",
         ReadyPath: "/readyz",
         Ready:     db.PingContext,
-        OnShutdown: func(context.Context) error { return db.Close() },
+        OnShutdown: func(ctx context.Context) error {
+            return errors.Join(queue.Stop(ctx), db.Close()) // see jobs.md
+        },
     })
     if err != nil {
         log.Fatal(err)
