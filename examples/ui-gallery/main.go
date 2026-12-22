@@ -5,11 +5,11 @@ import (
 	"flag"
 	"log"
 	"net/http"
-	"time"
 
 	"github.com/weftwood/weftwood/examples/ui-gallery/app"
 	"github.com/weftwood/weftwood/examples/ui-gallery/webassets"
 	"github.com/weftwood/weftwood/route"
+	"github.com/weftwood/weftwood/serve"
 )
 
 const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
@@ -31,7 +31,7 @@ func newHandler() http.Handler {
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8080", "listen address")
 	flag.Parse()
-	server := &http.Server{Addr: *addr, Handler: newHandler(), ReadHeaderTimeout: 5 * time.Second}
-	log.Printf("UI gallery: http://%s", *addr)
-	log.Fatal(server.ListenAndServe())
+	if err := serve.Run(newHandler(), serve.Options{Addr: *addr, LivePath: "/livez", ReadyPath: "/readyz"}); err != nil {
+		log.Fatal(err)
+	}
 }

@@ -369,6 +369,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.next.ServeHTTP(w, r)
 		return
 	}
+	// The rewrite needs readable HTML, so ask for an uncompressed page.
+	r = r.Clone(r.Context())
+	r.Header.Del("Accept-Encoding")
 	rec := &skewWriter{ResponseWriter: w}
 	s.next.ServeHTTP(rec, r)
 	rec.flush()

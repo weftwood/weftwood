@@ -49,6 +49,11 @@ type Options struct {
 	// same-origin links and forms. Set "navigation": true in weft.json so
 	// weft build bundles the navigation entry.
 	Navigation bool
+
+	// DisableCompression turns off gzip for page responses. Use it when a
+	// proxy in front of the app compresses with a better coding, such as
+	// Brotli. A single page can opt out with a no-transform Cache-Control.
+	DisableCompression bool
 }
 
 // View is a component ready to render with its loaded props.
@@ -164,8 +169,12 @@ var buffers = sync.Pool{New: func() any {
 	return &renderBuf{hasher: sha256.New()}
 }}
 
+// maxPooledBytes keeps buffers for large pages such as long tables, and lets
+// the garbage collector take back the rare huge one.
+const maxPooledBytes = 1 << 20
+
 func releaseBuffer(rb *renderBuf) {
-	if rb.buf.Cap() <= 64<<10 {
+	if rb.buf.Cap() <= maxPooledBytes {
 		rb.buf.Reset()
 		buffers.Put(rb)
 	}
@@ -391,6 +400,7 @@ func (req *request) write(w http.ResponseWriter, status int) {
 	}
 	noStore := applyCacheControl(header, defaultPolicy)
 
+	gzipped := req.negotiateGzip(header)
 	if isCacheable && !noStore {
 		var etag string
 		if hasCustomETag {
@@ -400,6 +410,10 @@ func (req *request) write(w http.ResponseWriter, status int) {
 		} else {
 			etag = computeETag(buf.Bytes())
 			header[etagHeader] = []string{etag}
+		}
+		if gzipped && strings.HasPrefix(etag, `"`) {
+			// A strong validator names exact bytes, and gzip changes them.
+			header[etagHeader] = []string{"W/" + etag}
 		}
 		if etag != "" && ifNoneMatch(req.r.Header["If-None-Match"], etag) {
 			header.Del("Content-Type")
@@ -412,6 +426,17 @@ func (req *request) write(w http.ResponseWriter, status int) {
 	}
 
 	header.Set("Content-Type", "text/html; charset=utf-8")
+	if gzipped {
+		header.Set("Content-Encoding", "gzip")
+		if req.r.Method == http.MethodHead {
+			// The compressed length is unknown without doing the work.
+			header.Del("Content-Length")
+			w.WriteHeader(status)
+			return
+		}
+		writeGzip(w, status, buf.Bytes())
+		return
+	}
 	header.Set("Content-Length", strconv.Itoa(buf.Len()))
 	w.WriteHeader(status)
 	if req.r.Method != http.MethodHead {

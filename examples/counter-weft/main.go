@@ -14,6 +14,7 @@ import (
 
 	"github.com/weftwood/weftwood/examples/counter-weft/webassets"
 	"github.com/weftwood/weftwood/render"
+	"github.com/weftwood/weftwood/serve"
 )
 
 const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
@@ -185,6 +186,7 @@ func (a *app) respond(w http.ResponseWriter, r *http.Request, status int, props 
 func main() {
 	addr := flag.String("addr", "localhost:8080", "listen address")
 	flag.Parse()
-	log.Printf("counter-weft on http://%s", *addr)
-	log.Fatal(http.ListenAndServe(*addr, newHandler()))
+	if err := serve.Run(newHandler(), serve.Options{Addr: *addr}); err != nil {
+		log.Fatal(err)
+	}
 }

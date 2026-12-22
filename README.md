@@ -51,7 +51,8 @@ Emails are `.weft` components too. `weft dev` shows them in the browser instead 
 sending them. See the [mail guide](docs/mail.md).
 
 Use `weft build` to regenerate the embedded assets or build your own app.
-The [build guide](docs/build.md) covers the configuration, Tailwind, and deployment.
+The [build guide](docs/build.md) covers the configuration and Tailwind, and
+[running in production](docs/deploy.md) covers the server.
 
 Bundle your own browser code with the embedded runtime:
 
@@ -68,6 +69,10 @@ go run ./cmd/weft bundle -minify -o app.js path/to/entry.js
 | `mail/` | Emails from `.weft` components, sent by SMTP. |
 | `assets/` | Standard-library HTTP handler and embedded manifest. |
 | `bundle/` | Build-time esbuild bundling with the embedded runtime. |
+| `route/` | File-based routes, typed forms, uploads, caching and compression. |
+| `serve/` | Production server: timeouts, health probes, graceful shutdown. |
+| `session/`, `password/` | Encrypted cookie sessions and password hashing. |
+| `mail/` | Emails as components, sent over SMTP. |
 | `cmd/weft/` | The `weft` CLI. |
 | `examples/todos/` | First end-to-end example. |
 | `examples/workbench/` | Team tasks with native form fallback and Chrome coverage. |
