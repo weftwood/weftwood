@@ -108,6 +108,12 @@ func TestRouteRecipeInstallDiffUpdate(t *testing.T) {
 		"pages/(auth)/login/page.weft",
 		"pages/(auth)/signup/page.weft",
 		"pages/(auth)/logout/page.weft",
+		"pages/auth_email.go",
+		"pages/(auth)/signup/confirm/page.weft",
+		"pages/(auth)/forgot-password/page.weft",
+		"pages/(auth)/reset-password/page.weft",
+		"emails/layout.weft",
+		"emails/auth.weft",
 	} {
 		if _, err := os.Stat(filepath.Join(dir, rel)); err != nil {
 			t.Errorf("missing installed file %s: %v", rel, err)
@@ -123,6 +129,14 @@ func TestRouteRecipeInstallDiffUpdate(t *testing.T) {
 	}
 	if !strings.Contains(string(authGo), `"github.com/acme/saas/components"`) {
 		t.Errorf("auth.go did not resolve components import from go.mod: %s", authGo)
+	}
+
+	authEmail, err := os.ReadFile(filepath.Join(dir, "pages/auth_email.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(authEmail), `"github.com/acme/saas/emails"`) {
+		t.Errorf("auth_email.go did not resolve the emails import: %s", authEmail)
 	}
 
 	var diff bytes.Buffer

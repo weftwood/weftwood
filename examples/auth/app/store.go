@@ -59,16 +59,16 @@ func (s *MemoryUserStore) Create(_ context.Context, email, passwordHash string) 
 	return u, nil
 }
 
-func (s *MemoryUserStore) UpdatePasswordHash(_ context.Context, id, passwordHash string) error {
+func (s *MemoryUserStore) SetPassword(_ context.Context, user User, passwordHash string, sessionVersion int) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	u, ok := s.byID[id]
-	if !ok {
-		return nil
+	u, ok := s.byID[user.ID]
+	if !ok || u.PasswordHash != user.PasswordHash || u.SessionVersion != user.SessionVersion {
+		return false, nil
 	}
-	u.PasswordHash = passwordHash
-	s.byID[id] = u
-	return nil
+	u.PasswordHash, u.SessionVersion = passwordHash, sessionVersion
+	s.byID[user.ID] = u
+	return true, nil
 }
 
 // RevokeSessions increments a user's SessionVersion so every previously issued

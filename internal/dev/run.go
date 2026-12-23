@@ -111,7 +111,7 @@ func serve(ctx context.Context, listener net.Listener, dir string, hosts map[str
 	events := newEvents()
 	logger := log.New(stderr, "", 0)
 	pool := newBackends(events, logger)
-	p := pipeline{dir: dir, temp: temp, assetDir: assetDir, pool: pool, log: logger, assets: appbuild.NewDevAssets(temp)}
+	p := pipeline{dir: dir, temp: temp, assetDir: assetDir, baseURL: baseURL(listener.Addr()), pool: pool, log: logger, assets: appbuild.NewDevAssets(temp)}
 	initial, _ := appbuild.ReadConfig(dir)
 	p.output.Store(initial.Output)
 	previous, err := snapshot(ctx, dir, initial.Output, nil)
@@ -155,8 +155,20 @@ func serve(ctx context.Context, listener net.Listener, dir string, hosts map[str
 	return nil
 }
 
+// baseURL returns a URL for addr. A server on every interface is reached
+// through the loopback one.
+func baseURL(addr net.Addr) string {
+	tcp := addr.(*net.TCPAddr)
+	host := tcp.IP.String()
+	if tcp.IP.IsUnspecified() {
+		host = "127.0.0.1"
+	}
+	return "http://" + net.JoinHostPort(host, strconv.Itoa(tcp.Port))
+}
+
 type pipeline struct {
 	dir, temp, assetDir string
+	baseURL             string // where browsers reach the app, for links in emails
 	pool                *backends
 	log                 *log.Logger
 	output              atomic.Value // string, read by the watcher
@@ -444,6 +456,9 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 		"WEFT_DEV_LITERALS_BUILD="+buildToken,
 		"WEFT_DEV_MAIL="+filepath.Join(p.temp, "mail"),
 	)
+	if os.Getenv("WEFT_BASE_URL") == "" {
+		cmd.Env = append(cmd.Env, "WEFT_BASE_URL="+p.baseURL)
+	}
 	next, err := p.pool.start(cmd, addr, manifest)
 	if err != nil {
 		return fail("APP", err)

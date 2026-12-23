@@ -32,6 +32,9 @@ with `Build.URL` and `Build.Preloads` during page rendering.
 Emails the app sends with the `mail` package appear at `/__weft/mail` and are
 not delivered. See the [mail guide](mail.md#development-inbox).
 
+The app gets the address it is reached at in `WEFT_BASE_URL`, for links in
+emails, unless the variable is already set.
+
 ## Edits and rebuilds
 
 The source watcher scans the app directory every 35 ms and groups changes with

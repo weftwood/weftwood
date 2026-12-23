@@ -17,30 +17,29 @@ import (
 
 //line (auth)/signup/page.weft:3:1
 import (
-	"errors"
 	"net/http"
-	"unicode/utf8"
 
-	"github.com/weftwood/weftwood/password"
 	"github.com/weftwood/weftwood/route"
 )
 
 type weftRoute3f8d1602112acca7Data struct {
-	Next string
+	Next          string
+	Sent, Expired bool
 }
 
 func weftRoute3f8d1602112acca7load(r *http.Request, _ weftRoute3f8d1602112acca7Params) (weftRoute3f8d1602112acca7Data, error) {
+	query := r.URL.Query()
 	if _, ok, err := LoadUser(r); err != nil {
 		return weftRoute3f8d1602112acca7Data{}, err
 	} else if ok {
 		dest := authFor(r).afterLoginPath
-		if next, valid := route.LocalPath(r.URL.Query().Get("next")); valid {
+		if next, valid := route.LocalPath(query.Get("next")); valid {
 			dest = next
 		}
 		return weftRoute3f8d1602112acca7Data{}, route.Redirect(dest, http.StatusSeeOther)
 	}
-	next, _ := route.LocalPath(r.URL.Query().Get("next"))
-	return weftRoute3f8d1602112acca7Data{Next: next}, nil
+	next, _ := route.LocalPath(query.Get("next"))
+	return weftRoute3f8d1602112acca7Data{Next: next, Sent: query.Has("sent"), Expired: query.Has("expired")}, nil
 }
 
 func weftRoute3f8d1602112acca7metadata(_ weftRoute3f8d1602112acca7Params, _ weftRoute3f8d1602112acca7Data) route.Metadata {
@@ -48,58 +47,30 @@ func weftRoute3f8d1602112acca7metadata(_ weftRoute3f8d1602112acca7Params, _ weft
 }
 
 type weftRoute3f8d1602112acca7Form struct {
-	Email    string `required:"true" type:"email" maxlength:"254"`
-	Password string `required:"true" type:"password" minlength:"8" maxlength:"1024"`
-	Next     string `maxlength:"2048"`
+	Email string `required:"true" type:"email" maxlength:"254"`
+	Next  string `maxlength:"2048"`
 }
 
-func weftRoute3f8d1602112acca7action(r *http.Request, _ weftRoute3f8d1602112acca7Params, form weftRoute3f8d1602112acca7Form, errs *route.FormErrors) error {
-	if utf8.RuneCountInString(form.Password) < password.MinLength {
-		errs.SetField(weftRoute3f8d1602112acca7FormFieldNames().Password, "Password must be at least 8 characters.")
-		return nil
+// The account is created on the page that the email links to. Until then
+// nothing is stored, and the answer is the same if the address has an account.
+func weftRoute3f8d1602112acca7action(r *http.Request, _ weftRoute3f8d1602112acca7Params, form weftRoute3f8d1602112acca7Form, _ *route.FormErrors) error {
+	next := form.Next
+	if next == "" {
+		next = r.URL.Query().Get("next")
 	}
-	if len(form.Password) > password.MaxBytes {
-		errs.SetField(weftRoute3f8d1602112acca7FormFieldNames().Password, "Password is too long.")
-		return nil
-	}
-
-	rt := authFor(r)
-	hash, err := password.Hash(form.Password)
-	if err != nil {
+	if err := requestEmail(r, AuthEmail{Kind: EmailSignup, Email: normalizeEmail(form.Email), Next: next}); err != nil {
 		return err
 	}
-	user, err := rt.users.Create(r.Context(), normalizeEmail(form.Email), hash)
-	if errors.Is(err, ErrEmailTaken) {
-		errs.SetField(weftRoute3f8d1602112acca7FormFieldNames().Email, "An account with this email already exists.")
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-
-	if err := rt.sessions.Renew(r, Session{
-		UserID:         user.ID,
-		SessionVersion: user.SessionVersion,
-	}); err != nil {
-		return err
-	}
-
-	dest := rt.afterLoginPath
-	if safe, valid := route.LocalPath(form.Next); valid {
-		dest = safe
-	} else if safe, valid := route.LocalPath(r.URL.Query().Get("next")); valid {
-		dest = safe
-	}
-	return route.Redirect(dest, http.StatusSeeOther)
+	return route.Redirect(Path.Signup()+"?sent=1", http.StatusSeeOther)
 }
 
 // PageProps holds the props for Page.
 type weftRoute3f8d1602112acca7PageProps struct {
-	/*line (auth)/signup/page.weft:80:15*/ data/*line (auth)/signup/page.weft:80:20*/ weftRoute3f8d1602112acca7Data
-	/*line (auth)/signup/page.weft:80:26*/ form/*line (auth)/signup/page.weft:80:31*/ weftRoute3f8d1602112acca7FormState
+	/*line (auth)/signup/page.weft:51:15*/ data/*line (auth)/signup/page.weft:51:20*/ weftRoute3f8d1602112acca7Data
+	/*line (auth)/signup/page.weft:51:26*/ form/*line (auth)/signup/page.weft:51:31*/ weftRoute3f8d1602112acca7FormState
 }
 
-//line (auth)/signup/page.weft:80:6
+//line (auth)/signup/page.weft:51:6
 func weftRoute3f8d1602112acca7Page(__weftW __weftIO.Writer, __weftProps weftRoute3f8d1602112acca7PageProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -110,104 +81,102 @@ func weftRoute3f8d1602112acca7Page(__weftW __weftIO.Writer, __weftProps weftRout
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 0, "<section class=\"auth-shell\" aria-labelledby=\"signup-heading\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line (auth)/signup/page.weft:82:3*/ AuthCard(__weftW, AuthCardProps{}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 1, "<h1 id=\"signup-heading\">Create account</h1><form class=\"auth-form\" method=\"post\" action=\""); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.URL /*line (auth)/signup/page.weft:84:49*/ (__weftW, ( /*line (auth)/signup/page.weft:84:49*/ form.URL)); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 2, "\">"); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if /*line (auth)/signup/page.weft:85:7*/ safeNext, ok := route.LocalPath(form.WithInitial(weftRoute3f8d1602112acca7Form{Next: data.Next}).Fields.Next.Value()); ok {
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 3, "<input type=\"hidden\" name=\"next\" value=\""); __weftErr != __weftOK {
+	if __weftErr := /*line (auth)/signup/page.weft:53:3*/ AuthCard(__weftW, AuthCardProps{}, func(__weftW __weftIO.Writer) __weftError {
+		if /*line (auth)/signup/page.weft:54:6*/ data.Sent {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 1, "<h1 id=\"signup-heading\">Check your email</h1><p role=\"status\">We sent you a link to finish creating your account. It works for 24 hours.</p><p class=\"auth-switch\">Nothing there? Look in your spam folder or <a href=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line (auth)/signup/page.weft:86:45*/ (__weftW, ( /*line (auth)/signup/page.weft:86:45*/ safeNext)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.URL /*line (auth)/signup/page.weft:57:79*/ (__weftW, ( /*line (auth)/signup/page.weft:57:79*/ Path.Signup())); __weftErr != __weftOK {
+				return __weftErr
+			}
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 2, "\">try again</a>.</p>"); __weftErr != __weftOK {
+				return __weftErr
+			}
+		} else {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 3, "<h1 id=\"signup-heading\">Create account</h1><form class=\"auth-form\" method=\"post\" action=\""); __weftErr != __weftOK {
+				return __weftErr
+			}
+			if __weftErr := __weftRender.URL /*line (auth)/signup/page.weft:60:50*/ (__weftW, ( /*line (auth)/signup/page.weft:60:50*/ form.URL)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 4, "\">"); __weftErr != __weftOK {
 				return __weftErr
 			}
-		}
-		if /*line (auth)/signup/page.weft:88:7*/ form.Error != "" {
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 5, "<p class=\"ui-error\" role=\"alert\">"); __weftErr != __weftOK {
+			if /*line (auth)/signup/page.weft:61:8*/ safeNext, ok := route.LocalPath(form.WithInitial(weftRoute3f8d1602112acca7Form{Next: data.Next}).Fields.Next.Value()); ok {
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 5, "<input type=\"hidden\" name=\"next\" value=\""); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.Value /*line (auth)/signup/page.weft:62:46*/ (__weftW, ( /*line (auth)/signup/page.weft:62:46*/ safeNext)); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 6, "\">"); __weftErr != __weftOK {
+					return __weftErr
+				}
+			}
+			if /*line (auth)/signup/page.weft:64:8*/ data.Expired {
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 7, "<p class=\"ui-error\" role=\"alert\">That link has expired. Enter your email for a new one.</p>"); __weftErr != __weftOK {
+					return __weftErr
+				}
+			}
+			if /*line (auth)/signup/page.weft:67:8*/ form.Error != "" {
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 8, "<p class=\"ui-error\" role=\"alert\">"); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.Value /*line (auth)/signup/page.weft:68:40*/ (__weftW, ( /*line (auth)/signup/page.weft:68:40*/ form.Error)); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 9, "</p>"); __weftErr != __weftOK {
+					return __weftErr
+				}
+			}
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 10, "<div class=\"auth-field\">"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line (auth)/signup/page.weft:89:39*/ (__weftW, ( /*line (auth)/signup/page.weft:89:39*/ form.Error)); __weftErr != __weftOK {
+			if __weftErr := /*line (auth)/signup/page.weft:71:7*/ AuthLabel(__weftW, AuthLabelProps{
+				/*line (auth)/signup/page.weft:71:17*/ For: /*line (auth)/signup/page.weft:71:22*/ form.Fields.Email.ID(),
+			}, func(__weftW __weftIO.Writer) __weftError {
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 11, "Email"); __weftErr != __weftOK {
+					return __weftErr
+				}
+				return __weftOK
+			}); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 6, "</p>"); __weftErr != __weftOK {
+			if __weftErr := /*line (auth)/signup/page.weft:72:7*/ AuthInput(__weftW, AuthInputProps{
+				/*line (auth)/signup/page.weft:72:17*/ Field:/*line (auth)/signup/page.weft:72:24*/ form.Fields.Email,
+				/*line (auth)/signup/page.weft:72:43*/ Autocomplete:/*line (auth)/signup/page.weft:72:57*/ "email",
+				/*line (auth)/signup/page.weft:72:64*/ Placeholder:/*line (auth)/signup/page.weft:72:77*/ "you@example.com",
+			}, __weftRender.NoChildren()); __weftErr != __weftOK {
 				return __weftErr
 			}
-		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 7, "<div class=\"auth-field\">"); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := /*line (auth)/signup/page.weft:92:6*/ AuthLabel(__weftW, AuthLabelProps{
-			/*line (auth)/signup/page.weft:92:16*/ For: /*line (auth)/signup/page.weft:92:21*/ form.Fields.Email.ID(),
-		}, func(__weftW __weftIO.Writer) __weftError {
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 8, "Email"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 12, "</div><div class=\"auth-actions\">"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			return __weftOK
-		}); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := /*line (auth)/signup/page.weft:93:6*/ AuthInput(__weftW, AuthInputProps{
-			/*line (auth)/signup/page.weft:93:16*/ Field:/*line (auth)/signup/page.weft:93:23*/ form.Fields.Email,
-			/*line (auth)/signup/page.weft:93:42*/ Autocomplete:/*line (auth)/signup/page.weft:93:56*/ "email",
-			/*line (auth)/signup/page.weft:93:63*/ Placeholder:/*line (auth)/signup/page.weft:93:76*/ "you@example.com",
-		}, __weftRender.NoChildren()); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 9, "</div><div class=\"auth-field\">"); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := /*line (auth)/signup/page.weft:96:6*/ AuthLabel(__weftW, AuthLabelProps{
-			/*line (auth)/signup/page.weft:96:16*/ For: /*line (auth)/signup/page.weft:96:21*/ form.Fields.Password.ID(),
-		}, func(__weftW __weftIO.Writer) __weftError {
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 10, "Password"); __weftErr != __weftOK {
+			if __weftErr := /*line (auth)/signup/page.weft:75:7*/ AuthButton(__weftW, AuthButtonProps{
+				/*line (auth)/signup/page.weft:75:18*/ Type: /*line (auth)/signup/page.weft:75:24*/ "submit",
+			}, func(__weftW __weftIO.Writer) __weftError {
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 13, "Continue"); __weftErr != __weftOK {
+					return __weftErr
+				}
+				return __weftOK
+			}); __weftErr != __weftOK {
 				return __weftErr
 			}
-			return __weftOK
-		}); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := /*line (auth)/signup/page.weft:97:6*/ AuthInput(__weftW, AuthInputProps{
-			/*line (auth)/signup/page.weft:97:16*/ Field:/*line (auth)/signup/page.weft:97:23*/ form.Fields.Password,
-			/*line (auth)/signup/page.weft:97:45*/ Autocomplete:/*line (auth)/signup/page.weft:97:59*/ "new-password",
-		}, __weftRender.NoChildren()); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 11, "</div><div class=\"auth-actions\">"); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := /*line (auth)/signup/page.weft:100:6*/ AuthButton(__weftW, AuthButtonProps{
-			/*line (auth)/signup/page.weft:100:17*/ Type: /*line (auth)/signup/page.weft:100:23*/ "submit",
-		}, func(__weftW __weftIO.Writer) __weftError {
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 12, "Create account"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 14, "</div></form><p class=\"auth-switch\">Already have an account? <a href=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
-			return __weftOK
-		}); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 13, "</div></form><p class=\"auth-switch\">Already have an account? <a href=\""); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.URL /*line (auth)/signup/page.weft:103:60*/ (__weftW, ( /*line (auth)/signup/page.weft:103:60*/ Path.Login())); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 14, "\">Sign in</a></p>"); __weftErr != __weftOK {
-			return __weftErr
+			if __weftErr := __weftRender.URL /*line (auth)/signup/page.weft:78:61*/ (__weftW, ( /*line (auth)/signup/page.weft:78:61*/ Path.Login())); __weftErr != __weftOK {
+				return __weftErr
+			}
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 15, "\">Sign in</a></p>"); __weftErr != __weftOK {
+				return __weftErr
+			}
 		}
 		return __weftOK
 	}); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 15, "</section>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/signup/page.weft", 16, "</section>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK
@@ -240,28 +209,24 @@ func weftRoute3f8d1602112acca7ParamsFor(r *__weftHTTP.Request) weftRoute3f8d1602
 
 var weftRoute3f8d1602112acca7FormFieldHandles = [...]__weftRoute.Field{
 	__weftRoute.GeneratedFormField("email"),
-	__weftRoute.GeneratedFormField("password"),
 	__weftRoute.GeneratedFormField("next"),
 }
 
 type weftRoute3f8d1602112acca7FormFieldSet struct {
-	Email    __weftRoute.Field
-	Password __weftRoute.Field
-	Next     __weftRoute.Field
+	Email __weftRoute.Field
+	Next  __weftRoute.Field
 }
 
 func weftRoute3f8d1602112acca7FormFieldNames() weftRoute3f8d1602112acca7FormFieldSet {
 	return weftRoute3f8d1602112acca7FormFieldSet{
-		Email:    weftRoute3f8d1602112acca7FormFieldHandles[0],
-		Password: weftRoute3f8d1602112acca7FormFieldHandles[1],
-		Next:     weftRoute3f8d1602112acca7FormFieldHandles[2],
+		Email: weftRoute3f8d1602112acca7FormFieldHandles[0],
+		Next:  weftRoute3f8d1602112acca7FormFieldHandles[1],
 	}
 }
 
 type weftRoute3f8d1602112acca7FormFields struct {
-	Email    __weftRender.FormField
-	Password __weftRender.FormField
-	Next     __weftRender.FormField
+	Email __weftRender.FormField
+	Next  __weftRender.FormField
 }
 type weftRoute3f8d1602112acca7FormState struct {
 	Fields    weftRoute3f8d1602112acca7FormFields
@@ -277,13 +242,6 @@ var weftRoute3f8d1602112acca7Form_EmailSpec = __weftRender.FormFieldSpec{Name: "
 	MaxLength: "254",
 	Required:  true,
 }
-var weftRoute3f8d1602112acca7Form_PasswordSpec = __weftRender.FormFieldSpec{Name: "password", ID: "weft-3f8d1602112acca7-Default-Password",
-	Type:      "password",
-	MinLength: "8",
-	MaxLength: "1024",
-	Required:  true,
-	Secret:    true,
-}
 var weftRoute3f8d1602112acca7Form_NextSpec = __weftRender.FormFieldSpec{Name: "next", ID: "weft-3f8d1602112acca7-Default-Next",
 	MaxLength: "2048",
 }
@@ -294,19 +252,15 @@ func (s weftRoute3f8d1602112acca7FormState) WithInitial(values weftRoute3f8d1602
 	}
 	s.Values = values
 	s.Fields.Email = __weftRender.InitialFormField(&weftRoute3f8d1602112acca7Form_EmailSpec, values.Email)
-	s.Fields.Password = __weftRender.NewFormField(&weftRoute3f8d1602112acca7Form_PasswordSpec, nil, "")
 	s.Fields.Next = __weftRender.InitialFormField(&weftRoute3f8d1602112acca7Form_NextSpec, values.Next)
-	var redacted weftRoute3f8d1602112acca7Form
-	s.Values.Password = redacted.Password
 	return s
 }
 func weftRoute3f8d1602112acca7FormForPage(r *__weftHTTP.Request) weftRoute3f8d1602112acca7FormState {
 	s, submitted := __weftRoute.SubmittedForm[weftRoute3f8d1602112acca7FormState](r)
 	if !submitted {
 		s.Fields = weftRoute3f8d1602112acca7FormFields{
-			Email:    __weftRender.NewFormField(&weftRoute3f8d1602112acca7Form_EmailSpec, nil, ""),
-			Password: __weftRender.NewFormField(&weftRoute3f8d1602112acca7Form_PasswordSpec, nil, ""),
-			Next:     __weftRender.NewFormField(&weftRoute3f8d1602112acca7Form_NextSpec, nil, ""),
+			Email: __weftRender.NewFormField(&weftRoute3f8d1602112acca7Form_EmailSpec, nil, ""),
+			Next:  __weftRender.NewFormField(&weftRoute3f8d1602112acca7Form_NextSpec, nil, ""),
 		}
 	}
 	s.URL = Action.Signup().Default()
@@ -321,10 +275,6 @@ func weftRoute3f8d1602112acca7FormSubmit(r *__weftHTTP.Request, input __weftURL.
 		values.Email = raw
 		errs.SetField(fields.Email, __weftRoute.CheckFormText(raw, -1, 254, nil, "email"))
 	}
-	if raw, ok := __weftRoute.ScalarFormValue(input["password"], true, false, &errs, fields.Password); ok {
-		values.Password = raw
-		errs.SetField(fields.Password, __weftRoute.CheckFormText(raw, 8, 1024, nil, "password"))
-	}
 	if raw, ok := __weftRoute.ScalarFormValue(input["next"], false, false, &errs, fields.Next); ok {
 		values.Next = raw
 		errs.SetField(fields.Next, __weftRoute.CheckFormText(raw, -1, 2048, nil, ""))
@@ -337,11 +287,8 @@ func weftRoute3f8d1602112acca7FormSubmit(r *__weftHTTP.Request, input __weftURL.
 	if !errs.Any() {
 		return nil, nil
 	}
-	var redacted weftRoute3f8d1602112acca7Form
-	values.Password = redacted.Password
 	return weftRoute3f8d1602112acca7FormState{Values: values, Submitted: true, Error: errs.Form(), Fields: weftRoute3f8d1602112acca7FormFields{
-		Email:    __weftRender.NewFormField(&weftRoute3f8d1602112acca7Form_EmailSpec, input["email"], errs.Field(fields.Email)),
-		Password: __weftRender.NewFormField(&weftRoute3f8d1602112acca7Form_PasswordSpec, nil, errs.Field(fields.Password)),
-		Next:     __weftRender.NewFormField(&weftRoute3f8d1602112acca7Form_NextSpec, input["next"], errs.Field(fields.Next)),
+		Email: __weftRender.NewFormField(&weftRoute3f8d1602112acca7Form_EmailSpec, input["email"], errs.Field(fields.Email)),
+		Next:  __weftRender.NewFormField(&weftRoute3f8d1602112acca7Form_NextSpec, input["next"], errs.Field(fields.Next)),
 	}}, nil
 }

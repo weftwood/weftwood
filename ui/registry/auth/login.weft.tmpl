@@ -2,9 +2,7 @@ package {{.RoutesPackage}}
 
 import (
 	"errors"
-	"math"
 	"net/http"
-	"strconv"
 
 	"github.com/weftwood/weftwood/password"
 	"github.com/weftwood/weftwood/route"
@@ -44,9 +42,7 @@ func action(r *http.Request, _ Params, form Form, errs *route.FormErrors) error 
 	ip := clientIP(r)
 
 	if retryAfter, limited := rt.limiter.Allow(ip, email); limited {
-		secs := max(1, int(math.Ceil(retryAfter.Seconds())))
-		route.Header(r).Set("Retry-After", strconv.Itoa(secs))
-		return route.Status(http.StatusTooManyRequests)
+		return tooManyRequests(r, retryAfter)
 	}
 
 	user, found, err := rt.users.FindByEmail(r.Context(), email)
@@ -72,23 +68,14 @@ func action(r *http.Request, _ Params, form Form, errs *route.FormErrors) error 
 	rt.limiter.Reset(ip, email)
 	if needsRehash {
 		if rehashed, err := password.Hash(form.Password); err == nil {
-			_ = rt.users.UpdatePasswordHash(r.Context(), user.ID, rehashed)
+			_, _ = rt.users.SetPassword(r.Context(), user, rehashed, user.SessionVersion)
 		}
 	}
-	if err := rt.sessions.Renew(r, Session{
-		UserID:         user.ID,
-		SessionVersion: user.SessionVersion,
-	}); err != nil {
-		return err
+	next := form.Next
+	if next == "" {
+		next = r.URL.Query().Get("next")
 	}
-
-	dest := rt.afterLoginPath
-	if safe, valid := route.LocalPath(form.Next); valid {
-		dest = safe
-	} else if safe, valid := route.LocalPath(r.URL.Query().Get("next")); valid {
-		dest = safe
-	}
-	return route.Redirect(dest, http.StatusSeeOther)
+	return signIn(r, user, next)
 }
 
 component Page(data Data, form FormState) {
@@ -114,6 +101,7 @@ component Page(data Data, form FormState) {
 					<AuthButton Type="submit">Sign in</AuthButton>
 				</div>
 			</form>
+			<p class="auth-switch"><a href={Path.ForgotPassword()}>Forgot your password?</a></p>
 			<p class="auth-switch">Need an account? <a href={Path.Signup()}>Sign up</a></p>
 		</AuthCard>
 	</section>

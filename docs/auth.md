@@ -9,10 +9,12 @@ authentication so SaaS applications keep zero third-party Go dependencies:
 - [`password`](../password/password.go) — `PBKDF2-HMAC-SHA256` password hashing
   in PHC format with constant-time comparison, rehash detection, and
   timing-equalized verification for unknown users.
+- [`token`](../token/token.go) — expiring, encrypted tokens for links in emails,
+  single-use without storing anything.
 - [`route.LocalPath`](../route/theme.go) — open-redirect validation for `?next=`
   return paths.
-- `weft add auth` — a copy-in recipe that installs login, signup, POST-only
-  logout routes, and `app/auth.go` alongside UI kit components. See the runnable
+- `weft add auth` — a copy-in recipe that installs signup by email, login,
+  password reset and POST-only logout routes alongside UI kit components. See the runnable
   [auth example](../examples/auth/main.go).
 
 ## Quick start
@@ -24,15 +26,43 @@ weft build
 ```
 
 `weft add auth` copies the UI kit form components (`input`, `button`, `label`,
-`card`, `field-error`) into `components/` and installs:
+`card`, `field-error`) into `components/`, the [email](mail.md) components into
+`emails/`, and installs:
 
-- `app/auth.go` — `User`, `UserStore`, `Session`, `currentUser`, `WithAuth`,
+- `app/auth.go` — `User`, `UserStore`, `Session`, `AuthConfig`, `WithAuth`,
   `LoadUser`, `RequireUser`, and `MemoryRateLimiter`
-- `app/(auth)/login/page.weft` — native HTML login form with timing-equalized
-  verify, session renewal, `?next=` validation, and 429 rate limiting
-- `app/(auth)/signup/page.weft` — native HTML signup form using `password.Hash`
+- `app/auth_email.go` — the emails, their links and limits
+- `app/(auth)/signup/page.weft` — asks for an email address and sends a link
+- `app/(auth)/signup/confirm/page.weft` — opened from that link: chooses a
+  password, creates the account and signs in
+- `app/(auth)/login/page.weft` — timing-equalized verify, session renewal,
+  `?next=` validation, and 429 rate limiting
+- `app/(auth)/forgot-password/page.weft`, `app/(auth)/reset-password/page.weft` —
+  request a link and choose a new password
 - `app/(auth)/logout/page.weft` — POST-only logout action (`GET` returns `405`
   with `Allow: POST`)
+- `emails/auth.weft` — the four emails
+
+Every page works without JavaScript.
+
+Wrap the routes with the dependencies:
+
+```go
+sessions, err := session.New[app.Session](session.Options{Keys: keys})
+tokens, err := token.New(token.Options{Keys: keys}) // the same keys are fine
+sender, err := mail.NewSMTP(mail.SMTPOptions{ /* see mail.md */ })
+
+handler := app.WithAuth(app.Routes(routeOptions), app.AuthConfig{
+    Users:    users, // your UserStore
+    Sessions: sessions,
+    Tokens:   tokens,
+    Mail:     sender,
+    BaseURL:  os.Getenv("WEFT_BASE_URL"), // https://example.com
+})
+```
+
+`weft dev` sets `WEFT_BASE_URL` to its own address if it is unset, and shows the
+emails at `/__weft/mail`.
 
 Protect any route subtree by placing pages inside a route group with a layout
 loader that calls `RequireUser(r)`:
@@ -58,6 +88,67 @@ Because layout loaders run before nested page loaders and before actions, every
 GET and POST beneath `app/(protected)/` is automatically guarded. Unauthenticated
 requests receive a `303 See Other` redirect to `/login?next=<validated path>`.
 
+## Signup and password reset
+
+Signup starts with the address. The account is created only when someone opens
+the link sent to it and chooses a password, so every account has a confirmed
+address, and nobody can register someone else's address with a password of their
+own. If the address already has an account, its owner gets an email saying so,
+with links to sign in or choose a new password.
+
+| Link | Works for | Stops working when |
+| --- | --- | --- |
+| Create account | 24 hours | The account exists |
+| Choose a new password | 1 hour | The password or session version changes, so after its first use |
+
+Opening a link changes nothing, because mail scanners open links too. Only
+posting the form does. A reset signs the user in, signs out all other devices
+and sends a notice to the address.
+
+No table is needed. A reset link contains the user ID and a digest of the
+current password hash and session version, encrypted. `UserStore.SetPassword`
+makes the last check: it must compare the old hash and version in the same
+`UPDATE` that writes the new ones, or two requests at the same moment could both
+use a link.
+
+### Send with background jobs
+
+By default emails are sent from memory after the response. A restart or a mail
+server failure loses them, and the visitor has to ask again. In production, use
+a [background job](jobs.md), which retries:
+
+```go
+var SendAuthEmail = jobs.NewKind[app.AuthEmail]("auth-email", jobs.KindOptions{})
+
+cfg := app.AuthConfig{ /* as above */ }
+SendAuthEmail.Handle(queue, func(ctx context.Context, m app.AuthEmail) error {
+    err := cfg.DeliverEmail(ctx, m)
+    if mail.IsPermanent(err) {
+        return jobs.Permanent(err)
+    }
+    return err
+})
+cfg.QueueEmail = func(ctx context.Context, m app.AuthEmail) error {
+    _, err := SendAuthEmail.Enqueue(ctx, queue, m)
+    return err
+}
+```
+
+The job holds the kind of email and the address, never a link. The link is made
+when the email is sent, so its time starts then.
+
+### Update an existing install
+
+`weft update auth` adds the new files and updates the ones you have not
+changed. Then:
+
+1. Replace `UserStore.UpdatePasswordHash` with `SetPassword` (see
+   [below](#plugging-in-a-database-backed-userstore)).
+2. Set `Tokens`, `Mail` and `BaseURL` in `AuthConfig`. `WithAuth` panics at
+   startup if one is missing.
+3. Accounts made by the old signup page have addresses nobody confirmed. A
+   password reset confirms the address.
+
 ## Threat model
 
 ### What these building blocks cover
@@ -78,6 +169,16 @@ requests receive a `303 See Other` redirect to `/login?next=<validated path>`.
 - **Open redirects:** `?next=` values are validated with `route.LocalPath`,
   rejecting protocol-relative URLs (`//evil.example`), backslashes, schemes,
   hosts, spaces, and control characters.
+- **Account enumeration on signup and reset:** The pages answer the same way
+  whether or not an account exists. The account is looked up in the background,
+  so the response time does not tell either.
+- **Stolen or forged email links:** Tokens are encrypted with AES-256-GCM, bound
+  to one purpose, and expire. Links start with `AuthConfig.BaseURL`, never the
+  request's `Host`. Pages with a token send `Referrer-Policy: same-origin` and
+  `Cache-Control: private, no-store`.
+- **Email flooding:** By default 3 emails per address and 30 per IP address every
+  15 minutes. Over the first limit the page answers as usual without sending;
+  over the second it returns `429`.
 - **Account enumeration on login:** Unknown emails run `password.VerifyDummy`
   with the same iteration count as real accounts and return the exact same `422`
   form error (`Invalid email or password.`).
@@ -100,15 +201,18 @@ requests receive a `303 See Other` redirect to `/login?next=<validated path>`.
   every visitor shares the proxy's address, so set `AuthConfig.ClientIP` to
   read the client IP from your proxy's trusted header. Otherwise five bad
   attempts lock an email out for everyone. Multi-instance deployments should
-  also supply a shared `RateLimiter` (for example backed by Redis or Postgres).
+  also supply shared `Limiter` and `EmailLimiter` implementations (for example
+  backed by Redis or Postgres). Without `ClientIP` behind a proxy, 30 emails in
+  15 minutes also stop signups and resets for everyone.
+- **Tokens in access logs:** Links carry their token in the query string. Leave
+  the query out of the access logs of `/signup/confirm` and `/reset-password`,
+  or keep the logs private: a reset link works for an hour if unused.
 - **Login CPU cost:** each login attempt runs a 600,000-iteration PBKDF2
   (tens of milliseconds of CPU). The recipe limits attempts per `(IP, email)`,
   so put a per-IP request limit at your proxy or edge too.
-- **Account lifecycle features:** Email verification, password reset tokens,
-  MFA / passkeys, OAuth/OIDC, signup abuse protection, and authorization/RBAC
-  are application concerns. Note that the default signup form reports when an
-  email is already registered; apps that require anti-enumeration on signup
-  should switch to an email-verification-first flow.
+- **Other account features:** MFA / passkeys, OAuth/OIDC, changing the email
+  address, CAPTCHAs, and authorization/RBAC are application concerns. If you add
+  MFA, ask for it after a password reset too: `reset-password` signs the user in.
 
 ## Key management and rotation
 
@@ -181,8 +285,8 @@ your layout loader:
    an integer `session_version` column on your users table and include it in
    `app.Session`. On every protected request, `LoadUser` checks
    `user.SessionVersion == sess.SessionVersion` and clears the cookie if they
-   differ. Incrementing `session_version` on password change, account disable,
-   or "Sign out all devices" immediately revokes every older cookie.
+   differ. A password reset increments it, which revokes every older cookie. Do
+   the same when you disable an account or offer "Sign out all devices".
 2. **Per-session revocation via session ID:** Call `Store.GetMeta(r)` to read
    `meta.ID` (the random 128-bit hex session ID). Record active or revoked IDs
    in your database and check `meta.ID` in the layout loader when you need to
@@ -196,7 +300,9 @@ returns `429 Too Many Requests` with a `Retry-After` header before running
 expiry, never the whole table, so flooding it with random emails cannot reset
 another account's lockout. Implement the three-method `app.RateLimiter` interface
 (`Allow`, `RecordFailure`, `Reset`) and pass it via `AuthConfig.Limiter` to
-swap in a Redis or database-backed limiter.
+swap in a Redis or database-backed limiter. `AuthConfig.EmailLimiter` uses the
+same interface for requested emails and is asked twice for each: once with an
+empty email and once with an empty IP.
 
 ## Why PBKDF2-HMAC-SHA256
 
@@ -210,7 +316,7 @@ library `crypto/pbkdf2` with HMAC-SHA256:
 - **Format:** PHC-style `$pbkdf2-sha256$i=600000$<base64-salt>$<base64-hash>`.
 - **Automatic upgrades:** `password.Verify` returns `needsRehash == true` when a
   matching hash uses weaker parameters than the current default. The login
-  action re-hashes and calls `UserStore.UpdatePasswordHash` transparently.
+  action re-hashes and calls `UserStore.SetPassword` transparently.
 - **Policy (NIST SP 800-63B):** `Hash` enforces no composition rules (mixed
   case, symbols, etc.) and only rejects inputs longer than `password.MaxBytes`
   (1024 bytes). Applications enforce minimum length during signup using
@@ -262,11 +368,17 @@ func (s *SQLUserStore) Create(ctx context.Context, email, passwordHash string) (
     return u, err
 }
 
-func (s *SQLUserStore) UpdatePasswordHash(ctx context.Context, id, passwordHash string) error {
-    _, err := s.db.ExecContext(ctx,
-        `UPDATE users SET password_hash = $1 WHERE id = $2`, passwordHash, id,
+func (s *SQLUserStore) SetPassword(ctx context.Context, user app.User, passwordHash string, sessionVersion int) (bool, error) {
+    res, err := s.db.ExecContext(ctx,
+        `UPDATE users SET password_hash = $1, session_version = $2
+         WHERE id = $3 AND password_hash = $4 AND session_version = $5`,
+        passwordHash, sessionVersion, user.ID, user.PasswordHash, user.SessionVersion,
     )
-    return err
+    if err != nil {
+        return false, err
+    }
+    n, err := res.RowsAffected()
+    return n == 1, err
 }
 
 // RevokeSessions invalidates all active cookies for a user.

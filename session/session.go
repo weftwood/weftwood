@@ -14,12 +14,8 @@
 package session
 
 import (
-	"bytes"
-	"crypto/aes"
 	"crypto/cipher"
-	"crypto/hkdf"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -30,6 +26,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/weftwood/weftwood/internal/keyring"
 	"github.com/weftwood/weftwood/route"
 )
 
@@ -44,7 +41,7 @@ const (
 	MaxCookieBytes = 4096
 
 	// MinKeyBytes is the minimum length in bytes of each secret in Options.Keys.
-	MinKeyBytes = 32
+	MinKeyBytes = keyring.MinBytes
 
 	hostPrefix    = "__Host-"
 	securePrefix  = "__Secure-"
@@ -138,30 +135,9 @@ type Store[T any] struct {
 // New validates opts, derives AES-256-GCM keys via HKDF-SHA256, and returns a
 // ready-to-use session Store.
 func New[T any](opts Options) (*Store[T], error) {
-	if len(opts.Keys) == 0 {
-		return nil, errors.New("session: at least one key is required")
-	}
-	aeads := make([]cipher.AEAD, 0, len(opts.Keys))
-	for i, secret := range opts.Keys {
-		if len(secret) < MinKeyBytes {
-			return nil, fmt.Errorf("session: key %d must be at least %d bytes", i, MinKeyBytes)
-		}
-		if isWeakKey(secret) {
-			return nil, fmt.Errorf("session: key %d is weak (all bytes identical)", i)
-		}
-		derived, err := hkdf.Key(sha256.New, secret, nil, hkdfInfo, 32)
-		if err != nil {
-			return nil, fmt.Errorf("session: derive key %d: %w", i, err)
-		}
-		block, err := aes.NewCipher(derived)
-		if err != nil {
-			return nil, fmt.Errorf("session: init cipher %d: %w", i, err)
-		}
-		aead, err := cipher.NewGCM(block)
-		if err != nil {
-			return nil, fmt.Errorf("session: init gcm %d: %w", i, err)
-		}
-		aeads = append(aeads, aead)
+	aeads, err := keyring.AEADs(opts.Keys, hkdfInfo)
+	if err != nil {
+		return nil, fmt.Errorf("session: %w", err)
 	}
 
 	name := opts.Name
@@ -573,10 +549,6 @@ func newSessionID() (string, error) {
 		return "", fmt.Errorf("session: generate id: %w", err)
 	}
 	return hex.EncodeToString(buf[:]), nil
-}
-
-func isWeakKey(k []byte) bool {
-	return len(k) == 0 || bytes.Count(k, k[:1]) == len(k)
 }
 
 func validCookieName(name string) bool {

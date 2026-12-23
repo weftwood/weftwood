@@ -1,0 +1,40 @@
+package emails
+
+// ConfirmEmail finishes a signup.
+component ConfirmEmail(URL string) {
+    <Layout Title="Confirm your email address" Preview="Choose a password to finish creating your account.">
+        <h1 style="margin: 0 0 16px; font-size: 24px; line-height: 1.25;">Confirm your email address</h1>
+        <p style="margin: 0;">Choose a password to finish creating your account. The link works for 24 hours.</p>
+        <Button Href={URL}>Create account</Button>
+        <p style="margin: 0; font-size: 14px;">If you did not ask for this, ignore this email. No account is created without the link.</p>
+    </Layout>
+}
+
+// AccountExists answers a signup with an address that already has an account.
+component AccountExists(LoginURL, ResetURL string) {
+    <Layout Title="You already have an account" Preview="Sign in or choose a new password.">
+        <h1 style="margin: 0 0 16px; font-size: 24px; line-height: 1.25;">You already have an account</h1>
+        <p style="margin: 0;">Someone tried to sign up with this address, which already has an account. If it was you, sign in instead.</p>
+        <Button Href={LoginURL}>Sign in</Button>
+        <p style="margin: 0; font-size: 14px;">Forgot your password? <a href={ResetURL}>Choose a new one</a> within one hour. If it was not you, ignore this email.</p>
+    </Layout>
+}
+
+// ResetPassword answers a request to reset a password.
+component ResetPassword(URL string) {
+    <Layout Title="Reset your password" Preview="Choose a new password within one hour.">
+        <h1 style="margin: 0 0 16px; font-size: 24px; line-height: 1.25;">Reset your password</h1>
+        <p style="margin: 0;">Choose a new password for your account. The link works once, for one hour.</p>
+        <Button Href={URL}>Choose a new password</Button>
+        <p style="margin: 0; font-size: 14px;">If you did not ask for this, ignore this email. Your password stays the same.</p>
+    </Layout>
+}
+
+// PasswordChanged tells the owner of an account about a reset.
+component PasswordChanged(ResetURL string) {
+    <Layout Title="Your password was changed" Preview="You were signed out on all other devices.">
+        <h1 style="margin: 0 0 16px; font-size: 24px; line-height: 1.25;">Your password was changed</h1>
+        <p style="margin: 0;">The password of your account was just changed, and you were signed out on all other devices.</p>
+        <p style="margin: 16px 0 0;">If it was not you, someone may be able to read your email. Secure your mailbox, then <a href={ResetURL}>reset your password</a>.</p>
+    </Layout>
+}

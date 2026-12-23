@@ -7,6 +7,7 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"github.com/weftwood/weftwood/internal/navtest"
+	"github.com/weftwood/weftwood/mail"
 )
 
 // TestE2EChromeAuthNav proves enhanced navigation never shows a stale
@@ -16,7 +17,8 @@ import (
 func TestE2EChromeAuthNav(t *testing.T) {
 	b := navtest.New(t, 90*time.Second)
 	fresh := b.Tab(true)
-	srv, _ := newTestServer(t, handlerOptions{})
+	var mailbox mail.Recorder
+	srv, _ := newTestServer(t, handlerOptions{mail: &mailbox})
 
 	header := func() string {
 		var s string
@@ -54,9 +56,34 @@ func TestE2EChromeAuthNav(t *testing.T) {
 	}
 	parity("signup page")
 
-	// Signing up changes the header: the root layout is replaced.
 	b.Do(chromedp.SetValue(`form input[name="email"]`, "ada@example.com", chromedp.ByQuery),
-		chromedp.SetValue(`form input[name="password"]`, "analytical-engine-1843", chromedp.ByQuery),
+		chromedp.Click(`form button[type="submit"]`, chromedp.ByQuery))
+	if b.Location() != srv.URL+"/signup?sent=1" || !kept() {
+		t.Fatalf("after asking for a link: %s kept %v", b.Location(), kept())
+	}
+	parity("signup sent")
+
+	// The link opens as a page load, as it does from a mail client.
+	link := mailLink(t, waitMail(t, &mailbox, 1), "/signup/confirm")
+	b.Load(link)
+	b.Mark()
+	b.Eval(`document.querySelector(".site-header").__keep = 1`, nil)
+
+	// A password the server refuses keeps the link and the form.
+	b.Eval(`document.querySelector('form input[name="password"]').removeAttribute("minlength")`, nil)
+	b.Do(chromedp.SetValue(`form input[name="password"]`, "short", chromedp.ByQuery),
+		chromedp.Click(`form button[type="submit"]`, chromedp.ByQuery))
+	var shown string
+	b.Eval(`document.querySelector("#account-email").value + " " + document.querySelector('form input[name="password"]').getAttribute("aria-invalid")`, &shown)
+	if !b.Marked() || shown != "ada@example.com true" {
+		t.Fatalf("short password: marked %v, %q at %s", b.Marked(), shown, b.Location())
+	}
+	if p := b.Problems(); len(p) != 0 {
+		t.Fatalf("short password: %v", p)
+	}
+
+	// Signing up changes the header: the root layout is replaced.
+	b.Do(chromedp.SetValue(`form input[name="password"]`, "analytical-engine-1843", chromedp.ByQuery),
 		chromedp.Click(`form button[type="submit"]`, chromedp.ByQuery))
 	if b.Location() != srv.URL+"/dashboard" || kept() || header() != "Dashboard ada@example.com Sign out" {
 		t.Fatalf("after signup: %s kept %v header %q", b.Location(), kept(), header())

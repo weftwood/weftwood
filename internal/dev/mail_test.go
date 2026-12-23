@@ -155,6 +155,24 @@ func TestMailWatchLogsOnceAndPrunes(t *testing.T) {
 	}
 }
 
+func TestBaseURL(t *testing.T) {
+	for addr, want := range map[string]string{
+		"127.0.0.1:3000": "http://127.0.0.1:3000",
+		"192.0.2.7:80":   "http://192.0.2.7:80",
+		"[::1]:3000":     "http://[::1]:3000",
+		"0.0.0.0:3000":   "http://127.0.0.1:3000",
+		"[::]:3000":      "http://127.0.0.1:3000",
+	} {
+		tcp, err := net.ResolveTCPAddr("tcp", addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := baseURL(tcp); got != want {
+			t.Errorf("baseURL(%s) = %s, want %s", addr, got, want)
+		}
+	}
+}
+
 func TestMailFromDevApp(t *testing.T) {
 	if testing.Short() {
 		t.Skip("compiles and runs a child binary")
@@ -175,6 +193,7 @@ import (
 	"flag"
 	"log"
 	"net/http"
+	"os"
 
 	"example.test/app/emails"
 	"example.test/app/webassets"
@@ -191,7 +210,7 @@ func main() {
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /send", func(w http.ResponseWriter, r *http.Request) {
-		m, err := mail.New(emails.Welcome, emails.WelcomeProps{Name: "Ada", URL: "https://example.com/start"})
+		m, err := mail.New(emails.Welcome, emails.WelcomeProps{Name: "Ada", URL: os.Getenv("WEFT_BASE_URL") + "/start"})
 		if err == nil {
 			m.To = []mail.Address{{Name: "Ada", Address: "ada@example.com"}}
 			err = sender.Send(r.Context(), m)
@@ -251,7 +270,7 @@ func main() {
 	if link == "" || !strings.Contains(list, "Welcome, Ada") {
 		t.Fatalf("inbox: %s", list)
 	}
-	if page := fetch("GET", link); !strings.Contains(page, "Get started (https://example.com/start)") || !strings.Contains(page, "dev@localhost") {
+	if page := fetch("GET", link); !strings.Contains(page, "Get started ("+base+"/start)") || !strings.Contains(page, "dev@localhost") {
 		t.Errorf("message page: %s", page)
 	}
 	if html := fetch("GET", link+"/html"); !strings.Contains(html, `<base target="_blank">`) || !strings.Contains(html, ">Get started</a>") {

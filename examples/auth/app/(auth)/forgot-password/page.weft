@@ -1,0 +1,61 @@
+package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+type Data struct {
+	Sent, Expired bool
+}
+
+func load(r *http.Request, _ Params) (Data, error) {
+	query := r.URL.Query()
+	return Data{Sent: query.Has("sent"), Expired: query.Has("expired")}, nil
+}
+
+func metadata(_ Params, _ Data) route.Metadata {
+	return route.Metadata{Title: "Reset your password"}
+}
+
+type Form struct {
+	Email string `required:"true" type:"email" maxlength:"254"`
+}
+
+func action(r *http.Request, _ Params, form Form, _ *route.FormErrors) error {
+	if err := requestEmail(r, AuthEmail{Kind: EmailReset, Email: normalizeEmail(form.Email)}); err != nil {
+		return err
+	}
+	return route.Redirect(Path.ForgotPassword()+"?sent=1", http.StatusSeeOther)
+}
+
+component Page(data Data, form FormState) {
+	<section class="auth-shell" aria-labelledby="forgot-heading">
+		<AuthCard>
+			if data.Sent {
+				<h1 id="forgot-heading">Check your email</h1>
+				<p role="status">If that address has an account, we sent it a link to choose a new password. It works for one hour.</p>
+				<p class="auth-switch">Nothing there? Look in your spam folder or <a href={Path.ForgotPassword()}>try again</a>.</p>
+			} else {
+				<h1 id="forgot-heading">Reset your password</h1>
+				<form class="auth-form" method="post" action={form.URL}>
+					if data.Expired {
+						<p class="ui-error" role="alert">That link has expired or was already used. Enter your email for a new one.</p>
+					}
+					if form.Error != "" {
+						<p class="ui-error" role="alert">{form.Error}</p>
+					}
+					<div class="auth-field">
+						<AuthLabel For={form.Fields.Email.ID()}>Email</AuthLabel>
+						<AuthInput Field={form.Fields.Email} Autocomplete="email" Placeholder="you@example.com" />
+					</div>
+					<div class="auth-actions">
+						<AuthButton Type="submit">Send link</AuthButton>
+					</div>
+				</form>
+				<p class="auth-switch"><a href={Path.Login()}>Back to sign in</a></p>
+			}
+		</AuthCard>
+	</section>
+}

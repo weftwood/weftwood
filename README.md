@@ -66,12 +66,11 @@ go run ./cmd/weft bundle -minify -o app.js path/to/entry.js
 | --- | --- |
 | `client/` | Browser runtime ("bark"): signals, islands, keyed lists. JS, tested with `node --test`. |
 | `render/` | Go helpers compiled components use to write HTML and islands. |
-| `mail/` | Emails from `.weft` components, sent by SMTP. |
 | `assets/` | Standard-library HTTP handler and embedded manifest. |
 | `bundle/` | Build-time esbuild bundling with the embedded runtime. |
 | `route/` | File-based routes, typed forms, uploads, caching and compression. |
 | `serve/` | Production server: timeouts, health probes, graceful shutdown. |
-| `session/`, `password/` | Encrypted cookie sessions and password hashing. |
+| `session/`, `password/`, `token/` | Encrypted cookie sessions, password hashing, and expiring links for emails. |
 | `mail/` | Emails as components, sent over SMTP. |
 | `jobs/` | Background jobs and schedules, stored in the app's PostgreSQL or SQLite database. |
 | `cmd/weft/` | The `weft` CLI. |

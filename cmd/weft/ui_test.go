@@ -116,6 +116,11 @@ func TestUIAddAuth(t *testing.T) {
 		"app/(auth)/login/page.weft",
 		"app/(auth)/signup/page.weft",
 		"app/(auth)/logout/page.weft",
+		"app/auth_email.go",
+		"app/(auth)/signup/confirm/page.weft",
+		"app/(auth)/forgot-password/page.weft",
+		"app/(auth)/reset-password/page.weft",
+		"emails/auth.weft",
 		"weft-ui.lock.json",
 	} {
 		if _, err := os.Stat(filepath.Join(dir, rel)); err != nil {
