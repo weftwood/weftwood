@@ -3,6 +3,14 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
+## Unreleased
+
+- Enhanced navigation loads a link's page when the pointer rests on it or
+  presses it, so the click often shows it at once. This sends more `GET`
+  requests. Turn it off for a link, or for everything inside an element, with
+  `data-weft-prefetch="off"`. Do that for pages whose loader changes something.
+  See [prefetching](docs/navigation.md#prefetching).
+
 ## v0.1.0
 
 The first release. It needs Go 1.26 or newer. App binaries contain only Weftwood

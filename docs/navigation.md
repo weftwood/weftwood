@@ -36,7 +36,7 @@ pages := app.Routes(route.Options{
 })
 ```
 
-Every page then loads the navigation module (about 2.9 KB min+gzip, on top of
+Every page then loads the navigation module (about 3.5 KB min+gzip, on top of
 the 2.5 KB runtime). Apps that do not enable it ship nothing extra.
 
 ## What is enhanced
@@ -58,6 +58,48 @@ anything inside an element with `data-weft-nav="off"`:
 <a href="/export.csv" data-weft-nav="off">Download CSV</a>
 <form method="post" action="/billing" data-weft-nav="off">...</form>
 ```
+
+## Prefetching
+
+Weftwood loads a link's page shortly before the click, so the page is often
+ready when the click arrives:
+
+- **Mouse:** when the pointer has rested on a link for 65 ms.
+- **Touch, or a quick click:** when the finger or button goes down.
+
+A click uses that page without another request, or joins the request if it is
+still running. The new page's scripts and styles are loaded too.
+
+One page is kept at a time, and only while it is fresh. It is dropped when the
+pointer moves to something else, when a touch turns into a scroll, after ten
+seconds, after one use, and when a form is sent with `POST`. Leaving a link also
+cancels its request.
+
+These links wait for the click:
+
+- links that enhanced navigation leaves to the browser, and links to the current
+  page
+- links inside an element with `data-weft-prefetch="off"`
+- pages that answered `Cache-Control: no-store`, a status other than `2xx`, or
+  something that is not HTML. They are asked for once, then left alone until
+  the next `POST` or full load
+- all links when the visitor has turned on data saving or is on a 2G connection
+
+**A prefetch is a normal `GET`.** It runs the page's loaders for someone who may
+never click, so expect more requests than page views. The request carries
+`Weft-Nav: prefetch`, which a view counter can use to skip it, but a click then
+sends no second request. If opening a page changes something, such as marking a
+message as read, turn prefetching off for links to it:
+
+```html
+<a href="/messages/42" data-weft-prefetch="off">Your invoice</a>
+```
+
+Put the attribute on `<body>` to turn it off everywhere.
+
+An island that changes data with its own `fetch` call does not drop the
+prefetched page. If the next click must show the change, submit a form instead,
+or turn prefetching off for that link.
 
 ## How the swap works
 
@@ -164,7 +206,7 @@ form.addEventListener("weft:error", () => banner.hidden = false);
 
 `fetch` cannot follow a redirect to another origin (for example a payment
 provider). When an action returns `route.Redirect` to another origin and the
-request came from enhanced navigation (it sends `Weft-Nav: 1`), the router
+request came from enhanced navigation (it sends `Weft-Nav: 1`, or `Weft-Nav: prefetch`), the router
 answers `204 No Content` with `Weft-Redirect: <url>` instead of a `303`. The
 client then navigates there with `location.assign`, and only for `http:` and
 `https:` URLs. Requests without the header get the normal `303`.
@@ -187,13 +229,16 @@ The Chrome end-to-end tests in `examples/notes` and `examples/auth` check:
   `WEFT_NAV_SEED=<seed>`; lengthen walks with `WEFT_NAV_STEPS`.
 - **Leaks:** 150 navigations that mount and unmount islands leave the counts of
   documents, DOM nodes, and event listeners unchanged.
+- **Prefetching:** one request for a hover and click, joining a running
+  request, and dropping the page on leaving, scrolling, expiry, a form post, a
+  failed request and a new deploy.
 - **Failures:** double submits, dropped requests, superseded navigations, deploy
   skew, `Weft-Redirect` (including refusing `javascript:`), and comment-marker
   injection in user content.
 
 ## Not yet
 
-Planned for later versions: prefetching on hover or pointer down, server-side
+Planned for later versions: server-side
 partial responses (sending only the changed part), View Transitions, keeping
 specific elements (such as a playing video) alive across layout changes, and
 upload progress events.

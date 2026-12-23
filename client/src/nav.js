@@ -2,11 +2,14 @@
 import { start, activateTree, deactivate } from "./index.js";
 
 const P = "data-weft-pending", S = "data-weft-slow";
+const A = "link[rel=stylesheet],link[rel=modulepreload],script[type=module][src]";
 const M = "meta[name],link[rel=modulepreload],script[type=module][src]";
 const CSS = "[data-weft-announcer]{position:fixed;clip-path:inset(50%)}[tabindex='-1']:focus:not(:focus-visible){outline:none}";
 
 let on, lock, reload, nid = 0, st = 0, ann, bid = "";
-const loaded = new Set(), busy = new Set();
+// The link under the pointer, its hover timer, and the one prefetched page.
+let link, hover, pf;
+const loaded = new Set(), busy = new Set(), never = new Set(), warm = new Set();
 
 const U = (s, b = location.href) => new URL(s, b);
 const http = (u) => /^https?:$/.test(u.protocol);
@@ -14,6 +17,13 @@ const same = (u) => http(u) && u.origin === location.origin;
 const q = (r, s) => r.querySelector(s);
 const qa = (r, s) => [...r.querySelectorAll(s)];
 const ga = (e, k) => e?.getAttribute?.(k);
+const key = (u) => u.pathname + u.search;
+const html = (r) => /text\/html/i.test(r.headers.get("content-type") || "");
+const parse = async (r) => new DOMParser().parseFromString(await r.text(), "text/html");
+// Links and forms the browser handles itself.
+const skip = (el, u, target) =>
+  !same(u) || /^\/(assets|__weft)\//.test(u.pathname) || el?.closest?.("[data-weft-nav=off]") ||
+  el?.hasAttribute?.("download") || /\bexternal\b/i.test(el?.rel) || (target && target !== "_self");
 // A full load must not be intercepted again (it would loop on the same failure).
 const leave = (u) => { lock = 1; location.assign(u); };
 
@@ -49,19 +59,70 @@ const clear = (id, f) => {
   }
 };
 
+const drop = () => { clearTimeout(hover); pf?.c.abort(); pf = null; };
+const fresh = () => pf && Date.now() - pf.t < 1e4;
+
+const prefetch = (a) => {
+  let u;
+  try { u = U(ga(a, "href"), document.baseURI); } catch { return; }
+  const k = key(u), net = navigator.connection;
+  if (
+    reload || skip(a, u, ga(a, "target")) || a.closest("[data-weft-prefetch=off]") ||
+    k === key(location) || never.has(k) || net?.saveData || /2g/.test(net?.effectiveType)
+  ) return;
+  drop();
+  const c = new AbortController();
+  pf = { k, c, t: Date.now() };
+  pf.r = fetch(u.href, { headers: { "Weft-Nav": "prefetch" }, signal: c.signal }).then(async (res) => {
+    // Only a page the server lets us keep; anything else waits for the click.
+    if (!res.ok || !html(res) || /no-store/i.test(res.headers.get("cache-control"))) {
+      never.add(k);
+      return c.abort();
+    }
+    const doc = await parse(res);
+    // Put the scripts and styles this page lacks in the HTTP cache.
+    qa(document.head, A).forEach((e) => warm.add(e.href || e.src));
+    for (const e of qa(doc.head, A)) {
+      const f = U(ga(e, "href") || ga(e, "src"), res.url);
+      if (same(f) && !warm.has(f.href)) {
+        warm.add(f.href);
+        fetch(f.href).then((r) => r.blob()).catch(() => {});
+      }
+    }
+    return [res, doc];
+  }).catch(() => {});
+};
+
+// Resting on a link or pressing it loads its page; leaving it forgets the page.
+const onPointer = (e) => {
+  const a = e.type === "pointercancel" ? 0 : e.target.closest?.("a[href]");
+  if (a !== link) {
+    drop();
+    link = a;
+    if (a) hover = setTimeout(prefetch, 65, a);
+  }
+  if (a && e.type === "pointerdown" && !e.button && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) && !fresh()) {
+    clearTimeout(hover);
+    prefetch(a);
+  }
+};
+
 function onNavigate(ev) {
   const d = document, { destination: dst, sourceElement: el, formData: fd, signal: sig, navigationType: nt } = ev;
   const dest = U(dst.url), form = fd && (el?.form || el?.closest?.("form"));
   const ft = ga(el, "formtarget") || el?.target || form?.target;
   if (
     lock || !ev.canIntercept || ev.hashChange || ev.downloadRequest || nt === "reload" ||
-    (reload && !fd) || !same(dest) || /^\/(assets|__weft)\//.test(dest.pathname) ||
-    el?.closest?.("[data-weft-nav=off]") || el?.hasAttribute?.("download") ||
-    /\bexternal\b/i.test(el?.rel) || (ft && ft !== "_self")
+    (reload && !fd) || skip(el, dest, ft)
   ) return;
   if (form && busy.has(form)) return ev.preventDefault();
 
   try { navigation.updateCurrentEntry({ state: { ...navigation.currentEntry?.getState(), s: [scrollX, scrollY] } }); } catch {}
+
+  // Use the prefetched page once, or forget it.
+  const hit = !fd && fresh() && pf.k === key(dest) && pf;
+  if (hit) { pf = null; sig.addEventListener("abort", () => hit.c.abort()); }
+  drop();
 
   const saved = nt === "traverse" ? dst.getState()?.s : 0, prev = location.href, fid = form?.id;
   const mp = (ga(form && el !== form ? el : 0, "formenctype") || form?.enctype) === "multipart/form-data";
@@ -80,12 +141,16 @@ function onNavigate(ev) {
       st = setTimeout(() => id === nid && H.toggleAttribute(S, true), 120);
       if (form) { busy.add(form); form.toggleAttribute(P, true); }
       try {
-        const res = await fetch(dest.href, {
+        const got = hit && await hit.r;
+        if (sig.aborted) return;
+        const res = got ? got[0] : await fetch(dest.href, {
           method: fd ? "POST" : "GET",
           headers: { "Weft-Nav": "1" },
           signal: sig,
           body: fd ? (mp ? fd : new URLSearchParams([...fd].filter(([, v]) => typeof v === "string"))) : undefined,
         }).catch(() => {});
+        // A page prefetched while a form was being sent may predate its effect.
+        if (fd) { drop(); never.clear(); }
         if (sig.aborted) return;
         if (!res) return fail(dest.href, !fd);
 
@@ -98,8 +163,8 @@ function onNavigate(ev) {
         const fu = U(res.url || dest.href), go = !fd || res.redirected;
         if (!fu.hash) fu.hash = dest.hash;
         const url = fu.href;
-        if (!same(fu) || !/text\/html/i.test(res.headers.get("content-type") || "")) return fail(url, go);
-        const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+        if (!same(fu) || !html(res)) return fail(url, go);
+        const doc = got ? got[1] : await parse(res);
         if (sig.aborted) return;
 
         const nb = q(doc, "meta[name=weft-build]")?.content;
@@ -202,6 +267,7 @@ export function startNav() {
   const t = d.createElement("template");
   t.innerHTML = '<div data-weft-announcer role=status aria-live=polite></div>';
   d.body?.append((ann = t.content.firstChild));
-  addEventListener("pageshow", (e) => e.persisted && clear());
+  addEventListener("pageshow", (e) => e.persisted && (clear(), drop()));
+  for (const t of ["pointerover", "pointerdown", "pointercancel"]) d.addEventListener(t, onPointer);
   navigation.addEventListener("navigate", onNavigate);
 }

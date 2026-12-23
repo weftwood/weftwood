@@ -288,13 +288,14 @@ type Server struct {
 	posts int
 	gates map[string]chan struct{}
 	drops map[string]int
+	count map[string]int
 	skew  bool
 	next  http.Handler
 }
 
 // NewServer wraps next.
 func NewServer(next http.Handler) *Server {
-	return &Server{next: next, gates: map[string]chan struct{}{}, drops: map[string]int{}}
+	return &Server{next: next, gates: map[string]chan struct{}{}, drops: map[string]int{}, count: map[string]int{}}
 }
 
 // Posts returns the number of POST requests that reached the app.
@@ -302,6 +303,15 @@ func (s *Server) Posts() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.posts
+}
+
+// Count returns how many GET requests for path arrived of one kind: "prefetch"
+// and "nav" come from enhanced navigation, "load" is any other request, and
+// "canceled" counts held requests the browser gave up on.
+func (s *Server) Count(kind, path string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.count[kind+" "+path]
 }
 
 // Hold makes requests for "METHOD path" wait until the returned release
@@ -323,8 +333,9 @@ func (s *Server) Hold(key string) (release func()) {
 }
 
 // Drop closes the connection for the next n enhanced-navigation requests
-// (those sending Weft-Nav) for "METHOD path". Full loads are not dropped, so
-// a fallback to a full load can be observed.
+// (those sending Weft-Nav: 1) for "METHOD path", or the next n prefetches for
+// "PREFETCH path". Full loads are not dropped, so a fallback to a full load
+// can be observed.
 func (s *Server) Drop(key string, n int) {
 	s.mu.Lock()
 	s.drops[key] = n
@@ -342,9 +353,23 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	key := r.Method + " " + r.URL.Path
 	s.mu.Lock()
 	gate := s.gates[key]
-	drop := s.drops[key] > 0 && r.Header.Get("Weft-Nav") != ""
+	kind := "load"
+	switch r.Header.Get("Weft-Nav") {
+	case "1":
+		kind = "nav"
+	case "prefetch":
+		kind = "prefetch"
+	}
+	if r.Method == http.MethodGet {
+		s.count[kind+" "+r.URL.Path]++
+	}
+	dropKey := key
+	if kind == "prefetch" {
+		dropKey = "PREFETCH " + r.URL.Path
+	}
+	drop := kind != "load" && s.drops[dropKey] > 0
 	if drop {
-		s.drops[key]--
+		s.drops[dropKey]--
 	}
 	skew := s.skew
 	if r.Method == http.MethodPost && !drop {
@@ -362,6 +387,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-gate:
 		case <-r.Context().Done():
+			s.mu.Lock()
+			s.count["canceled "+r.URL.Path]++
+			s.mu.Unlock()
 			return
 		}
 	}
@@ -369,9 +397,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.next.ServeHTTP(w, r)
 		return
 	}
-	// The rewrite needs readable HTML, so ask for an uncompressed page.
+	// The rewrite needs readable HTML, so ask for an uncompressed page. A real
+	// deploy changes the ETag too, so a cached copy never answers.
 	r = r.Clone(r.Context())
 	r.Header.Del("Accept-Encoding")
+	r.Header.Del("If-None-Match")
 	rec := &skewWriter{ResponseWriter: w}
 	s.next.ServeHTTP(rec, r)
 	rec.flush()
