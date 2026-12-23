@@ -1,0 +1,33 @@
+package app
+
+import (
+	"slices"
+	"sync"
+)
+
+// Message is one entry on the messages page.
+type Message struct {
+	Name, Text string
+}
+
+// messageStore keeps the newest messages in memory. They are gone after a
+// restart, so replace it with your database.
+type messageStore struct {
+	mu   sync.Mutex
+	list []Message // newest first
+}
+
+var messages messageStore
+
+func (s *messageStore) Add(m Message) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.list = slices.Insert(s.list, 0, m)
+	s.list = s.list[:min(len(s.list), 50)]
+}
+
+func (s *messageStore) List() []Message {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.list)
+}

@@ -127,4 +127,6 @@ jobs:
       - run: go test ./examples/counter-weft/ -run E2E -v
       - run: go test ./examples/notes/ -run E2E -v
       - run: go test ./examples/auth/ -run E2E -v
+      - name: Create, build and test a new app
+        run: go test ./internal/scaffold -v
       - run: go test ./internal/dev -run '^TestE2E(ChromeDev|DevRoutes)$' -v

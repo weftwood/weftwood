@@ -1,0 +1,33 @@
+package app
+
+import (
+	"github.com/weftwood/weftwood/render"
+	"github.com/weftwood/weftwood/route"
+)
+
+func metadata(_ Params) route.Metadata {
+	return route.Metadata{
+		Title: "APP_NAME",
+		Meta:  map[string]string{"description": "Built with Weftwood."},
+	}
+}
+
+component Layout(head render.Children) {
+	<!doctype html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8">
+			<meta name="viewport" content="width=device-width, initial-scale=1">
+			{head}
+		</head>
+		<body class="min-h-screen bg-ui-background font-sans text-ui-foreground antialiased">
+			<header class="border-b border-ui-border bg-ui-card">
+				<nav class="mx-auto flex max-w-3xl items-center gap-6 px-4 py-4 text-sm" aria-label="Main">
+					<a class="text-base font-bold" href={Path.Root()}>APP_NAME</a>
+					<a class="text-ui-muted-foreground hover:text-ui-foreground" href={Path.Messages()}>Messages</a>
+				</nav>
+			</header>
+			<main class="mx-auto grid max-w-3xl gap-8 px-4 py-12">{children}</main>
+		</body>
+	</html>
+}

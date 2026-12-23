@@ -1,0 +1,27 @@
+package app
+
+component Page() {
+	<div class="grid gap-3">
+		<h1 class="text-4xl font-bold tracking-tight">Welcome to APP_NAME</h1>
+		<p class="text-ui-muted-foreground">Go rendered this page. Edit <code class="font-mono text-sm">app/page.weft</code> and save to see it change.</p>
+	</div>
+	<Counter Start={3} />
+}
+
+// An island is the part of a page that runs in the browser. The server renders
+// it first, so it is visible before any script loads.
+island component Counter(props CounterProps) {
+	state count = props.Start
+	<script lang="ts">
+		const add = (step: number) => count.update(n => n + step)
+	</script>
+	<section class="ui-card flex items-center gap-4" aria-label="Counter">
+		<button class="ui-button" data-variant="outline" type="button" aria-label="Decrease" on:click={() => add(-1)}>−</button>
+		<output class="min-w-10 text-center text-2xl font-semibold tabular-nums">{count}</output>
+		<button class="ui-button" type="button" aria-label="Increase" on:click={() => add(1)}>+</button>
+	</section>
+}
+
+type CounterProps struct {
+	Start int
+}

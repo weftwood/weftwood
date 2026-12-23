@@ -1,6 +1,7 @@
 # Building a Weftwood app
 
-Put a `weft.json` beside the app's Go package. Paths are relative to that
+`weft new shop` creates an app with everything below set up. To add Weftwood to
+an existing program, put a `weft.json` beside the app's Go package. Paths are relative to that
 directory. Each app has a dedicated output directory named for its generated
 Go package.
 
@@ -105,19 +106,17 @@ plain CSS.
 
 The repository commits the examples' generated Go, TypeScript and asset
 packages. A fresh checkout can run `go vet ./...`, `go build ./...`,
-`go test -short ./...`, and the example servers using Go alone. Committing
-the asset snapshots adds the deferred Zag bundle and its gzip variant to
-the workbench tree. The built binaries can launch from any working directory
-using their embedded files. The browser tests can run from the checkout
-without an npm install or Tailwind download.
+`go test -short ./...`, and the example servers using Go alone. The built
+binaries can launch from any working directory using their embedded files. The
+browser tests can run from the checkout without an npm install or Tailwind
+download.
 
 After editing the asset inputs, regenerate them from the repository root.
 
 ```sh
-npm ci --prefix examples/workbench && go run ./cmd/weft build ./examples/todos ./examples/workbench ./examples/counter-weft ./examples/notes
+go run ./cmd/weft build ./examples/todos ./examples/workbench ./examples/counter-weft ./examples/notes
 ```
 
-CI installs the pinned workbench packages and runs the same build with
-`-check`. The server-only `hello-weft` example uses `weft gen` and has no
+CI runs the same build with `-check`. The server-only `hello-weft` example uses `weft gen` and has no
 asset config. See the [design notes](design.md#production-build-measurements)
 for build and transfer sizes.

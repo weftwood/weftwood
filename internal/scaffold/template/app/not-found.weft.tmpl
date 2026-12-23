@@ -1,0 +1,10 @@
+package app
+
+import "github.com/weftwood/weftwood/route"
+
+func metadata(_ Params) route.Metadata { return route.Metadata{Title: "Page not found"} }
+
+component NotFound() {
+	<h1 class="text-3xl font-bold tracking-tight">Page not found</h1>
+	<p><a class="text-ui-primary underline" href={Path.Root()}>Go to the home page</a></p>
+}
