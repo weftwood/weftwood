@@ -61,6 +61,55 @@ func TestExecution(t *testing.T) {
 	}
 }
 
+func TestComponentsOfAnotherPackage(t *testing.T) {
+	dir := tempModule(t)
+	if err := os.Mkdir(filepath.Join(dir, "components"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	compileIn(t, dir, "components/card", `package components
+
+component Card(Title string, Open bool, Level int) {
+	<section data-level={Level} hidden={Open}><h2>{Title}</h2>{children}</section>
+}
+`)
+	compileIn(t, dir, "page", `package fixture
+
+import ui "fixture/components"
+
+type LiveProps struct{ Name string }
+
+component Page(ui_name string) {
+	<ui.Card Title="Out" Level={1}>
+		<ui.Card Title={ui_name} Open Level={2} />
+		<p>{ui_name}</p>
+	</ui.Card>
+	<Live Name={ui_name} />
+}
+
+island component Live(props LiveProps) {
+	state n = 1
+	<div><output>{n}</output><server:ui.Card Title={props.Name} /></div>
+}
+`)
+	write(t, filepath.Join(dir, "page_test.go"), []byte(`package fixture
+import ("strings"; "testing")
+func TestPage(t *testing.T) {
+	var out strings.Builder
+	if err := Page(&out, PageProps{"a<b"}, nil); err != nil { t.Fatal(err) }
+	const want = `+"`"+`<section data-level="1"><h2>Out</h2><section data-level="2" hidden><h2>a&lt;b</h2></section><p>a&lt;b</p></section>`+"`"+`
+	if got := out.String(); !strings.HasPrefix(got, want) || strings.Count(got, "<h2>a&lt;b</h2>") != 2 { t.Fatalf("got %s", got) }
+}
+`))
+	if out, err := goCommand(t, dir, "test", "-count=1", "."); err != nil {
+		t.Fatalf("go test: %v\n%s", err, out)
+	}
+
+	compileIn(t, dir, "missing", "package fixture\n\nimport ui \"fixture/components\"\n\ncomponent Broken() {\n  <ui.Crad />\n}\n")
+	if out, err := goCommand(t, dir, "build", "."); err == nil || !strings.Contains(out, "missing.weft:6:") || !strings.Contains(out, "undefined: ui.Crad") {
+		t.Fatalf("go build: %v\n%s", err, out)
+	}
+}
+
 func TestGoSourceMapping(t *testing.T) {
 	t.Run("build", func(t *testing.T) {
 		dir := tempModule(t)

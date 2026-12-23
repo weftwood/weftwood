@@ -95,6 +95,8 @@ writes the route table and typed links and removes orphaned route outputs.
 - An uppercase tag calls a component in the same Go package, including one from
   another `.weft` file. Props are case-sensitive. A quoted prop is a Go string
   literal and a bare prop supplies `true`. Dynamic props are typed Go values.
+  To call a component of another package, import it and add its name, as in
+  `<ui.Card>` after `import ui "example.com/shop/components"`.
   Omitted props take their Go zero values. The generated Go build checks unknown
   components, unknown fields, and wrong prop types.
 - A paired component call supplies its body as a child callback. A

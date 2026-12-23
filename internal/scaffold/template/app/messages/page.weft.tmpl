@@ -1,0 +1,61 @@
+package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/route"
+
+	ui "MODULE_PATH/components"
+)
+
+type Data struct {
+	Messages []Message
+}
+
+func load(_ *http.Request, _ Params) (Data, error) {
+	return Data{Messages: messages.List()}, nil
+}
+
+func metadata(_ Params, _ Data) route.Metadata {
+	return route.Metadata{Title: "Messages"}
+}
+
+// The tags are checked in the browser and again on the server.
+type Form struct {
+	Name string `required:"true" maxlength:"60"`
+	Text string `required:"true" maxlength:"280"`
+}
+
+func action(_ *http.Request, _ Params, form Form, _ *route.FormErrors) error {
+	messages.Add(Message{Name: form.Name, Text: form.Text})
+	return nil // back to this page
+}
+
+component Page(data Data, form FormState) {
+	<h1 class="text-3xl font-bold tracking-tight">Messages</h1>
+	<ui.Card>
+		<form class="grid gap-4" method="post" action={form.URL}>
+			<div class="grid gap-1.5">
+				<ui.Label For={form.Fields.Name.ID()}>Name</ui.Label>
+				<ui.Input Field={form.Fields.Name} Autocomplete="name" />
+			</div>
+			<div class="grid gap-1.5">
+				<ui.Label For={form.Fields.Text.ID()}>Message</ui.Label>
+				<ui.Textarea Field={form.Fields.Text} />
+			</div>
+			<div><ui.Button Type="submit">Send</ui.Button></div>
+		</form>
+	</ui.Card>
+	if len(data.Messages) == 0 {
+		<p class="text-ui-muted-foreground">No messages yet.</p>
+	} else {
+		<ul class="grid gap-3">
+			for _, m := range data.Messages {
+				<li class="ui-card">
+					<p class="text-sm font-semibold">{m.Name}</p>
+					<p class="break-words">{m.Text}</p>
+				</li>
+			}
+		</ul>
+	}
+}

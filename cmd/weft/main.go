@@ -1,6 +1,7 @@
 // Command weft is the Weftwood command-line tool.
 //
 //	weft version
+//	weft new [-module path] dir
 //	weft build [-check] [dirs...]
 //	weft retain [-keep n] [-from dir] [dir]
 //	weft dev [-addr addr] [-host host] [dir]
@@ -12,22 +13,33 @@
 package main
 
 import (
+	"cmp"
 	"flag"
 	"fmt"
 	"os"
+	"runtime/debug"
 
 	"github.com/weftwood/weftwood/bundle"
 	"github.com/weftwood/weftwood/compiler"
 	"github.com/weftwood/weftwood/internal/appbuild"
 	"github.com/weftwood/weftwood/internal/dev"
+	"github.com/weftwood/weftwood/internal/scaffold"
 )
 
-const version = "0.0.1-dev"
+// version returns the released version of this command, or "" for a build from
+// a checkout. Only a module that was downloaded has a checksum.
+func version() string {
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Sum != "" {
+		return info.Main.Version
+	}
+	return ""
+}
 
 const usage = `weft: the Weftwood toolchain (early, experimental)
 
 Usage:
   weft version                          print the version
+  weft new [-module path] dir           create an app
   weft build [-check] [dirs...]         build embedded browser assets from weft.json
   weft retain [-keep n] [-from dir] [dir] keep the live build's files for open pages
   weft dev [-addr addr] [-host host]   run an app with browser reloads
@@ -45,7 +57,9 @@ func main() {
 	}
 	switch os.Args[1] {
 	case "version", "-v", "--version":
-		fmt.Println("weft", version)
+		fmt.Println("weft", cmp.Or(version(), "(built from a checkout)"))
+	case "new":
+		os.Exit(scaffold.Run(os.Args[2:], version(), os.Stdout, os.Stderr))
 	case "build":
 		os.Exit(appbuild.Run(os.Args[2:], os.Stderr))
 	case "retain":

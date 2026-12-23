@@ -4,13 +4,53 @@
 
 <p align="center"><b>Go on the server, signals in the browser, one fabric.</b></p>
 
-Weftwood is an experimental web UI framework for Go developers. Components feel like React
+Weftwood is a web UI framework for Go developers. Components feel like React
 (props, state, JSX-like markup), but they compile to **Go that renders HTML** on the server and
 **a tiny bit of JavaScript** only where the page is interactive. It is built on web standards and
 needs no Node.js to build or run.
 
-> **Status: early and experimental.** The browser runtime, Go rendering helpers and bundler work
-> today, along with the component compiler and embedded asset builds. APIs will change.
+> **Status: early.** It is tested end to end in Chrome, but no large app runs on it yet, and APIs
+> will change before 1.0. The [changelog](CHANGELOG.md) lists what to update.
+
+```go
+package app
+
+component Page() {
+    <h1>Hello from Go</h1>
+    <Counter Start={3} />
+}
+
+type CounterProps struct{ Start int }
+
+island component Counter(props CounterProps) {
+    state count = props.Start
+    <button type="button" on:click={() => count.update(n => n + 1)}>Clicked {count} times</button>
+}
+```
+
+Saved as `app/page.weft`, this is the home page. The heading is plain HTML, and only the button has
+JavaScript.
+
+## Start an app
+
+You need Go 1.26 or newer.
+
+```sh
+go install github.com/weftwood/weftwood/cmd/weft@latest
+weft new shop
+cd shop
+go tool weft dev
+# open http://127.0.0.1:3000
+```
+
+The new app has a layout, a page with an interactive part, a form, error pages, tests, a Dockerfile
+and a CI workflow. Its README explains the rest. From there:
+
+- [Pages, forms and uploads](docs/routing.md), [components and islands](docs/compiler.md),
+  [UI kit](docs/ui.md)
+- [Signup, login and password reset](docs/auth.md), [email](docs/mail.md),
+  [background jobs](docs/jobs.md)
+- [Running in production](docs/deploy.md), [security](docs/security.md)
 
 ## Why
 
@@ -22,7 +62,7 @@ needs no Node.js to build or run.
 - **Real look and feel.** Tailwind v4 works as-is (standalone binary, no Node), and accessible
   widgets build on native HTML with small, dependency-free enhancements.
 
-## Try it
+## Try the examples
 
 ```sh
 go run ./examples/todos
@@ -73,30 +113,22 @@ go run ./cmd/weft bundle -minify -o app.js path/to/entry.js
 | `session/`, `password/`, `token/` | Encrypted cookie sessions, password hashing, and expiring links for emails. |
 | `mail/` | Emails as components, sent over SMTP. |
 | `jobs/` | Background jobs and schedules, stored in the app's PostgreSQL or SQLite database. |
+| `ui/` | The UI kit and recipes that `weft add` copies. |
 | `cmd/weft/` | The `weft` CLI. |
 | `examples/todos/` | First end-to-end example. |
 | `examples/workbench/` | Team tasks with native form fallback and Chrome coverage. |
 | `examples/ui-gallery/` | Copy-in UI kit components in light and dark. |
 | `docs/` | Design notes and the research behind them. |
 
-## Where it's going
-
-A component will look roughly like this (syntax not final):
-
-```go
-component Counter(start int) {
-    count := signal(start)
-
-    <button on:click={count++}>+</button> <output>{count}</output>
-}
-```
+## Design
 
 See [Spec v0](docs/spec.md) for the current runtime contract,
-[design notes](docs/design.md) for the roadmap, and [research](docs/research) for the experiments.
+[design notes](docs/design.md) for the reasoning, and [research](docs/research) for the experiments.
 
 ## Contributing
 
-Ideas, issues and PRs are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Ideas, issues and PRs are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Please report
+vulnerabilities privately, as [SECURITY.md](SECURITY.md) describes.
 
 ## License
 

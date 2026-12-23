@@ -1,0 +1,44 @@
+# Changelog
+
+Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
+change.
+
+## v0.1.0
+
+The first release. It needs Go 1.26 or newer. App binaries contain only Weftwood
+and the Go standard library.
+
+**Pages and components**
+
+- `.weft` components compile to Go functions that write escaped HTML. Tags call
+  components of the same package, `<Card>`, or of an imported one, `<ui.Card>`.
+- Islands run in the browser with signals, keyed lists and events, on a runtime
+  of about 2.4 kB. Pages without islands need no JavaScript.
+- File-based routes with layouts, typed links, loaders, typed forms with
+  validation, uploads, caching and custom error pages.
+- Enhanced navigation swaps pages in place and keeps layouts and their islands.
+
+**Building an app**
+
+- `weft new` creates an app, `weft dev` runs it with live reloads, and
+  `weft build` embeds its assets, with Tailwind CSS if you want it.
+- `weft add` copies in UI components, authentication and email templates.
+- Encrypted cookie sessions, password hashing, signup by email link, login and
+  password reset.
+- Emails written as components, sent by SMTP, and shown in an inbox under
+  `weft dev`.
+- Background jobs and schedules in PostgreSQL or SQLite.
+
+**Production**
+
+- The `serve` package: time limits for slow clients, health probes and graceful
+  shutdown.
+- Compressed pages, immutable assets, security headers and cross-origin
+  protection. `weft retain` keeps old assets for pages open during a deploy.
+
+**Known limits**
+
+- A page is sent when all of it is ready. Slow parts cannot be streamed yet.
+- Browser tests run in Chrome only. Firefox and Safari are not tested yet.
+- The rate limiters of the authentication recipe count in one process.
+- No editor support for `.weft` files yet.

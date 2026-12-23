@@ -1,0 +1,47 @@
+package main
+
+import (
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+)
+
+func TestPages(t *testing.T) {
+	srv := httptest.NewServer(newHandler())
+	defer srv.Close()
+
+	check := func(res *http.Response, err error, status int, want string) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		body, err := io.ReadAll(res.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.StatusCode != status || !strings.Contains(string(body), want) {
+			t.Errorf("%s %s = %d, want %d with %q", res.Request.Method, res.Request.URL.Path, res.StatusCode, status, want)
+		}
+	}
+	get := func(path string, status int, want string) {
+		t.Helper()
+		res, err := http.Get(srv.URL + path)
+		check(res, err, status, want)
+	}
+	post := func(form url.Values, status int, want string) {
+		t.Helper()
+		res, err := http.PostForm(srv.URL+"/messages", form)
+		check(res, err, status, want)
+	}
+
+	get("/", 200, "APP_NAME")
+	get("/missing", 404, "Page not found")
+	get("/messages", 200, "No messages yet")
+	post(url.Values{"name": {"Ada"}, "text": {""}}, 422, `value="Ada"`)
+	// A valid message redirects back to the page, which shows it.
+	post(url.Values{"name": {"Ada"}, "text": {"Hello <world>"}}, 200, "Hello &lt;world&gt;")
+}
