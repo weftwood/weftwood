@@ -416,6 +416,24 @@ func (p *parser) name() fragment {
 	}
 	return fragment{p.src[start:p.i], start}
 }
+
+// tagName reads the name after < or </, which may be a component of an imported
+// package, as in <ui.Card>.
+func (p *parser) tagName() fragment {
+	name := p.name()
+	if token.IsIdentifier(strings.TrimPrefix(name.text, "server:")) && p.i+1 < len(p.src) &&
+		p.src[p.i] == '.' && letter(p.src[p.i+1]) {
+		p.i++
+		p.name()
+		name.text = p.src[name.at:p.i]
+	}
+	return name
+}
+
+// componentTag reports whether a tag calls a component instead of naming an
+// HTML element.
+func componentTag(name string) bool { return upperStart(name) || strings.Contains(name, ".") }
+
 func nameChar(c byte) bool {
 	return letter(c) || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == ':'
 }

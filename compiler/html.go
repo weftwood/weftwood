@@ -30,13 +30,13 @@ func words(s string) map[string]bool {
 func (p *parser) parseElement() (element, bool) {
 	start := p.i
 	p.i++ // <
-	name := p.name()
+	name := p.tagName()
 	svg := p.svg || name.text == "svg"
 	server := !svg && p.island && strings.HasPrefix(name.text, "server:")
 	if server {
 		name = fragment{strings.TrimPrefix(name.text, "server:"), name.at + len("server:")}
 	}
-	el := element{name: name, svg: svg, call: !svg && upperStart(name.text), server: server}
+	el := element{name: name, svg: svg, call: !svg && componentTag(name.text), server: server}
 	if server && !el.call {
 		p.span(name, islandError, "use <server:Component .../> with an uppercase component name")
 	}
@@ -45,7 +45,11 @@ func (p *parser) parseElement() (element, bool) {
 		return el, false
 	}
 	if el.call {
-		if !token.IsIdentifier(name.text) {
+		pkg, component, qualified := strings.Cut(name.text, ".")
+		if !qualified {
+			component = pkg
+		}
+		if !token.IsIdentifier(component) || !upperStart(component) {
 			p.error(name.at, componentError, "invalid component name %q", name.text)
 		}
 	} else if !svg {
@@ -227,8 +231,8 @@ func unsafeDynamic(tag, attr string) bool {
 func (p *parser) closeTag(svg bool) fragment {
 	start := p.i
 	p.i += 2
-	name := p.name()
-	if !svg && !upperStart(name.text) {
+	name := p.tagName()
+	if !svg && !componentTag(name.text) {
 		name.text = strings.ToLower(name.text)
 	}
 	p.skipSpace()
