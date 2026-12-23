@@ -11,6 +11,17 @@ import (
 func Routes(opts weftRouting.Options) weftHTTP.Handler {
 	return weftRouting.New(opts, []weftRouting.Endpoint{
 		{
+			Pattern: "/forgot-password", Page: weftRouting.Stage{Prepare: weftRoute46da9b9139d6a483Prepare},
+			Actions: map[string]weftRouting.Action{
+				"": weftRoute46da9b9139d6a483FormSubmit,
+			},
+			Layouts: []weftRouting.Stage{
+				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, ID: "e276ac0e29ff9ae6"},
+			},
+			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare}, Layouts: 1},
+			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare}, Layouts: 1},
+		},
+		{
 			Pattern: "/login", Page: weftRouting.Stage{Prepare: weftRouted93279eb1b454017Prepare},
 			Actions: map[string]weftRouting.Action{
 				"": weftRouted93279eb1b454017FormSubmit,
@@ -25,6 +36,28 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 			Pattern: "/logout", Page: weftRouting.Stage{Prepare: weftRoute56869665061284fbPrepare},
 			Actions: map[string]weftRouting.Action{
 				"": weftRoute56869665061284fbFormSubmit,
+			},
+			Layouts: []weftRouting.Stage{
+				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, ID: "e276ac0e29ff9ae6"},
+			},
+			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare}, Layouts: 1},
+			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare}, Layouts: 1},
+		},
+		{
+			Pattern: "/reset-password", Page: weftRouting.Stage{Prepare: weftRoute3db1f29e5a060ccaPrepare},
+			Actions: map[string]weftRouting.Action{
+				"": weftRoute3db1f29e5a060ccaFormSubmit,
+			},
+			Layouts: []weftRouting.Stage{
+				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, ID: "e276ac0e29ff9ae6"},
+			},
+			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare}, Layouts: 1},
+			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare}, Layouts: 1},
+		},
+		{
+			Pattern: "/signup/confirm", Page: weftRouting.Stage{Prepare: weftRoute1b8b809bec7f8fb0Prepare},
+			Actions: map[string]weftRouting.Action{
+				"": weftRoute1b8b809bec7f8fb0FormSubmit,
 			},
 			Layouts: []weftRouting.Stage{
 				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, ID: "e276ac0e29ff9ae6"},
@@ -77,11 +110,20 @@ type weftPaths struct{}
 // Path builds URLs for the app's pages.
 var Path weftPaths
 
+func (weftPaths) ForgotPassword() string {
+	return "/forgot-password"
+}
 func (weftPaths) Login() string {
 	return "/login"
 }
 func (weftPaths) Logout() string {
 	return "/logout"
+}
+func (weftPaths) ResetPassword() string {
+	return "/reset-password"
+}
+func (weftPaths) SignupConfirm() string {
+	return "/signup" + "/confirm"
 }
 func (weftPaths) Signup() string {
 	return "/signup"
@@ -98,6 +140,13 @@ type weftActions struct{}
 // Action builds URLs for the app's declared page actions.
 var Action weftActions
 
+type weftRoute46da9b9139d6a483Actions struct{ path string }
+
+func (weftActions) ForgotPassword() weftRoute46da9b9139d6a483Actions {
+	return weftRoute46da9b9139d6a483Actions{Path.ForgotPassword()}
+}
+func (a weftRoute46da9b9139d6a483Actions) Default() string { return weftRouting.ActionURL(a.path, "") }
+
 type weftRouted93279eb1b454017Actions struct{ path string }
 
 func (weftActions) Login() weftRouted93279eb1b454017Actions {
@@ -111,6 +160,20 @@ func (weftActions) Logout() weftRoute56869665061284fbActions {
 	return weftRoute56869665061284fbActions{Path.Logout()}
 }
 func (a weftRoute56869665061284fbActions) Default() string { return weftRouting.ActionURL(a.path, "") }
+
+type weftRoute3db1f29e5a060ccaActions struct{ path string }
+
+func (weftActions) ResetPassword() weftRoute3db1f29e5a060ccaActions {
+	return weftRoute3db1f29e5a060ccaActions{Path.ResetPassword()}
+}
+func (a weftRoute3db1f29e5a060ccaActions) Default() string { return weftRouting.ActionURL(a.path, "") }
+
+type weftRoute1b8b809bec7f8fb0Actions struct{ path string }
+
+func (weftActions) SignupConfirm() weftRoute1b8b809bec7f8fb0Actions {
+	return weftRoute1b8b809bec7f8fb0Actions{Path.SignupConfirm()}
+}
+func (a weftRoute1b8b809bec7f8fb0Actions) Default() string { return weftRouting.ActionURL(a.path, "") }
 
 type weftRoute3f8d1602112acca7Actions struct{ path string }
 

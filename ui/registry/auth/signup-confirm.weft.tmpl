@@ -1,0 +1,79 @@
+package {{.RoutesPackage}}
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/weftwood/weftwood/password"
+	"github.com/weftwood/weftwood/route"
+)
+
+type Data struct {
+	Email, Query string
+}
+
+// load only shows the form. Mail scanners open links, so nothing may change
+// until the form is posted.
+func load(r *http.Request, _ Params) (Data, error) {
+	email, err := signupLink(r)
+	if err != nil {
+		return Data{}, err
+	}
+	query := r.URL.Query()
+	return Data{Email: email, Query: linkQuery(query.Get("token"), query.Get("next"))}, nil
+}
+
+func metadata(_ Params, _ Data) route.Metadata {
+	return route.Metadata{Title: "Choose a password"}
+}
+
+type Form struct {
+	Password string `required:"true" type:"password" minlength:"8" maxlength:"1024"`
+}
+
+func action(r *http.Request, _ Params, form Form, errs *route.FormErrors) error {
+	email, err := signupLink(r)
+	if err != nil {
+		return err
+	}
+	if problem := passwordProblem(form.Password); problem != "" {
+		errs.SetField(FormFieldNames().Password, problem)
+		return nil
+	}
+	hash, err := password.Hash(form.Password)
+	if err != nil {
+		return err
+	}
+	user, err := authFor(r).users.Create(r.Context(), email, hash)
+	if errors.Is(err, ErrEmailTaken) {
+		return route.Redirect(Path.Login(), http.StatusSeeOther)
+	}
+	if err != nil {
+		return err
+	}
+	return signIn(r, user, r.URL.Query().Get("next"))
+}
+
+component Page(data Data, form FormState) {
+	<section class="auth-shell" aria-labelledby="confirm-heading">
+		<AuthCard>
+			<h1 id="confirm-heading">Choose a password</h1>
+			<form class="auth-form" method="post" action={form.URL + "?" + data.Query}>
+				if form.Error != "" {
+					<p class="ui-error" role="alert">{form.Error}</p>
+				}
+				<div class="auth-field">
+					<AuthLabel For="account-email">Email</AuthLabel>
+					<input class="ui-control" id="account-email" type="email" value={data.Email} autocomplete="username" readonly>
+				</div>
+				<div class="auth-field">
+					<AuthLabel For={form.Fields.Password.ID()}>Password</AuthLabel>
+					<AuthInput Field={form.Fields.Password} Autocomplete="new-password" />
+				</div>
+				<div class="auth-actions">
+					<AuthButton Type="submit">Create account</AuthButton>
+				</div>
+			</form>
+		</AuthCard>
+	</section>
+}

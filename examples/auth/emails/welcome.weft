@@ -1,0 +1,11 @@
+package emails
+
+// Welcome is a sample to copy for your own emails.
+component Welcome(Name, URL string) {
+    <Layout Title={"Welcome, " + Name} Preview="Your account is ready.">
+        <h1 style="margin: 0 0 16px; font-size: 24px; line-height: 1.25;">Welcome, {Name}</h1>
+        <p style="margin: 0;">Your account is ready. Open it to get started.</p>
+        <Button Href={URL}>Get started</Button>
+        <p style="margin: 0; font-size: 14px;">If you did not create this account, you can ignore this email.</p>
+    </Layout>
+}

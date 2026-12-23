@@ -140,7 +140,9 @@ These 404s are sent with `no-store`, so a CDN does not keep them.
   See [security.md](security.md) for the headers and the trust model.
 - Set `WEFT_SESSION_KEYS`, or your equivalent, from a secret store. With
   several instances, all need the same keys. See [auth.md](auth.md).
-- The rate limiter from `weft add auth` keeps its counts in one process.
+- With `weft add auth`, set `BaseURL` to the public address and send its emails
+  from [background jobs](jobs.md). Its rate limiters count in one process, and
+  need `ClientIP` behind a proxy.
 - Build with the latest patch release of Go. Security fixes in the standard
   library reach your app only through a rebuild. `govulncheck` reports what
   applies to your binary.

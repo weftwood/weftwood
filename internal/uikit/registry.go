@@ -52,6 +52,7 @@ type registry struct {
 type appContext struct {
 	RoutesPackage    string
 	ComponentsImport string
+	EmailsImport     string
 }
 
 var builtin = registry{version, ui.Source, map[string]component{
@@ -71,11 +72,16 @@ var builtin = registry{version, ui.Source, map[string]component{
 	"auth": {
 		entries: []entryFile{
 			{source: "auth/auth.go.tmpl", dest: "auth.go", target: targetRoutes, tmpl: true},
+			{source: "auth/auth_email.go.tmpl", dest: "auth_email.go", target: targetRoutes, tmpl: true},
 			{source: "auth/login.weft.tmpl", dest: "(auth)/login/page.weft", target: targetRoutes, tmpl: true},
 			{source: "auth/signup.weft.tmpl", dest: "(auth)/signup/page.weft", target: targetRoutes, tmpl: true},
+			{source: "auth/signup-confirm.weft.tmpl", dest: "(auth)/signup/confirm/page.weft", target: targetRoutes, tmpl: true},
+			{source: "auth/forgot-password.weft.tmpl", dest: "(auth)/forgot-password/page.weft", target: targetRoutes, tmpl: true},
+			{source: "auth/reset-password.weft.tmpl", dest: "(auth)/reset-password/page.weft", target: targetRoutes, tmpl: true},
 			{source: "auth/logout.weft.tmpl", dest: "(auth)/logout/page.weft", target: targetRoutes, tmpl: true},
+			{source: "auth/emails.weft.tmpl", dest: "auth.weft", target: targetEmails},
 		},
-		deps: []string{"input", "button", "label", "card", "field-error"},
+		deps: []string{"input", "button", "label", "card", "field-error", "email"},
 	},
 	"email": {entries: []entryFile{
 		{source: "LICENSE", dest: "LICENSE", target: targetEmails},
@@ -180,10 +186,11 @@ func resolveAppContext(root *os.Root, dir string) (appContext, error) {
 	if err != nil {
 		return appContext{}, err
 	}
-	compImport := resolveComponentsImport(dir)
+	appImport := resolveAppImport(dir)
 	return appContext{
 		RoutesPackage:    routesDir,
-		ComponentsImport: compImport,
+		ComponentsImport: path.Join(appImport, "components"),
+		EmailsImport:     path.Join(appImport, "emails"),
 	}, nil
 }
 
@@ -211,10 +218,10 @@ func resolveRoutesDir(root *os.Root) (string, error) {
 	return routesDir, nil
 }
 
-func resolveComponentsImport(dir string) string {
+func resolveAppImport(dir string) string {
 	absDir, err := filepath.Abs(dir)
 	if err != nil {
-		return "example.com/app/components"
+		return "example.com/app"
 	}
 	cur := absDir
 	for {
@@ -224,9 +231,9 @@ func resolveComponentsImport(dir string) string {
 			if err == nil {
 				rel = filepath.ToSlash(rel)
 				if rel == "." {
-					return path.Join(modPath, "components")
+					return modPath
 				}
-				return path.Join(modPath, rel, "components")
+				return path.Join(modPath, rel)
 			}
 		}
 		parent := filepath.Dir(cur)
@@ -235,7 +242,7 @@ func resolveComponentsImport(dir string) string {
 		}
 		cur = parent
 	}
-	return "example.com/app/components"
+	return "example.com/app"
 }
 
 func readModulePath(goModPath string) (string, bool) {

@@ -20,6 +20,7 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"github.com/weftwood/weftwood/examples/auth/app"
+	"github.com/weftwood/weftwood/mail"
 	"github.com/weftwood/weftwood/route"
 )
 
@@ -33,6 +34,13 @@ func testKeys() [][]byte {
 
 func newTestServer(t *testing.T, opts handlerOptions) (*httptest.Server, *app.MemoryUserStore) {
 	t.Helper()
+	srv := httptest.NewUnstartedServer(nil)
+	if opts.mail == nil {
+		opts.mail = new(mail.Recorder)
+	}
+	if opts.baseURL == "" {
+		opts.baseURL = "http://" + srv.Listener.Addr().String()
+	}
 	store := app.NewMemoryUserStore()
 	if opts.users == nil {
 		opts.users = store
@@ -44,7 +52,8 @@ func newTestServer(t *testing.T, opts handlerOptions) (*httptest.Server, *app.Me
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}
-	srv := httptest.NewServer(h)
+	srv.Config.Handler = h
+	srv.Start()
 	t.Cleanup(srv.Close)
 	return srv, store
 }
@@ -72,7 +81,9 @@ func readBody(t *testing.T, res *http.Response) string {
 }
 
 func TestE2EAuthHTTP(t *testing.T) {
+	var mailbox mail.Recorder
 	srv, users := newTestServer(t, handlerOptions{
+		mail:    &mailbox,
 		limiter: app.NewMemoryRateLimiter(3, 15*time.Minute),
 	})
 	client := noRedirectClient(t, srv.Client())
@@ -99,9 +110,13 @@ func TestE2EAuthHTTP(t *testing.T) {
 		t.Errorf("missing expected security or cache headers: %v", res.Header)
 	}
 
-	// 2. Signup creates user, sets HttpOnly SameSite=Lax cookie, redirects to /dashboard.
-	res, err = client.PostForm(srv.URL+app.Action.Signup().Default(), url.Values{
-		"email":    {"alice@example.com"},
+	// 2. The link from the signup email creates the user, sets HttpOnly SameSite=Lax cookie, redirects to /dashboard.
+	res, err = client.PostForm(srv.URL+app.Action.Signup().Default(), url.Values{"email": {"alice@example.com"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = readBody(t, res)
+	res, err = client.PostForm(mailLink(t, waitMail(t, &mailbox, 1), "/signup/confirm"), url.Values{
 		"password": {"correct horse battery staple"},
 	})
 	if err != nil {
@@ -308,7 +323,10 @@ func TestE2EAuthHTTP(t *testing.T) {
 	}
 
 	// 12. Cross-origin POST is blocked with 403 Forbidden.
-	for _, path := range []string{app.Action.Login().Default(), app.Action.Signup().Default(), app.Action.Logout().Default()} {
+	for _, path := range []string{
+		app.Action.Login().Default(), app.Action.Signup().Default(), app.Action.Logout().Default(),
+		app.Action.SignupConfirm().Default(), app.Action.ForgotPassword().Default(), app.Action.ResetPassword().Default(),
+	} {
 		req, err := http.NewRequest(http.MethodPost, srv.URL+path, strings.NewReader("email=a@b.c&password=password123"))
 		if err != nil {
 			t.Fatal(err)
@@ -328,21 +346,29 @@ func TestE2EAuthHTTP(t *testing.T) {
 }
 
 func TestE2EAuthHTTPSCookieFlags(t *testing.T) {
-	base, _, err := newHandler(handlerOptions{keys: testKeys()})
+	var mailbox mail.Recorder
+	base, _, err := newHandler(handlerOptions{keys: testKeys(), mail: &mailbox, baseURL: "https://app.example/"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	h := route.TrustProxyProto(base)
+	post := func(target, body string) *http.Response {
+		req := httptest.NewRequest(http.MethodPost, target, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("X-Forwarded-Proto", "https")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		res := rec.Result()
+		res.Body.Close()
+		return res
+	}
 
-	req := httptest.NewRequest(http.MethodPost, "http://app.example"+app.Action.Signup().Default(),
-		strings.NewReader("email=bob%40example.com&password=super-secret-passphrase"))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("X-Forwarded-Proto", "https")
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-
-	res := rec.Result()
-	res.Body.Close()
+	post("http://app.example"+app.Action.Signup().Default(), "email=bob%40example.com")
+	link := mailLink(t, waitMail(t, &mailbox, 1), "/signup/confirm")
+	if !strings.HasPrefix(link, "https://app.example/signup/confirm?") {
+		t.Fatalf("link = %q", link)
+	}
+	res := post(link, "password=super-secret-passphrase")
 	if res.StatusCode != http.StatusSeeOther {
 		t.Fatalf("HTTPS signup status = %d, want 303", res.StatusCode)
 	}
@@ -361,7 +387,8 @@ func TestE2EChromeAuth(t *testing.T) {
 	if testing.Short() || chrome == "" {
 		t.Skip("set CHROME_PATH and run without -short for the auth Chrome E2E")
 	}
-	srv, _ := newTestServer(t, handlerOptions{})
+	var mailbox mail.Recorder
+	srv, _ := newTestServer(t, handlerOptions{mail: &mailbox})
 
 	options := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
 	options = append(options, chromedp.ExecPath(chrome))
@@ -404,6 +431,11 @@ func TestE2EChromeAuth(t *testing.T) {
 		chromedp.Navigate(srv.URL+"/signup"),
 		chromedp.WaitVisible(`form input[name="email"]`, chromedp.ByQuery),
 		chromedp.SendKeys(`form input[name="email"]`, "ada@example.com", chromedp.ByQuery),
+		chromedp.Click(`form button[type="submit"]`, chromedp.ByQuery),
+		chromedp.WaitVisible(`[role="status"]`, chromedp.ByQuery),
+	)
+	run(
+		chromedp.Navigate(mailLink(t, waitMail(t, &mailbox, 1), "/signup/confirm")),
 		chromedp.SendKeys(`form input[name="password"]`, "analytical-engine-1843", chromedp.ByQuery),
 		chromedp.Click(`form button[type="submit"]`, chromedp.ByQuery),
 		chromedp.WaitVisible(`#user-email`, chromedp.ByQuery),
@@ -431,6 +463,37 @@ func TestE2EChromeAuth(t *testing.T) {
 	)
 	if emailText != "ada@example.com" || location != srv.URL+"/dashboard?tab=profile" {
 		t.Fatalf("after zero-JS login: email=%q location=%q", emailText, location)
+	}
+
+	// Forget the password and choose a new one, still without scripts.
+	const newPassword = "difference-engine-1822"
+	run(
+		chromedp.Click(`.dashboard-actions form[action="/logout"] button[type="submit"]`, chromedp.ByQuery),
+		chromedp.WaitVisible(`#login-heading`, chromedp.ByQuery),
+		chromedp.Click(`a[href="/forgot-password"]`, chromedp.ByQuery),
+		chromedp.WaitVisible(`#forgot-heading`, chromedp.ByQuery),
+		chromedp.SendKeys(`form input[name="email"]`, "ada@example.com", chromedp.ByQuery),
+		chromedp.Click(`form button[type="submit"]`, chromedp.ByQuery),
+		chromedp.WaitVisible(`[role="status"]`, chromedp.ByQuery),
+	)
+	link := mailLink(t, waitMail(t, &mailbox, 2), "/reset-password")
+	run(
+		chromedp.Navigate(link),
+		chromedp.SendKeys(`form input[name="password"]`, newPassword, chromedp.ByQuery),
+		chromedp.Click(`form button[type="submit"]`, chromedp.ByQuery),
+		chromedp.WaitVisible(`#user-email`, chromedp.ByQuery),
+		chromedp.Location(&location),
+	)
+	if location != srv.URL+"/dashboard" {
+		t.Fatalf("after reset: %q", location)
+	}
+	run(
+		chromedp.Navigate(link),
+		chromedp.WaitVisible(`#forgot-heading`, chromedp.ByQuery),
+		chromedp.Text(`[role="alert"]`, &emailText, chromedp.ByQuery),
+	)
+	if !strings.Contains(emailText, "already used") {
+		t.Errorf("used link: %q", emailText)
 	}
 
 	mu.Lock()
