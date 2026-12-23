@@ -1,7 +1,8 @@
-// Package assets serves content-hashed files produced by weft build.
+// Package assets serves the files produced by weft build.
 package assets
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -14,21 +15,27 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/weftwood/weftwood/internal/negotiate"
 )
 
 const Prefix = "/assets/"
 
-const immutable = "public, max-age=31536000, immutable"
+const (
+	immutable  = "public, max-age=31536000, immutable"
+	revalidate = "public, max-age=0, must-revalidate"
+)
 
 // Manifest describes the browser entry points and their eager static imports.
 type Manifest struct {
 	Entries  map[string]string   `json:"entries"`
 	Preloads map[string][]string `json:"preloads"`
+	// Public maps the URL path of each file in public/ to its content hash.
+	Public map[string]string `json:"public,omitempty"`
 }
 
-// Build serves a set of content-hashed assets.
+// Build serves the content-hashed assets and public files of one build.
 type Build struct {
 	files        fs.FS
 	manifest     Manifest
@@ -67,7 +74,7 @@ func (b *Build) BuildID() string {
 // Manifest returns a copy of the logical entry URLs and preload graph.
 func (b *Build) Manifest() Manifest {
 	current := b.currentManifest()
-	m := Manifest{Entries: maps.Clone(current.Entries), Preloads: maps.Clone(current.Preloads)}
+	m := Manifest{Entries: maps.Clone(current.Entries), Preloads: maps.Clone(current.Preloads), Public: maps.Clone(current.Public)}
 	for name, imports := range m.Preloads {
 		m.Preloads[name] = slices.Clone(imports)
 	}
@@ -77,6 +84,22 @@ func (b *Build) Manifest() Manifest {
 // URL returns the content-hashed URL of a named JS or CSS entry.
 func (b *Build) URL(name string) string {
 	return b.currentManifest().Entries[name]
+}
+
+// PublicURL returns the URL of a file in public/, given its path such as
+// /logo.png, with its content hash in the query. Browsers keep that URL for a
+// year instead of checking it on each visit. Other paths are returned as they
+// are.
+func (b *Build) PublicURL(path string) string {
+	return b.currentManifest().PublicURL(path)
+}
+
+// PublicURL is [Build.PublicURL] for this manifest.
+func (m Manifest) PublicURL(path string) string {
+	if hash := m.Public[path]; hash != "" {
+		return path + "?v=" + hash
+	}
+	return path
 }
 
 // Preloads returns the deduplicated static JS imports of the named eager
@@ -133,12 +156,19 @@ func (b *Build) currentState() (Manifest, string) {
 	return b.manifest, b.buildID
 }
 
-// Mount routes assets before a ServeMux can redirect noncanonical paths.
+// Mount serves the assets under /assets/ and the files of public/ at the root
+// of the site, and passes other requests to next. It comes before a ServeMux,
+// which would redirect noncanonical paths.
 func (b *Build) Mount(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, Prefix) {
 			b.ServeHTTP(w, r)
 			return
+		}
+		if r.Method == http.MethodGet || r.Method == http.MethodHead {
+			if hash := b.currentManifest().Public[r.URL.Path]; hash != "" && b.servePublic(w, r, hash) {
+				return
+			}
 		}
 		next.ServeHTTP(w, r)
 	})
@@ -186,6 +216,46 @@ func (b *Build) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// servePublic reports whether it found the file. Its URL can stay the same when
+// the content changes, so browsers check it unless the URL has the hash.
+func (b *Build) servePublic(w http.ResponseWriter, r *http.Request, hash string) bool {
+	name := strings.TrimPrefix(r.URL.Path, "/")
+	file, _ := b.open("public/raw/" + name)
+	if file == nil {
+		return false
+	}
+	defer file.Close()
+	h := w.Header()
+	etag := hash
+	if gz, compressed := b.open("public/gzip/" + name); gz != nil {
+		defer gz.Close()
+		h.Add("Vary", "Accept-Encoding")
+		// Byte ranges count the bytes of the original file.
+		if r.Header.Get("Range") == "" && negotiate.Gzip(r.Header.Values("Accept-Encoding")) {
+			file = gz
+			etag += "-gzip"
+			h.Set("Content-Encoding", "gzip")
+			h.Set("Content-Length", strconv.FormatInt(compressed.Size(), 10))
+		}
+	}
+	h.Set("ETag", `"`+etag+`"`)
+	h.Set("Content-Type", contentType(name))
+	h.Set("Cache-Control", revalidate)
+	if r.URL.RawQuery == "v="+hash {
+		h.Set("Cache-Control", immutable)
+	}
+	content, ok := file.(io.ReadSeeker)
+	if !ok {
+		data, err := io.ReadAll(file)
+		if err != nil {
+			panic(http.ErrAbortHandler)
+		}
+		content = bytes.NewReader(data)
+	}
+	http.ServeContent(w, r, "", time.Time{}, content)
+	return true
+}
+
 // open returns a regular file, or nil.
 func (b *Build) open(name string) (fs.File, fs.FileInfo) {
 	file, err := b.files.Open(name)
@@ -208,13 +278,36 @@ func notFound(w http.ResponseWriter, r *http.Request) {
 	http.NotFound(w, r)
 }
 
+// contentTypes covers formats that Go only knows if the operating system does,
+// which a minimal container does not.
+var contentTypes = map[string]string{
+	".js":          "text/javascript; charset=utf-8",
+	".mjs":         "text/javascript; charset=utf-8",
+	".css":         "text/css; charset=utf-8",
+	".txt":         "text/plain; charset=utf-8",
+	".md":          "text/markdown; charset=utf-8",
+	".csv":         "text/csv; charset=utf-8",
+	".webmanifest": "application/manifest+json",
+	".map":         "application/json",
+	".ico":         "image/x-icon",
+	".woff":        "font/woff",
+	".woff2":       "font/woff2",
+	".ttf":         "font/ttf",
+	".otf":         "font/otf",
+	".mp4":         "video/mp4",
+	".webm":        "video/webm",
+	".mov":         "video/quicktime",
+	".mp3":         "audio/mpeg",
+	".m4a":         "audio/mp4",
+	".ogg":         "audio/ogg",
+	".wav":         "audio/wav",
+	".zip":         "application/zip",
+}
+
 func contentType(name string) string {
-	ext := path.Ext(name)
-	switch ext {
-	case ".js", ".mjs":
-		return "text/javascript; charset=utf-8"
-	case ".css":
-		return "text/css; charset=utf-8"
+	ext := strings.ToLower(path.Ext(name))
+	if typ := contentTypes[ext]; typ != "" {
+		return typ
 	}
 	if typ := mime.TypeByExtension(ext); typ != "" {
 		return typ

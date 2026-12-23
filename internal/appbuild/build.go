@@ -3,7 +3,6 @@ package appbuild
 
 import (
 	"bytes"
-	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -114,6 +113,9 @@ func ReadConfig(dir string) (Config, error) {
 	if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
 		return cfg, errors.New("weft.json: expected exactly one JSON object")
 	}
+	if cfg.Output == PublicDir || cfg.Routes == PublicDir {
+		return cfg, fmt.Errorf("weft.json: %s is for files served as they are; choose another output and routes directory", PublicDir)
+	}
 	if !token.IsIdentifier(cfg.Output) || cfg.Output == "_" || cfg.Output == "main" || strings.HasPrefix(cfg.Output, "_") {
 		return cfg, errors.New("weft.json: output must be a Go package name in a direct child directory")
 	}
@@ -169,16 +171,22 @@ func build(ctx context.Context, dir string, check bool, stderr io.Writer) error 
 	if err != nil {
 		return err
 	}
-	var raw, compressed int
+	var raw, compressed, public int
 	for name, data := range tree {
 		switch {
 		case strings.HasPrefix(name, "raw/"):
 			raw += len(data)
 		case strings.HasPrefix(name, "gzip/"):
 			compressed += len(data)
+		case strings.HasPrefix(name, PublicDir+"/raw/"):
+			public += len(data)
 		}
 	}
-	fmt.Fprintf(stderr, "weft build: %s: %d B raw, %d B gzip variants\n", filepath.Join(dir, cfg.Output), raw, compressed)
+	fmt.Fprintf(stderr, "weft build: %s: %d B raw, %d B gzip variants", filepath.Join(dir, cfg.Output), raw, compressed)
+	if public != 0 {
+		fmt.Fprintf(stderr, ", %d B from %s", public, PublicDir)
+	}
+	fmt.Fprintln(stderr)
 	return nil
 }
 
@@ -271,6 +279,11 @@ func generate(ctx context.Context, dir string, cfg Config, app *bundle.App,
 	buildTailwind func(context.Context, string, string, io.Writer) ([]byte, error), stderr io.Writer,
 ) (map[string][]byte, error) {
 	manifest := assets.Manifest{Entries: make(map[string]string), Preloads: make(map[string][]string)}
+	tree := make(map[string][]byte)
+	var err error
+	if manifest.Public, err = addPublic(dir, cfg, tree); err != nil {
+		return nil, err
+	}
 	files := make(map[string][]byte)
 	if app != nil {
 		files, manifest.Entries = maps.Clone(app.Files), maps.Clone(app.Manifest)
@@ -306,12 +319,12 @@ func generate(ctx context.Context, dir string, cfg Config, app *bundle.App,
 		if err != nil {
 			return nil, fmt.Errorf("CSS entry %q: %w", name, err)
 		}
+		data = versionURLs(data, manifest)
 		digest := sha256.Sum256(data)
 		url := fmt.Sprintf("%s%s-%x.css", assets.Prefix, name, digest[:8])
 		manifest.Entries[name], files[url] = url, data
 	}
 
-	tree := make(map[string][]byte)
 	for url, data := range files {
 		name := strings.TrimPrefix(url, assets.Prefix)
 		if !publicPath.MatchString(name) {
@@ -319,15 +332,9 @@ func generate(ctx context.Context, dir string, cfg Config, app *bundle.App,
 		}
 		tree["raw/"+name] = data
 		if compressible(name) {
-			var buf bytes.Buffer
-			writer, _ := gzip.NewWriterLevel(&buf, gzip.BestCompression)
-			if _, err := writer.Write(data); err != nil {
+			if tree["gzip/"+name], err = compress(data); err != nil {
 				return nil, err
 			}
-			if err := writer.Close(); err != nil {
-				return nil, err
-			}
-			tree["gzip/"+name] = buf.Bytes()
 		}
 	}
 	data, err := json.MarshalIndent(struct {
@@ -367,7 +374,7 @@ var Build = assets.FromDevDir(os.Getenv("WEFT_DEV_ASSETS"), os.Getenv("WEFT_DEV_
 // embedSource generates the production package for the files in tree.
 func embedSource(pkg string, tree map[string][]byte) ([]byte, error) {
 	patterns := manifestFile
-	for _, dir := range []string{"raw", "gzip", strings.TrimSuffix(retainedDir, "/")} {
+	for _, dir := range []string{"raw", "gzip", PublicDir, strings.TrimSuffix(retainedDir, "/")} {
 		for name := range tree {
 			if strings.HasPrefix(name, dir+"/") {
 				patterns += " all:" + dir
@@ -395,7 +402,8 @@ var Build = assets.FromFS(files)
 
 func compressible(name string) bool {
 	switch path.Ext(strings.ToLower(name)) {
-	case ".js", ".mjs", ".css", ".html", ".json", ".map", ".svg", ".txt", ".xml", ".wasm":
+	case ".js", ".mjs", ".css", ".html", ".json", ".map", ".svg", ".txt", ".xml", ".wasm",
+		".ico", ".ttf", ".otf", ".md", ".csv", ".webmanifest":
 		return true
 	}
 	return false

@@ -40,6 +40,7 @@ func TestPages(t *testing.T) {
 
 	get("/", 200, "APP_NAME")
 	get("/missing", 404, "Page not found")
+	get("/icon.svg", 200, "<svg")
 	get("/messages", 200, "No messages yet")
 	post(url.Values{"name": {"Ada"}, "text": {""}}, 422, `value="Ada"`)
 	// A valid message redirects back to the page, which shows it.

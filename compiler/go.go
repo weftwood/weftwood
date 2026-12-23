@@ -5,6 +5,7 @@ import (
 	goparser "go/parser"
 	"go/scanner"
 	"go/token"
+	"slices"
 	"strings"
 )
 
@@ -212,6 +213,9 @@ func (p *parser) controlHeader(kind string, keywordAt int) (fragment, *fragment,
 				p.rejectSignal(raw)
 			}
 			if stmt := parseControlStmt(kind, raw.text); stmt == nil {
+				if key == nil && p.bareLiteral(kind, raw) {
+					return raw, nil, true
+				}
 				_, err := goparser.ParseFile(token.NewFileSet(), "", controlPrefix+kind+raw.text+"{}}",
 					goparser.AllErrors|goparser.SkipObjectResolution)
 				if err != nil {
@@ -245,6 +249,59 @@ func (p *parser) controlHeader(kind string, keywordAt int) (fragment, *fragment,
 			before, previous = previous, t
 		}
 	}
+}
+
+// bareLiteral explains a header such as range []string{"a"} {. As in Go, its
+// first brace opens the body unless the literal is in parentheses. It moves
+// past the brace that was meant to, so that the body is still checked.
+func (p *parser) bareLiteral(kind string, header fragment) bool {
+	open := header.at + len(header.text)
+	typ := strings.TrimSpace(header.text)
+	if strings.HasSuffix(typ, "struct") || strings.HasSuffix(typ, "interface") {
+		return false // the brace belongs to the type
+	}
+	end, body, depth := 0, 0, 0
+	for next := p.goScanner(open); body == 0; {
+		t := next()
+		switch t.kind {
+		case token.EOF:
+			return false
+		case token.SEMICOLON:
+			if depth == 0 && t.text == "\n" {
+				return false
+			}
+		case token.LPAREN, token.LBRACK, token.LBRACE:
+			if t.kind == token.LBRACE && depth == 0 && end != 0 {
+				body = t.at
+			}
+			depth++
+		case token.RPAREN, token.RBRACK, token.RBRACE:
+			depth--
+			if depth < 0 {
+				return false
+			}
+			if depth == 0 && end == 0 {
+				end = t.at + 1
+			}
+		}
+	}
+	var starts []int
+	for next, t := p.goScanner(header.at), (goToken{}); ; {
+		if t = next(); t.at >= open {
+			break
+		}
+		starts = append(starts, t.at)
+	}
+	// The literal's type starts at the last token that makes the header valid.
+	for _, at := range slices.Backward(starts) {
+		if parseControlStmt(kind, p.src[header.at:at]+"("+p.src[at:end]+")"+p.src[end:body]) != nil {
+			p.span(fragment{p.src[at:end], at}, goSyntaxError,
+				"put the composite literal in this %s header in parentheses: (%s{...})", kind, strings.TrimSpace(p.src[at:open]))
+			p.i = body + 1
+			return true
+		}
+	}
+	return false
 }
 
 const controlPrefix = "package p\nfunc f(){"

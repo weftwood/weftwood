@@ -8,8 +8,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
+
+	"github.com/weftwood/weftwood/compiler"
+	"github.com/weftwood/weftwood/internal/appbuild"
 )
 
 const (
@@ -35,11 +39,17 @@ const (
 	styleSource
 	htmlSource
 	configSource
+	publicSource
 )
+
+const publicPrefix = appbuild.PublicDir + string(filepath.Separator)
 
 func classify(path string) change {
 	if path == "weft.json" {
 		return configSource
+	}
+	if strings.HasPrefix(path, publicPrefix) {
+		return publicSource
 	}
 	if strings.HasSuffix(path, "_weft.go") || strings.HasSuffix(path, "_weft.client.ts") {
 		return 0
@@ -60,6 +70,9 @@ func classify(path string) change {
 }
 
 func ignored(path, output string) bool {
+	if name, ok := strings.CutPrefix(path, publicPrefix); ok {
+		return slices.ContainsFunc(strings.Split(name, string(filepath.Separator)), appbuild.HiddenPublic)
+	}
 	for i, part := range strings.Split(path, string(filepath.Separator)) {
 		if (i == 0 && part == output) || part == "node_modules" || part == "vendor" || strings.HasPrefix(part, ".") {
 			return true
@@ -210,8 +223,8 @@ func watch(ctx context.Context, dir string, output func() string, prev map[strin
 }
 
 type changes struct {
-	full, goBuild, weft, scripts, styles, routeStruct bool
-	packages                                          map[string]bool
+	full, goBuild, weft, scripts, styles, public, routeStruct bool
+	packages                                                  map[string]bool
 }
 
 func (c *changes) addPackage(dir string) {
@@ -246,16 +259,23 @@ func (c *changes) add(batch edits) {
 			c.scripts = true
 		case styleSource:
 			c.styles = true
+		case publicSource:
+			c.public = true
 		}
 	}
 }
 
-func touchesRoutes(root string, packages map[string]bool) bool {
+// touchesRoutes reports whether an edit can change the generated route files,
+// including through a package that they import. They cannot import main.
+func touchesRoutes(app string, cfg appbuild.Config, packages map[string]bool) bool {
+	root := cfg.Routes
 	if root == "" {
 		root = "app"
 	}
+	routes, err := compiler.ResolveRoutes(app, cfg.Routes, cfg.Output)
+	routed := err == nil && routes != ""
 	for dir := range packages {
-		if dir == root || strings.HasPrefix(dir, root+string(filepath.Separator)) {
+		if routed && dir != "." || dir == root || strings.HasPrefix(dir, root+string(filepath.Separator)) {
 			return true
 		}
 	}

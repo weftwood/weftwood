@@ -230,6 +230,10 @@ func readRouteTree(root string) (routeTree, []Diagnostic, error) {
 			}
 			kind := routeKind(strings.TrimSuffix(name, ".weft"))
 			if name != string(kind)+".weft" || kind != pageRoute && kind != layoutRoute && kind != missingRoute && kind != errorRoute {
+				if strings.HasSuffix(name, ".weft") && !strings.HasPrefix(name, "_") && !strings.HasPrefix(name, ".") {
+					diags = append(diags, routeDiagnostic(path, routeComponentError,
+						"%s is not a page, layout, not-found or error file; move its components to a package outside the routes directory, such as components", name))
+				}
 				continue
 			}
 			rel, err := filepath.Rel(root, path)
@@ -405,4 +409,22 @@ func RouteEntries(root string) (map[string]string, error) {
 		entries[route.NavEntry] = navFile
 	}
 	return entries, nil
+}
+
+// StaticRoutes maps the URL of each page without parameters to its source.
+func StaticRoutes(root string) (map[string]string, error) {
+	pages := make(map[string]string)
+	if root == "" {
+		return pages, nil
+	}
+	tree, _, err := readRouteTree(root)
+	if err != nil {
+		return nil, err
+	}
+	for _, page := range tree.pages {
+		if pattern := routePattern(page.node.segments); !strings.Contains(pattern, "{") {
+			pages[pattern] = page.path
+		}
+	}
+	return pages, nil
 }

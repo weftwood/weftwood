@@ -81,9 +81,16 @@ func compile(filename string, src []byte, siblings packageReader) (Output, []Dia
 		p.error(0, goSyntaxError, "cannot format generated Go: %v", err)
 		return Output{}, p.diagnostics
 	}
+	var islands []string
+	for _, c := range program.components {
+		if c.island != nil {
+			islands = append(islands, c.name.text)
+		}
+	}
 	return Output{
 		Go:           out,
 		Client:       client,
+		islands:      islands,
 		FileID:       p.fileID,
 		Literals:     literals,
 		SkeletonHash: computeSkeletonHash(out, prefix, program),
@@ -112,6 +119,7 @@ type Output struct {
 	FileID       string
 	Literals     []string
 	SkeletonHash [32]byte
+	islands      []string
 }
 
 type fragment struct {

@@ -68,6 +68,7 @@ func TestRouteDiagnostics(t *testing.T) {
 		{"bracket Go", routeGoError, "helper.go", "Go import paths", 1, map[string]string{"docs/[id]/helper.go": "package app"}},
 		{"group Go", routeGoError, "helper.go", "Go import paths", 1, map[string]string{"(group)/nested/helper.go": "package app"}},
 		{"unexpected component", routeComponentError, "page.weft", "declare component Page", 1, map[string]string{"page.weft": "package app\ncomponent Content() { <p>Content</p> }\n"}},
+		{"stray component file", routeComponentError, "card.weft", "such as components", 1, map[string]string{"page.weft": basicRoute, "card.weft": "package app\ncomponent Card() { <p>x</p> }\n"}},
 		{"bad loader", routeLoaderError, "page.weft", "func load(r *http.Request, p Params) (Data, error)", 4,
 			map[string]string{"page.weft": "package app\nimport \"net/http\"\ntype Data struct{}\nfunc load(r http.Request, p Params) Data { return Data{} }\ncomponent Page() { <p>Page</p> }\n"}},
 		{"bad loader import", routeLoaderError, "page.weft", "func load(", 4,

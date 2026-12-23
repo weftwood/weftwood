@@ -13,6 +13,8 @@ func TestClassifyAndIgnore(t *testing.T) {
 		"counter.weft": templateSource, "entry.js": scriptSource, "src/entry.ts": scriptSource,
 		"app.css": styleSource, "page.html": htmlSource, "counter_weft.go": 0,
 		"counter_weft.client.ts": 0, "image.png": 0,
+		"public/logo.png": publicSource, "public/app.css": publicSource, "public/.well-known/security.txt": publicSource,
+		"public2/a.css": styleSource, "app/public/logo.png": 0,
 	} {
 		if got := classify(filepath.FromSlash(path)); got != want {
 			t.Errorf("classify(%q) = %d, want %d", path, got, want)
@@ -22,6 +24,7 @@ func TestClassifyAndIgnore(t *testing.T) {
 		".git/a.go": true, "sub/.git/a.js": true, "sub/node_modules/dep/index.ts": true,
 		"vendor/dep/a.go": true, "webassets/raw/style.css": true, ".weft-build-012/next/a.go": true,
 		"app/_weft.go": false, "webassets2/a.go": false, "sub/webassets/a.go": false,
+		"public": false, "public/vendor/a.js": false, "public/.well-known/a.txt": false, "public/.env": true, "public/a/.git/b": true,
 	} {
 		if got := ignored(filepath.FromSlash(path), "webassets"); got != want {
 			t.Errorf("ignored(%q) = %t, want %t", path, got, want)

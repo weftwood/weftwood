@@ -483,6 +483,47 @@ component Page(params Params) { <h1>Renamed note {params.Slug}</h1> }
 	}
 	waitFor("/new-name/two", "<h1>Page not found</h1>", 404)
 
+	// An island in another package reaches the page's entry as soon as a
+	// component that the page uses calls it.
+	write := func(name, data string) {
+		t.Helper()
+		file := filepath.Join(appDir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("widgets/box.weft", "package widgets\ncomponent Box() { <p>Box one</p> }\n")
+	writePage(filepath.Join(appDir, "app", "shared"), `package app
+import "github.com/weftwood/weftwood/examples/notes/widgets"
+component Page() { <widgets.Box/> }
+`)
+	base := strings.Count(waitFor("/shared", "<p>Box one</p>", 200), "/assets/weft-route-")
+	write("widgets/tick.weft", `package widgets
+type TickProps struct{ Start int }
+island component Tick(props TickProps) {
+	state count = props.Start
+	<button type="button" on:click={() => count.update(n => n + 1)}>{count}</button>
+}
+`)
+	write("widgets/box.weft", "package widgets\ncomponent Box() { <p>Box two</p><Tick Start={3}/> }\n")
+	if body := waitFor("/shared", "<p>Box two</p>", 200); strings.Count(body, "/assets/weft-route-") <= base {
+		t.Fatalf("the shared island has no browser entry:\n%s", body)
+	}
+
+	write("public/note.txt", "first")
+	waitFor("/note.txt", "first", 200)
+	write("public/note.txt", strings.Repeat("second ", 50))
+	waitFor("/note.txt", "second", 200)
+	write("public/note.txt", "third")
+	waitFor("/note.txt", "third", 200)
+	if err := os.RemoveAll(filepath.Join(appDir, "public")); err != nil {
+		t.Fatal(err)
+	}
+	waitFor("/note.txt", "<h1>Page not found</h1>", 404)
+
 	check := exec.CommandContext(ctx, binary, "build", "-check", appDir)
 	check.Dir = work
 	if output, err := check.CombinedOutput(); err != nil {

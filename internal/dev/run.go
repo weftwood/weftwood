@@ -177,6 +177,7 @@ type pipeline struct {
 	config            appbuild.Config
 	tree              map[string][]byte
 	files             map[string]bool
+	public            map[string][]byte // as last saved
 	builds            int
 	slot              int
 	tailwindFailed    bool
@@ -290,8 +291,9 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 		}
 		compiled = res.Files
 		genFull = true
-	} else if touchesRoutes(p.config.Routes, pending.packages) {
-		// Rebuild the entire route table for additions, removals and moves.
+	} else if touchesRoutes(p.dir, p.config, pending.packages) {
+		// Rebuild the entire route table for additions, removals and moves, and
+		// the browser entries for islands in packages that routes import.
 		// A deleted directory may also have taken a generated module with it.
 		res, status := compiler.GenerateDevFiles(p.dir, true, &log)
 		if status != 0 {
@@ -336,7 +338,7 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 			rebuild = true
 		}
 	}
-	assetsChanged := pending.full || pending.scripts || pending.styles || ((pending.goBuild || pending.weft) && p.config.HasTailwind()) || p.tree == nil
+	assetsChanged := pending.full || pending.scripts || pending.styles || pending.public || ((pending.goBuild || pending.weft) && p.config.HasTailwind()) || p.tree == nil
 	previous := p.tree
 	// Bundle in parallel with Go when the generated package exists.
 	// Publish only after Go is done reading it, since publication moves
@@ -425,7 +427,7 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 				p.tree = previous
 				return fail("ASSET", err)
 			}
-			p.pool.publish(current, cssChanges(previous, p.tree), pending.scripts)
+			p.pool.publish(current, cssChanges(previous, p.tree), pending.scripts || pending.public)
 			return true
 		}
 	}
@@ -494,9 +496,17 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 func (p *pipeline) saveFiles(tree map[string][]byte) error {
 	if p.files == nil {
 		p.files = make(map[string]bool)
+		p.public = make(map[string][]byte)
 	}
 	for name, data := range tree {
-		if p.files[name] || !(strings.HasPrefix(name, "raw/") || strings.HasPrefix(name, "gzip/")) {
+		// These names have no content hash, so the same one can change. The
+		// proxy does not ask for their compressed copies.
+		public := strings.HasPrefix(name, appbuild.PublicDir+"/raw/")
+		if public {
+			if old, ok := p.public[name]; ok && bytes.Equal(old, data) {
+				continue
+			}
+		} else if p.files[name] || !(strings.HasPrefix(name, "raw/") || strings.HasPrefix(name, "gzip/")) {
 			continue
 		}
 		path := filepath.Join(p.assetDir, filepath.FromSlash(name))
@@ -506,7 +516,11 @@ func (p *pipeline) saveFiles(tree map[string][]byte) error {
 		if err := publishFile(path, data); err != nil {
 			return err
 		}
-		p.files[name] = true
+		if public {
+			p.public[name] = data
+		} else {
+			p.files[name] = true
+		}
 	}
 	return nil
 }

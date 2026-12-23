@@ -89,6 +89,7 @@ func generateDir(dir string, recursive, check, asJSON, prune bool, stderr io.Wri
 		}
 	}
 	roots := make(map[string]bool)
+	compiled := make(compileCache)
 	if recursive {
 		root, err := owningRoutes(dir)
 		if err != nil {
@@ -96,7 +97,7 @@ func generateDir(dir string, recursive, check, asJSON, prune bool, stderr io.Wri
 			return DevGenResult{}, status
 		}
 		if root != "" {
-			res = generateRoutes(root, check, report, fail)
+			res = generateRoutes(root, compiled, check, report, fail)
 			return res, status
 		}
 	}
@@ -108,7 +109,7 @@ func generateDir(dir string, recursive, check, asJSON, prune bool, stderr io.Wri
 		name := entry.Name()
 		if entry.IsDir() {
 			if roots[path] {
-				routes := generateRoutes(path, check, report, fail)
+				routes := generateRoutes(path, compiled, check, report, fail)
 				res.ClientChanged = res.ClientChanged || routes.ClientChanged
 				res.RouteTableChanged = res.RouteTableChanged || routes.RouteTableChanged
 				res.Files = append(res.Files, routes.Files...)
@@ -171,7 +172,7 @@ func generateDir(dir string, recursive, check, asJSON, prune bool, stderr io.Wri
 			fail(err)
 			return nil
 		}
-		out, diags := CompileAssets(path, src)
+		out, diags := compiled.compile(path, src)
 		for _, d := range diags {
 			report(d)
 		}
@@ -205,6 +206,24 @@ func generateDir(dir string, recursive, check, asJSON, prune bool, stderr io.Wri
 		fail(err)
 	}
 	return res, status
+}
+
+// compileCache holds the packages compiled in one pass. Routes look at the
+// components they use before the walk may have reached them.
+type compileCache map[string]compileResult
+
+type compileResult struct {
+	out   Output
+	diags []Diagnostic
+}
+
+func (c compileCache) compile(path string, src []byte) (Output, []Diagnostic) {
+	result, ok := c[path]
+	if !ok {
+		result.out, result.diags = CompileAssets(path, src)
+		c[path] = result
+	}
+	return result.out, result.diags
 }
 
 func generatedSuffix(name string) string {

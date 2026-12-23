@@ -38,7 +38,7 @@ func TestWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{".gitignore", ".dockerignore", ".github/workflows/ci.yml", "Dockerfile", "README.md",
-		"app/layout.weft", "app/page.weft", "app/messages/page.weft", "main.go", "main_test.go", "weft.json"} {
+		"app/layout.weft", "app/page.weft", "app/messages/page.weft", "public/icon.svg", "main.go", "main_test.go", "weft.json"} {
 		if files[want] == "" {
 			t.Errorf("%s is missing", want)
 		}
