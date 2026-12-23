@@ -175,6 +175,13 @@ func owningRoutes(dir string) (string, error) {
 		if child == parent {
 			return "", nil
 		}
+		// A project may itself be in a directory called app, as in a container
+		// that builds in /app. It is not the routes of whatever contains it.
+		for _, name := range []string{"weft.json", "go.mod"} {
+			if _, err := os.Stat(filepath.Join(child, name)); err == nil {
+				return "", nil
+			}
+		}
 		root, _ := configuredRoutes(parent)
 		if root == child {
 			rel, err := filepath.Rel(absolute, root)
