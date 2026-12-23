@@ -88,6 +88,9 @@ A server that does not offer STARTTLS gets neither the credentials nor the
 message. If it refuses one recipient, nobody gets the message. Cancelling the
 context stops a send that is waiting on the network.
 
+Send mail from a [background job](jobs.md) to retry failures without making the
+user wait.
+
 `mail.IsPermanent(err)` is true when sending the same message again cannot
 work: the message is invalid or the server refused it with a 5xx reply.
 Network, login and 4xx failures are worth a retry. If the connection breaks

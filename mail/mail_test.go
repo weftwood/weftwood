@@ -103,7 +103,8 @@ func TestRoundTrip(t *testing.T) {
 		t.Error("Bytes modified the message")
 	}
 	raw, _ := m.Bytes()
-	if bytes.Contains(raw, []byte("hidden@")) || bytes.Contains(bytes.ToLower(raw), []byte("bcc")) {
+	// Random boundaries can spell "bcc", so look for the header itself.
+	if bytes.Contains(raw, []byte("hidden@")) || bytes.Contains(raw, []byte("Secret")) || bytes.Contains(bytes.ToLower(raw), []byte("\nbcc:")) {
 		t.Error("Bcc leaked")
 	}
 	decoder := new(mime.WordDecoder)
