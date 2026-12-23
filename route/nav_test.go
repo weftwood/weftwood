@@ -148,7 +148,7 @@ func TestNavMarkers(t *testing.T) {
 func TestNavForgedHeader(t *testing.T) {
 	h := navRouter(true)
 	want := get(t, h, "/a", nil)
-	for _, v := range []string{"1", "0", "", "b=x;s=root:zz", strings.Repeat("A", 64<<10), "\"><script>alert(1)</script>"} {
+	for _, v := range []string{"1", "prefetch", "0", "", "b=x;s=root:zz", strings.Repeat("A", 64<<10), "\"><script>alert(1)</script>"} {
 		got := get(t, h, "/a", http.Header{"Weft-Nav": {v}})
 		if got.Code != 200 || got.Body.String() != want.Body.String() || got.Header().Get("ETag") != want.Header().Get("ETag") {
 			t.Fatalf("Weft-Nav %.20q changed the response: %d", v, got.Code)
@@ -190,6 +190,16 @@ func TestNavRedirect(t *testing.T) {
 		}
 		if tc.weft != "" && (w.Header().Get("Location") != "" || w.Header().Get("Cache-Control") != "no-store") {
 			t.Errorf("%s: Weft-Redirect response headers %v", tc.target, w.Header())
+		}
+	}
+	// A loader's redirect to another site, for a link that is prefetched: the
+	// fetch gets an answer it can read instead of a cross-origin error.
+	away := New(Options{Navigation: true}, []Endpoint{{Pattern: "/away", Page: Stage{Prepare: func(*http.Request, *Document) (View, error) {
+		return View{}, Redirect("https://pay.example.net/", http.StatusSeeOther)
+	}}}}, Endpoint{})
+	for header, code := range map[string]int{"1": 204, "prefetch": 204, "": 303} {
+		if got := get(t, away, "/away", http.Header{"Weft-Nav": {header}}); got.Code != code || got.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("GET redirect with Weft-Nav %q: %d %v", header, got.Code, got.Header())
 		}
 	}
 	// Without Navigation the header is ignored.

@@ -364,7 +364,7 @@ func (req *request) redirect(w http.ResponseWriter, location string, status int)
 	h.Del("Location")
 	h.Del("Weft-Redirect")
 	if req.document.opts != nil && req.document.opts.Navigation &&
-		req.r.Header.Get("Weft-Nav") == "1" && isCrossOriginRedirect(req.r, location) {
+		req.r.Header.Get("Weft-Nav") != "" && isCrossOriginRedirect(req.r, location) {
 		h.Set("Weft-Redirect", location)
 		w.WriteHeader(http.StatusNoContent)
 		return

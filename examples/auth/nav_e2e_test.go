@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -123,4 +124,28 @@ func TestE2EChromeAuthNav(t *testing.T) {
 		t.Fatalf("after login: %s header %q", b.Location(), header())
 	}
 	parity("signed in again")
+}
+
+// TestE2EChromeAuthPrefetch checks that pages marked no-store, as every
+// signed-in or sign-in page is, are never shown from a prefetch.
+func TestE2EChromeAuthPrefetch(t *testing.T) {
+	b := navtest.New(t, 60*time.Second)
+	handler, _ := newTestServer(t, handlerOptions{mail: &mail.Recorder{}})
+	counts := navtest.NewServer(handler.Config.Handler)
+	srv := httptest.NewServer(counts)
+	t.Cleanup(srv.Close)
+	b.Load(srv.URL + "/")
+	b.Mark()
+	for range 2 {
+		var x, y float64
+		b.Eval(`document.querySelector('.site-nav a[href="/login"]').getBoundingClientRect().x + 5`, &x)
+		b.Eval(`document.querySelector('.site-nav a[href="/login"]').getBoundingClientRect().y + 5`, &y)
+		b.Run(chromedp.MouseEvent("mouseMoved", x, y))
+		time.Sleep(200 * time.Millisecond)
+		b.Run(chromedp.MouseEvent("mouseMoved", 1, 500))
+	}
+	b.Do(chromedp.Click(`.site-nav a[href="/login"]`, chromedp.ByQuery))
+	if p, n := counts.Count("prefetch", "/login"), counts.Count("nav", "/login"); p != 1 || n != 1 || !b.Marked() {
+		t.Fatalf("no-store page: %d prefetch and %d nav requests, marked %v", p, n, b.Marked())
+	}
 }
