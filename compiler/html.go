@@ -87,6 +87,22 @@ func (p *parser) parseElement() (element, bool) {
 		el.attrs = append(el.attrs, attr)
 	}
 
+	if !el.call && !svg && el.name.text == "script" && isGLSLScript(el) {
+		if !p.island {
+			p.error(start, clientSyntax, "<script lang=\"glsl\"> is only allowed in an island component")
+		} else {
+			p.error(start, islandError, "<script lang=\"glsl\"> must appear once in the island prelude, before markup")
+		}
+		if !selfClosing {
+			if end := strings.Index(p.src[p.i:], "</script>"); end >= 0 {
+				p.i += end + len("</script>")
+			} else {
+				p.i = len(p.src)
+			}
+		}
+		return el, false
+	}
+
 	if svg {
 		p.validateSVG(el)
 		el.selfClosing = selfClosing
@@ -149,6 +165,15 @@ func (p *parser) parseElement() (element, bool) {
 		}
 	}
 	return el, true
+}
+
+func isGLSLScript(el element) bool {
+	for _, a := range el.attrs {
+		if a.name.text == "lang" && !a.dynamic && !a.bare && a.value.text == "glsl" {
+			return true
+		}
+	}
+	return false
 }
 
 func (p *parser) parseAttr(el element) (attribute, bool) {

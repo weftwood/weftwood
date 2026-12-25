@@ -33,6 +33,13 @@ func (p *parser) generateClient(program program) []byte {
 	if p.islandPrefix != "" {
 		header = routeHeader
 	}
+	hasShader := false
+	for _, c := range program.components {
+		if c.island != nil && c.island.plan != nil && c.island.plan.shader != nil {
+			hasShader = true
+			break
+		}
+	}
 	for _, c := range program.components {
 		if c.island == nil {
 			continue
@@ -40,6 +47,9 @@ func (p *parser) generateClient(program program) []byte {
 		if g.code.Len() == 0 {
 			fmt.Fprintf(&g.code, "%simport * as %sRuntime from %q;\nimport * as %sDOM from %q;\n",
 				header, g.prefix, client.ImportPath, g.prefix, client.DOMImportPath)
+			if hasShader {
+				fmt.Fprintf(&g.code, "import * as %sShader from %q;\n", g.prefix, client.ShaderImportPath)
+			}
 		}
 		g.name = c.name.text
 		g.island(c)
@@ -102,6 +112,13 @@ func (g *clientGenerator) island(c component) {
 	sites := g.prefix + "Sites"
 	g.emit("  const %s = %sDOM.sites(%sRoot);\n", sites, g.prefix, g.prefix)
 	g.element(c.island.plan.root, sites, "  ")
+	if sh := c.island.plan.shader; sh != nil {
+		canvas := g.prefix + "Root"
+		if sh.canvas != 0 {
+			canvas = fmt.Sprintf("%s.element(%d)", sites, sh.canvas)
+		}
+		g.shader(sh, canvas)
+	}
 	g.emit("});\n")
 	// Clone factories are hoisted while generating setup. The mapping offsets
 	// for copied TypeScript start after this island's last hoisted factory.
@@ -128,6 +145,25 @@ func (g *clientGenerator) script(script fragment) {
 	script.text = strings.TrimRight(script.text, " \t\r\n")
 	g.copy(script)
 	g.emit("\n")
+}
+
+func (g *clientGenerator) shader(sh *islandShader, canvas string) {
+	name := g.parser.lineName
+	if name == "" {
+		name = filepath.Base(g.parser.file.Name())
+	}
+	g.emit("  %sShader.shader(%s, %s, [", g.prefix, canvas, jsQuote(sh.source))
+	for i, u := range sh.uniforms {
+		if i > 0 {
+			g.emit(", ")
+		}
+		kind := 0
+		if u.isInt {
+			kind = 1
+		}
+		g.emit("[%s, %d, () => %s()]", jsQuote(u.name), kind, u.name)
+	}
+	g.emit("], %s, %d);\n", jsQuote(name), sh.baseLine)
 }
 
 func (g *clientGenerator) element(el islandElement, sites, indent string) {

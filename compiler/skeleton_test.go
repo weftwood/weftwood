@@ -261,3 +261,62 @@ component Page() {
 		t.Fatalf("route tag rename kept identical skeleton hash")
 	}
 }
+
+func TestSkeletonHashGLSLEdit(t *testing.T) {
+	base := `package views
+
+type WavesProps struct {
+	Mode int
+	Dark bool
+}
+
+island component Waves(props WavesProps) {
+	state mode = props.Mode
+	computed dark = props.Dark
+	<script lang="glsl">
+		uniform float mode;
+		void main() {
+			color = vec4(mode, 0.0, 0.0, 1.0);
+		}
+	</script>
+	<canvas class="waves" aria-hidden="true"></canvas>
+}
+`
+	baseOut := mustCompile(t, "waves.weft", base)
+
+	// Editing GLSL math, adding lines, or binding an existing state as a uniform
+	// must keep the skeleton hash identical so weft dev takes the browser-only path.
+	for _, tc := range []struct {
+		name string
+		src  string
+	}{
+		{
+			name: "glsl math edit",
+			src:  strings.Replace(base, "vec4(mode, 0.0, 0.0, 1.0)", "vec4(0.0, mode, 1.0, 1.0)", 1),
+		},
+		{
+			name: "glsl multiline edit shifting canvas line",
+			src:  strings.Replace(base, "color = vec4(mode, 0.0, 0.0, 1.0);", "vec2 uv = gl_FragCoord.xy / u_resolution;\n\t\t\tfloat v = sin(u_time + uv.x);\n\t\t\tcolor = vec4(uv, v, 1.0);", 1),
+		},
+		{
+			name: "glsl uniform added for existing state",
+			src:  strings.Replace(base, "uniform float mode;", "uniform float mode;\n\t\tuniform bool dark;", 1),
+		},
+	} {
+		t.Run("same/"+tc.name, func(t *testing.T) {
+			got := mustCompile(t, "waves.weft", tc.src)
+			if got.SkeletonHash != baseOut.SkeletonHash {
+				t.Fatalf("%s changed skeleton hash: %x != %x", tc.name, got.SkeletonHash, baseOut.SkeletonHash)
+			}
+			if string(got.Client) == string(baseOut.Client) {
+				t.Fatalf("%s did not update generated client output", tc.name)
+			}
+		})
+	}
+
+	// Adding a new state must invalidate the skeleton hash and trigger a Go rebuild.
+	withState := strings.Replace(base, "state mode = props.Mode", "state mode = props.Mode\n\tstate extra = 1", 1)
+	if got := mustCompile(t, "waves.weft", withState); got.SkeletonHash == baseOut.SkeletonHash {
+		t.Fatalf("adding state kept identical skeleton hash")
+	}
+}

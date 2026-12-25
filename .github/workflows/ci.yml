@@ -13,7 +13,7 @@ jobs:
         with:
           go-version: "1.26"
       - name: Check embedded builds are current
-        run: go run ./cmd/weft build -check ./examples/todos ./examples/workbench ./examples/counter-weft ./examples/notes ./examples/ui-gallery ./examples/auth
+        run: go run ./cmd/weft build -check ./examples/todos ./examples/workbench ./examples/counter-weft ./examples/notes ./examples/ui-gallery ./examples/auth ./examples/shader
       - name: Check formatting
         run: test -z "$(gofmt -l . | tee /dev/stderr)"
       - run: go vet ./...
@@ -28,7 +28,7 @@ jobs:
       - run: go build ./...
       - name: Check production example dependencies
         run: |
-          for app in ./mail ./serve ./jobs ./examples/{workbench,counter-weft,todos,hello-weft,notes,ui-gallery,auth}; do
+          for app in ./mail ./serve ./jobs ./examples/{workbench,counter-weft,todos,hello-weft,notes,ui-gallery,auth,shader}; do
             deps=$(go list -deps -f '{{if .Standard}}stdlib{{else}}{{.ImportPath}}{{end}}' "$app")
             awk -v app="$app" '
               $0 == "stdlib" { standard++; next }
@@ -111,6 +111,12 @@ jobs:
           nav_bytes=$(gzip -9c < /tmp/nav.js | wc -c)
           echo "navigation: $(wc -c < /tmp/nav.js) B min, $nav_bytes B min+gzip"
           test "$nav_bytes" -le 3600
+      - name: Check shader module size
+        run: |
+          npx --yes esbuild@0.28.2 src/shader.js --bundle --minify --format=esm --target=es2020 --external:./index.js --outfile=/tmp/shader.js
+          shader_bytes=$(gzip -9c < /tmp/shader.js | wc -c)
+          echo "shader: $(wc -c < /tmp/shader.js) B min, $shader_bytes B min+gzip"
+          test "$shader_bytes" -le 2000
 
   workbench:
     runs-on: ubuntu-latest
@@ -127,6 +133,7 @@ jobs:
       - run: go test ./examples/counter-weft/ -run E2E -v
       - run: go test ./examples/notes/ -run E2E -v
       - run: go test ./examples/auth/ -run E2E -v
+      - run: go test ./examples/shader/ -run E2E -v
       - name: Create, build and test a new app
         run: go test ./internal/scaffold -v
-      - run: go test ./internal/dev -run '^TestE2E(ChromeDev|DevRoutes)$' -v
+      - run: go test ./internal/dev -run '^TestE2E(ChromeDev|ChromeDevShader|DevRoutes)$' -v

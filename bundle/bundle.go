@@ -258,13 +258,15 @@ func buildError(r api.BuildResult, workingDir string) error {
 var runtimePlugin = api.Plugin{
 	Name: "weftwood-runtime",
 	Setup: func(b api.PluginBuild) {
-		b.OnResolve(api.OnResolveOptions{Filter: `^(@weftwood/runtime(/(dom|nav))?|\./index\.js)$`},
+		b.OnResolve(api.OnResolveOptions{Filter: `^(@weftwood/runtime(/(dom|nav|shader))?|\./index\.js)$`},
 			func(args api.OnResolveArgs) (api.OnResolveResult, error) {
 				switch {
 				case args.Path == client.DOMImportPath:
 					return api.OnResolveResult{Path: "dom.js", Namespace: "weftwood"}, nil
 				case args.Path == client.NavImportPath:
 					return api.OnResolveResult{Path: "nav.js", Namespace: "weftwood"}, nil
+				case args.Path == client.ShaderImportPath:
+					return api.OnResolveResult{Path: "shader.js", Namespace: "weftwood"}, nil
 				case args.Path == client.ImportPath || args.Namespace == "weftwood":
 					return api.OnResolveResult{Path: "runtime.js", Namespace: "weftwood"}, nil
 				}
@@ -278,6 +280,8 @@ var runtimePlugin = api.Plugin{
 					src = client.DOMSource
 				case "nav.js":
 					src = client.NavSource
+				case "shader.js":
+					src = client.ShaderSource
 				}
 				return api.OnLoadResult{Contents: &src, Loader: api.LoaderJS}, nil
 			})

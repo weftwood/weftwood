@@ -1,0 +1,6 @@
+package app
+
+component Page() {
+	<h1>About</h1>
+	<p>This page has no shaders and ships zero shader runtime code.</p>
+}

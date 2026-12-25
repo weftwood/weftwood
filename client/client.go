@@ -27,3 +27,11 @@ const NavImportPath = ImportPath + "/nav"
 //
 //go:embed src/nav.js
 var NavSource string
+
+// ShaderImportPath is the module specifier for the WebGL2 shader runtime.
+const ShaderImportPath = ImportPath + "/shader"
+
+// ShaderSource is the shader runtime module (client/src/shader.js).
+//
+//go:embed src/shader.js
+var ShaderSource string

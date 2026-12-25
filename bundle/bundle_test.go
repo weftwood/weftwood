@@ -182,3 +182,31 @@ func TestBuildAppManifestContainsOnlyNamedEntries(t *testing.T) {
 		t.Fatalf("want one named entry and two files, got %v, %d files", app.Manifest, len(app.Files))
 	}
 }
+
+func TestBuildResolvesShaderAndOmitsWhenUnused(t *testing.T) {
+	dir := t.TempDir()
+	shaderEntry := filepath.Join(dir, "shader.js")
+	plainEntry := filepath.Join(dir, "plain.js")
+	if err := os.WriteFile(shaderEntry, []byte(`import { shader } from "@weftwood/runtime/shader"; export { shader };`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(plainEntry, []byte(`import { signal } from "@weftwood/runtime"; export const s = signal(1);`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	withShader, err := Build(shaderEntry, Options{Minify: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(withShader), "@weftwood/runtime/shader") || !strings.Contains(string(withShader), "WEBGL_lose_context") {
+		t.Fatalf("shader module was not bundled:\n%s", withShader)
+	}
+	withoutShader, err := Build(plainEntry, Options{Minify: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, forbidden := range []string{"WEBGL_lose_context", "KHR_parallel_shader_compile", "u_resolution"} {
+		if strings.Contains(string(withoutShader), forbidden) {
+			t.Fatalf("non-shader bundle unexpectedly included %q", forbidden)
+		}
+	}
+}

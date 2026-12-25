@@ -44,6 +44,12 @@ function showError({ diagnostics, log }) {
   output.textContent = log;
 }
 
+// An island that fails in the browser, such as a shader that does not compile.
+document.addEventListener("weftwood:island-error", ({ detail }) => {
+  console.error(detail);
+  showError({ diagnostics: [], log: detail?.message ?? String(detail) });
+});
+
 function swapCSS(pairs) {
   for (const { from, to } of pairs) {
     for (const link of document.querySelectorAll('link[rel~="stylesheet"][href]')) {
