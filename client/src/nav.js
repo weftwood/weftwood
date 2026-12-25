@@ -19,7 +19,8 @@ const qa = (r, s) => [...r.querySelectorAll(s)];
 const ga = (e, k) => e?.getAttribute?.(k);
 const key = (u) => u.pathname + u.search;
 const html = (r) => /text\/html/i.test(r.headers.get("content-type") || "");
-const parse = async (r) => new DOMParser().parseFromString(await r.text(), "text/html");
+// Unlike DOMParser, this keeps declarative shadow roots.
+const parse = async (r) => Document.parseHTMLUnsafe(await r.text());
 // Links and forms the browser handles itself.
 const skip = (el, u, target) =>
   !same(u) || /^\/(assets|__weft)\//.test(u.pathname) || el?.closest?.("[data-weft-nav=off]") ||
@@ -255,10 +256,14 @@ function onNavigate(ev) {
   });
 }
 
-/** Start islands and install enhanced navigation when Navigation API exists. */
+/**
+ * Start islands and install enhanced navigation. Browsers whose Navigation API
+ * does not name the clicked link or button (Chrome 102 to 134) navigate
+ * normally: a form's encoding and data-weft-nav=off could not be respected.
+ */
 export function startNav() {
   start();
-  if (on || !globalThis.navigation) return;
+  if (on || !("sourceElement" in (globalThis.NavigateEvent?.prototype ?? {}))) return;
   on = 1;
   const d = document;
   bid = q(d, "meta[name=weft-build]")?.content || "";

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +17,7 @@ import (
 	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/heapprofiler"
 	"github.com/chromedp/cdproto/memory"
+	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 
 	"github.com/weftwood/weftwood/examples/notes/app"
@@ -80,6 +82,54 @@ func TestE2EChromeNavParity(t *testing.T) {
 			}
 			noProblems(t, b, from+" -> "+to)
 		}
+	}
+}
+
+// Chrome 102 to 134 have the Navigation API but do not say which link or button
+// was used. Enhanced navigation would lose uploaded files there, so it stays off.
+func TestE2EChromeNavOldAPI(t *testing.T) {
+	_, server, b, _ := startNav(t)
+	b.Run(chromedp.ActionFunc(func(ctx context.Context) error {
+		_, err := page.AddScriptToEvaluateOnNewDocument(`delete NavigateEvent.prototype.sourceElement`).Do(ctx)
+		return err
+	}))
+	b.Load(server.URL + app.Path.Root())
+	b.Mark()
+	b.Run(chromedp.Click(`a[href="`+app.Path.Notes()+`"]`, chromedp.ByQuery))
+	b.WaitURL(server.URL + app.Path.Notes())
+	if b.Marked() {
+		t.Fatal("enhanced navigation ran without NavigateEvent.sourceElement")
+	}
+	noProblems(t, b, "old Navigation API")
+}
+
+// A server-rendered shadow root survives enhanced navigation, and scripts in
+// the new page's body still do not run.
+func TestE2EChromeNavShadowRoot(t *testing.T) {
+	b := navtest.New(t, 60*time.Second)
+	next := newHandler()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != app.Path.About() {
+			next.ServeHTTP(w, r)
+			return
+		}
+		r.Header.Del("Accept-Encoding")
+		rec := httptest.NewRecorder()
+		next.ServeHTTP(rec, r)
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		io.WriteString(w, strings.Replace(rec.Body.String(), "</h1>", `</h1><x-card><template shadowrootmode="open"><b>in shadow</b></template></x-card>`+
+			`<script>globalThis.bodyScript = 1</script><script type="module">globalThis.bodyScript = 2</script>`, 1))
+	}))
+	t.Cleanup(server.Close)
+	b.Load(server.URL + app.Path.Root())
+	b.Mark()
+	if err := b.Navigate(server.URL + app.Path.About()); err != "" {
+		t.Fatal(err)
+	}
+	var got string
+	b.Eval(`document.querySelector("x-card")?.shadowRoot?.textContent + " " + globalThis.bodyScript`, &got)
+	if !b.Marked() || got != "in shadow undefined" {
+		t.Fatalf("shadow root and body script after enhanced navigation = %q", got)
 	}
 }
 

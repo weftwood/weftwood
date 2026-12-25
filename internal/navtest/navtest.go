@@ -128,7 +128,7 @@ func (b *Browser) setup() {
 		chromedp.ActionFunc(func(ctx context.Context) error {
 			script := helpers
 			if b.plain {
-				script = `Object.defineProperty(globalThis, "navigation", { value: undefined });` + script
+				script = `Object.defineProperty(globalThis, "navigation", { value: undefined }); delete globalThis.NavigateEvent;` + script
 			}
 			_, err := page.AddScriptToEvaluateOnNewDocument(script).Do(ctx)
 			return err

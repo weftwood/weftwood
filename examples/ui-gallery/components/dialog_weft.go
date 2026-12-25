@@ -30,49 +30,61 @@ func Dialog(__weftW __weftIO.Writer, __weftProps DialogProps, __weftChildren __w
 	if __weftErr := __weftRender.Value /*line dialog.weft:4:100*/ (__weftW, ( /*line dialog.weft:4:100*/ ID)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 1, "\" aria-haspopup=\"dialog\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 1, "\" popovertarget=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line dialog.weft:4:128*/ (__weftW, ( /*line dialog.weft:4:128*/ Trigger)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line dialog.weft:4:119*/ (__weftW, ( /*line dialog.weft:4:119*/ ID)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 2, "</button><dialog class=\"ui-dialog ui-card\" id=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 2, "\" popovertargetaction=\"show\" aria-haspopup=\"dialog\">"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.Value /*line dialog.weft:4:174*/ (__weftW, ( /*line dialog.weft:4:174*/ Trigger)); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 3, "</button><dialog class=\"ui-dialog ui-card\" id=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line dialog.weft:5:42*/ (__weftW, ( /*line dialog.weft:5:42*/ ID)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 3, "\" aria-labelledby=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 4, "\" popover=\"auto\" aria-labelledby=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line dialog.weft:5:63*/ (__weftW, ( /*line dialog.weft:5:63*/ ID + "-title")); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line dialog.weft:5:78*/ (__weftW, ( /*line dialog.weft:5:78*/ ID + "-title")); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 4, "\"><h2 id=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 5, "\"><h2 id=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line dialog.weft:6:16*/ (__weftW, ( /*line dialog.weft:6:16*/ ID + "-title")); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 5, "\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 6, "\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line dialog.weft:6:32*/ (__weftW, ( /*line dialog.weft:6:32*/ Title)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 6, "</h2>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 7, "</h2>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteChildren(__weftW, __weftChildren); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 7, "<div class=\"ui-dialog-actions\"><button class=\"ui-button\" type=\"button\" command=\"close\" commandfor=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 8, "<div class=\"ui-dialog-actions\"><button class=\"ui-button\" type=\"button\" command=\"close\" commandfor=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line dialog.weft:9:80*/ (__weftW, ( /*line dialog.weft:9:80*/ ID)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 8, "\" autofocus>Close</button></div></dialog>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 9, "\" popovertarget=\""); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.Value /*line dialog.weft:9:99*/ (__weftW, ( /*line dialog.weft:9:99*/ ID)); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 10, "\" popovertargetaction=\"hide\" autofocus>Close</button></div></dialog>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

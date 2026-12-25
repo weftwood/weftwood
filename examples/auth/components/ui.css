@@ -19,6 +19,48 @@
     --ui-destructive: light-dark(oklch(0.48 0.19 25), oklch(0.77 0.15 24));
     --ui-radius: .625rem;
   }
+
+  /* Browsers without light-dark(): Safari before 17.5, Chrome before 123. */
+  @supports not (color: light-dark(#fff, #000)) {
+    :root, [data-theme="light"], [data-theme="system"] {
+      --ui-background: oklch(0.985 0.003 264);
+      --ui-foreground: oklch(0.18 0.016 265);
+      --ui-card: oklch(1 0 0);
+      --ui-muted: oklch(0.957 0.006 264);
+      --ui-muted-foreground: oklch(0.47 0.022 265);
+      --ui-border: oklch(0.88 0.012 265);
+      --ui-input: oklch(0.72 0.024 265);
+      --ui-primary: oklch(0.47 0.19 273);
+      --ui-primary-foreground: oklch(0.99 0.004 265);
+      --ui-destructive: oklch(0.48 0.19 25);
+    }
+    [data-theme="dark"] {
+      --ui-background: oklch(0.145 0.012 265);
+      --ui-foreground: oklch(0.975 0.006 264);
+      --ui-card: oklch(0.2 0.017 265);
+      --ui-muted: oklch(0.26 0.02 265);
+      --ui-muted-foreground: oklch(0.74 0.023 265);
+      --ui-border: oklch(0.35 0.022 265);
+      --ui-input: oklch(0.49 0.025 265);
+      --ui-primary: oklch(0.78 0.13 278);
+      --ui-primary-foreground: oklch(0.19 0.06 273);
+      --ui-destructive: oklch(0.77 0.15 24);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme]), [data-theme="system"] {
+        --ui-background: oklch(0.145 0.012 265);
+        --ui-foreground: oklch(0.975 0.006 264);
+        --ui-card: oklch(0.2 0.017 265);
+        --ui-muted: oklch(0.26 0.02 265);
+        --ui-muted-foreground: oklch(0.74 0.023 265);
+        --ui-border: oklch(0.35 0.022 265);
+        --ui-input: oklch(0.49 0.025 265);
+        --ui-primary: oklch(0.78 0.13 278);
+        --ui-primary-foreground: oklch(0.19 0.06 273);
+        --ui-destructive: oklch(0.77 0.15 24);
+      }
+    }
+  }
 }
 
 @theme inline {
@@ -169,6 +211,8 @@
   }
 
   .ui-dialog[open] { animation: ui-dialog-enter .16s ease-out; }
+  /* Browsers without command buttons open the dialog as a popover. */
+  .ui-dialog:popover-open { animation: ui-dialog-enter .16s ease-out; }
   .ui-dialog::backdrop { background: oklch(0.12 0.015 265 / .65); }
   .ui-dialog-actions { display: flex; justify-content: end; margin-block-start: 1rem; }
   @keyframes ui-dialog-enter {
@@ -178,6 +222,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .ui-dialog[open] { animation: none; }
+    .ui-dialog:popover-open { animation: none; }
   }
 
   .ui-theme-toggle {

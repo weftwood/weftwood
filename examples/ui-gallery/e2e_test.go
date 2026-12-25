@@ -152,6 +152,20 @@ func TestE2EChromeGallery(t *testing.T) {
 		click(trigger), opened, click(closeButton), closed,
 		click(trigger), opened, chromedp.KeyEvent(kb.Escape), closed)
 
+	// Browsers without command buttons ignore these attributes and open the
+	// same dialog as a popover.
+	const oldTrigger = `button[popovertarget="dark-dialog"][popovertargetaction="show"]`
+	const oldClose = `#dark-dialog button[popovertargetaction="hide"]`
+	oldOpened := wait(`document.querySelector("#dark-dialog").matches(":popover-open:not(:modal)") &&
+		document.querySelector("#dark-dialog").getBoundingClientRect().width > 200 &&
+		document.activeElement.matches('` + oldClose + `')`)
+	oldClosed := wait(`!document.querySelector("#dark-dialog").checkVisibility() &&
+		document.activeElement.matches('` + oldTrigger + `')`)
+	run("open and close the dialog in a browser without command buttons",
+		chromedp.Evaluate(`document.querySelectorAll("[commandfor]").forEach(b => { b.removeAttribute("command"); b.removeAttribute("commandfor"); })`, nil),
+		click(oldTrigger), oldOpened, click(oldClose), oldClosed,
+		click(oldTrigger), oldOpened, chromedp.KeyEvent(kb.Escape), oldClosed)
+
 	const displayName = `.gallery-form input[name="display-name"]`
 	const notes = `.gallery-form textarea[name="notes"]`
 	const submit = `.gallery-form button[type="submit"]`
