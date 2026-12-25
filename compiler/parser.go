@@ -312,6 +312,8 @@ func (p *parser) sequence(inElement bool) []node {
 			switch kind.text {
 			case "if", "for":
 				nodes = append(nodes, p.parseControl(kind))
+			case "await":
+				nodes = append(nodes, p.parseAwait(kind))
 			case "state", "computed":
 				p.span(kind, islandError, "declare %s before the markup of an island or keyed row", kind.text)
 				p.skipTo("\n}")
@@ -382,7 +384,7 @@ func (p *parser) controlAt(at int) bool {
 	if p.island && p.stateDeclarationAt(at) {
 		return true
 	}
-	if p.head(at, "if") || p.head(at, "for") || p.isWordAt(at, "island") ||
+	if p.head(at, "if") || p.head(at, "for") || p.awaitAt(at) || p.isWordAt(at, "island") ||
 		(p.isWordAt(at, "signal") && p.followedByParen(at+len("signal"))) {
 		return true
 	}
@@ -394,6 +396,73 @@ func (p *parser) controlAt(at int) bool {
 	rhs = strings.TrimLeft(rhs, " \t")
 	return ok && strings.HasPrefix(rhs, "signal") &&
 		p.followedByParen(len(p.src)-len(rhs)+len("signal"))
+}
+
+func (p *parser) parseAwait(kind fragment) awaitNode {
+	if p.island {
+		p.span(kind, awaitError, "await is not supported in island components; await the value in a server component and pass it as a prop")
+	}
+	a := awaitNode{keyword: kind}
+	p.horizontalSpace()
+	nameStart := p.i
+	for !p.eof() && p.src[p.i] != ' ' && p.src[p.i] != '\t' && p.src[p.i] != ':' && p.src[p.i] != '\n' && p.src[p.i] != '\r' {
+		p.i++
+	}
+	a.name = fragment{p.src[nameStart:p.i], nameStart}
+	p.horizontalSpace()
+	if !p.take(":=") {
+		p.error(p.i, syntaxError, "expected := after await binding %s", a.name.text)
+		return a
+	}
+	expr, ok := p.awaitExpr(kind.at)
+	a.expr = expr
+	if !ok {
+		return a
+	}
+	a.body = p.block()
+	if _, ok := p.takeClause("pending"); ok {
+		a.pending = p.block()
+	}
+	if _, ok := p.takeClause("failed"); ok {
+		a.failed = p.block()
+		if kw, ok := p.takeClause("pending"); ok {
+			p.span(kw, syntaxError, "pending must appear before failed")
+			_ = p.block()
+		}
+	}
+	return a
+}
+
+func (p *parser) takeClause(word string) (fragment, bool) {
+	saved := p.i
+	p.goSpace()
+	if !p.word(word) {
+		p.i = saved
+		return fragment{}, false
+	}
+	kw := p.name()
+	p.goSpace()
+	if !p.take("{") {
+		p.i = saved
+		return fragment{}, false
+	}
+	return kw, true
+}
+
+func (p *parser) awaitAt(at int) bool {
+	end := at + len("await")
+	if !strings.HasPrefix(p.src[at:], "await") || end >= len(p.src) || (p.src[end] != ' ' && p.src[end] != '\t') {
+		return false
+	}
+	rest := strings.TrimLeft(p.src[end:], " \t")
+	i := 0
+	for i < len(rest) && rest[i] != ' ' && rest[i] != '\t' && rest[i] != ':' && rest[i] != '\n' && rest[i] != '\r' {
+		i++
+	}
+	if i == 0 || !token.IsIdentifier(rest[:i]) {
+		return false
+	}
+	return strings.HasPrefix(strings.TrimLeft(rest[i:], " \t"), ":=")
 }
 
 func (p *parser) stateDeclarationAt(at int) bool {

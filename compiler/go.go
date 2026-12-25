@@ -187,6 +187,51 @@ func (p *parser) expression() fragment {
 	return p.goFragment(raw)
 }
 
+func (p *parser) awaitExpr(keywordAt int) (fragment, bool) {
+	start := p.i
+	next := p.goScanner(start)
+	depth := 0
+	for {
+		t := next()
+		if t.kind == token.LBRACE && depth == 0 {
+			p.i = t.at + 1
+			raw := fragment{p.src[start:t.at], start}
+			if !p.island {
+				p.rejectSignal(raw)
+			}
+			if strings.TrimSpace(raw.text) == "" {
+				p.error(t.at, goSyntaxError, "expected expression after :=")
+				return raw, true
+			}
+			_, err := goparser.ParseExprFrom(token.NewFileSet(), "", raw.text,
+				goparser.AllErrors|goparser.SkipObjectResolution)
+			if err != nil {
+				p.goErrors(raw.at, err)
+				return raw, true
+			}
+			return p.goFragment(raw), true
+		}
+		switch t.kind {
+		case token.RBRACE:
+			if depth > 0 {
+				depth--
+				break
+			}
+			fallthrough
+		case token.EOF:
+			p.i = t.at
+			p.error(keywordAt, goSyntaxError, "expected { after await expression")
+			return fragment{}, false
+		case token.LPAREN, token.LBRACK, token.LBRACE:
+			depth++
+		case token.RPAREN, token.RBRACK:
+			if depth > 0 {
+				depth--
+			}
+		}
+	}
+}
+
 func (p *parser) controlHeader(kind string, keywordAt int) (fragment, *fragment, bool) {
 	start := p.i
 	next := p.goScanner(start)

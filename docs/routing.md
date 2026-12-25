@@ -91,7 +91,9 @@ component Page(data Data, params Params) {
 A layout declares `component Layout(...)` and renders its descendants using
 `{children}`. It supports the same typed props and optional loader. Its
 `Params` contains the parameters at the layout's own location, including its
-ancestor parameters. Loaders run from the outermost layout to the page.
+ancestor parameters. Loaders run from the outermost layout to the page. For
+slow queries that should not block the rest of the page, start work with
+`route.Go` and render it with `await`; see [streaming](streaming.md).
 
 The root layout owns the document. Give it `head render.Children` and place
 `{head}` inside `<head>` to emit the selected metadata, stylesheet links,

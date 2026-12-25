@@ -198,6 +198,16 @@ func hashNodes(h hash.Hash, nodes []node) {
 			if n.other != nil {
 				hashNodes(h, []node{*n.other})
 			}
+		case awaitNode:
+			hashSep(h, "await")
+			hashStr(h, n.name.text)
+			hashStr(h, n.expr.text)
+			hashSep(h, "body")
+			hashNodes(h, n.body)
+			hashSep(h, "pending")
+			hashNodes(h, n.pending)
+			hashSep(h, "failed")
+			hashNodes(h, n.failed)
 		}
 	}
 }

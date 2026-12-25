@@ -1,0 +1,457 @@
+package main
+
+import (
+	"context"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/chromedp/cdproto/emulation"
+	"github.com/chromedp/chromedp"
+
+	"github.com/weftwood/weftwood/examples/stream/app"
+	"github.com/weftwood/weftwood/internal/navtest"
+)
+
+func waitGate(gate <-chan struct{}) func(context.Context) error {
+	return func(ctx context.Context) error {
+		select {
+		case <-gate:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+}
+
+func TestE2EStreamHTTP(t *testing.T) {
+	closed := make(chan struct{})
+	close(closed)
+	restore := app.SetControls(app.Controls{
+		WaitSlow:   waitGate(closed),
+		WaitFast:   waitGate(closed),
+		WaitRows:   waitGate(closed),
+		WaitBroken: waitGate(closed),
+	})
+	t.Cleanup(restore)
+
+	var errCount atomic.Int32
+	srv := httptest.NewServer(newHandler(func(*http.Request, int, error) { errCount.Add(1) }))
+	t.Cleanup(srv.Close)
+
+	// /about must not stream and must not load weft-route-late.
+	res, err := srv.Client().Get(srv.URL + "/about")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != 200 || res.Header.Get("Weft-Late") != "" || strings.Contains(string(body), "weft-route-late") {
+		t.Fatalf("/about unexpected response: %d header=%v body=%s", res.StatusCode, res.Header, body)
+	}
+	if res.Header.Get("Content-Security-Policy") != contentSecurityPolicy {
+		t.Fatalf("/about CSP = %q", res.Header.Get("Content-Security-Policy"))
+	}
+
+	// /?weft-late=wait returns complete HTML without streaming.
+	res, err = srv.Client().Get(srv.URL + "/?weft-late=wait")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ = io.ReadAll(res.Body)
+	res.Body.Close()
+	html := string(body)
+	if res.StatusCode != 200 || res.Header.Get("Weft-Late") != "" {
+		t.Fatalf("/?weft-late=wait status=%d header=%v", res.StatusCode, res.Header)
+	}
+	for _, want := range []string{"Live Report", "Quarterly archive reconciled", "Quick section ready", "Could not load alerts.", "12,480"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("/?weft-late=wait missing %q", want)
+		}
+	}
+	if errCount.Load() != 1 {
+		t.Fatalf("expected 1 late error reported, got %d", errCount.Load())
+	}
+}
+
+func TestE2EChromeStreamInitialLoad(t *testing.T) {
+	b := navtest.New(t, 60*time.Second)
+
+	slowGate := make(chan struct{})
+	fastGate := make(chan struct{})
+	rowsGate := make(chan struct{})
+	brokenGate := make(chan struct{})
+	t.Cleanup(app.SetControls(app.Controls{
+		WaitSlow:   waitGate(slowGate),
+		WaitFast:   waitGate(fastGate),
+		WaitRows:   waitGate(rowsGate),
+		WaitBroken: waitGate(brokenGate),
+	}))
+	var errCount atomic.Int32
+	srv := httptest.NewServer(newHandler(func(_ *http.Request, status int, _ error) {
+		if status == http.StatusInternalServerError {
+			errCount.Add(1)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	// Start navigating without blocking on the full load event (stream stays open).
+	go func() {
+		_ = chromedp.Run(b.Ctx, chromedp.Navigate(srv.URL+"/"))
+	}()
+
+	// Shell and shell island must become visible and interactive BEFORE any gate is released.
+	b.WaitJS(`document.querySelector("#shell-counter button") !== null && document.querySelector("#slow-section .pending") !== null`)
+
+	// Wait for shell island to activate, then click it twice while sections are pending.
+	b.WaitJS(`(() => {
+		const btn = document.querySelector("#shell-counter button");
+		const out = document.querySelector("#shell-counter output");
+		if (!btn || !out) return false;
+		if (out.textContent === "0") btn.click();
+		return out.textContent === "1";
+	})()`)
+	b.Run(chromedp.Click("#shell-counter button", chromedp.ByQuery))
+	b.WaitJS(`document.querySelector("#shell-counter output")?.textContent === "2"`)
+
+	// Confirm slow section is still pending.
+	var slowStillPending bool
+	b.Eval(`document.querySelector("#slow-section .pending") !== null`, &slowStillPending)
+	if !slowStillPending {
+		t.Fatal("slow section resolved before its gate opened")
+	}
+
+	// Release fast section FIRST (written SECOND in markup) -> out-of-order arrival.
+	close(fastGate)
+	b.WaitJS(`document.querySelector("#fast-section .ready")?.textContent === "Quick section ready"`)
+	b.Eval(`document.querySelector("#slow-section .pending") !== null`, &slowStillPending)
+	if !slowStillPending {
+		t.Fatal("slow section should still be pending after fast section arrived")
+	}
+
+	// Late island inside fast section must activate and work while slow section is still pending.
+	b.WaitJS(`document.querySelector("#late-counter output")?.textContent === "10"`)
+	b.Run(chromedp.Click("#late-counter button", chromedp.ByQuery))
+	b.Run(chromedp.Click("#late-counter button", chromedp.ByQuery))
+	b.WaitJS(`document.querySelector("#late-counter output")?.textContent === "12"`)
+
+	// Release broken section -> failed block replaces pending markup.
+	close(brokenGate)
+	b.WaitJS(`document.querySelector("#broken-section .failed")?.textContent === "Could not load alerts."`)
+
+	// Release table rows -> <tr> elements inserted into <tbody>.
+	close(rowsGate)
+	b.WaitJS(`document.querySelectorAll("#metrics-body tr").length === 2`)
+	var cells []string
+	b.Eval(`[...document.querySelectorAll("#metrics-body td")].map(td => td.textContent)`, &cells)
+	if strings.Join(cells, "|") != "Requests|12,480|P99 Latency|18 ms" {
+		t.Fatalf("unexpected table cells: %v", cells)
+	}
+
+	// Release slow section -> document finishes cleanly.
+	close(slowGate)
+	b.WaitJS(`document.querySelector("#slow-section .ready")?.textContent === "Quarterly archive reconciled" && document.readyState === "complete"`)
+
+	// Verify state preserved, no stray templates/markers, no failed attribute, no problems.
+	var checks struct {
+		ShellOut  string
+		LateOut   string
+		Templates int
+		Markers   int
+		Failed    bool
+	}
+	b.Eval(`({
+		ShellOut: document.querySelector("#shell-counter output")?.textContent || "",
+		LateOut: document.querySelector("#late-counter output")?.textContent || "",
+		Templates: document.querySelectorAll("template[data-weft-late]").length,
+		Markers: document.querySelectorAll("weft-late").length,
+		Failed: document.documentElement.hasAttribute("data-weft-late"),
+	})`, &checks)
+	if checks.ShellOut != "2" || checks.LateOut != "12" || checks.Templates != 0 || checks.Markers != 0 || checks.Failed {
+		t.Fatalf("unexpected final state: %+v", checks)
+	}
+	if errCount.Load() != 1 {
+		t.Fatalf("expected 1 late 500 error reported, got %d", errCount.Load())
+	}
+	if p := b.Problems(); len(p) != 0 {
+		t.Fatalf("browser problems: %v", p)
+	}
+}
+
+func TestE2EChromeStreamEnhancedNavAndCancelMidStream(t *testing.T) {
+	b := navtest.New(t, 60*time.Second)
+
+	srv := httptest.NewServer(newHandler(func(*http.Request, int, error) {}))
+	t.Cleanup(srv.Close)
+
+	// Start on fast /about page and tag document to verify enhanced nav (no full reload).
+	b.Load(srv.URL + "/about")
+	b.Mark()
+
+	// Part 1: enhanced nav to / shows shell early and fills late sections as gates open.
+	slowGate := make(chan struct{})
+	fastGate := make(chan struct{})
+	rowsGate := make(chan struct{})
+	brokenGate := make(chan struct{})
+	restore := app.SetControls(app.Controls{
+		WaitSlow:   waitGate(slowGate),
+		WaitFast:   waitGate(fastGate),
+		WaitRows:   waitGate(rowsGate),
+		WaitBroken: waitGate(brokenGate),
+	})
+	defer restore()
+
+	b.Run(chromedp.Click("#stream-link", chromedp.ByQuery))
+	// Navigation pending state must finish AT SHELL TIME while all gates are still closed.
+	b.WaitJS(`location.pathname === "/" && document.querySelector("#shell-counter button") !== null && !document.documentElement.hasAttribute("data-weft-pending")`)
+	if !b.Marked() {
+		t.Fatal("expected enhanced navigation, got full reload")
+	}
+	var title string
+	b.Eval(`document.title`, &title)
+	if title != "Weftwood Streaming" {
+		t.Fatalf("title = %q, want Weftwood Streaming", title)
+	}
+	// Shell island works immediately while slow sections are still pending.
+	b.Run(chromedp.Click("#shell-counter button", chromedp.ByQuery))
+	b.WaitJS(`document.querySelector("#shell-counter output")?.textContent === "1"`)
+
+	// Release fast section -> late island works while slow section is still pending.
+	close(fastGate)
+	b.WaitJS(`document.querySelector("#late-counter button") !== null`)
+	b.Run(chromedp.Click("#late-counter button", chromedp.ByQuery))
+	b.WaitJS(`document.querySelector("#late-counter output")?.textContent === "11"`)
+
+	close(brokenGate)
+	close(rowsGate)
+	close(slowGate)
+	b.WaitJS(`document.querySelector("#slow-section .ready")?.textContent === "Quarterly archive reconciled" && document.querySelectorAll("#metrics-body tr").length === 2`)
+	if p := b.Problems(); len(p) != 0 {
+		t.Fatalf("enhanced nav problems: %v", p)
+	}
+
+	// Part 2: navigate back to /about, then to / with a fresh held gate, then navigate away mid-stream!
+	b.Do(chromedp.Click("#about-link", chromedp.ByQuery))
+	b.WaitJS(`location.pathname === "/about" && document.querySelector("#about-copy") !== null`)
+
+	// Resting on the link also starts and cancels this work, so count what runs.
+	var running atomic.Int32
+	hold := make(chan struct{})
+	t.Cleanup(func() {
+		select {
+		case <-hold:
+		default:
+			close(hold)
+		}
+	})
+	app.SetControls(app.Controls{
+		WaitSlow: func(ctx context.Context) error {
+			running.Add(1)
+			defer running.Add(-1)
+			select {
+			case <-hold:
+				return nil
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		},
+		WaitFast:   waitGate(hold),
+		WaitRows:   waitGate(hold),
+		WaitBroken: waitGate(hold),
+	})
+
+	b.Run(chromedp.Click("#stream-link", chromedp.ByQuery))
+	b.WaitJS(`location.pathname === "/" && document.querySelector("#slow-section .pending") !== null && !document.documentElement.hasAttribute("data-weft-pending")`)
+	waitRunning(t, &running, 1)
+
+	// Navigate away to /about mid-stream.
+	b.Do(chromedp.Click("#about-link", chromedp.ByQuery))
+	b.WaitJS(`location.pathname === "/about" && document.querySelector("#about-copy") !== null`)
+	if !b.Marked() {
+		t.Fatal("navigating away mid-stream caused a full reload")
+	}
+
+	// Server work must be cancelled!
+	waitRunning(t, &running, 0)
+
+	// No stray content or failed marker on /about.
+	var bodyText string
+	var failedAttr bool
+	b.Eval(`document.body.textContent`, &bodyText)
+	b.Eval(`document.documentElement.hasAttribute("data-weft-late")`, &failedAttr)
+	if strings.Contains(bodyText, "Quarterly archive") || strings.Contains(bodyText, "Loading archive") || failedAttr {
+		t.Fatalf("stray stream state on /about: failed=%v text=%q", failedAttr, bodyText)
+	}
+	if p := b.Problems(); len(p) != 0 {
+		t.Fatalf("cancel mid-stream problems: %v", p)
+	}
+}
+
+func waitRunning(t *testing.T, running *atomic.Int32, want int32) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); running.Load() != want; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("%d slow functions are running, want %d", running.Load(), want)
+		}
+	}
+}
+
+// The browser is still parsing the first page's response when another page
+// replaces it. Sections that arrive afterwards must not appear in the new page.
+func TestE2EChromeStreamLeaveFirstPageEarly(t *testing.T) {
+	b := navtest.New(t, 60*time.Second)
+	gate := make(chan struct{})
+	t.Cleanup(app.SetControls(app.Controls{
+		WaitSlow: waitGate(gate), WaitFast: waitGate(gate), WaitRows: waitGate(gate), WaitBroken: waitGate(gate),
+	}))
+	srv := httptest.NewServer(newHandler(func(*http.Request, int, error) {}))
+	t.Cleanup(srv.Close)
+
+	go func() { _ = chromedp.Run(b.Ctx, chromedp.Navigate(srv.URL+"/")) }()
+	b.WaitJS(`(() => {
+		const button = document.querySelector("#shell-counter button");
+		if (button && document.querySelector("#shell-counter output").textContent === "0") button.click();
+		return document.querySelector("#shell-counter output")?.textContent === "1";
+	})()`)
+	b.Mark()
+	b.Run(chromedp.Click("#about-link", chromedp.ByQuery))
+	b.WaitJS(`document.querySelector("#about-copy") !== null && document.readyState === "loading"`)
+	var before, after string
+	b.Eval(`document.body.innerHTML`, &before)
+	close(gate)
+	b.WaitJS(`document.readyState === "complete"`)
+	b.Eval(`document.body.innerHTML`, &after)
+	if after != before {
+		t.Fatalf("late sections changed the new page:\n%s\nwas:\n%s", after, before)
+	}
+	if !b.Marked() {
+		t.Fatal("the page was reloaded")
+	}
+
+	b.Run(chromedp.Click("#stream-link", chromedp.ByQuery))
+	b.WaitJS(`document.querySelector("#slow-section .ready") !== null && !document.documentElement.hasAttribute("data-weft-late")`)
+	if p := b.Problems(); len(p) != 0 {
+		t.Fatalf("browser problems: %v", p)
+	}
+}
+
+func TestE2EChromeStreamJavaScriptDisabled(t *testing.T) {
+	b := navtest.New(t, 60*time.Second)
+
+	// Delay slightly past 20ms grace window so initial GET / streams and emits
+	// the <noscript><meta http-equiv="refresh" content="0;url=/?weft-late=wait"></noscript>.
+	shortDelay := func(ctx context.Context) error {
+		timer := time.NewTimer(40 * time.Millisecond)
+		defer timer.Stop()
+		select {
+		case <-timer.C:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	t.Cleanup(app.SetControls(app.Controls{
+		WaitSlow:   shortDelay,
+		WaitFast:   shortDelay,
+		WaitRows:   shortDelay,
+		WaitBroken: shortDelay,
+	}))
+	srv := httptest.NewServer(newHandler(func(*http.Request, int, error) {}))
+	t.Cleanup(srv.Close)
+
+	b.Run(emulation.SetScriptExecutionDisabled(true))
+	b.Run(chromedp.Navigate(srv.URL + "/"))
+
+	// Poll via DOM retrieval (Eval still works with CDP even with page JS disabled,
+	// or we can wait for location.search and DOM text via chromedp.Text).
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		var loc, body string
+		if chromedp.Run(b.Ctx, chromedp.Location(&loc), chromedp.Text("body", &body, chromedp.ByQuery)) == nil &&
+			strings.Contains(loc, "weft-late=wait") &&
+			strings.Contains(body, "Quarterly archive reconciled") {
+			for _, want := range []string{"Live Report", "Quick section ready", "Could not load alerts.", "12,480", "18 ms"} {
+				if !strings.Contains(body, want) {
+					t.Fatalf("no-JS page missing %q:\n%s", want, body)
+				}
+			}
+			break
+		}
+		if time.Now().After(deadline) {
+			var loc, body string
+			_ = chromedp.Run(b.Ctx, chromedp.Location(&loc), chromedp.Text("body", &body, chromedp.ByQuery))
+			t.Fatalf("timed out waiting for no-JS refresh (loc=%q body=%q)", loc, body)
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+}
+
+func TestE2EChromeStreamBrokenMidStreamNav(t *testing.T) {
+	b := navtest.New(t, 60*time.Second)
+
+	hold := make(chan struct{})
+	t.Cleanup(func() { close(hold) })
+	t.Cleanup(app.SetControls(app.Controls{
+		WaitSlow:   waitGate(hold),
+		WaitFast:   waitGate(hold),
+		WaitRows:   waitGate(hold),
+		WaitBroken: waitGate(hold),
+	}))
+
+	dropNow := make(chan struct{})
+	base := newHandler(func(*http.Request, int, error) {})
+	// Wrap handler: on Weft-Nav: 1 for /, wait until client has rendered the shell, then abort TCP.
+	breaking := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" && r.Header.Get("Weft-Nav") == "1" {
+			sw := &dropAfterShellWriter{ResponseWriter: w, dropNow: dropNow}
+			base.ServeHTTP(sw, r)
+			return
+		}
+		base.ServeHTTP(w, r)
+	})
+	srv := httptest.NewServer(breaking)
+	t.Cleanup(srv.Close)
+
+	b.Load(srv.URL + "/about")
+	b.Mark()
+	b.Run(chromedp.Click("#stream-link", chromedp.ByQuery))
+	b.WaitJS(`location.pathname === "/" && document.querySelector("#slow-section .pending") !== null && !document.documentElement.hasAttribute("data-weft-pending")`)
+	close(dropNow)
+
+	b.WaitJS(`document.documentElement.getAttribute("data-weft-late") === "failed"`)
+	if !b.Marked() {
+		t.Fatal("broken stream should not reload the page")
+	}
+	var hasPending bool
+	b.Eval(`document.querySelector("#slow-section .pending") !== null`, &hasPending)
+	if !hasPending {
+		t.Fatal("broken stream should leave pending markup in place")
+	}
+}
+
+type dropAfterShellWriter struct {
+	http.ResponseWriter
+	dropNow <-chan struct{}
+	once    sync.Once
+}
+
+func (w *dropAfterShellWriter) Flush() {
+	_ = http.NewResponseController(w.ResponseWriter).Flush()
+	w.once.Do(func() {
+		go func() {
+			<-w.dropNow
+			if conn, _, err := http.NewResponseController(w.ResponseWriter).Hijack(); err == nil {
+				if tcp, ok := conn.(*net.TCPConn); ok {
+					_ = tcp.SetLinger(0)
+				}
+				_ = conn.Close()
+			}
+		}()
+	})
+}

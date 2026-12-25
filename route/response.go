@@ -28,8 +28,10 @@ type reqState struct {
 	cookies     []string
 	values      map[any]any
 	snaps       []stateSnapshot
-	stage       int
-	errorStatus int
+	late        atomic.Pointer[lateCollector]
+	stage       int32
+	errorStatus int32
+	inLayout    bool
 }
 
 func (s *reqState) Value(key any) any {
@@ -56,15 +58,64 @@ func (s *reqState) beginStage() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.stage++
-	return s.stage
+	return int(s.stage)
+}
+
+func (s *reqState) setInLayout(v bool) {
+	s.mu.Lock()
+	s.inLayout = v
+	s.mu.Unlock()
+}
+
+func (s *reqState) acquireLate() (*lateCollector, int, bool) {
+	s.mu.Lock()
+	c := s.late.Load()
+	if c == nil {
+		c = newLateCollector(s.Context)
+		s.late.Store(c)
+	}
+	stage, inLayout := int(s.stage), s.inLayout
+	s.mu.Unlock()
+	return c, stage, inLayout
+}
+
+func (s *reqState) getLate() *lateCollector {
+	return s.late.Load()
+}
+
+func (s *reqState) cancelFromStage(stageID int) {
+	if c := s.getLate(); c != nil {
+		c.cancelFromStage(stageID)
+	}
+}
+
+func (s *reqState) cancelAllLate() {
+	if c := s.getLate(); c != nil {
+		c.cancelAll()
+	}
+}
+
+func (s *reqState) hasCustomETagValue() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	vals, ok := s.header[etagHeader]
+	return ok && len(vals) > 0
+}
+
+func (s *reqState) hasSharedCacheControl() bool {
+	s.mu.Lock()
+	vals := s.header["Cache-Control"]
+	hasCookie := len(s.cookies) > 0 || len(s.header["Set-Cookie"]) > 0
+	s.mu.Unlock()
+	return isSharedCacheControl(vals, hasCookie)
 }
 
 func (s *reqState) ensureSnapshotLocked() *stateSnapshot {
-	if n := len(s.snaps); n > 0 && s.snaps[n-1].stage == s.stage {
+	if n := len(s.snaps); n > 0 && s.snaps[n-1].stage == int(s.stage) {
 		return &s.snaps[n-1]
 	}
 	s.snaps = append(s.snaps, stateSnapshot{
-		stage:     s.stage,
+		stage:     int(s.stage),
 		cookieLen: len(s.cookies),
 	})
 	return &s.snaps[len(s.snaps)-1]
@@ -74,7 +125,6 @@ func (s *reqState) ensureSnapshotLocked() *stateSnapshot {
 // and any subsequent stages, preserving everything written by earlier stages.
 func (s *reqState) rollbackTo(stageID int) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	idx := -1
 	for i := range s.snaps {
 		if s.snaps[i].stage >= stageID {
@@ -102,14 +152,17 @@ func (s *reqState) rollbackTo(stageID int) {
 		clear(s.snaps[idx:])
 		s.snaps = s.snaps[:idx]
 	}
-	if stageID > 0 && stageID-1 < s.stage {
-		s.stage = stageID - 1
+	if stageID > 0 && stageID-1 < int(s.stage) {
+		s.stage = int32(stageID - 1)
 	}
+	c := s.late.Load()
+	s.mu.Unlock()
+	c.cancelFromStage(stageID)
 }
 
 func (s *reqState) setErrorStatus(status int) {
 	s.mu.Lock()
-	s.errorStatus = status
+	s.errorStatus = int32(status)
 	s.mu.Unlock()
 }
 
@@ -207,7 +260,7 @@ func ErrorStatus(r *http.Request) int {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.errorStatus
+	return int(s.errorStatus)
 }
 
 var nextKeyID atomic.Uint64

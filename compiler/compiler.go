@@ -26,6 +26,7 @@ const (
 	scriptError    = "WEFT0015"
 	svgError       = "WEFT0016"
 	shaderError    = "WEFT0026"
+	awaitError     = "WEFT0027"
 )
 
 // Diagnostic describes a compiler error or warning. Columns count UTF-8 bytes.
@@ -92,6 +93,7 @@ func compile(filename string, src []byte, siblings packageReader) (Output, []Dia
 		Go:           out,
 		Client:       client,
 		islands:      islands,
+		hasAwait:     programHasAwait(program),
 		FileID:       p.fileID,
 		Literals:     literals,
 		SkeletonHash: computeSkeletonHash(out, prefix, program),
@@ -121,6 +123,7 @@ type Output struct {
 	Literals     []string
 	SkeletonHash [32]byte
 	islands      []string
+	hasAwait     bool
 }
 
 type fragment struct {
@@ -175,6 +178,15 @@ type control struct {
 	prelude *islandDecl
 }
 
+type awaitNode struct {
+	keyword fragment
+	name    fragment
+	expr    fragment
+	body    []node
+	pending []node
+	failed  []node
+}
+
 type islandDecl struct {
 	states []stateDecl
 	script *fragment
@@ -192,3 +204,34 @@ func (literal) templateNode()       {}
 func (interpolation) templateNode() {}
 func (element) templateNode()       {}
 func (control) templateNode()       {}
+func (awaitNode) templateNode()     {}
+
+func programHasAwait(prog program) bool {
+	for _, c := range prog.components {
+		if nodesHaveAwait(c.body) {
+			return true
+		}
+	}
+	return false
+}
+
+func nodesHaveAwait(nodes []node) bool {
+	for _, n := range nodes {
+		switch n := n.(type) {
+		case awaitNode:
+			return true
+		case element:
+			if nodesHaveAwait(n.body) {
+				return true
+			}
+		case control:
+			if nodesHaveAwait(n.body) {
+				return true
+			}
+			if n.other != nil && nodesHaveAwait([]node{*n.other}) {
+				return true
+			}
+		}
+	}
+	return false
+}

@@ -1,0 +1,51 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+body {
+  margin: 0 auto;
+  max-width: 48rem;
+  padding: 1.5rem;
+  line-height: 1.5;
+}
+
+nav {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #8884;
+}
+
+section {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid #8884;
+  border-radius: 0.5rem;
+}
+
+.pending {
+  opacity: 0.65;
+  font-style: italic;
+}
+
+.failed {
+  color: #b91c1c;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 1rem;
+}
+
+th, td {
+  text-align: left;
+  padding: 0.5rem;
+  border-bottom: 1px solid #8884;
+}
+
+html[data-weft-late="failed"] .pending {
+  color: #b91c1c;
+}

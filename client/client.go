@@ -35,3 +35,11 @@ const ShaderImportPath = ImportPath + "/shader"
 //
 //go:embed src/shader.js
 var ShaderSource string
+
+// LateImportPath is the module specifier for streaming late sections.
+const LateImportPath = ImportPath + "/late"
+
+// LateSource is the streaming late-section module (client/src/late.js).
+//
+//go:embed src/late.js
+var LateSource string

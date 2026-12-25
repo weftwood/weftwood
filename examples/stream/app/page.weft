@@ -1,0 +1,141 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+type MetricRow struct {
+	Name  string
+	Value string
+}
+
+type Data struct {
+	Heading string
+	Slow    route.Later[string]
+	Fast    route.Later[int]
+	Broken  route.Later[string]
+	Rows    route.Later[[]MetricRow]
+}
+
+func load(r *http.Request, _ Params) (Data, error) {
+	c := getControls()
+	return Data{
+		Heading: "Live Report",
+		Slow: route.Go(r, func(ctx context.Context) (string, error) {
+			if err := waitDelay(ctx, c.WaitSlow, 500*time.Millisecond); err != nil {
+				return "", err
+			}
+			return "Quarterly archive reconciled", nil
+		}),
+		Fast: route.Go(r, func(ctx context.Context) (int, error) {
+			if err := waitDelay(ctx, c.WaitFast, 120*time.Millisecond); err != nil {
+				return 0, err
+			}
+			return 10, nil
+		}),
+		Broken: route.Go(r, func(ctx context.Context) (string, error) {
+			if err := waitDelay(ctx, c.WaitBroken, 200*time.Millisecond); err != nil {
+				return "", err
+			}
+			return "", errors.New("alerts backend unreachable")
+		}),
+		Rows: route.Go(r, func(ctx context.Context) ([]MetricRow, error) {
+			if err := waitDelay(ctx, c.WaitRows, 260*time.Millisecond); err != nil {
+				return nil, err
+			}
+			return []MetricRow{
+				{Name: "Requests", Value: "12,480"},
+				{Name: "P99 Latency", Value: "18 ms"},
+			}, nil
+		}),
+	}, nil
+}
+
+type ShellCounterProps struct {
+	Start int `json:"start"`
+}
+
+island component ShellCounter(props ShellCounterProps) {
+	state count = props.Start
+	<div id="shell-counter">
+		<button type="button" on:click={() => count.update(n => n + 1)}>Shell +1</button>
+		<output>{count}</output>
+	</div>
+}
+
+type LateCounterProps struct {
+	Start int `json:"start"`
+}
+
+island component LateCounter(props LateCounterProps) {
+	state count = props.Start
+	<div id="late-counter">
+		<button type="button" on:click={() => count.update(n => n + 1)}>Late +1</button>
+		<output>{count}</output>
+	</div>
+}
+
+component Page(data Data) {
+	<h1>{data.Heading}</h1>
+	<ShellCounter Start={0} />
+	<p><a id="about-link" href={Path.About()}>Read about streaming</a></p>
+
+	<section id="slow-section">
+		<h2>Archive Summary</h2>
+		await summary := data.Slow {
+			<p class="ready">{summary}</p>
+		} pending {
+			<p class="pending">Loading archive summary…</p>
+		} failed {
+			<p class="failed">Could not load archive summary.</p>
+		}
+	</section>
+
+	<section id="fast-section">
+		<h2>Quick Counter</h2>
+		await start := data.Fast {
+			<p class="ready">Quick section ready</p>
+			<LateCounter Start={start} />
+		} pending {
+			<p class="pending">Loading quick counter…</p>
+		} failed {
+			<p class="failed">Could not load quick counter.</p>
+		}
+	</section>
+
+	<section id="broken-section">
+		<h2>Alerts</h2>
+		await alert := data.Broken {
+			<p class="ready">{alert}</p>
+		} pending {
+			<p class="pending">Checking alerts…</p>
+		} failed {
+			<p class="failed">Could not load alerts.</p>
+		}
+	</section>
+
+	<section id="table-section">
+		<h2>Metrics</h2>
+		<table>
+			<thead>
+				<tr><th>Metric</th><th>Value</th></tr>
+			</thead>
+			<tbody id="metrics-body">
+				await rows := data.Rows {
+					for _, row := range rows {
+						<tr><td>{row.Name}</td><td>{row.Value}</td></tr>
+					}
+				} pending {
+					<tr><td colspan="2" class="pending">Loading metrics…</td></tr>
+				} failed {
+					<tr><td colspan="2" class="failed">Could not load metrics.</td></tr>
+				}
+			</tbody>
+		</table>
+	</section>
+}

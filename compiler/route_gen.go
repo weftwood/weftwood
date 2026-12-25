@@ -129,6 +129,10 @@ func generateRoutes(root string, compiled compileCache, check bool, report func(
 		outputs[filepath.Join(root, routeNavJSFile)] = []byte(routeHeader +
 			"import { startNav } from \"@weftwood/runtime/nav\";\nstartNav();\n")
 	}
+	if graph.late {
+		outputs[filepath.Join(root, routeLateJSFile)] = []byte(routeHeader +
+			"import { startLate } from \"@weftwood/runtime/late\";\nstartLate();\n")
+	}
 	for _, path := range slices.Sorted(maps.Keys(outputs)) {
 		if err := checkRouteOutput(path); err != nil {
 			fail(err)

@@ -6,7 +6,7 @@ const A = "link[rel=stylesheet],link[rel=modulepreload],script[type=module][src]
 const M = "meta[name],link[rel=modulepreload],script[type=module][src]";
 const CSS = "[data-weft-announcer]{position:fixed;clip-path:inset(50%)}[tabindex='-1']:focus:not(:focus-visible){outline:none}";
 
-let on, lock, reload, nid = 0, st = 0, ann, bid = "";
+let on, lock, reload, nid = 0, st = 0, ann, bid = "", la;
 // The link under the pointer, its hover timer, and the one prefetched page.
 let link, hover, pf;
 const loaded = new Set(), busy = new Set(), never = new Set(), warm = new Set();
@@ -136,6 +136,11 @@ function onNavigate(ev) {
     focusReset: "manual",
     async handler() {
       const id = ++nid, H = d.documentElement, B = d.body, H0 = d.head, ad = (n) => d.adoptNode(n), addCSS = [];
+      la?.abort();
+      la = null;
+      const ac = new AbortController();
+      sig.addEventListener("abort", () => ac.abort());
+      let streaming;
       clearTimeout(st);
       H.toggleAttribute(P, true);
       H.toggleAttribute(S, false);
@@ -147,7 +152,7 @@ function onNavigate(ev) {
         const res = got ? got[0] : await fetch(dest.href, {
           method: fd ? "POST" : "GET",
           headers: { "Weft-Nav": "1" },
-          signal: sig,
+          signal: ac.signal,
           body: fd ? (mp ? fd : new URLSearchParams([...fd].filter(([, v]) => typeof v === "string"))) : undefined,
         }).catch(() => {});
         // A page prefetched while a form was being sent may predate its effect.
@@ -165,8 +170,12 @@ function onNavigate(ev) {
         if (!fu.hash) fu.hash = dest.hash;
         const url = fu.href;
         if (!same(fu) || !html(res)) return fail(url, go);
-        const doc = got ? got[1] : await parse(res);
+        let doc, pump;
+        if (got) doc = got[1];
+        else if (res.headers.get("Weft-Late") && res.body) [doc, pump] = await (await import("./late.js")).readShell(res);
+        else doc = await parse(res);
         if (sig.aborted) return;
+        if (!doc) return fail(url, go);
 
         const nb = q(doc, "meta[name=weft-build]")?.content;
         if (!nb || (bid && nb !== bid)) {
@@ -187,7 +196,7 @@ function onNavigate(ev) {
               addCSS.push(l);
               waits.push(new Promise((r) => { const t = setTimeout(r, 5e3); l.onload = l.onerror = () => (clearTimeout(t), r()); }));
             }
-          } else if (e.type === "module" && ga(e, "src")) {
+          } else if (e.type === "module" && ga(e, "src") && !e.async) {
             const u = U(ga(e, "src"), url);
             if (same(u) && !loaded.has(u.href)) waits.push(import(u.href).then(() => loaded.add(u.href)));
           }
@@ -196,7 +205,7 @@ function onNavigate(ev) {
         if (sig.aborted || !ok) { addCSS.forEach((l) => l.remove()); return !sig.aborted && fail(url, go); }
 
         d.title = doc.title;
-        const mg = (e) => !(e.name ? /^(viewport|weft-build|weft-dev-)/.test(e.name) : ga(e, "src")?.startsWith("/__weft/"));
+        const mg = (e) => !(e.async || (e.name ? /^(viewport|weft-build|weft-dev-)/.test(e.name) : ga(e, "src")?.startsWith("/__weft/")));
         const wb = q(H0, "meta[name=weft-build]");
         qa(H0, M).forEach((e) => mg(e) && e.remove());
         qa(H1, M).forEach((e) => mg(e) && (e.name && wb ? wb.before(ad(e)) : H0.append(ad(e))));
@@ -227,8 +236,10 @@ function onNavigate(ev) {
           box = live[k - 1][2].parentElement || B;
         }
         activateTree(k ? box : B);
+        H.removeAttribute("data-weft-late");
         css.forEach((l) => l.remove());
         setURL(url);
+        if (pump) { streaming = 1; la = ac; pump(ac.signal); }
 
         let tgt;
         if (res.status === 422) {
@@ -250,6 +261,7 @@ function onNavigate(ev) {
         ann.textContent = "";
         queueMicrotask(() => (ann.textContent = d.title));
       } finally {
+        if (!streaming) ac.abort();
         clear(id, form);
       }
     },

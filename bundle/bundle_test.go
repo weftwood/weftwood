@@ -210,3 +210,32 @@ func TestBuildResolvesShaderAndOmitsWhenUnused(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildResolvesLateAndNavSplitsDynamically(t *testing.T) {
+	dir := t.TempDir()
+	lateEntry := filepath.Join(dir, "late.js")
+	navEntry := filepath.Join(dir, "nav.js")
+	if err := os.WriteFile(lateEntry, []byte(`import { startLate } from "@weftwood/runtime/late"; startLate();`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(navEntry, []byte(`import { startNav } from "@weftwood/runtime/nav"; startNav();`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	app, err := BuildApp(map[string]string{"nav": navEntry, "late": lateEntry}, Options{Minify: true, WorkingDir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	navCode := string(app.Files[app.Manifest["nav"]])
+	if strings.Contains(navCode, "TextDecoderStream") || strings.Contains(navCode, "customElements") {
+		t.Fatalf("nav entry inlined late.js instead of dynamically importing it:\n%s", navCode)
+	}
+	if !strings.Contains(navCode, `import("./chunks/late-`) {
+		t.Fatalf("nav entry did not dynamically import split late chunk:\n%s", navCode)
+	}
+	// late.js must NOT be statically preloaded by nav!
+	for _, imp := range app.StaticImports["nav"] {
+		if bytes.Contains(app.Files[imp], []byte("TextDecoderStream")) {
+			t.Fatalf("nav statically imports late chunk %s", imp)
+		}
+	}
+}

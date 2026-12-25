@@ -62,6 +62,8 @@ func (rt *router) servePost(w http.ResponseWriter, r *http.Request, endpoint *En
 	defer releaseBuffer(rb)
 	var req request
 	req.init(rt, r, rb)
+	req.noStream = true
+	defer req.finishLate()
 
 	var uploads uploadCleanup
 	defer uploads.removeAll()

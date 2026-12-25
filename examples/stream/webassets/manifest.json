@@ -1,0 +1,25 @@
+{
+  "generator": "weft build",
+  "entries": {
+    "style": "/assets/style-1f1e4ed97a12aced.css",
+    "weft-route-ed57407ef0415afb": "/assets/weft-route-ed57407ef0415afb-4TXKUYJ7.js",
+    "weft-route-late": "/assets/weft-route-late-2JL6ZXXV.js",
+    "weft-route-nav": "/assets/weft-route-nav-L2A2A5TH.js",
+    "weft-route-start": "/assets/weft-route-start-2HEAZAIL.js"
+  },
+  "preloads": {
+    "weft-route-ed57407ef0415afb": [
+      "/assets/chunks/chunk-YQPNU2WR.js"
+    ],
+    "weft-route-late": [
+      "/assets/chunks/chunk-23WHLIPX.js",
+      "/assets/chunks/chunk-YQPNU2WR.js"
+    ],
+    "weft-route-nav": [
+      "/assets/chunks/chunk-YQPNU2WR.js"
+    ],
+    "weft-route-start": [
+      "/assets/chunks/chunk-YQPNU2WR.js"
+    ]
+  }
+}
