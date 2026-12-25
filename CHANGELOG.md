@@ -11,6 +11,18 @@ change.
   `data-weft-prefetch="off"`. Do that for pages whose loader changes something.
   See [prefetching](docs/navigation.md#prefetching).
 
+- Files in `public/` are served at the root of the site: `public/logo.png` is
+  `/logo.png`. Fonts and images that a stylesheet uses get a content hash, so
+  browsers keep them. If your app already has a `public` directory for something
+  else, rename it. See [public files](docs/build.md#public-files).
+- Pages can use islands from any package of the app, such as
+  `<components.Counter />`. They used to stay inactive unless `weft.json` listed
+  their code. See [route islands](docs/routing.md#route-islands-and-tooling).
+- A `.weft` file in the routes directory that is not a page, layout, not-found or
+  error file is now an error. It used to be ignored.
+- `for _, x := range []string{"a"} {` in a component now says that the list
+  needs parentheses.
+
 ## v0.1.0
 
 The first release. It needs Go 1.26 or newer. App binaries contain only Weftwood

@@ -40,8 +40,8 @@ runs `weft gen` on each app before bundling, then reports raw and precompressed
 sizes. The generated package owns the complete output tree and removes obsolete
 files and previously generated output directories for that app. It emits two Go
 files for the same `Build` API. Production builds select `assets_gen.go`
-(`!weftdev`), which embeds `manifest.json` and any generated assets under
-`raw/` and `gzip/`. The `weftdev` tag selects `assets_dev_gen.go`, which reads the live
+(`!weftdev`), which embeds `manifest.json`, any generated assets under
+`raw/` and `gzip/`, and the files of `public/`. The `weftdev` tag selects `assets_dev_gen.go`, which reads the live
 manifest and files from a directory supplied by [weft dev](dev.md).
 
 Use `weft build -check path/to/app` in CI. It checks the generated Go,
@@ -52,10 +52,46 @@ with Tailwind enabled can populate the Tailwind cache.
 `weft retain` keeps the files of earlier builds in the same package for pages
 that are open during a deploy. See [deploy.md](deploy.md#pages-that-are-open-during-a-deploy).
 
+## Public files
+
+Put images, fonts, icons and files such as `robots.txt` in `public/`, beside
+`weft.json`. The build copies them into the generated package, and
+`webassets.Build.Mount` serves them at the root of the site: `public/logo.png`
+is `/logo.png` and `public/fonts/inter.woff2` is `/fonts/inter.woff2`. There is
+nothing to configure.
+
+A plain URL such as `/logo.png` works everywhere. Browsers check it on each
+visit, and get an empty 304 response while the file is unchanged. To skip the
+check too, put the file's content hash in the URL:
+
+```weft
+<link rel="preload" href={webassets.Build.PublicURL("/fonts/inter.woff2")} as="font" type="font/woff2" crossorigin>
+<img src={webassets.Build.PublicURL("/logo.png")} alt="Acme">
+```
+
+That gives `/logo.png?v=3f1c…`, which browsers keep for a year. The hash changes
+with the file. In stylesheets the build does this for you: it rewrites
+`url(/fonts/inter.woff2)` if `public/` has that file. So use `PublicURL` to
+preload a font, as above, because a preload of the plain URL would download it
+twice.
+
+- The files become part of the app binary, and the generated package holds a
+  second copy in the repository. Keep large videos and downloads on a file host
+  or CDN.
+- A public file comes before a page with the same URL. The build reports an
+  error if that hides a page without parameters.
+- Text formats, SVG, ICO, TTF and OTF are also stored compressed. Byte ranges
+  work, so browsers can seek in audio and video.
+- Everything in `public/` is visible to everyone. Names that start with a dot
+  are left out, except `.well-known`, and `.go` and `.weft` files are an error.
+- Names can use ASCII letters, digits and `-_.~@+`. `/assets/` is reserved.
+- [`weft retain`](deploy.md#pages-that-are-open-during-a-deploy) does not keep
+  old versions. A page from before a deploy gets the current file.
+
 ## Serving a build
 
 Import the generated package and use `webassets.Build.Mount(mux)` as your
-HTTP handler. This routes `/assets/` requests before the mux applies URL
+HTTP handler. This routes `/assets/` requests and [public files](#public-files) before the mux applies URL
 canonicalization. `Build.URL(name)` returns the current URL, and
 `Build.Manifest()` returns a copy of all entry URLs and preload lists.
 

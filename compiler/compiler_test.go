@@ -135,6 +135,39 @@ component Second() { <li></li> }
 	}
 }
 
+func TestBareCompositeLiteral(t *testing.T) {
+	for _, tt := range []struct {
+		body, message string // no message: any other result
+		col           int
+	}{
+		{`for _, x := range []string{"a", "b"} { <p>{x}</p> }`, "([]string{...})", 19},
+		{`for _, x := range map[string][]int{"a": {1}} { <p>x</p> }`, "(map[string][]int{...})", 19},
+		{`for _, x := range [...]item{{1}, {2}} { <p>x</p> }`, "([...]item{...})", 19},
+		{"for _, x := range []string{\n\"a\",\n} { <p>x</p> }", "([]string{...})", 19},
+		{`if v := pkg.T{1}; v.OK { <p>x</p> }`, "(pkg.T{...})", 9},
+		{`if x == struct{}{} { <p>x</p> }`, "", 0},
+		{`for _, x := range ([]string{"a"}) { <p>{x}</p> }`, "", 0},
+		{`for _, x := range f([]string{"a"}) { <p>{x}</p> }`, "", 0},
+		{`if x := { <p>x</p> } {x}`, "", 0},
+		{`if x := ) { <p>x</p> }`, "", 0},
+	} {
+		_, diags := Compile("file.weft", []byte("package p\ncomponent Page() {\n"+tt.body+"\n}\n"))
+		if tt.message == "" {
+			for _, d := range diags {
+				if strings.Contains(d.Message, "composite literal") {
+					t.Errorf("%s: %v", tt.body, d)
+				}
+			}
+			continue
+		}
+		// The one mistake is reported once, and the body is still parsed.
+		if len(diags) != 1 || diags[0].Code != goSyntaxError || diags[0].Line != 3 || diags[0].Column != tt.col ||
+			!strings.Contains(diags[0].Message, tt.message) {
+			t.Errorf("%s: got %v", tt.body, diags)
+		}
+	}
+}
+
 func FuzzParser(f *testing.F) {
 	for _, src := range []string{
 		"package p\ntype P struct { Start int }\nisland component A(props P){\nstate n = props.Start\n<script lang=\"ts\">const inc = () => n.update(x => x + 1)</script><div><button on:click={inc}>{n}</button></div>}",
@@ -157,6 +190,7 @@ island component A(props P) {
 		"package p\ntype P struct { Nested []P }\nisland component A(props P){ <div></div> }",
 		"package p\ntype P struct{}\nisland component A(props P){ <script lang=\"ts\"> ! }",
 		"", "package p", "package p\ncomponent A(){<i>{x}</i>}",
+		"package p\ncomponent A(){\nfor _, x := range []int{1,2} {\n<p>{x}</p>\n}\n}",
 		"package p\ncomponent A(){\nfor _, x := range ([]int{1,2}) {\n<p>{x}</p>\n}\n}",
 		"package p\ncomponent A(s string){<p x={fmt.Sprintf(\"%v\", \"}\")}>{s}</p>}",
 		"package p\ncomponent A() { <b></p><!--x--> <input disabled /> }",

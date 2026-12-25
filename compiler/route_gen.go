@@ -14,7 +14,7 @@ import (
 	"strings"
 )
 
-func generateRoutes(root string, check bool, report func(Diagnostic), fail func(error)) (res DevGenResult) {
+func generateRoutes(root string, compiled compileCache, check bool, report func(Diagnostic), fail func(error)) (res DevGenResult) {
 	tree, diags, err := readRouteTree(root)
 	if err != nil {
 		fail(err)
@@ -36,9 +36,13 @@ func generateRoutes(root string, check bool, report func(Diagnostic), fail func(
 		return DevGenResult{}
 	}
 	outputs := make(map[string][]byte)
+	graph, err := newIslandGraph(root, compiled)
+	if err != nil {
+		fail(err)
+		return DevGenResult{}
+	}
 	seen := make(map[string]string)
 	bad := false
-	islands := false
 	var files []DevFile
 	for _, src := range tree.sources {
 		if prev := seen[src.id]; prev != "" {
@@ -71,11 +75,37 @@ func generateRoutes(root string, check bool, report func(Diagnostic), fail func(
 		})
 		if out.Client != nil {
 			outputs[src.clientFile()] = out.Client
+		}
+		if err := graph.addRoute(src, out); err != nil {
+			fail(err)
+			bad = true
+		}
+	}
+	if bad {
+		return DevGenResult{}
+	}
+	islands := false
+	for _, src := range tree.sources {
+		modules, err := graph.modules(src)
+		if err != nil {
+			fail(err)
+			return DevGenResult{}
+		}
+		client, err := importIslands(src, outputs[src.clientFile()], modules)
+		if err != nil {
+			fail(err)
+			return DevGenResult{}
+		}
+		if client != nil {
+			outputs[src.clientFile()] = client
 			src.entry = src.entryName()
 			islands = true
 		}
 	}
-	if bad {
+	if diags := graph.conflicts(); len(diags) != 0 {
+		for _, d := range diags {
+			report(d)
+		}
 		return DevGenResult{}
 	}
 

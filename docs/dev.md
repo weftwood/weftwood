@@ -52,6 +52,7 @@ directory, and generated `_weft.go` and `_weft.client.ts` files are excluded.
 | HTML | Build and swap Go to cover templates embedded into the app, then reload. |
 | JavaScript or TypeScript | Rebuild the JS bundle incrementally and reload the page. |
 | CSS | Swap matching stylesheet URLs in the open page. Tailwind has its own watcher and can publish before the source watcher polls. |
+| Anything in `public/` | Publish the new file and reload the page. |
 | `weft.json` | Reread configuration, regenerate components and assets, and build and swap Go. |
 
 When a file is added, renamed, or removed in the

@@ -461,9 +461,35 @@ intended for browser navigation.
 
 ## Route islands and tooling
 
-Declare an ordinary compiled island in the same route file as its page,
-layout, or status component, and call it from markup. The generator assigns
-the file its own browser entry when it contains islands. The router includes
+Declare an island in the route file that uses it. For one that several pages
+use, make a package beside the routes, such as `components/`, and call it like
+any other component of a package:
+
+```weft
+package app
+
+import "example.com/shop/components"
+
+component Page() {
+	<components.Counter Start={3} />
+}
+```
+
+There is nothing to register. The generator gives each route file with islands
+its own browser entry, and adds the islands of other packages that the file can
+reach. It follows names from file to file through the app's Go module, so an
+island inside a component, a Go helper or another route file counts too. A page
+loads the islands of the files it needs, not of the whole package. Put each
+large island in its own `.weft` file to keep pages small.
+
+Two limits apply. Islands of different packages that pages use need different
+names; `weft gen` reports a clash. And the generator cannot see a component that
+`main` hands to the routes at run time, or one from another Go module. For the
+first, mention the component in the route file, as in `var _ = parts.Banner`.
+Copy a component of another module into the app.
+
+`.weft` files in the routes directory must be named `page`, `layout`,
+`not-found` or `error`. The router includes
 entries for the rendered layout chain and the selected page or status
 component, followed by one startup module. The build splits the runtime and
 other shared imports and emits modulepreloads only for the selected entries.
@@ -471,7 +497,7 @@ The island-free parts of the tree need no JavaScript, unless the app turns on
 [enhanced navigation](navigation.md), which adds one small module to every page
 and swaps pages in place while keeping unchanged layouts and their islands.
 
-Asset selection is per source file. Islands declared in a route file belong
+Asset selection is per source file. Islands that a route file can reach belong
 to that stage's entry, including when a markup branch skips an island. For a
 handwritten shared or deferred entry, use the regular `js` config and
 `route.Options.Scripts` to supply any shared eager modules. `route.Options.Styles`
