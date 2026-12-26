@@ -62,6 +62,12 @@ try {
     console.error("FAIL", how, page);
   };
 
+  await send("browsingContext.navigate", { context, url: origin, wait: "complete" });
+  if (!await evaluate(`!!document.createElement("canvas").getContext("webgl2")`)) {
+    // Machines without a GPU, such as GitHub's. Chrome's test draws the globe there.
+    console.log("skip /globe: this Firefox has no WebGL2");
+    delete pages["/globe"];
+  }
   for (const page in pages) {
     await send("browsingContext.navigate", { context, url: origin + page, wait: "complete" });
     await check("load", page);
