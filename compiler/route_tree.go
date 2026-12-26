@@ -25,10 +25,11 @@ const (
 	routeGoError        = "WEFT0021"
 	routeParamError     = "WEFT0022"
 
-	routeHeader    = generatedHeader + "// weft file routes\n"
-	routeGoFile    = "routes_weft.go"
-	routeJSFile    = "routes_weft.client.ts"
-	routeNavJSFile = "routes_nav_weft.client.ts"
+	routeHeader     = generatedHeader + "// weft file routes\n"
+	routeGoFile     = "routes_weft.go"
+	routeJSFile     = "routes_weft.client.ts"
+	routeNavJSFile  = "routes_nav_weft.client.ts"
+	routeLateJSFile = "routes_late_weft.client.ts"
 )
 
 type routeKind string
@@ -407,6 +408,14 @@ func RouteEntries(root string) (map[string]string, error) {
 	}
 	if ownedNav {
 		entries[route.NavEntry] = navFile
+	}
+	lateFile := filepath.Join(root, routeLateJSFile)
+	ownedLate, err := hasHeader(lateFile, routeHeader)
+	if err != nil {
+		return nil, err
+	}
+	if ownedLate {
+		entries[route.LateEntry] = lateFile
 	}
 	return entries, nil
 }

@@ -30,6 +30,7 @@ type islandGraph struct {
 	packages  map[string]*islandPackage // by directory
 	sources   map[*routeSource]*islandFile
 	named     map[string][]string // files of the used islands outside root
+	late      bool
 }
 
 type islandPackage struct {
@@ -39,13 +40,14 @@ type islandPackage struct {
 }
 
 type islandFile struct {
-	path    string // .weft or .go source
-	client  string // generated module, if the file declares islands
-	islands []string
-	pkg     *islandPackage
-	syntax  *ast.File
-	uses    []*islandFile
-	linked  bool
+	path     string // .weft or .go source
+	client   string // generated module, if the file declares islands
+	islands  []string
+	hasAwait bool
+	pkg      *islandPackage
+	syntax   *ast.File
+	uses     []*islandFile
+	linked   bool
 }
 
 func newIslandGraph(root string, compiled compileCache) (*islandGraph, error) {
@@ -67,7 +69,7 @@ func newIslandGraph(root string, compiled compileCache) (*islandGraph, error) {
 }
 
 func (g *islandGraph) addRoute(src *routeSource, out Output) error {
-	file := &islandFile{path: src.path}
+	file := &islandFile{path: src.path, hasAwait: out.hasAwait}
 	if out.Client != nil {
 		client, err := filepath.Abs(src.clientFile())
 		if err != nil {
@@ -86,6 +88,9 @@ func (p *islandPackage) add(file *islandFile, src []byte) error {
 	}
 	p.name = syntax.Name.Name
 	file.pkg, file.syntax = p, syntax
+	if !file.hasAwait && usesRouteAwait(syntax) {
+		file.hasAwait = true
+	}
 	declare := func(name string) { p.decls[name] = append(p.decls[name], file) }
 	for _, decl := range syntax.Decls {
 		switch decl := decl.(type) {
@@ -171,6 +176,7 @@ func (g *islandGraph) load(dir string, pkg *islandPackage) error {
 				continue
 			}
 			src = out.Go
+			file.hasAwait = out.hasAwait
 			if out.Client != nil {
 				file.client = filepath.Join(dir, strings.TrimSuffix(name, ".weft")) + "_weft.client.ts"
 				file.islands = out.islands
@@ -266,6 +272,9 @@ func (g *islandGraph) modules(src *routeSource) ([]string, error) {
 			continue
 		}
 		seen[file] = true
+		if file.hasAwait {
+			g.late = true
+		}
 		if file != start && file.client != "" {
 			modules = append(modules, file.client)
 		}
@@ -339,6 +348,38 @@ func findModule(dir string) (root, module string) {
 		}
 		dir = parent
 	}
+}
+
+func usesRouteAwait(file *ast.File) bool {
+	aliases := make(map[string]bool)
+	for _, spec := range file.Imports {
+		path, err := strconv.Unquote(spec.Path.Value)
+		if err != nil || path != routeImport {
+			continue
+		}
+		name := "route"
+		if spec.Name != nil {
+			name = spec.Name.Name
+		}
+		aliases[name] = true
+	}
+	if len(aliases) == 0 {
+		return false
+	}
+	found := false
+	ast.Inspect(file, func(n ast.Node) bool {
+		if found {
+			return false
+		}
+		if sel, ok := n.(*ast.SelectorExpr); ok && sel.Sel.Name == "Await" {
+			if id, ok := sel.X.(*ast.Ident); ok && id.Obj == nil && aliases[id.Name] {
+				found = true
+				return false
+			}
+		}
+		return true
+	})
+	return found
 }
 
 func modulePath(mod []byte) string {

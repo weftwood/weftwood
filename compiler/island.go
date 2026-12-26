@@ -223,6 +223,8 @@ func (ctx *islandPlanner) nodes(body []node, parent string, recreate bool) []isl
 				continue
 			}
 			out = append(out, ctx.control(n, parent, recreate))
+		case awaitNode:
+			// Already diagnosed during parsing.
 		}
 	}
 	return out
@@ -321,6 +323,8 @@ func (ctx *islandPlanner) checkOpaque(n node, parent string) {
 		if n.other != nil {
 			ctx.checkOpaque(*n.other, parent)
 		}
+	case awaitNode:
+		// Already diagnosed during parsing.
 	}
 }
 

@@ -258,7 +258,7 @@ func buildError(r api.BuildResult, workingDir string) error {
 var runtimePlugin = api.Plugin{
 	Name: "weftwood-runtime",
 	Setup: func(b api.PluginBuild) {
-		b.OnResolve(api.OnResolveOptions{Filter: `^(@weftwood/runtime(/(dom|nav|shader))?|\./index\.js)$`},
+		b.OnResolve(api.OnResolveOptions{Filter: `^(@weftwood/runtime(/(dom|nav|shader|late))?|\./(index|late)\.js)$`},
 			func(args api.OnResolveArgs) (api.OnResolveResult, error) {
 				switch {
 				case args.Path == client.DOMImportPath:
@@ -267,7 +267,9 @@ var runtimePlugin = api.Plugin{
 					return api.OnResolveResult{Path: "nav.js", Namespace: "weftwood"}, nil
 				case args.Path == client.ShaderImportPath:
 					return api.OnResolveResult{Path: "shader.js", Namespace: "weftwood"}, nil
-				case args.Path == client.ImportPath || args.Namespace == "weftwood":
+				case args.Path == client.LateImportPath || (args.Path == "./late.js" && args.Namespace == "weftwood"):
+					return api.OnResolveResult{Path: "late.js", Namespace: "weftwood"}, nil
+				case args.Path == client.ImportPath || (args.Path == "./index.js" && args.Namespace == "weftwood"):
 					return api.OnResolveResult{Path: "runtime.js", Namespace: "weftwood"}, nil
 				}
 				return api.OnResolveResult{}, nil
@@ -282,6 +284,8 @@ var runtimePlugin = api.Plugin{
 					src = client.NavSource
 				case "shader.js":
 					src = client.ShaderSource
+				case "late.js":
+					src = client.LateSource
 				}
 				return api.OnLoadResult{Contents: &src, Loader: api.LoaderJS}, nil
 			})

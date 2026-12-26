@@ -101,6 +101,40 @@ func applyCacheControl(header http.Header, defaultPolicy []string) (noStore bool
 	return hasNoStore
 }
 
+// isSharedCacheControl reports whether vals specifies a public or shared-cache
+// Cache-Control policy (such as public, s-maxage, or bare max-age). Responses
+// with Set-Cookie are forced private by applyCacheControl, except we still
+// honor an explicit public/s-maxage intent only when not forced private.
+func isSharedCacheControl(vals []string, hasCookie bool) bool {
+	if !hasNonEmptyDirective(vals) {
+		return false
+	}
+	var hasPublic, hasPrivate, hasSMaxAge, hasNoStore, hasMaxAge bool
+	scanCacheDirectives(vals, func(_, name string, hasVal bool) {
+		switch {
+		case strings.EqualFold(name, "public"):
+			hasPublic = true
+		case strings.EqualFold(name, "private"):
+			if !hasVal {
+				hasPrivate = true
+			}
+		case strings.EqualFold(name, "s-maxage"):
+			hasSMaxAge = true
+		case strings.EqualFold(name, "no-store"):
+			hasNoStore = true
+		case strings.EqualFold(name, "max-age"):
+			hasMaxAge = true
+		}
+	})
+	if hasNoStore {
+		return false
+	}
+	if hasCookie {
+		return false
+	}
+	return hasPublic || hasSMaxAge || (hasMaxAge && !hasPrivate)
+}
+
 func hasNonEmptyDirective(vals []string) bool {
 	for _, v := range vals {
 		for i := range len(v) {

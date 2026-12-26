@@ -283,6 +283,7 @@ func (rt *router) serve(w http.ResponseWriter, r *http.Request, endpoint *Endpoi
 
 	var req request
 	req.init(rt, r, rb)
+	defer req.finishLate()
 	status := http.StatusOK
 	if unmatched {
 		status = http.StatusNotFound
@@ -295,7 +296,7 @@ func (rt *router) serve(w http.ResponseWriter, r *http.Request, endpoint *Endpoi
 	if status != http.StatusOK {
 		status = rt.renderStatus(&req, endpoint, status)
 	}
-	req.write(w, status)
+	rt.writeOrStream(&req, w, endpoint, status)
 }
 
 func (rt *router) handleError(req *request, w http.ResponseWriter, err error) int {
@@ -306,6 +307,7 @@ func (rt *router) handleError(req *request, w http.ResponseWriter, err error) in
 	}
 	var target redirect
 	if errors.As(err, &target) {
+		req.state.cancelAllLate()
 		req.redirect(w, target.location, target.status)
 		return 0
 	}
@@ -326,6 +328,7 @@ func (rt *router) handleError(req *request, w http.ResponseWriter, err error) in
 func (rt *router) renderStatus(req *request, endpoint *Endpoint, status int) int {
 	buf := req.buf
 	buf.Reset()
+	req.noStream = true
 	req.state.setErrorStatus(status)
 	boundary := endpoint.Error
 	if status == http.StatusNotFound {
@@ -336,6 +339,14 @@ func (rt *router) renderStatus(req *request, endpoint *Endpoint, status int) int
 		if req.failedLayout >= 0 {
 			n = min(n, req.failedLayout)
 		}
+		// Cancel late work from any layout excluded from the boundary and from the failed page.
+		if n < len(req.layouts) {
+			req.state.cancelFromStage(req.layouts[n].stage)
+		} else if len(req.layouts) > 0 {
+			req.state.cancelFromStage(req.layouts[len(req.layouts)-1].stage + 1)
+		} else {
+			req.state.cancelAllLate()
+		}
 		boundaryMark := req.state.beginStage()
 		if err := req.attempt(endpoint.Layouts[:n], boundary.Stage); err != nil {
 			req.state.rollbackTo(boundaryMark)
@@ -343,6 +354,8 @@ func (rt *router) renderStatus(req *request, endpoint *Endpoint, status int) int
 			buf.Reset()
 			status = http.StatusInternalServerError
 		}
+	} else {
+		req.state.cancelAllLate()
 	}
 	if buf.Len() == 0 {
 		text := http.StatusText(status)
@@ -476,6 +489,7 @@ type preparedLayout struct {
 }
 
 type request struct {
+	rt            *router
 	r             *http.Request
 	rb            *renderBuf
 	buf           *bytes.Buffer
@@ -484,12 +498,14 @@ type request struct {
 	layouts       []preparedLayout
 	inlineLayouts [4]preparedLayout
 	failedLayout  int
+	noStream      bool
 	// The layouts and leaf being rendered, shared by every layoutSlot.
 	renderLayouts []preparedLayout
 	leaf          View
 }
 
 func (req *request) init(rt *router, r *http.Request, rb *renderBuf) {
+	req.rt = rt
 	req.r, req.state = withState(r)
 	req.rb = rb
 	req.buf = &rb.buf
@@ -507,8 +523,19 @@ func (req *request) attempt(layouts []Stage, leaf Stage) error {
 	if err != nil {
 		if !isControlError(err) {
 			req.state.rollbackTo(leafMark)
+		} else {
+			req.state.cancelFromStage(leafMark)
 		}
 		return err
+	}
+	if c := req.state.getLate(); c != nil {
+		c.waitLayout()
+		c.rt = req.rt
+		c.r = req.r
+		c.activeBuf = req.buf
+		c.pending = nil
+		c.collecting = !req.noStream
+		c.blocking = req.noStream
 	}
 	req.document.reset()
 	for i, layout := range layouts {
@@ -522,6 +549,8 @@ func (req *request) attempt(layouts []Stage, leaf Stage) error {
 			} else {
 				req.state.rollbackTo(leafMark)
 			}
+		} else {
+			req.state.cancelFromStage(leafMark)
 		}
 		return err
 	}
@@ -530,6 +559,8 @@ func (req *request) attempt(layouts []Stage, leaf Stage) error {
 
 func (req *request) prepareLayouts(layouts []Stage) error {
 	req.layouts = slices.Grow(req.layouts, max(0, len(layouts)-len(req.layouts)))
+	req.state.setInLayout(true)
+	defer req.state.setInLayout(false)
 	for i := len(req.layouts); i < len(layouts); i++ {
 		req.failedLayout = i
 		mark := req.state.beginStage()
@@ -537,6 +568,8 @@ func (req *request) prepareLayouts(layouts []Stage) error {
 		if err != nil {
 			if !isControlError(err) {
 				req.state.rollbackTo(mark)
+			} else {
+				req.state.cancelFromStage(mark)
 			}
 			return err
 		}

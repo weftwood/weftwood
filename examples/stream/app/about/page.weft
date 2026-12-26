@@ -1,0 +1,13 @@
+package app
+
+import "github.com/weftwood/weftwood/route"
+
+func metadata(_ Params) route.Metadata {
+	return route.Metadata{Title: "About Streaming"}
+}
+
+component Page() {
+	<h1>About Streaming</h1>
+	<p id="about-copy">This page has no slow queries and renders in one shot.</p>
+	<p><a id="stream-link" href={Path.Root()}>Return to stream</a></p>
+}

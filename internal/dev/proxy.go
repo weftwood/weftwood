@@ -34,7 +34,8 @@ func newProxy(addr string) *httputil.ReverseProxy {
 	transport.DialContext = (&net.Dialer{Timeout: time.Second}).DialContext
 	target := &url.URL{Scheme: "http", Host: addr}
 	return &httputil.ReverseProxy{
-		Transport: transport,
+		Transport:     transport,
+		FlushInterval: -1,
 		Rewrite: func(p *httputil.ProxyRequest) {
 			p.SetURL(target)
 			p.Out.Host = p.In.Host

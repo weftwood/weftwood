@@ -61,6 +61,16 @@ func (p *parser) shaderCanvas(island fragment, root element) int {
 			if n.other != nil {
 				walk(*n.other, true)
 			}
+		case awaitNode:
+			for _, child := range n.body {
+				walk(child, true)
+			}
+			for _, child := range n.pending {
+				walk(child, true)
+			}
+			for _, child := range n.failed {
+				walk(child, true)
+			}
 		}
 	}
 	walk(root, false)

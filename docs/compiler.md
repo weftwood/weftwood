@@ -310,6 +310,7 @@ diagnostic on stderr. Filesystem and staleness messages still use plain text.
 | WEFT0024 | Error | Invalid form struct field or constraint tag |
 | WEFT0025 | Error | Invalid use of a generated form control in markup |
 | WEFT0026 | Error | Invalid GLSL shader fence, directive, or uniform declaration |
+| WEFT0027 | Error | `await` block used inside an island component |
 
 Island diagnostics can include `endLine` and `endColumn` in JSON. These fields
 mark the exclusive end of the offending source span. Syntax errors from esbuild

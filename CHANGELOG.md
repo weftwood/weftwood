@@ -5,6 +5,15 @@ change.
 
 ## Unreleased
 
+- Streaming late page sections: start slow work in a page loader with
+  `route.Go` and render it in `.weft` markup with
+  `await name := expr { ... } pending { ... } failed { ... }`. Fast work
+  (within 20 ms) still sends a normal buffered page with `ETag` and
+  `Content-Length`; slower work streams the shell immediately, activates shell
+  islands, and swaps in late sections as they finish (including with enhanced
+  navigation and a `<noscript>` fallback when JavaScript is off). See
+  [streaming](docs/streaming.md).
+
 - Enhanced navigation loads a link's page when the pointer rests on it or
   presses it, so the click often shows it at once. This sends more `GET`
   requests. Turn it off for a link, or for everything inside an element, with

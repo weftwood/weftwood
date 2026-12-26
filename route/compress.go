@@ -28,6 +28,17 @@ func (req *request) negotiateGzip(header http.Header) bool {
 	return negotiate.Gzip(req.r.Header["Accept-Encoding"])
 }
 
+// negotiateStreamGzip negotiates gzip for a streamed response whose total length
+// is not yet known when headers are sent.
+func (req *request) negotiateStreamGzip(header http.Header) bool {
+	if opts := req.document.opts; opts == nil || opts.DisableCompression ||
+		len(header["Content-Encoding"]) != 0 || hasNoTransform(header["Cache-Control"]) {
+		return false
+	}
+	addVaryAcceptEncoding(header)
+	return negotiate.Gzip(req.r.Header["Accept-Encoding"])
+}
+
 func hasNoTransform(values []string) (found bool) {
 	if len(values) == 1 && (values[0] == PrivateNoCache || values[0] == NoStore) {
 		return false

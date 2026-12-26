@@ -145,6 +145,11 @@ page render from the final body bytes:
   as `route.NoStore` or `"private, no-store"`). You can also supply your own
   validator with `route.Header(r).Set("ETag", ...)` or suppress automatic ETag
   generation on a single route with `route.Header(r)["ETag"] = nil`.
+- **Streamed pages:** Pages that stream late sections with `route.Go` / `await`
+  (exceeding the 20 ms grace window) omit `ETag` and `Content-Length` and
+  default to `private, no-cache`. Setting a public/shared `Cache-Control` or a
+  custom `ETag` disables streaming so the page is buffered and cached normally.
+  See [streaming](streaming.md).
 
 ## Compression and `Vary`
 

@@ -18,6 +18,7 @@ type generator struct {
 	fileName string
 	fileID   string
 	prefix   string
+	awaitID  int
 	code     strings.Builder
 	static   strings.Builder
 	literals []string
@@ -41,7 +42,11 @@ func generateWith(p parser, program program, imports, extra string) ([]byte, []s
 	g := generator{parser: p, fileName: name, fileID: fileID, prefix: prefix}
 	g.emit("%s\n%s\n", generatedHeader, program.header.text)
 	if len(program.components) > 0 {
-		g.emit("import (\n%sIO %q\n%sRender %q\n)\n", prefix, "io", prefix, "github.com/weftwood/weftwood/render")
+		g.emit("import (\n%sIO %q\n%sRender %q\n", prefix, "io", prefix, "github.com/weftwood/weftwood/render")
+		if programHasAwait(program) {
+			g.emit("%sLate %q\n", prefix, routeImport)
+		}
+		g.emit(")\n")
 	}
 	g.emit("%s", imports)
 	for _, f := range program.goCode {
@@ -140,8 +145,43 @@ func (g *generator) nodes(nodes []node) {
 			g.flush()
 			g.control(n)
 			g.emit("\n")
+		case awaitNode:
+			g.await(n)
 		}
 	}
+}
+
+func (g *generator) await(a awaitNode) {
+	g.flush()
+	g.awaitID++
+	tmp := fmt.Sprintf("%sAwait%d", g.prefix, g.awaitID)
+	g.emit("%s := (%s)\n", tmp, g.mapped(a.expr))
+	open := g.mapped(fragment{"(", a.expr.at})
+	g.emit("if %[1]sErr := %[1]sLate.Await %[2]s%[1]sW, %[3]s, func(%[1]sW %[1]sIO.Writer) %[1]sError {\n",
+		g.prefix, open, tmp)
+	if a.name.text == "_" {
+		g.emit("_ = %[1]sLate.AwaitValue %[2]s%[3]s)\n", g.prefix, open, tmp)
+	} else {
+		g.emit("%[1]s := %[2]sLate.AwaitValue %[3]s%[4]s)\n", g.mapped(a.name), g.prefix, open, tmp)
+	}
+	g.nodes(a.body)
+	g.flush()
+	g.emit("return %sOK\n}, ", g.prefix)
+	g.awaitBranch(a.pending)
+	g.emit(", ")
+	g.awaitBranch(a.failed)
+	g.emit("); %[1]sErr != %[1]sOK { return %[1]sErr }\n", g.prefix)
+}
+
+func (g *generator) awaitBranch(body []node) {
+	if len(body) == 0 {
+		g.emit("%sRender.NoChildren()", g.prefix)
+		return
+	}
+	g.emit("func(%[1]sW %[1]sIO.Writer) %[1]sError {\n", g.prefix)
+	g.nodes(body)
+	g.flush()
+	g.emit("return %sOK\n}", g.prefix)
 }
 
 func (g *generator) control(c control) {

@@ -16,6 +16,9 @@ const StartEntry = "weft-route-start"
 // NavEntry is the generated enhanced navigation startup module.
 const NavEntry = "weft-route-nav"
 
+// LateEntry is the generated streaming late-section runtime module.
+const LateEntry = "weft-route-late"
+
 // Metadata is merged from the outermost layout to the selected page or
 // boundary. A nonempty title and each named meta value override earlier ones.
 type Metadata struct {
