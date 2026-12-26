@@ -21,6 +21,9 @@ change.
   islands, and swaps in late sections as they finish (including with enhanced
   navigation and a `<noscript>` fallback when JavaScript is off). See
   [streaming](docs/streaming.md).
+- Fixed in Safari: after a form was sent with enhanced navigation, links to
+  another subdomain or port of the same site did nothing until the page was
+  reloaded.
 
 - Enhanced navigation loads a link's page when the pointer rests on it or
   presses it, so the click often shows it at once. This sends more `GET`

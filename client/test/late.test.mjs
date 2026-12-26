@@ -115,7 +115,7 @@ test("readShell resolves at shell marker, streams chunks out of order, and handl
         '<h1>Shell</h1>' +
         '<div id="a"><!--w:a:p1-1--><p>pending-a</p><!--/w:a:p1-1--></div>' +
         '<div id="b"><!--w:a:p1-2--><p>pending-b</p><!--/w:a:p1-2--></div>' +
-        "<weft-late shell></weft-late>",
+        '<weft-late shell></weft-late><weft-late><svg width="0" height="0"><text>\u200b</text></svg></weft-late>',
     ),
   );
 

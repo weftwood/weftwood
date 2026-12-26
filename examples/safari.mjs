@@ -1,0 +1,189 @@
+// Tests built example apps in Safari: node safari.mjs <directory of binaries> [app...].
+// Safari must allow it once: sudo safaridriver --enable, or "Allow remote
+// automation" in Safari's Developer settings. WEBDRIVER_URL uses another driver.
+import { spawn } from "node:child_process";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const driver = process.env.WEBDRIVER_URL || "http://127.0.0.1:9350";
+const children = [];
+let session, failures = 0, port = 8120;
+
+async function send(method, path, body) {
+  const res = await fetch(driver + path, { method, body: body && JSON.stringify(body) });
+  const { value } = await res.json();
+  if (value?.error) throw new Error(`${value.error}: ${value.message}`);
+  return value;
+}
+
+const open = (url) => send("POST", `/session/${session}/url`, { url });
+const run = (script) => send("POST", `/session/${session}/execute/sync`, { script, args: [] });
+const read = (expression) => run(`return ${expression}`);
+
+function report(name, passed, detail = "") {
+  if (!passed) failures++;
+  console.log(passed ? "ok  " : "FAIL", name, detail);
+}
+
+async function until(probe, ms = 10_000) {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) {
+    try {
+      const value = await probe();
+      if (value) return value;
+    } catch {
+      // The page is changing.
+    }
+  }
+}
+
+const check = async (name, expression) => report(name, await until(() => read(expression)));
+const click = (selector) => run(`document.querySelector(${JSON.stringify(selector)}).click()`);
+
+/** Fill fields by CSS selector, then press the form's submit button. */
+const submit = (form, fields) => run(`
+  const form = document.querySelector(${JSON.stringify(form)});
+  for (const [field, value] of Object.entries(${JSON.stringify(fields)})) form.querySelector(field).value = value;
+  form.querySelector("[type=submit]").click();`);
+
+/** Start an app and wait until it answers. */
+async function start(name) {
+  const addr = `127.0.0.1:${port++}`;
+  const app = spawn(join(process.argv[2], name), ["-addr", addr], { stdio: ["ignore", "ignore", "pipe"] });
+  children.push(app);
+  app.log = "";
+  app.stderr.on("data", (data) => { app.log += data; });
+  app.origin = `http://${addr}`;
+  if (!await until(() => fetch(app.origin))) throw new Error(`${name} did not start: ${app.log}`);
+  return app;
+}
+
+const tests = {
+  async stream() {
+    const { origin } = await start("stream");
+    const filled = `document.querySelector("#slow-section .ready") && document.querySelector("#metrics-body tr + tr")
+      && document.querySelector("#broken-section .failed") && !document.querySelector("weft-late, template")`;
+    await open(origin);
+    await check("late sections after a load", filled);
+    // Safari holds a short page back until it ends, unless the router adds text.
+    const [paint, end] = await read(`[performance.getEntriesByName("first-contentful-paint")[0].startTime,
+      performance.getEntriesByType("navigation")[0].responseEnd]`);
+    report("the shell shows before the late sections", paint < end - 200, `${Math.round(paint)} of ${Math.round(end)} ms`);
+    await click("#shell-counter button");
+    await click("#late-counter button");
+    await check("islands in the shell and in a late section",
+      `document.querySelector("#shell-counter output").textContent === "1" && document.querySelector("#late-counter output").textContent === "11"`);
+    await run("globalThis.sameDocument = true");
+    await click(`nav a[href="/about"]`);
+    await check("a link", `location.pathname === "/about" && !document.querySelector("#slow-section")`);
+    await click(`nav a[href="/"]`);
+    await check("late sections after a link", `globalThis.sameDocument && ${filled}`);
+  },
+
+  async notes() {
+    const { origin } = await start("notes");
+    await open(origin + "/notes");
+    await run("globalThis.sameDocument = true");
+    await click(`a[href="/notes/welcome"]`);
+    await check("a link", `location.pathname === "/notes/welcome" && !!document.querySelector("article button")`);
+    await until(async () => {
+      await click("article button");
+      return read(`document.querySelector("article output").textContent !== "0"`);
+    });
+    await check("an island after a link", `document.querySelector("article output").textContent !== "0"`);
+    await run("history.back()");
+    await check("back", `location.pathname === "/notes" && !!document.querySelector("#new-note")`);
+    await run("history.forward()");
+    await check("forward", `location.pathname === "/notes/welcome" && !!document.querySelector("article h1")`);
+    await run("history.back()");
+    await check("back again", `!!document.querySelector("#new-note")`);
+    await submit("#new-note", { "[name=title]": "Welcome", textarea: "Draft" });
+    await check("a form error keeps the draft and moves focus",
+      `!!document.querySelector("#new-note [role=alert]") && document.querySelector("#new-note textarea").value === "Draft"
+        && document.activeElement.name === "title"`);
+    await submit("#new-note", { "[name=title]": "From Safari", textarea: "Saved" });
+    await check("a form redirects",
+      `globalThis.sameDocument && document.querySelector("article h1")?.textContent === "From Safari"`);
+    await run(`document.querySelector("main").insertAdjacentHTML("beforeend",
+      '<form id="find" action="/notes"><input name="q" value="a b"><button name="by" value="title" type="submit">Find</button></form>')`);
+    await submit("#find", {});
+    await check("a GET form", `globalThis.sameDocument && location.search === "?q=a+b&by=title" && !!document.querySelector("#new-note")`);
+    // Same host, other port: the case in which Safari applied form-action to links.
+    const other = (await start("ui-gallery")).origin + "/";
+    await run(`const a = document.createElement("a"); a.href = "${other}"; document.querySelector("main").append(a); a.click()`);
+    await check("a link to another origin after a form", `location.href === "${other}"`);
+  },
+
+  async auth() {
+    const app = await start("auth");
+    await open(app.origin + "/dashboard");
+    await check("a protected page asks to sign in", `location.pathname === "/login"`);
+    await open(app.origin + "/signup");
+    await submit("form.auth-form", { "[name=email]": "safari@example.com" });
+    // The app logs its emails.
+    const link = await until(() => app.log.match(/\((http:\S+\/signup\/confirm\S+)\)/)?.[1]);
+    await open(link);
+    await submit("form.auth-form", { "[name=password]": "correct horse battery staple" });
+    await check("signing up", `location.pathname === "/dashboard" && document.body.innerText.includes("safari@example.com")`);
+    await open(app.origin + "/dashboard");
+    await check("the session cookie over plain HTTP", `location.pathname === "/dashboard"`);
+  },
+
+  async "ui-gallery"() {
+    const { origin } = await start("ui-gallery");
+    await open(origin);
+    const id = await read(`document.querySelector("dialog").id`);
+    await click(`[commandfor="${id}"][command="show-modal"]`);
+    await check("a dialog opens", `document.getElementById("${id}").matches(":modal")`);
+    await click(`dialog[open] [commandfor="${id}"]`);
+    await check("a dialog closes", `!document.getElementById("${id}").open`);
+  },
+
+  async shader() {
+    const { origin } = await start("shader");
+    await open(origin);
+    if (!await read(`!!document.createElement("canvas").getContext("webgl2")`)) {
+      return console.log("skip shaders: no WebGL2 on this machine");
+    }
+    await check("a shader", `document.querySelector("canvas").dataset.shader === "ready"`);
+  },
+
+  async libraries() {
+    const { origin } = await start("libraries");
+    const pages = {
+      "/": `document.querySelector(".uplot canvas")?.width > 0`,
+      "/editor": `!!document.querySelector(".editor")?.shadowRoot?.querySelector(".cm-line")`,
+      "/map": `document.querySelectorAll(".leaflet-tile-loaded").length > 1`,
+      "/globe": `document.querySelector("section")?.getAttribute("aria-busy") === "false"`,
+    };
+    await open(origin);
+    if (!await read(`!!document.createElement("canvas").getContext("webgl2")`)) delete pages["/globe"];
+    for (const page in pages) {
+      await open(origin + page);
+      await check(`load ${page}`, pages[page]);
+    }
+    for (const page in pages) {
+      await click(`nav a[href="${page}"]`);
+      await check(`link ${page}`, `location.pathname === "${page}" && (${pages[page]})`);
+    }
+  },
+};
+
+try {
+  if (!process.env.WEBDRIVER_URL) children.push(spawn("safaridriver", ["--port", "9350"], { stdio: "inherit" }));
+  if (!await until(() => send("GET", "/status"))) throw new Error("safaridriver did not start");
+  const { sessionId, capabilities } = await send("POST", "/session", {
+    capabilities: { alwaysMatch: { browserName: "safari" } },
+  });
+  session = sessionId;
+  console.log("Safari", capabilities.browserVersion);
+  for (const name of process.argv.length > 3 ? process.argv.slice(3) : Object.keys(tests)) {
+    console.log(`\n${name}`);
+    await tests[name]().catch((error) => report(name, false, error.message));
+  }
+} catch (error) {
+  report("start", false, error.message);
+} finally {
+  if (session) await send("DELETE", `/session/${session}`).catch(() => {});
+  for (const child of children) child.kill();
+}
+process.exit(failures ? 1 : 0);

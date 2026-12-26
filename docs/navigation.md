@@ -39,7 +39,7 @@ pages := app.Routes(route.Options{
 })
 ```
 
-Every page then loads the navigation module (about 3.5 KB min+gzip, on top of
+Every page then loads the navigation module (about 4 KB min+gzip, on top of
 the 2.5 KB runtime). Apps that do not enable it ship nothing extra.
 
 ## What is enhanced
@@ -185,6 +185,11 @@ html[data-weft-slow] body::before {
 }
 ```
 
+In Safari, enhanced forms are sent from a `submit` listener on `window`, because of
+a Safari bug with `form-action`. `form.submit()` and forms inside a shadow root do
+not fire that event there. They still work, but links to other subdomains or ports
+of your site then fail until the page is reloaded; use `form.requestSubmit()`.
+
 A form ignores further submits while its request is in flight, so double
 clicks reach the server once.
 
@@ -238,6 +243,9 @@ The Chrome end-to-end tests in `examples/notes` and `examples/auth` check:
 - **Failures:** double submits, dropped requests, superseded navigations, deploy
   skew, `Weft-Redirect` (including refusing `javascript:`), and comment-marker
   injection in user content.
+
+`examples/safari.mjs` runs links, Back and Forward, forms, sign-in, streaming,
+dialogs and npm packages in Safari.
 
 ## Not yet
 

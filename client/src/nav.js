@@ -9,6 +9,8 @@ const CSS = "[data-weft-announcer]{position:fixed;clip-path:inset(50%)}[tabindex
 let on, lock, reload, nid = 0, st = 0, ann, bid = "", la;
 // The link under the pointer, its hover timer, and the one prefetched page.
 let link, hover, pf;
+// The form that onSubmit is sending: { el, fd }.
+let sent;
 const loaded = new Set(), busy = new Set(), never = new Set(), warm = new Set();
 
 const U = (s, b = location.href) => new URL(s, b);
@@ -110,12 +112,31 @@ const onPointer = (e) => {
   }
 };
 
+// Once Safari's Navigation API sees a form, form-action 'self' also blocks later
+// links to other origins of the same site, such as app.example.com to
+// example.com. So there, send forms as calls to navigate().
+const onSubmit = (e) => {
+  const f = e.target, el = e.submitter || f, at = (k) => ga(e.submitter, "form" + k) ?? ga(f, k);
+  const m = at("method"), post = /^post$/i.test(m), a = at("action"), u = a ? U(a, document.baseURI) : U("");
+  if (e.defaultPrevented || lock || (reload && !post) || /^dialog$/i.test(m) || skip(el, u, at("target"))) return;
+  e.preventDefault();
+  if (busy.has(f)) return;
+  const fd = new FormData(f, e.submitter);
+  if (!post) u.search = new URLSearchParams([...fd].map(([k, v]) => [k, v.name ?? v]));
+  sent = { el, fd: post && fd };
+  try {
+    const r = navigation.navigate(u.href);
+    for (const k in r) r[k].catch(() => {});
+  } finally { sent = 0; }
+};
+
 function onNavigate(ev) {
-  const d = document, { destination: dst, sourceElement: el, formData: fd, signal: sig, navigationType: nt } = ev;
+  const d = document, { destination: dst, signal: sig, navigationType: nt } = ev;
+  const { el, fd } = sent || { el: ev.sourceElement, fd: ev.formData };
   const dest = U(dst.url), form = fd && (el?.form || el?.closest?.("form"));
   const ft = ga(el, "formtarget") || el?.target || form?.target;
   if (
-    lock || !ev.canIntercept || ev.hashChange || ev.downloadRequest || nt === "reload" ||
+    lock || !ev.canIntercept || (ev.hashChange && !sent) || ev.downloadRequest || nt === "reload" ||
     (reload && !fd) || skip(el, dest, ft)
   ) return;
   if (form && busy.has(form)) return ev.preventDefault();
@@ -289,4 +310,5 @@ export function startNav() {
   addEventListener("pageshow", (e) => e.persisted && (clear(), drop()));
   for (const t of ["pointerover", "pointerdown", "pointercancel"]) d.addEventListener(t, onPointer);
   navigation.addEventListener("navigate", onNavigate);
+  if (/^Apple/.test(navigator.vendor) && origin === location.origin) addEventListener("submit", onSubmit);
 }
