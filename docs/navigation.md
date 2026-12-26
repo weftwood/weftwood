@@ -11,9 +11,12 @@ deepest layout that did not change:
   different signed-in user after a login, for example, is never left stale.
 - The browser does not tear down the page, re-parse CSS, or re-run scripts.
 
-It is progressive enhancement. With JavaScript off, in browsers without the
-[Navigation API](https://developer.mozilla.org/docs/Web/API/Navigation_API),
-or whenever anything unexpected happens, the browser navigates normally.
+It is progressive enhancement. With JavaScript off, in older browsers, or
+whenever anything unexpected happens, the browser navigates normally. It runs in
+Chrome and Edge 135, Firefox 147 and Safari 26.2 or newer, which have the
+[Navigation API](https://developer.mozilla.org/docs/Web/API/Navigation_API) and
+say [which link or button](https://developer.mozilla.org/docs/Web/API/NavigateEvent/sourceElement)
+was used.
 
 ## Turning it on
 

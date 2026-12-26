@@ -22,6 +22,14 @@ change.
   error file is now an error. It used to be ignored.
 - `for _, x := range []string{"a"} {` in a component now says that the list
   needs parentheses.
+- Fixed: with enhanced navigation in Chrome and Edge 102 to 134, forms lost their
+  uploaded files and `data-weft-nav="off"` was ignored. These browsers now load
+  pages normally.
+- Fixed: enhanced navigation keeps server-rendered shadow roots
+  (`<template shadowrootmode="open">`).
+- The Dialog component opens in browsers without command buttons, back to Safari
+  17, and the UI kit has its colors in browsers without `light-dark()`. Run
+  `weft update` to get both.
 
 ## v0.1.0
 

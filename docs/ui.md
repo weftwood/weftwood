@@ -111,8 +111,15 @@ and layout.
 | ThemeToggle | `Action` and `Theme route.Theme` render a native POST form. |
 
 Give Dialog and Combobox distinct ID bases within a document. Combobox
-option values should be unique. Dialog works without JavaScript in browsers
-with the HTML Invoker Commands API. [Browser support](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API#browser_compatibility).
+option values should be unique.
+
+Dialog works without JavaScript. Browsers with
+[command buttons](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API#browser_compatibility)
+(Chrome 135, Firefox 144, Safari 26.2) open it as a modal dialog. Older ones, from
+Chrome 114, Firefox 125 and Safari 17, open it as a
+[popover](https://developer.mozilla.org/en-US/docs/Web/API/Popover_API): it looks
+the same and Escape closes it, but a click outside closes it too, and the page
+behind it can still be reached with the keyboard.
 
 ### Typed form fields
 
