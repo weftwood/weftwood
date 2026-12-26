@@ -50,7 +50,7 @@ and a CI workflow. Its README explains the rest. From there:
   [components and islands](docs/compiler.md), [UI kit](docs/ui.md),
   [npm packages](docs/packages.md), [shaders](docs/shaders.md)
 - [Signup, login and password reset](docs/auth.md), [email](docs/mail.md),
-  [background jobs](docs/jobs.md)
+  [background jobs](docs/jobs.md), [rate limits](docs/ratelimit.md)
 - [Running in production](docs/deploy.md), [security](docs/security.md)
 
 ## Why
@@ -114,6 +114,7 @@ go run ./cmd/weft bundle -minify -o app.js path/to/entry.js
 | `session/`, `password/`, `token/` | Encrypted cookie sessions, password hashing, and expiring links for emails. |
 | `mail/` | Emails as components, sent over SMTP. |
 | `jobs/` | Background jobs and schedules, stored in the app's PostgreSQL or SQLite database. |
+| `ratelimit/` | Limits on logins, emails and the like, in memory or shared through the database. |
 | `ui/` | The UI kit and recipes that `weft add` copies. |
 | `cmd/weft/` | The `weft` CLI. |
 | `examples/todos/` | First end-to-end example. |

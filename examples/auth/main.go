@@ -17,6 +17,7 @@ import (
 	"github.com/weftwood/weftwood/examples/auth/app"
 	"github.com/weftwood/weftwood/examples/auth/webassets"
 	"github.com/weftwood/weftwood/mail"
+	"github.com/weftwood/weftwood/ratelimit"
 	"github.com/weftwood/weftwood/route"
 	"github.com/weftwood/weftwood/serve"
 	"github.com/weftwood/weftwood/session"
@@ -26,13 +27,13 @@ import (
 const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 type handlerOptions struct {
-	users        app.UserStore
-	keys         [][]byte
-	mail         mail.Sender
-	baseURL      string
-	limiter      app.RateLimiter
-	emailLimiter app.RateLimiter
-	now          func() time.Time
+	users    app.UserStore
+	keys     [][]byte
+	mail     mail.Sender
+	baseURL  string
+	limits   func(string, int, time.Duration) ratelimit.Limiter
+	clientIP func(*http.Request) string
+	now      func() time.Time
 }
 
 func newHandler(opts handlerOptions) (http.Handler, *session.Store[app.Session], error) {
@@ -73,8 +74,8 @@ func newHandler(opts handlerOptions) (http.Handler, *session.Store[app.Session],
 		Tokens:         tokens,
 		Mail:           opts.mail,
 		BaseURL:        opts.baseURL,
-		Limiter:        opts.limiter,
-		EmailLimiter:   opts.emailLimiter,
+		Limits:         opts.limits,
+		ClientIP:       opts.clientIP,
 		AfterLoginPath: "/dashboard",
 	})
 	handler := http.NewCrossOriginProtection().Handler(webassets.Build.Mount(authed))

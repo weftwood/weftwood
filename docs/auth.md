@@ -30,7 +30,7 @@ weft build
 `emails/`, and installs:
 
 - `app/auth.go` — `User`, `UserStore`, `Session`, `AuthConfig`, `WithAuth`,
-  `LoadUser`, `RequireUser`, and `MemoryRateLimiter`
+  `LoadUser`, and `RequireUser`
 - `app/auth_email.go` — the emails, their links and limits
 - `app/(auth)/signup/page.weft` — asks for an email address and sends a link
 - `app/(auth)/signup/confirm/page.weft` — opened from that link: chooses a
@@ -146,7 +146,9 @@ changed. Then:
    [below](#plugging-in-a-database-backed-userstore)).
 2. Set `Tokens`, `Mail` and `BaseURL` in `AuthConfig`. `WithAuth` panics at
    startup if one is missing.
-3. Accounts made by the old signup page have addresses nobody confirmed. A
+3. If you set `Limiter` or `EmailLimiter` in `AuthConfig`, replace them with
+   `Limits` (see [below](#rate-limiting)).
+4. Accounts made by the old signup page have addresses nobody confirmed. A
    password reset confirms the address.
 
 ## Threat model
@@ -182,9 +184,10 @@ changed. Then:
 - **Account enumeration on login:** Unknown emails run `password.VerifyDummy`
   with the same iteration count as real accounts and return the exact same `422`
   form error (`Invalid email or password.`).
-- **Credential stuffing / brute force (single process):** The recipe includes a
-  bounded in-memory per-`(IP, email)` limiter that responds with `429 Too Many
-  Requests` and `Retry-After`.
+- **Password guessing:** 5 attempts per IP address and email every 15 minutes, then
+  `429 Too Many Requests` with `Retry-After`. Each attempt is counted before its
+  password is checked, so guesses sent at once do not get around the limit. An
+  IPv6 address counts as its /64 network.
 - **Password hashing DoS:** Inputs longer than 1024 bytes are rejected before
   key derivation, and stored iteration counts are bounded during parsing.
 
@@ -196,14 +199,12 @@ changed. Then:
   (see [security.md](security.md)).
 - **Shared caching:** Send `Cache-Control: private, no-store` on authenticated
   HTML responses so CDNs and shared proxies never cache user-specific pages.
-- **Distributed rate limiting and proxy IPs:** `MemoryRateLimiter` is local to
-  one Go process and keys on `r.RemoteAddr` by default. Behind a reverse proxy
-  every visitor shares the proxy's address, so set `AuthConfig.ClientIP` to
-  read the client IP from your proxy's trusted header. Otherwise five bad
-  attempts lock an email out for everyone. Multi-instance deployments should
-  also supply shared `Limiter` and `EmailLimiter` implementations (for example
-  backed by Redis or Postgres). Without `ClientIP` behind a proxy, 30 emails in
-  15 minutes also stop signups and resets for everyone.
+- **Limits behind a proxy or on several servers:** Limits count by `r.RemoteAddr`.
+  Behind a reverse proxy every visitor shares the proxy's address, so five bad
+  attempts lock an email out for everyone, and 30 emails in 15 minutes stop
+  signups and resets for everyone. Set `AuthConfig.ClientIP` to read the address
+  from your proxy's trusted header. By default each server counts alone. With
+  several, set `AuthConfig.Limits`; see [rate limits](#rate-limiting).
 - **Tokens in access logs:** Links carry their token in the query string. Leave
   the query out of the access logs of `/signup/confirm` and `/reset-password`,
   or keep the logs private: a reset link works for an hour if unused.
@@ -294,15 +295,20 @@ your layout loader:
 
 ### Rate limiting
 
-The recipe's `MemoryRateLimiter` limits failed logins per `(IP, email)` and
-returns `429 Too Many Requests` with a `Retry-After` header before running
-`password.Verify`. When its table is full it evicts the entry closest to
-expiry, never the whole table, so flooding it with random emails cannot reset
-another account's lockout. Implement the three-method `app.RateLimiter` interface
-(`Allow`, `RecordFailure`, `Reset`) and pass it via `AuthConfig.Limiter` to
-swap in a Redis or database-backed limiter. `AuthConfig.EmailLimiter` uses the
-same interface for requested emails and is asked twice for each: once with an
-empty email and once with an empty IP.
+The recipe limits logins per address and email, and emails per address and per
+email, with the [ratelimit](ratelimit.md) package. A successful login or password
+reset clears its count. Counts are kept in memory unless you share them through
+your database:
+
+```go
+limits, err := ratelimit.New(db, ratelimit.Postgres)
+err = limits.Migrate(ctx)
+
+cfg.Limits = limits.Limiter
+```
+
+To change a number, edit the calls to `limits` in `app/auth.go`. For another store,
+such as Redis, return your own `ratelimit.Limiter`.
 
 ## Why PBKDF2-HMAC-SHA256
 

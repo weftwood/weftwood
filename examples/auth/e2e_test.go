@@ -21,6 +21,7 @@ import (
 
 	"github.com/weftwood/weftwood/examples/auth/app"
 	"github.com/weftwood/weftwood/mail"
+	"github.com/weftwood/weftwood/ratelimit"
 	"github.com/weftwood/weftwood/route"
 )
 
@@ -83,8 +84,13 @@ func readBody(t *testing.T, res *http.Response) string {
 func TestE2EAuthHTTP(t *testing.T) {
 	var mailbox mail.Recorder
 	srv, users := newTestServer(t, handlerOptions{
-		mail:    &mailbox,
-		limiter: app.NewMemoryRateLimiter(3, 15*time.Minute),
+		mail: &mailbox,
+		limits: func(name string, max int, window time.Duration) ratelimit.Limiter {
+			if name == "auth-login" {
+				max = 3
+			}
+			return ratelimit.Memory(max, window)
+		},
 	})
 	client := noRedirectClient(t, srv.Client())
 
