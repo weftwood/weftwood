@@ -5,16 +5,17 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 	"unicode/utf8"
 
 	components "{{.ComponentsImport}}"
 	"github.com/weftwood/weftwood/mail"
 	"github.com/weftwood/weftwood/password"
+	"github.com/weftwood/weftwood/ratelimit"
 	"github.com/weftwood/weftwood/route"
 	"github.com/weftwood/weftwood/session"
 	"github.com/weftwood/weftwood/token"
@@ -64,15 +65,6 @@ func CurrentUser(r *http.Request) (User, bool) {
 	return currentUser.Get(r)
 }
 
-// RateLimiter throttles repeated failed logins and requests for emails. Replace
-// the default in-memory implementations via AuthConfig when deploying across
-// multiple processes.
-type RateLimiter interface {
-	Allow(ip, email string) (retryAfter time.Duration, limited bool)
-	RecordFailure(ip, email string)
-	Reset(ip, email string)
-}
-
 // AuthConfig wires the application's dependencies into the auth routes. Fields
 // not marked optional are required.
 type AuthConfig struct {
@@ -93,17 +85,16 @@ type AuthConfig struct {
 	// restart or a mail server failure loses the email. Optional.
 	QueueEmail func(context.Context, AuthEmail) error
 
-	// Limiter counts failed logins per IP address and email. Optional.
-	Limiter RateLimiter
-	// EmailLimiter counts requests for emails. It is asked twice for each: once
-	// with only the IP address and once with only the email. Optional.
-	EmailLimiter RateLimiter
+	// Limits returns the limiter for name, which allows max events per key in
+	// each window. The default counts in memory, separately on each server. With
+	// several servers, pass the Limiter method of a ratelimit.Store. Optional.
+	Limits func(name string, max int, window time.Duration) ratelimit.Limiter
 
 	// AfterLoginPath is where users go after signing in, "/" by default.
 	AfterLoginPath string
 
-	// ClientIP returns the address the limiters key on. The default is the TCP
-	// peer (r.RemoteAddr). Behind a reverse proxy every visitor shares the
+	// ClientIP returns the address that the limits count by. The default is the
+	// TCP peer (r.RemoteAddr). Behind a reverse proxy every visitor shares the
 	// proxy's address, so a few bad attempts would lock an email out for
 	// everyone, and a few dozen emails would stop signups for everyone: return
 	// the client IP from your proxy's trusted header instead.
@@ -115,8 +106,9 @@ type authRuntime struct {
 	sessions       *session.Store[Session]
 	tokens         *token.Sealer
 	queueEmail     func(context.Context, AuthEmail) error
-	limiter        RateLimiter
-	emailLimiter   RateLimiter
+	logins         ratelimit.Limiter // By IP address and email.
+	emailsFrom     ratelimit.Limiter // By IP address.
+	emailsTo       ratelimit.Limiter // By email.
 	afterLoginPath string
 	clientIP       func(*http.Request) string
 }
@@ -141,13 +133,11 @@ func WithAuth(next http.Handler, cfg AuthConfig) http.Handler {
 		base.Host == "" || strings.Trim(base.Path, "/") != "" || base.RawQuery != "" || base.Fragment != "" {
 		panic("auth: AuthConfig.BaseURL must look like https://example.com")
 	}
-	limiter := cfg.Limiter
-	if limiter == nil {
-		limiter = NewMemoryRateLimiter(5, 15*time.Minute)
-	}
-	emailLimiter := cfg.EmailLimiter
-	if emailLimiter == nil {
-		emailLimiter = newMemoryEmailLimiter()
+	limits := cfg.Limits
+	if limits == nil {
+		limits = func(_ string, max int, window time.Duration) ratelimit.Limiter {
+			return ratelimit.Memory(max, window)
+		}
 	}
 	queueEmail := cfg.QueueEmail
 	if queueEmail == nil {
@@ -164,8 +154,9 @@ func WithAuth(next http.Handler, cfg AuthConfig) http.Handler {
 		sessions:       cfg.Sessions,
 		tokens:         cfg.Tokens,
 		queueEmail:     queueEmail,
-		limiter:        limiter,
-		emailLimiter:   emailLimiter,
+		logins:         limits("auth-login", 5, 15*time.Minute),
+		emailsFrom:     limits("auth-email-from", 30, 15*time.Minute),
+		emailsTo:       limits("auth-email-to", 3, 15*time.Minute),
 		afterLoginPath: afterLogin,
 		clientIP:       cfg.ClientIP,
 	}
@@ -256,8 +247,25 @@ func normalizeEmail(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))
 }
 
+// clientIP returns the address that limits count by. For IPv6 it is the /64
+// network, because one customer can use every address in it.
 func clientIP(r *http.Request) string {
-	return authFor(r).clientIP(r)
+	ip := authFor(r).clientIP(r)
+	if addr, err := netip.ParseAddr(ip); err == nil {
+		if addr = addr.Unmap(); addr.Is4() {
+			return addr.String()
+		}
+		if network, err := addr.WithZone("").Prefix(64); err == nil {
+			return network.String()
+		}
+	}
+	return ip
+}
+
+// loginKey is what failed logins count by: five from one address do not lock
+// the account for everyone else.
+func loginKey(r *http.Request, email string) string {
+	return clientIP(r) + " " + email
 }
 
 func remoteIP(r *http.Request) string {
@@ -283,103 +291,3 @@ type (
 	AuthInputProps  = components.InputProps
 	AuthButtonProps = components.ButtonProps
 )
-
-// MemoryRateLimiter is a small, bounded in-memory per-(IP, email) login
-// attempt limiter suitable for single-process deployments and tests.
-type MemoryRateLimiter struct {
-	mu          sync.Mutex
-	maxAttempts int
-	window      time.Duration
-	now         func() time.Time
-	entries     map[string]attemptEntry
-}
-
-type attemptEntry struct {
-	count   int
-	resetAt time.Time
-}
-
-const maxRateLimiterEntries = 4096
-
-// NewMemoryRateLimiter blocks a (client IP, email) pair for the remainder of
-// window after maxAttempts failed logins.
-func NewMemoryRateLimiter(maxAttempts int, window time.Duration) *MemoryRateLimiter {
-	if maxAttempts < 1 {
-		maxAttempts = 5
-	}
-	if window <= 0 {
-		window = 15 * time.Minute
-	}
-	return &MemoryRateLimiter{
-		maxAttempts: maxAttempts,
-		window:      window,
-		now:         time.Now,
-		entries:     make(map[string]attemptEntry),
-	}
-}
-
-func (l *MemoryRateLimiter) key(ip, email string) string {
-	return ip + "\x00" + email
-}
-
-// Allow reports whether (ip, email) is currently rate-limited and how long the
-// caller should wait before retrying.
-func (l *MemoryRateLimiter) Allow(ip, email string) (time.Duration, bool) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	k := l.key(ip, email)
-	entry, ok := l.entries[k]
-	if !ok {
-		return 0, false
-	}
-	now := l.now()
-	if !now.Before(entry.resetAt) {
-		delete(l.entries, k)
-		return 0, false
-	}
-	if entry.count >= l.maxAttempts {
-		return entry.resetAt.Sub(now), true
-	}
-	return 0, false
-}
-
-// RecordFailure records a failed login attempt for (ip, email).
-func (l *MemoryRateLimiter) RecordFailure(ip, email string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	now := l.now()
-	if len(l.entries) >= maxRateLimiterEntries {
-		for k, e := range l.entries {
-			if !now.Before(e.resetAt) {
-				delete(l.entries, k)
-			}
-		}
-		// Still full: evict the entry closest to expiry. Never clear the whole
-		// table, or flooding it with random emails would reset every lockout.
-		for len(l.entries) >= maxRateLimiterEntries {
-			var oldest string
-			var oldestAt time.Time
-			for k, e := range l.entries {
-				if oldest == "" || e.resetAt.Before(oldestAt) {
-					oldest, oldestAt = k, e.resetAt
-				}
-			}
-			delete(l.entries, oldest)
-		}
-	}
-	k := l.key(ip, email)
-	entry, ok := l.entries[k]
-	if !ok || !now.Before(entry.resetAt) {
-		l.entries[k] = attemptEntry{count: 1, resetAt: now.Add(l.window)}
-		return
-	}
-	entry.count++
-	l.entries[k] = entry
-}
-
-// Reset clears recorded failures for (ip, email) after a successful login.
-func (l *MemoryRateLimiter) Reset(ip, email string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	delete(l.entries, l.key(ip, email))
-}

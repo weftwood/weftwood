@@ -115,16 +115,17 @@ func resetState(user User) string {
 // requestEmail queues m unless too many were requested.
 func requestEmail(r *http.Request, m AuthEmail) error {
 	rt := authFor(r)
-	ip := clientIP(r)
-	if retryAfter, limited := rt.emailLimiter.Allow(ip, ""); limited {
-		return tooManyRequests(r, retryAfter)
+	if wait, err := rt.emailsFrom.Take(r.Context(), clientIP(r)); err != nil {
+		return err
+	} else if wait > 0 {
+		return tooManyRequests(r, wait)
 	}
-	rt.emailLimiter.RecordFailure(ip, "")
-	if _, limited := rt.emailLimiter.Allow("", m.Email); limited {
+	if wait, err := rt.emailsTo.Take(r.Context(), m.Email); err != nil {
+		return err
+	} else if wait > 0 {
 		// Answer as usual. The emails already sent hold working links.
 		return nil
 	}
-	rt.emailLimiter.RecordFailure("", m.Email)
 	return rt.queueEmail(r.Context(), m)
 }
 
@@ -206,30 +207,3 @@ func sendFromMemory(deliver func(context.Context, AuthEmail) error) func(context
 		return nil
 	}
 }
-
-// memoryEmailLimiter allows 30 emails per IP address and 3 per email address
-// every 15 minutes.
-type memoryEmailLimiter struct {
-	perIP, perEmail *MemoryRateLimiter
-}
-
-func newMemoryEmailLimiter() memoryEmailLimiter {
-	return memoryEmailLimiter{
-		perIP:    NewMemoryRateLimiter(30, 15*time.Minute),
-		perEmail: NewMemoryRateLimiter(3, 15*time.Minute),
-	}
-}
-
-func (l memoryEmailLimiter) of(email string) *MemoryRateLimiter {
-	if email == "" {
-		return l.perIP
-	}
-	return l.perEmail
-}
-
-func (l memoryEmailLimiter) Allow(ip, email string) (time.Duration, bool) {
-	return l.of(email).Allow(ip, email)
-}
-
-func (l memoryEmailLimiter) RecordFailure(ip, email string) { l.of(email).RecordFailure(ip, email) }
-func (l memoryEmailLimiter) Reset(ip, email string)         { l.of(email).Reset(ip, email) }

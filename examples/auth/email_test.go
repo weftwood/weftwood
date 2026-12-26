@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -375,6 +376,59 @@ func TestEmailLimits(tt *testing.T) {
 	got := t.post(t.client(), t.base+"/forgot-password", url.Values{"email": {"z@example.com"}})
 	if got.status != 429 || got.header.Get("Retry-After") == "" {
 		t.Errorf("request 31 from one address: %d, Retry-After %q", got.status, got.header.Get("Retry-After"))
+	}
+}
+
+// Guesses that arrive together must not all be checked before one is counted.
+func TestLoginLimitAtOnce(tt *testing.T) {
+	tt.Parallel()
+	t := newTester(tt, handlerOptions{})
+	var checked, limited atomic.Int32
+	var wg sync.WaitGroup
+	for range 40 {
+		wg.Go(func() {
+			switch got := t.post(t.client(), t.base+"/login", url.Values{"email": {alice}, "password": {"wrong password"}}); got.status {
+			case 422:
+				checked.Add(1)
+			case 429:
+				limited.Add(1)
+			default:
+				t.Errorf("login: %d", got.status)
+			}
+		})
+	}
+	wg.Wait()
+	if checked.Load() != 5 || limited.Load() != 35 {
+		t.Errorf("%d of 40 guesses checked and %d refused, want 5 and 35", checked.Load(), limited.Load())
+	}
+}
+
+// Limits count an IPv6 customer's network, and other addresses one by one.
+func TestLoginLimitAddresses(tt *testing.T) {
+	tt.Parallel()
+	var ip string
+	t := newTester(tt, handlerOptions{clientIP: func(*http.Request) string { return ip }})
+	login := func(from string) int {
+		ip = from
+		return t.post(t.client(), t.base+"/login", url.Values{"email": {alice}, "password": {"wrong password"}}).status
+	}
+	for i := range 5 {
+		if got := login("2001:db8:1:2::" + strconv.Itoa(i+1)); got != 422 {
+			t.Fatalf("attempt %d: %d", i+1, got)
+		}
+		login("192.0.2.1")
+	}
+	for from, want := range map[string]int{
+		"2001:db8:1:2:ffff::9": 429,
+		"2001:db8:1:3::1":      422,
+		"192.0.2.1":            429,
+		"::ffff:192.0.2.1":     429,
+		"192.0.2.2":            422,
+		"not an address":       422,
+	} {
+		if got := login(from); got != want {
+			t.Errorf("from %s: %d, want %d", from, got, want)
+		}
 	}
 }
 

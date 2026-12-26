@@ -39,10 +39,14 @@ type Form struct {
 func action(r *http.Request, _ Params, form Form, errs *route.FormErrors) error {
 	rt := authFor(r)
 	email := normalizeEmail(form.Email)
-	ip := clientIP(r)
 
-	if retryAfter, limited := rt.limiter.Allow(ip, email); limited {
-		return tooManyRequests(r, retryAfter)
+	// Count before checking the password. Counting only failures afterwards
+	// would let through any number of guesses sent at once.
+	key := loginKey(r, email)
+	if wait, err := rt.logins.Take(r.Context(), key); err != nil {
+		return err
+	} else if wait > 0 {
+		return tooManyRequests(r, wait)
 	}
 
 	user, found, err := rt.users.FindByEmail(r.Context(), email)
@@ -60,12 +64,13 @@ func action(r *http.Request, _ Params, form Form, errs *route.FormErrors) error 
 	}
 
 	if !found || !ok {
-		rt.limiter.RecordFailure(ip, email)
 		errs.SetForm("Invalid email or password.")
 		return nil
 	}
 
-	rt.limiter.Reset(ip, email)
+	if err := rt.logins.Reset(r.Context(), key); err != nil {
+		return err
+	}
 	if needsRehash {
 		if rehashed, err := password.Hash(form.Password); err == nil {
 			_, _ = rt.users.SetPassword(r.Context(), user, rehashed, user.SessionVersion)

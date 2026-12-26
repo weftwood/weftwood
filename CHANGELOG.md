@@ -5,6 +5,14 @@ change.
 
 ## Unreleased
 
+- Security: the login page of `weft add auth` checked its limit before the password
+  and counted afterwards, so many guesses sent at once were all checked. It now
+  counts first. IPv6 addresses count by /64 network. Run `weft update auth`. If you
+  changed `app/auth.go` or the login page, see `weft diff`.
+- The new `ratelimit` package limits logins, emails and the like, in memory or
+  shared by all servers through PostgreSQL or SQLite. In `AuthConfig`, `Limits`
+  replaces `Limiter` and `EmailLimiter`. See [rate limits](docs/ratelimit.md).
+
 - Islands can use npm packages: write `import` lines at the top of the script. The
   build links the CSS that packages import, and copies their images and fonts.
   `?worker` bundles a web worker and `?url` gives the URL of a file. Asset URLs

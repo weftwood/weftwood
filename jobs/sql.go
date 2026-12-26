@@ -5,9 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
+
+	"github.com/weftwood/weftwood/internal/sqldb"
 )
 
 // Dialect selects the SQL for a database.
@@ -50,64 +51,13 @@ func Schema() string { return schema }
 // Migrate creates the queue's tables if they do not exist. It is safe to call
 // at every start, from several processes at once.
 func (q *Queue) Migrate(ctx context.Context) error {
-	if err := q.migrate(ctx); err != nil {
+	if err := sqldb.Migrate(ctx, q.db, q.opts.Dialect == Postgres, schema, 8387231004512); err != nil {
 		return fmt.Errorf("jobs: migrate: %w", err)
 	}
 	return nil
 }
 
-func (q *Queue) migrate(ctx context.Context) error {
-	if q.opts.Dialect == SQLite {
-		// Without a transaction, each statement waits its turn for the write
-		// lock. A transaction that reads first would fail instead.
-		return createTables(ctx, q.db)
-	}
-	tx, err := q.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	// CREATE ... IF NOT EXISTS can still collide when run concurrently.
-	if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(8387231004512)"); err != nil {
-		return err
-	}
-	if err := createTables(ctx, tx); err != nil {
-		return err
-	}
-	return tx.Commit()
-}
-
-func createTables(ctx context.Context, db execer) error {
-	for statement := range strings.SplitSeq(schema, ";\n") {
-		if statement == "" {
-			continue
-		}
-		if _, err := db.ExecContext(ctx, statement); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// sql expands NOW to the database's clock and numbers ? for PostgreSQL.
-func (d Dialect) sql(query string) string {
-	if d != Postgres {
-		return strings.ReplaceAll(query, "NOW", "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)")
-	}
-	// Unlike clock_timestamp, this is constant within a statement, which lets
-	// PostgreSQL compare it with an index.
-	query = strings.ReplaceAll(query, "NOW", "CAST(EXTRACT(EPOCH FROM statement_timestamp()) * 1000 AS BIGINT)")
-	var b strings.Builder
-	n := 0
-	for part := range strings.SplitSeq(query, "?") {
-		if n > 0 {
-			b.WriteString("$" + strconv.Itoa(n))
-		}
-		b.WriteString(part)
-		n++
-	}
-	return b.String()
-}
+func (d Dialect) sql(query string) string { return sqldb.Query(d == Postgres, query) }
 
 type execer interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)

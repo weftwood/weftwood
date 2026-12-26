@@ -28,7 +28,7 @@ jobs:
       - run: go build ./...
       - name: Check production example dependencies
         run: |
-          for app in ./mail ./serve ./jobs ./examples/{workbench,counter-weft,todos,hello-weft,notes,ui-gallery,auth,shader,stream}; do
+          for app in ./mail ./serve ./jobs ./ratelimit ./examples/{workbench,counter-weft,todos,hello-weft,notes,ui-gallery,auth,shader,stream}; do
             deps=$(go list -deps -f '{{if .Standard}}stdlib{{else}}{{.ImportPath}}{{end}}' "$app")
             awk -v app="$app" '
               $0 == "stdlib" { standard++; next }
@@ -70,7 +70,7 @@ jobs:
           go-version: "1.26"
           cache-dependency-path: internal/jobstest/go.sum
       - run: go vet ./...
-      - name: Test jobs with SQLite and PostgreSQL
+      - name: Test jobs and rate limits with SQLite and PostgreSQL
         run: go test -race -timeout 5m ./...
         env:
           WEFT_TEST_POSTGRES: postgres://postgres:weft@127.0.0.1:5432/postgres?sslmode=disable

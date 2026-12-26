@@ -69,7 +69,9 @@ func weftRoute3db1f29e5a060ccaaction(r *http.Request, _ weftRoute3db1f29e5a060cc
 	}
 	user.PasswordHash, user.SessionVersion = hash, version
 
-	rt.limiter.Reset(clientIP(r), user.Email)
+	if err := rt.logins.Reset(r.Context(), loginKey(r, user.Email)); err != nil {
+		slog.Error("auth: failed logins not reset", "error", err)
+	}
 	if err := rt.queueEmail(r.Context(), AuthEmail{Kind: EmailPasswordChanged, Email: user.Email}); err != nil {
 		slog.Error("auth: password change notice not queued", "error", err)
 	}
@@ -78,11 +80,11 @@ func weftRoute3db1f29e5a060ccaaction(r *http.Request, _ weftRoute3db1f29e5a060cc
 
 // PageProps holds the props for Page.
 type weftRoute3db1f29e5a060ccaPageProps struct {
-	/*line (auth)/reset-password/page.weft:63:15*/ data/*line (auth)/reset-password/page.weft:63:20*/ weftRoute3db1f29e5a060ccaData
-	/*line (auth)/reset-password/page.weft:63:26*/ form/*line (auth)/reset-password/page.weft:63:31*/ weftRoute3db1f29e5a060ccaFormState
+	/*line (auth)/reset-password/page.weft:65:15*/ data/*line (auth)/reset-password/page.weft:65:20*/ weftRoute3db1f29e5a060ccaData
+	/*line (auth)/reset-password/page.weft:65:26*/ form/*line (auth)/reset-password/page.weft:65:31*/ weftRoute3db1f29e5a060ccaFormState
 }
 
-//line (auth)/reset-password/page.weft:63:6
+//line (auth)/reset-password/page.weft:65:6
 func weftRoute3db1f29e5a060ccaPage(__weftW __weftIO.Writer, __weftProps weftRoute3db1f29e5a060ccaPageProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -93,21 +95,21 @@ func weftRoute3db1f29e5a060ccaPage(__weftW __weftIO.Writer, __weftProps weftRout
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/reset-password/page.weft", 0, "<section class=\"auth-shell\" aria-labelledby=\"reset-heading\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line (auth)/reset-password/page.weft:65:3*/ AuthCard(__weftW, AuthCardProps{}, func(__weftW __weftIO.Writer) __weftError {
+	if __weftErr := /*line (auth)/reset-password/page.weft:67:3*/ AuthCard(__weftW, AuthCardProps{}, func(__weftW __weftIO.Writer) __weftError {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/reset-password/page.weft", 1, "<h1 id=\"reset-heading\">Choose a new password</h1><form class=\"auth-form\" method=\"post\" action=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.URL /*line (auth)/reset-password/page.weft:67:49*/ (__weftW, ( /*line (auth)/reset-password/page.weft:67:49*/ form.URL + "?" + data.Query)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.URL /*line (auth)/reset-password/page.weft:69:49*/ (__weftW, ( /*line (auth)/reset-password/page.weft:69:49*/ form.URL + "?" + data.Query)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/reset-password/page.weft", 2, "\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if /*line (auth)/reset-password/page.weft:68:7*/ form.Error != "" {
+		if /*line (auth)/reset-password/page.weft:70:7*/ form.Error != "" {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/reset-password/page.weft", 3, "<p class=\"ui-error\" role=\"alert\">"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line (auth)/reset-password/page.weft:69:39*/ (__weftW, ( /*line (auth)/reset-password/page.weft:69:39*/ form.Error)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line (auth)/reset-password/page.weft:71:39*/ (__weftW, ( /*line (auth)/reset-password/page.weft:71:39*/ form.Error)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/reset-password/page.weft", 4, "</p>"); __weftErr != __weftOK {
@@ -117,8 +119,8 @@ func weftRoute3db1f29e5a060ccaPage(__weftW __weftIO.Writer, __weftProps weftRout
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/reset-password/page.weft", 5, "<div class=\"auth-field\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := /*line (auth)/reset-password/page.weft:72:6*/ AuthLabel(__weftW, AuthLabelProps{
-			/*line (auth)/reset-password/page.weft:72:16*/ For: /*line (auth)/reset-password/page.weft:72:21*/ "account-email",
+		if __weftErr := /*line (auth)/reset-password/page.weft:74:6*/ AuthLabel(__weftW, AuthLabelProps{
+			/*line (auth)/reset-password/page.weft:74:16*/ For: /*line (auth)/reset-password/page.weft:74:21*/ "account-email",
 		}, func(__weftW __weftIO.Writer) __weftError {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/reset-password/page.weft", 6, "Email"); __weftErr != __weftOK {
 				return __weftErr
@@ -130,14 +132,14 @@ func weftRoute3db1f29e5a060ccaPage(__weftW __weftIO.Writer, __weftProps weftRout
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/reset-password/page.weft", 7, "<input class=\"ui-control\" id=\"account-email\" type=\"email\" value=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line (auth)/reset-password/page.weft:73:70*/ (__weftW, ( /*line (auth)/reset-password/page.weft:73:70*/ data.Email)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line (auth)/reset-password/page.weft:75:70*/ (__weftW, ( /*line (auth)/reset-password/page.weft:75:70*/ data.Email)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/reset-password/page.weft", 8, "\" autocomplete=\"username\" readonly></div><div class=\"auth-field\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := /*line (auth)/reset-password/page.weft:76:6*/ AuthLabel(__weftW, AuthLabelProps{
-			/*line (auth)/reset-password/page.weft:76:16*/ For: /*line (auth)/reset-password/page.weft:76:21*/ form.Fields.Password.ID(),
+		if __weftErr := /*line (auth)/reset-password/page.weft:78:6*/ AuthLabel(__weftW, AuthLabelProps{
+			/*line (auth)/reset-password/page.weft:78:16*/ For: /*line (auth)/reset-password/page.weft:78:21*/ form.Fields.Password.ID(),
 		}, func(__weftW __weftIO.Writer) __weftError {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/reset-password/page.weft", 9, "New password"); __weftErr != __weftOK {
 				return __weftErr
@@ -146,17 +148,17 @@ func weftRoute3db1f29e5a060ccaPage(__weftW __weftIO.Writer, __weftProps weftRout
 		}); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := /*line (auth)/reset-password/page.weft:77:6*/ AuthInput(__weftW, AuthInputProps{
-			/*line (auth)/reset-password/page.weft:77:16*/ Field:/*line (auth)/reset-password/page.weft:77:23*/ form.Fields.Password,
-			/*line (auth)/reset-password/page.weft:77:45*/ Autocomplete:/*line (auth)/reset-password/page.weft:77:59*/ "new-password",
+		if __weftErr := /*line (auth)/reset-password/page.weft:79:6*/ AuthInput(__weftW, AuthInputProps{
+			/*line (auth)/reset-password/page.weft:79:16*/ Field:/*line (auth)/reset-password/page.weft:79:23*/ form.Fields.Password,
+			/*line (auth)/reset-password/page.weft:79:45*/ Autocomplete:/*line (auth)/reset-password/page.weft:79:59*/ "new-password",
 		}, __weftRender.NoChildren()); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/reset-password/page.weft", 10, "</div><div class=\"auth-actions\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := /*line (auth)/reset-password/page.weft:80:6*/ AuthButton(__weftW, AuthButtonProps{
-			/*line (auth)/reset-password/page.weft:80:17*/ Type: /*line (auth)/reset-password/page.weft:80:23*/ "submit",
+		if __weftErr := /*line (auth)/reset-password/page.weft:82:6*/ AuthButton(__weftW, AuthButtonProps{
+			/*line (auth)/reset-password/page.weft:82:17*/ Type: /*line (auth)/reset-password/page.weft:82:23*/ "submit",
 		}, func(__weftW __weftIO.Writer) __weftError {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/(auth)/reset-password/page.weft", 11, "Save and sign in"); __weftErr != __weftOK {
 				return __weftErr
