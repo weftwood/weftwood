@@ -3,66 +3,77 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
-## Unreleased
+## v0.2.0
 
-- Security: the login page of `weft add auth` checked its limit before the password
-  and counted afterwards, so many guesses sent at once were all checked. It now
-  counts first. IPv6 addresses count by /64 network. Run `weft update auth`. If you
+To upgrade: run `go get github.com/weftwood/weftwood@v0.2.0`, `weft update` and
+`weft build`, and read the entries marked **Change**.
+
+**Security**
+
+- The login page of `weft add auth` checked its limit before the password and
+  counted afterwards, so many guesses sent at once were all checked. It now counts
+  first. IPv6 addresses count by /64 network. Run `weft update auth`. If you
   changed `app/auth.go` or the login page, see `weft diff`.
-- The new `ratelimit` package limits logins, emails and the like, in memory or
-  shared by all servers through PostgreSQL or SQLite. In `AuthConfig`, `Limits`
-  replaces `Limiter` and `EmailLimiter`. See [rate limits](docs/ratelimit.md).
 
+**New**
+
+- Streaming: start slow work in a page loader with `route.Go` and render it with
+  `await name := expr { ... } pending { ... } failed { ... }`. The rest of the page
+  is sent at once, and each slow part when it is ready. Work done within 20 ms
+  still gives a normal page. See [streaming](docs/streaming.md).
 - Islands can use npm packages: write `import` lines at the top of the script. The
   build links the CSS that packages import, and copies their images and fonts.
-  `?worker` bundles a web worker and `?url` gives the URL of a file. Asset URLs
-  inside scripts are now absolute, so rebuild with `weft build`. See
+  `?worker` bundles a web worker and `?url` gives the URL of a file. See
   [npm packages](docs/packages.md).
-- Islands can use `float64` in props, state and expressions, with the same result
-  on the server and in the browser. See [wire data](docs/compiler.md#wire-data).
-
-- Streaming late page sections: start slow work in a page loader with
-  `route.Go` and render it in `.weft` markup with
-  `await name := expr { ... } pending { ... } failed { ... }`. Fast work
-  (within 20 ms) still sends a normal buffered page with `ETag` and
-  `Content-Length`; slower work streams the shell immediately, activates shell
-  islands, and swaps in late sections as they finish (including with enhanced
-  navigation and a `<noscript>` fallback when JavaScript is off). See
-  [streaming](docs/streaming.md).
-- Fixed in Safari: after a form was sent with enhanced navigation, links to
-  another subdomain or port of the same site did nothing until the page was
-  reloaded.
-
-- Enhanced navigation loads a link's page when the pointer rests on it or
-  presses it, so the click often shows it at once. This sends more `GET`
-  requests. Turn it off for a link, or for everything inside an element, with
-  `data-weft-prefetch="off"`. Do that for pages whose loader changes something.
-  See [prefetching](docs/navigation.md#prefetching).
-
-- Files in `public/` are served at the root of the site: `public/logo.png` is
-  `/logo.png`. Fonts and images that a stylesheet uses get a content hash, so
-  browsers keep them. If your app already has a `public` directory for something
-  else, rename it. See [public files](docs/build.md#public-files).
-- Pages can use islands from any package of the app, such as
-  `<components.Counter />`. They used to stay inactive unless `weft.json` listed
-  their code. See [route islands](docs/routing.md#route-islands-and-tooling).
-- A `.weft` file in the routes directory that is not a page, layout, not-found or
-  error file is now an error. It used to be ignored.
 - Shaders: a `<script lang="glsl">` block in an island draws a WebGL2 shader on its
   `<canvas>`, with the island's state as uniforms. Weftwood handles resizing,
   pausing off screen, reduced motion and lost contexts. See
   [shaders](docs/shaders.md).
+- The `ratelimit` package limits logins, emails and the like, in memory or shared
+  by all servers through PostgreSQL or SQLite. See [rate limits](docs/ratelimit.md).
+- Files in `public/` are served at the root of the site: `public/logo.png` is
+  `/logo.png`. Fonts and images that a stylesheet uses get a content hash, so
+  browsers keep them. See [public files](docs/build.md#public-files).
+- Islands can use `float64` in props, state and expressions, with the same result
+  on the server and in the browser. See [wire data](docs/compiler.md#wire-data).
+- Pages can use islands from any package of the app, such as
+  `<components.Counter />`. They used to stay inactive unless `weft.json` listed
+  their code. See [route islands](docs/routing.md#route-islands-and-tooling).
 - `weft dev` shows islands that fail in the browser in its error overlay.
-- `for _, x := range []string{"a"} {` in a component now says that the list
-  needs parentheses.
-- Fixed: with enhanced navigation in Chrome and Edge 102 to 134, forms lost their
-  uploaded files and `data-weft-nav="off"` was ignored. These browsers now load
-  pages normally.
-- Fixed: enhanced navigation keeps server-rendered shadow roots
+
+**Change**
+
+- Enhanced navigation loads a link's page when the pointer rests on it or presses
+  it, so the click often shows it at once. This sends more `GET` requests. Turn it
+  off for a link, or for everything inside an element, with
+  `data-weft-prefetch="off"`. Do that for pages whose loader changes something. See
+  [prefetching](docs/navigation.md#prefetching).
+- In `AuthConfig`, `Limits` replaces `Limiter` and `EmailLimiter`.
+- If your app already has a `public` directory for something else, rename it.
+- A `.weft` file in the routes directory that is not a page, layout, not-found or
+  error file is now an error. It used to be ignored.
+- Asset URLs inside scripts are now absolute. Rebuild with `weft build`.
+
+**Fixed**
+
+- With enhanced navigation in Chrome and Edge 102 to 134, forms lost their uploaded
+  files and `data-weft-nav="off"` was ignored. These browsers now load pages
+  normally.
+- In Safari, after a form was sent with enhanced navigation, links to another
+  subdomain or port of the same site did nothing until the page was reloaded.
+- Enhanced navigation keeps server-rendered shadow roots
   (`<template shadowrootmode="open">`).
 - The Dialog component opens in browsers without command buttons, back to Safari
   17, and the UI kit has its colors in browsers without `light-dark()`. Run
   `weft update` to get both.
+- `for _, x := range []string{"a"} {` in a component now says that the list needs
+  parentheses.
+
+**Known limits**
+
+- Safari on iOS is not tested. Chrome, Firefox and Safari on a computer are.
+- Leaving a page during its very first load does not cancel its slow parts.
+- No editor support for `.weft` files yet.
 
 ## v0.1.0
 
