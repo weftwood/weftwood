@@ -28,6 +28,9 @@ Go package.
   both `js` and `css`. Generated entries reserve the `weft-route-` prefix.
 - `navigation` (routed apps only) bundles the [enhanced navigation](navigation.md)
   module as the startup entry. Also set `route.Options.Navigation`.
+- Scripts can import npm packages, CSS, images, fonts and workers. See
+  [npm packages](packages.md). `Build.Resolve` returns the imported CSS of the
+  scripts a page uses, and routed pages link it by themselves.
 - `css` names stylesheets. The build copies a plain CSS input as-is. Set
   `tailwind` to compile a stylesheet with the standalone CLI.
 - `output` names a direct child directory and Go package. Keep the directory

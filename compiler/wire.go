@@ -108,6 +108,7 @@ const (
 	wireString
 	wireBool
 	wireInt
+	wireFloat
 	wireSlice
 	wireStruct
 )
@@ -128,6 +129,7 @@ var (
 	stringWire = &wireType{kind: wireString}
 	boolWire   = &wireType{kind: wireBool}
 	intWire    = &wireType{kind: wireInt}
+	floatWire  = &wireType{kind: wireFloat}
 )
 
 func (p *parser) propsType(param parameter, pkg *types.Package, fs *token.FileSet) *wireType {
@@ -166,6 +168,11 @@ func (p *parser) checkWire(t types.Type, fs *token.FileSet, at fragment, seen ma
 			w = boolWire
 		case base.Info()&types.IsInteger != 0 && base.Kind() != types.Uintptr:
 			w = intWire
+		case base.Kind() == types.Float64:
+			w = floatWire
+		case base.Kind() == types.Float32:
+			p.span(at, wireError, "type %s is outside the wire subset; use float64 instead of float32", t)
+			return nil
 		}
 	case *types.Slice:
 		elem := p.checkWire(base.Elem(), fs, at, seen)
@@ -208,7 +215,7 @@ func (p *parser) checkWire(t types.Type, fs *token.FileSet, at fragment, seen ma
 		return w
 	}
 	if w == nil {
-		p.span(at, wireError, "type %s is outside the wire subset; use strings, booleans, safe integers, structs, or slices", t)
+		p.span(at, wireError, "type %s is outside the wire subset; use strings, booleans, safe integers, float64, structs, or slices", t)
 	} else {
 		seen[t] = w
 	}

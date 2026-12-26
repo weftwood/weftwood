@@ -1,0 +1,55 @@
+package app
+
+import "math"
+
+type Point struct {
+	Day     int
+	Revenue float64
+}
+
+type ChartProps struct{ Points []Point }
+
+func sales() []Point {
+	points := make([]Point, 30)
+	for i := range points {
+		points[i] = Point{Day: i + 1, Revenue: math.Round(4000*(1.5+math.Sin(float64(i)/4))) / 100}
+	}
+	return points
+}
+
+component Page() {
+	<h1>Chart</h1>
+	<p>uPlot draws numbers that Go computed.</p>
+	<Chart Points={sales()} />
+}
+
+island component Chart(props ChartProps) {
+	state week = false
+	<script lang="ts">
+		import { effect } from "@weftwood/runtime"
+		import uPlot from "uplot"
+		import "uplot/dist/uPlot.min.css"
+
+		const box = $root.querySelector("figure")!
+		const size = () => ({ width: box.clientWidth, height: 280 })
+		const chart = new uPlot({
+			...size(),
+			scales: { x: { time: false } },
+			series: [{ label: "Day" }, { label: "Revenue", stroke: "#2563eb", width: 2 }],
+		}, [[], []], box)
+		effect(() => {
+			const points = week() ? props.Points.slice(-7) : props.Points
+			chart.setData([points.map((p) => p.Day), points.map((p) => p.Revenue)])
+		})
+		const resize = new ResizeObserver(() => chart.setSize(size()))
+		resize.observe(box)
+		$onCleanup(() => {
+			resize.disconnect()
+			chart.destroy()
+		})
+	</script>
+	<section>
+		<button type="button" aria-pressed={week} on:click={() => week.update((v) => !v)}>Last 7 days</button>
+		<figure aria-label="Revenue per day"></figure>
+	</section>
+}

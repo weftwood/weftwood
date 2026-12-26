@@ -3,7 +3,6 @@ package bundle
 import (
 	"bytes"
 	"os"
-	"path"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -78,7 +77,7 @@ func TestBuildAppSharesRuntimeAndHashesOutputs(t *testing.T) {
 	}
 	for name, url := range app.Manifest {
 		if !strings.HasPrefix(url, "/assets/"+name+"-") ||
-			!bytes.Contains(app.Files[url], []byte("./chunks/"+path.Base(runtime))) {
+			!bytes.Contains(app.Files[url], []byte(`"`+runtime+`"`)) {
 			t.Errorf("entry %q at %q does not import %q", name, url, runtime)
 		}
 	}
@@ -229,7 +228,7 @@ func TestBuildResolvesLateAndNavSplitsDynamically(t *testing.T) {
 	if strings.Contains(navCode, "TextDecoderStream") || strings.Contains(navCode, "customElements") {
 		t.Fatalf("nav entry inlined late.js instead of dynamically importing it:\n%s", navCode)
 	}
-	if !strings.Contains(navCode, `import("./chunks/late-`) {
+	if !strings.Contains(navCode, `import("/assets/chunks/late-`) {
 		t.Fatalf("nav entry did not dynamically import split late chunk:\n%s", navCode)
 	}
 	// late.js must NOT be statically preloaded by nav!

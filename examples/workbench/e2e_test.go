@@ -627,7 +627,7 @@ func TestE2EAssetCache(t *testing.T) {
 	if len(entries) != 3 {
 		t.Fatalf("expected two eager entries and one module marker: %v", entries)
 	}
-	chunks := regexp.MustCompile(`"\./(chunks/[\w-]+\.js)"`)
+	chunks := regexp.MustCompile(`"/assets/(chunks/[\w-]+\.js)"`)
 	const immutable = "public, max-age=31536000, immutable"
 	seen := make(map[string]bool)
 	for _, match := range entries {

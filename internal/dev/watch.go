@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/weftwood/weftwood/bundle"
 	"github.com/weftwood/weftwood/compiler"
 	"github.com/weftwood/weftwood/internal/appbuild"
 )
@@ -50,6 +51,13 @@ func classify(path string) change {
 	}
 	if strings.HasPrefix(path, publicPrefix) {
 		return publicSource
+	}
+	switch path {
+	case "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock":
+		return scriptSource // npm packages, which are not watched, changed
+	}
+	if bundle.IsFile(path) {
+		return scriptSource
 	}
 	if strings.HasSuffix(path, "_weft.go") || strings.HasSuffix(path, "_weft.client.ts") {
 		return 0

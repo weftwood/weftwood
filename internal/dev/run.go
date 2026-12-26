@@ -550,6 +550,11 @@ func cssChanges(previous, next map[string][]byte) []cssPair {
 			pairs = append(pairs, cssPair{From: from, To: to})
 		}
 	}
+	for name, from := range before.Styles {
+		if to := after.Styles[name]; to != "" && from != to {
+			pairs = append(pairs, cssPair{From: from, To: to})
+		}
+	}
 	slices.SortFunc(pairs, func(a, b cssPair) int { return strings.Compare(a.From, b.From) })
 	return pairs
 }

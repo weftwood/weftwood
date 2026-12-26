@@ -50,7 +50,7 @@ directory, and generated `_weft.go` and `_weft.client.ts` files are excluded.
 | `.weft` | Regenerate the affected packages. If the structural skeleton matches the running child, publish a new literal snapshot, update assets if needed, and reload without rebuilding Go. Otherwise rebundle JS if needed, build and swap Go, then reload. |
 | Go source or module files | Refresh generated components in the affected packages, since they can refer to package Go types. Build and swap Go, then reload. |
 | HTML | Build and swap Go to cover templates embedded into the app, then reload. |
-| JavaScript or TypeScript | Rebuild the JS bundle incrementally and reload the page. |
+| JavaScript or TypeScript, files that scripts import, and npm lock files | Rebuild the JS bundle incrementally and reload the page. |
 | CSS | Swap matching stylesheet URLs in the open page. Tailwind has its own watcher and can publish before the source watcher polls. |
 | Anything in `public/` | Publish the new file and reload the page. |
 | `weft.json` | Reread configuration, regenerate components and assets, and build and swap Go. |

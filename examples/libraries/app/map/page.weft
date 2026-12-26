@@ -1,0 +1,30 @@
+package app
+
+type MapProps struct {
+	Lat, Lng float64
+	Label    string
+}
+
+component Page() {
+	<h1>Map</h1>
+	<p>Leaflet shows tiles from this app. A tile server on another site needs an entry in the policy's img-src.</p>
+	<Map Lat={51.5007} Lng={-0.1246} Label="Westminster" />
+}
+
+island component Map(props MapProps) {
+	<script lang="ts">
+		import L from "leaflet"
+		import iconRetinaUrl from "leaflet/dist/images/marker-icon-2x.png"
+		import iconUrl from "leaflet/dist/images/marker-icon.png"
+		import shadowUrl from "leaflet/dist/images/marker-shadow.png"
+		import "leaflet/dist/leaflet.css"
+
+		L.Icon.Default.mergeOptions({ iconRetinaUrl, iconUrl, shadowUrl, imagePath: "" })
+		const at: [number, number] = [props.Lat, props.Lng]
+		const map = L.map($root).setView(at, 13)
+		L.tileLayer("/tile.svg", { attribution: "Example tiles" }).addTo(map)
+		L.marker(at, { title: props.Label }).addTo(map).bindPopup(props.Label)
+		$onCleanup(() => map.remove())
+	</script>
+	<div class="map"></div>
+}

@@ -116,7 +116,7 @@ func (d *DevAssets) Prepare(ctx context.Context, dir string, cfg Config, full, s
 	if len(entries) == 0 {
 		d.js.Close()
 		d.entries, d.app = nil, nil
-	} else if d.app == nil || scripts || full || !maps.Equal(d.entries, entries) {
+	} else if d.app == nil || scripts || full || len(d.app.Styles) > 0 || !maps.Equal(d.entries, entries) {
 		app, err := d.js.Rebuild(entries, bundle.Options{Minify: true, WorkingDir: dir})
 		if err != nil {
 			return nil, err

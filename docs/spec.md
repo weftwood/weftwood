@@ -79,11 +79,13 @@ expression rules are defined in the [compiler reference](compiler.md).
 Dynamic strings use UTF-8 on the server and Unicode scalar values in the
 browser. Both sinks replace NUL with U+FFFD. Go emits carriage returns as
 character references to preserve the original characters through HTML
-parsing. Single-line input values remove CR and LF. URL values go through
-the same SafeURL policy before HTML escaping or setting the DOM attribute.
-Key identities use the same NUL substitution and decimal integer spelling.
-Duplicate keys fail during SSR and before browser reconciliation of the
-new input.
+parsing. Single-line input values remove CR and LF. Finite `float64` values
+format identically to JavaScript's `String(n)`, including `0` for `-0`, and
+non-finite wire values or arithmetic results fail on both sides. URL values go
+through the same SafeURL policy before HTML escaping or setting the DOM
+attribute. Key identities use the same NUL substitution and decimal integer
+spelling; floats are not valid list keys. Duplicate keys fail during SSR and
+before browser reconciliation of the new input.
 
 DOM parity compares node types, sibling order, text, comments, attributes,
 and the bound live input properties. Attribute order is immaterial. The

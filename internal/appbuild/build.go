@@ -72,7 +72,7 @@ type css struct {
 }
 
 var logicalName = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
-var publicPath = regexp.MustCompile(`^[-a-zA-Z0-9_.]+(/[-a-zA-Z0-9_.]+)*$`)
+var publicPath = regexp.MustCompile(`^[-a-zA-Z0-9_.@+]+(/[-a-zA-Z0-9_.@+]+)*$`)
 
 // Run generates or checks the build config in each named app directory.
 func Run(args []string, stderr io.Writer) int {
@@ -286,10 +286,13 @@ func generate(ctx context.Context, dir string, cfg Config, app *bundle.App,
 	}
 	files := make(map[string][]byte)
 	if app != nil {
-		files, manifest.Entries = maps.Clone(app.Files), maps.Clone(app.Manifest)
+		files, manifest.Entries, manifest.Styles = maps.Clone(app.Files), maps.Clone(app.Manifest), app.Styles
 		var deferred []string
 		for name, entry := range cfg.JS {
 			if entry.Deferred {
+				if app.Styles[name] != "" {
+					return nil, fmt.Errorf("deferred entry %q imports CSS, which no page would load; import it from an eager entry or a css entry", name)
+				}
 				deferred = append(deferred, app.Manifest[name])
 			}
 		}

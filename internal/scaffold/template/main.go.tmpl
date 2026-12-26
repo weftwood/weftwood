@@ -15,7 +15,7 @@ import (
 
 // Browsers load only what this policy allows. Add a source here before using
 // images, fonts or scripts from another site.
-const contentSecurityPolicy = "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+const contentSecurityPolicy = "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 func newHandler() http.Handler {
 	pages := app.Routes(route.Options{
