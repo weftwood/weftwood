@@ -88,6 +88,10 @@ away mid-stream cancels the server work.
 loads the page as a stream. So resting on a link starts the slow queries once
 without using them; add `data-weft-prefetch="off"` to the link to avoid that.
 
+Safari shows nothing until a loading page has more than 200 characters of text.
+So the router adds invisible text after the shell, which takes no space, and
+removes it when the late module starts.
+
 A streamed response carries `Weft-Late: 1`, `X-Accel-Buffering: no`, and
 `Cache-Control: private, no-cache` by default. Gzip flushes per chunk.
 

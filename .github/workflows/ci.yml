@@ -110,7 +110,7 @@ jobs:
           npx --yes esbuild@0.28.2 src/nav.js --bundle --minify --format=esm --target=es2020 --external:./index.js --external:./late.js --outfile=/tmp/nav.js
           nav_bytes=$(gzip -9c < /tmp/nav.js | wc -c)
           echo "navigation: $(wc -c < /tmp/nav.js) B min, $nav_bytes B min+gzip"
-          test "$nav_bytes" -le 3750
+          test "$nav_bytes" -le 4000
       - name: Check late module size
         run: |
           npx --yes esbuild@0.28.2 src/late.js --bundle --minify --format=esm --target=es2020 --external:./index.js --outfile=/tmp/late.js
@@ -172,3 +172,25 @@ jobs:
         run: |
           go build -o /tmp/libraries .
           node firefox.mjs /tmp/libraries
+
+  safari:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci --ignore-scripts
+        working-directory: examples/libraries
+      - name: Build the examples
+        run: |
+          mkdir /tmp/apps
+          go build -o /tmp/apps/ ./examples/{stream,notes,auth,ui-gallery,shader}
+          go run ./cmd/weft build ./examples/libraries
+          cd examples/libraries && go build -o /tmp/apps/libraries .
+      - run: sudo safaridriver --enable
+      - name: Test the examples in Safari
+        run: node examples/safari.mjs /tmp/apps

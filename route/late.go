@@ -570,6 +570,12 @@ func renderSlotSafe(c *lateCollector, slot pendingSlot, w io.Writer) (err error)
 	return slot.body(w)
 }
 
+// Safari shows nothing, and runs no module scripts, until a loading page has more
+// than 200 characters of text. This text takes no space, so a short shell appears
+// at once. The late module removes it.
+var paintFiller = `<weft-late><svg aria-hidden="true" display="block" width="0" height="0"><text>` +
+	strings.Repeat("\u200b", 256) + `</text></svg></weft-late>`
+
 var streamGzipWriters = sync.Pool{New: func() any {
 	zw, _ := gzip.NewWriterLevel(io.Discard, gzip.BestSpeed)
 	return zw
@@ -663,7 +669,7 @@ func (req *request) stream(w http.ResponseWriter, c *lateCollector) {
 				return err
 			}
 		}
-		_, err := io.WriteString(out, "<weft-late shell></weft-late>")
+		_, err := io.WriteString(out, "<weft-late shell></weft-late>"+paintFiller)
 		return err
 	}); err != nil {
 		return

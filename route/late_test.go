@@ -185,7 +185,7 @@ func TestLateStreamingRealHTTPAndGzip(t *testing.T) {
 			}
 
 			// Read until <weft-late shell></weft-late> BEFORE releasing either gate.
-			shell := readUntil(t, reader, "<weft-late shell></weft-late>")
+			shell := readUntil(t, reader, shellEnd)
 			for _, want := range []string{
 				"<h1>Shell Title</h1>",
 				"<p>pending-1</p>",
@@ -220,6 +220,11 @@ func TestLateStreamingRealHTTPAndGzip(t *testing.T) {
 		})
 	}
 }
+
+const shellMark = "<weft-late shell></weft-late>"
+
+// The first flush ends with the text that makes Safari show a short shell.
+var shellEnd = shellMark + paintFiller
 
 func readUntil(t *testing.T, r io.Reader, delim string) string {
 	t.Helper()
@@ -300,7 +305,7 @@ func TestLateNestedAwait(t *testing.T) {
 	}
 	defer res.Body.Close()
 
-	shell := readUntil(t, res.Body, "<weft-late shell></weft-late>")
+	shell := readUntil(t, res.Body, shellEnd)
 	if !strings.Contains(shell, "outer-pending") {
 		t.Fatalf("shell missing outer-pending: %s", shell)
 	}
@@ -375,7 +380,7 @@ func TestLateFailuresAndPanics(t *testing.T) {
 					}
 					defer res.Body.Close()
 					if stream {
-						_ = readUntil(t, res.Body, "<weft-late shell></weft-late>")
+						_ = readUntil(t, res.Body, shellEnd)
 						close(gate)
 					}
 					body, err := io.ReadAll(res.Body)
@@ -488,7 +493,7 @@ func TestLateContextIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer res.Body.Close()
-	_ = readUntil(t, res.Body, "<weft-late shell></weft-late>")
+	_ = readUntil(t, res.Body, shellEnd)
 	close(gate)
 	body, err := io.ReadAll(res.Body)
 	if err != nil {
@@ -549,7 +554,7 @@ func TestLateCancellationAndNoGoroutineLeaks(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_ = readUntil(t, res.Body, "<weft-late shell></weft-late>")
+		_ = readUntil(t, res.Body, shellEnd)
 		<-started
 		cancel()
 		res.Body.Close()
@@ -825,7 +830,7 @@ func TestLateLayoutAlwaysWaitsAndRunsConcurrently(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer res.Body.Close()
-	shell := readUntil(t, res.Body, "<weft-late shell></weft-late>")
+	shell := readUntil(t, res.Body, shellEnd)
 	if !strings.Contains(shell, "<nav>NavReady</nav>") || strings.Contains(shell, "nav-pending") {
 		t.Fatalf("layout Later was not resolved in shell:\n%s", shell)
 	}
@@ -943,7 +948,7 @@ func TestLateSlowSectionNotCutOffByServerWriteTimeout(t *testing.T) {
 	}
 	defer res.Body.Close()
 
-	_ = readUntil(t, res.Body, "<weft-late shell></weft-late>")
+	_ = readUntil(t, res.Body, shellEnd)
 	// Wait longer than srv.WriteTimeout (80ms) before releasing the late work.
 	time.Sleep(150 * time.Millisecond)
 	close(gate)
@@ -1005,7 +1010,7 @@ func TestLateStalledClientTimesOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Read just the shell so streaming starts, then stop reading to stall.
-	_ = readUntil(t, conn, "<weft-late shell></weft-late>")
+	_ = readUntil(t, conn, shellEnd)
 	close(gate)
 
 	select {
@@ -1051,7 +1056,7 @@ func TestLateAwaitInsidePending(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer res.Body.Close()
-		if shell := readUntil(t, res.Body, "<weft-late shell></weft-late>"); !strings.Contains(shell, "inner-pending") {
+		if shell := readUntil(t, res.Body, shellEnd); !strings.Contains(shell, "inner-pending") {
 			t.Fatalf("shell: %s", shell)
 		}
 		close(innerGate)
