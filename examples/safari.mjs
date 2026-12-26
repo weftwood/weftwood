@@ -46,9 +46,9 @@ const submit = (form, fields) => run(`
   form.querySelector("[type=submit]").click();`);
 
 /** Start an app and wait until it answers. */
-async function start(name) {
+async function start(name, ...args) {
   const addr = `127.0.0.1:${port++}`;
-  const app = spawn(join(process.argv[2], name), ["-addr", addr], { stdio: ["ignore", "ignore", "pipe"] });
+  const app = spawn(join(process.argv[2], name), ["-addr", addr, ...args], { stdio: ["ignore", "ignore", "pipe"] });
   children.push(app);
   app.log = "";
   app.stderr.on("data", (data) => { app.log += data; });
@@ -59,15 +59,16 @@ async function start(name) {
 
 const tests = {
   async stream() {
-    const { origin } = await start("stream");
+    const { origin } = await start("stream", "-slow", "3s");
     const filled = `document.querySelector("#slow-section .ready") && document.querySelector("#metrics-body tr + tr")
       && document.querySelector("#broken-section .failed") && !document.querySelector("weft-late, template")`;
     await open(origin);
     await check("late sections after a load", filled);
     // Safari holds a short page back until it ends, unless the router adds text.
-    const [paint, end] = await read(`[performance.getEntriesByName("first-contentful-paint")[0].startTime,
-      performance.getEntriesByType("navigation")[0].responseEnd]`);
-    report("the shell shows before the late sections", paint < end - 200, `${Math.round(paint)} of ${Math.round(end)} ms`);
+    // The load event comes after the last section, at 3 s or later.
+    const load = await until(() => read(`performance.getEntriesByType("navigation")[0].loadEventStart`));
+    const paint = await read(`performance.getEntriesByName("first-contentful-paint")[0].startTime`);
+    report("the shell shows before the late sections", paint < load - 1000, `${Math.round(paint)} of ${Math.round(load)} ms`);
     await click("#shell-counter button");
     await click("#late-counter button");
     await check("islands in the shell and in a late section",
