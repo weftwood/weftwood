@@ -1,9 +1,11 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/weftwood/weftwood/examples/stream/app"
 	"github.com/weftwood/weftwood/examples/stream/webassets"
@@ -28,7 +30,16 @@ func newHandler(onError func(*http.Request, int, error)) http.Handler {
 
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8080", "listen address")
+	slow := flag.Duration("slow", 500*time.Millisecond, "time that the slowest section takes")
 	flag.Parse()
+	app.SetControls(app.Controls{WaitSlow: func(ctx context.Context) error {
+		select {
+		case <-time.After(*slow):
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}})
 	if err := serve.Run(newHandler(nil), serve.Options{Addr: *addr, LivePath: "/livez", ReadyPath: "/readyz"}); err != nil {
 		log.Fatal(err)
 	}
