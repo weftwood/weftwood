@@ -78,7 +78,8 @@ func New(t *testing.T, timeout time.Duration) *Browser {
 		t.Skip("set CHROME_PATH and run without -short for the Chrome E2E")
 	}
 	options := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
-	options = append(options, chromedp.ExecPath(chrome))
+	// CI has no GPU, and Chrome then needs this flag to offer WebGL.
+	options = append(options, chromedp.ExecPath(chrome), chromedp.Flag("enable-unsafe-swiftshader", true))
 	alloc, cancelAlloc := chromedp.NewExecAllocator(t.Context(), options...)
 	t.Cleanup(cancelAlloc)
 	ctx, closeBrowser := chromedp.NewContext(alloc)

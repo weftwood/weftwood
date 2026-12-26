@@ -161,7 +161,8 @@ or an upstream encoding other than identity also passes through.
 The module listens on `/__weft/events` for page reloads, stylesheet swaps,
 errors, and recovery. An HTML revision and a short event history allow it to
 catch changes that occurred before the stream connected. On disconnect it
-reconnects with backoff. When the dev server restarts at the same address, the
+reconnects with backoff. The overlay also shows errors from islands, such as a
+[shader](shaders.md) that does not compile. When the dev server restarts at the same address, the
 first ready app triggers a reload. CSS updates target existing stylesheet
 links by their manifest URL and preserve the current document.
 

@@ -25,6 +25,7 @@ const (
 	islandError    = "WEFT0014"
 	scriptError    = "WEFT0015"
 	svgError       = "WEFT0016"
+	shaderError    = "WEFT0026"
 )
 
 // Diagnostic describes a compiler error or warning. Columns count UTF-8 bytes.
@@ -177,6 +178,7 @@ type control struct {
 type islandDecl struct {
 	states []stateDecl
 	script *fragment
+	glsl   *fragment
 	plan   *islandPlan
 }
 

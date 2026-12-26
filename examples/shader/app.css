@@ -1,0 +1,103 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, sans-serif;
+  background: #0b1220;
+  color: #e6edf7;
+}
+
+nav {
+  display: flex;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid #1e293b;
+}
+
+nav a {
+  color: #93c5fd;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+nav a:hover {
+  text-decoration: underline;
+}
+
+main {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.rings {
+  height: 100%;
+}
+
+.toggle-palette {
+  position: absolute;
+  inset: auto auto 1rem 1rem;
+}
+
+button {
+  padding: 0.55rem 1rem;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  background: #1e293b;
+  color: #f8fafc;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #334155;
+}
+
+.shader-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #102a43, #243b53);
+}
+
+.hero-frame {
+  height: 360px;
+}
+
+.tile-frame {
+  height: 240px;
+}
+
+.shader-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+}
+
+.shader-canvas[data-shader="ready"] {
+  opacity: 1;
+}
+
+.shader-canvas[data-shader="failed"] {
+  display: none;
+}
+
+.hidden-canvas {
+  display: none;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.below-fold {
+  margin-top: 1200px;
+  padding: 1rem 0 4rem;
+  color: #94a3b8;
+}

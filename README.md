@@ -47,7 +47,7 @@ The new app has a layout, a page with an interactive part, a form, error pages, 
 and a CI workflow. Its README explains the rest. From there:
 
 - [Pages, forms and uploads](docs/routing.md), [components and islands](docs/compiler.md),
-  [UI kit](docs/ui.md)
+  [UI kit](docs/ui.md), [shaders](docs/shaders.md)
 - [Signup, login and password reset](docs/auth.md), [email](docs/mail.md),
   [background jobs](docs/jobs.md)
 - [Running in production](docs/deploy.md), [security](docs/security.md)

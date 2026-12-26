@@ -13,6 +13,7 @@ import (
 type islandPlan struct {
 	root       islandElement
 	states     []islandState
+	shader     *islandShader
 	propsAlias bool
 }
 
@@ -82,6 +83,8 @@ type islandPlanner struct {
 	nextID    int
 	mutable   map[string]bool
 	hasScript bool
+	canvas    int // source offset of the canvas a shader draws on, or -1
+	canvasID  int // its binding ID, or 0 if it is the root
 }
 
 func (p *parser) planIslands(program *program, siblings packageReader) {
@@ -121,6 +124,7 @@ func (p *parser) planIslands(program *program, siblings packageReader) {
 			exprCompiler: exprCompiler{p, prefix, exprScope{param.name.text: {goCode: param.name.text, jsCode: param.name.text, typ: wire}}},
 			mutable:      make(map[string]bool),
 			hasScript:    c.island.script != nil,
+			canvas:       -1,
 		}
 		plan := &islandPlan{propsAlias: param.typ.text != c.name.text+"Props"}
 		if plan.propsAlias && pkg.Scope().Lookup(c.name.text+"Props") != nil {
@@ -138,7 +142,14 @@ func (p *parser) planIslands(program *program, siblings packageReader) {
 			p.span(c.name, islandError, "give the island exactly one real HTML root element")
 			continue
 		}
+		if c.island.glsl != nil {
+			plan.shader = p.parseShader(*c.island.glsl, plan.states)
+			ctx.canvas = p.shaderCanvas(c.name, root)
+		}
 		plan.root = ctx.element(root, "", false, true)
+		if plan.shader != nil {
+			plan.shader.canvas = ctx.canvasID
+		}
 		c.island.plan = plan
 	}
 }
@@ -346,6 +357,12 @@ func (ctx *islandPlanner) element(n element, parent string, recreate, root bool)
 		if (attr.event != "" || attr.value != nil) && out.id == 0 {
 			out.id = ctx.id()
 		}
+	}
+	if n.name.at == ctx.canvas && !root {
+		if out.id == 0 {
+			out.id = ctx.id()
+		}
+		ctx.canvasID = out.id
 	}
 	body := meaningful(n.body)
 	if len(body) == 1 {

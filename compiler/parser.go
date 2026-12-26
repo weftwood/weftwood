@@ -172,15 +172,16 @@ func (p *parser) parseComponent() component {
 		return c
 	}
 	if p.island {
-		c.island = p.islandPrelude()
+		c.island = p.islandPrelude(true)
 	}
 	c.body = p.block()
 	return c
 }
 
 // An island or row prelude contains one-line declarations followed by
-// optional TypeScript. The fence is consumed before entering the HTML parser.
-func (p *parser) islandPrelude() *islandDecl {
+// optional TypeScript and (for islands) GLSL fences. The fences are consumed
+// before entering the HTML parser.
+func (p *parser) islandPrelude(allowGLSL bool) *islandDecl {
 	d := &islandDecl{}
 	p.goSpace()
 	for p.word("state") || p.word("computed") {
@@ -202,18 +203,54 @@ func (p *parser) islandPrelude() *islandDecl {
 		d.states = append(d.states, stateDecl{name, init, kind.text == "computed"})
 		p.goSpace()
 	}
-	if p.take(`<script lang="ts">`) {
-		start := p.i
-		end := strings.Index(p.src[start:], "</script>")
-		if end < 0 {
-			p.error(start, scriptError, "close the client script with </script>")
-			p.i = len(p.src)
-		} else {
-			d.script = &fragment{p.src[start : start+end], start}
+	for {
+		saved := p.i
+		if d.script != nil || d.glsl != nil {
+			p.goSpace()
+		}
+		switch {
+		case p.has(`<script lang="ts">`):
+			tagStart := p.i
+			p.i += len(`<script lang="ts">`)
+			start := p.i
+			end := strings.Index(p.src[start:], "</script>")
+			if end < 0 {
+				p.error(start, scriptError, "close the client script with </script>")
+				p.i = len(p.src)
+				return d
+			}
+			body := fragment{p.src[start : start+end], start}
 			p.i = start + end + len("</script>")
+			if d.script != nil {
+				p.error(tagStart, scriptError, "an island or row can have at most one <script lang=\"ts\">")
+			} else {
+				d.script = &body
+			}
+		case p.has(`<script lang="glsl">`):
+			tagStart := p.i
+			p.i += len(`<script lang="glsl">`)
+			start := p.i
+			end := strings.Index(p.src[start:], "</script>")
+			if end < 0 {
+				p.error(start, shaderError, "close the GLSL shader with </script>")
+				p.i = len(p.src)
+				return d
+			}
+			body := fragment{p.src[start : start+end], start}
+			p.i = start + end + len("</script>")
+			switch {
+			case !allowGLSL:
+				p.error(tagStart, islandError, "<script lang=\"glsl\"> is not allowed in keyed rows")
+			case d.glsl != nil:
+				p.error(tagStart, shaderError, "an island can have at most one <script lang=\"glsl\">")
+			default:
+				d.glsl = &body
+			}
+		default:
+			p.i = saved
+			return d
 		}
 	}
-	return d
 }
 
 func (p *parser) block() []node {
@@ -302,7 +339,7 @@ func (p *parser) parseControl(kind fragment) control {
 		return c
 	}
 	if key != nil {
-		c.prelude = p.islandPrelude()
+		c.prelude = p.islandPrelude(false)
 	}
 	c.body = p.block()
 	if kind.text != "if" {

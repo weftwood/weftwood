@@ -20,6 +20,11 @@ change.
   their code. See [route islands](docs/routing.md#route-islands-and-tooling).
 - A `.weft` file in the routes directory that is not a page, layout, not-found or
   error file is now an error. It used to be ignored.
+- Shaders: a `<script lang="glsl">` block in an island draws a WebGL2 shader on its
+  `<canvas>`, with the island's state as uniforms. Weftwood handles resizing,
+  pausing off screen, reduced motion and lost contexts. See
+  [shaders](docs/shaders.md).
+- `weft dev` shows islands that fail in the browser in its error overlay.
 - `for _, x := range []string{"a"} {` in a component now says that the list
   needs parentheses.
 - Fixed: with enhanced navigation in Chrome and Edge 102 to 134, forms lost their
