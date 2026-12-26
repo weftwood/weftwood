@@ -31,6 +31,8 @@ const (
 type Manifest struct {
 	Entries  map[string]string   `json:"entries"`
 	Preloads map[string][]string `json:"preloads"`
+	// Styles maps a script entry to the CSS that its modules import.
+	Styles map[string]string `json:"styles,omitempty"`
 	// Public maps the URL path of each file in public/ to its content hash.
 	Public map[string]string `json:"public,omitempty"`
 }
@@ -74,7 +76,7 @@ func (b *Build) BuildID() string {
 // Manifest returns a copy of the logical entry URLs and preload graph.
 func (b *Build) Manifest() Manifest {
 	current := b.currentManifest()
-	m := Manifest{Entries: maps.Clone(current.Entries), Preloads: maps.Clone(current.Preloads), Public: maps.Clone(current.Public)}
+	m := Manifest{Entries: maps.Clone(current.Entries), Preloads: maps.Clone(current.Preloads), Styles: maps.Clone(current.Styles), Public: maps.Clone(current.Public)}
 	for name, imports := range m.Preloads {
 		m.Preloads[name] = slices.Clone(imports)
 	}
@@ -111,7 +113,12 @@ func (b *Build) Preloads(entries ...string) []string {
 // Resolve returns stylesheet, preload, and script URLs from one manifest.
 func (b *Build) Resolve(styles, entries []string) (css, preloads, js []string) {
 	m := b.currentManifest()
-	return m.urls(styles), m.preloads(entries), m.urls(entries)
+	for _, entry := range entries {
+		if url := m.Styles[entry]; url != "" && !slices.Contains(css, url) {
+			css = append(css, url)
+		}
+	}
+	return append(css, m.urls(styles)...), m.preloads(entries), m.urls(entries)
 }
 
 func (m Manifest) urls(entries []string) []string {

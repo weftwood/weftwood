@@ -1,0 +1,48 @@
+package app
+
+type GlobeProps struct{ Zoom float64 }
+
+component Page() {
+	<h1>Globe</h1>
+	<p>MapLibre and its worker are over 400 KB, so they load after the page is ready.</p>
+	<Globe Zoom={1.5} />
+}
+
+island component Globe(props GlobeProps) {
+	state ready = false
+	<script lang="ts">
+		import type { Map } from "maplibre-gl"
+		import workerURL from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"
+		import "maplibre-gl/dist/maplibre-gl.css"
+
+		let map: Map | undefined
+		let left = false
+		$onCleanup(() => {
+			left = true
+			map?.remove()
+		})
+		import("maplibre-gl").then((maplibre) => {
+			if (left) return
+			maplibre.setWorkerUrl(workerURL)
+			map = new maplibre.Map({
+				container: $root.querySelector<HTMLElement>(".map")!,
+				center: [0, 20],
+				zoom: props.Zoom,
+				style: {
+					version: 8,
+					projection: { type: "globe" },
+					sources: { box: { type: "geojson", data: { type: "Polygon", coordinates: [[[-30, 0], [30, 0], [30, 40], [-30, 40], [-30, 0]]] } } },
+					layers: [
+						{ id: "sea", type: "background", paint: { "background-color": "#bfdbfe" } },
+						{ id: "land", type: "fill", source: "box", paint: { "fill-color": "#16a34a" } },
+					],
+				},
+			})
+			map.addControl(new maplibre.NavigationControl())
+			map.once("idle", () => ready.set(true))
+		})
+	</script>
+	<section aria-busy={!ready}>
+		<div class="map"></div>
+	</section>
+}

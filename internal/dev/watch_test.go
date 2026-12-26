@@ -3,6 +3,7 @@ package dev
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -12,9 +13,9 @@ func TestClassifyAndIgnore(t *testing.T) {
 		"weft.json": configSource, "sub/weft.json": 0, "main.go": goSource, "go.mod": goSource,
 		"counter.weft": templateSource, "entry.js": scriptSource, "src/entry.ts": scriptSource,
 		"app.css": styleSource, "page.html": htmlSource, "counter_weft.go": 0,
-		"counter_weft.client.ts": 0, "image.png": 0,
+		"counter_weft.client.ts": 0, "image.png": scriptSource, "notes.txt": 0,
 		"public/logo.png": publicSource, "public/app.css": publicSource, "public/.well-known/security.txt": publicSource,
-		"public2/a.css": styleSource, "app/public/logo.png": 0,
+		"public2/a.css": styleSource, "app/public/logo.png": scriptSource, "package-lock.json": scriptSource, "tools/package-lock.json": 0,
 	} {
 		if got := classify(filepath.FromSlash(path)); got != want {
 			t.Errorf("classify(%q) = %d, want %d", path, got, want)
@@ -107,5 +108,18 @@ func TestPollDelayBacksOffForSlowScans(t *testing.T) {
 	}
 	if got := pollDelay(24 * time.Millisecond); got != 192*time.Millisecond {
 		t.Fatalf("slow scan delay = %v, want 192ms", got)
+	}
+}
+
+func TestCSSChanges(t *testing.T) {
+	manifest := func(version string) map[string][]byte {
+		return map[string][]byte{"manifest.json": []byte(`{
+			"entries": {"style":"/assets/style-` + version + `.css","page":"/assets/page-` + version + `.js"},
+			"styles": {"page":"/assets/page-` + version + `.css","same":"/assets/same.css"}
+		}`)}
+	}
+	want := []cssPair{{From: "/assets/page-A.css", To: "/assets/page-B.css"}, {From: "/assets/style-A.css", To: "/assets/style-B.css"}}
+	if got := cssChanges(manifest("A"), manifest("B")); !slices.Equal(got, want) {
+		t.Errorf("cssChanges = %v, want %v", got, want)
 	}
 }

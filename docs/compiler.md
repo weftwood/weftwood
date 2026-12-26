@@ -363,20 +363,22 @@ the app's modules.
 ### Wire data
 
 Every field must be exported and explicitly named. Types are strings,
-booleans, signed or unsigned integers within ±(2^53−1), nested wire structs,
-and slices of those types. The same rules apply to named scalar types.
-Use the field's Go spelling as its JSON key by default. A `json:"key"`
-tag overrides it. Keys must be unique within the struct and use ASCII letters,
-digits, and underscores, with a letter or underscore first. Tag options,
-embedded fields, pointers, floats, maps, interfaces, recursive types, and
-generic DTOs are outside the wire format.
+booleans, signed or unsigned integers within ±(2^53−1), finite `float64`
+values, nested wire structs, and slices of those types. The same rules apply
+to named scalar types. `float32` is rejected; use `float64` so server and
+browser values match. Use the field's Go spelling as its JSON key by default.
+A `json:"key"` tag overrides it. Keys must be unique within the struct and use
+ASCII letters, digits, and underscores, with a letter or underscore first. Tag
+options, embedded fields, pointers, `float32`, maps, interfaces, recursive
+types, and generic DTOs are outside the wire format.
 
 Before SSR, the renderer projects the value into plain JSON and checks the
-integer bound and UTF-8 validity. This projection includes every field and
-ignores Go marshaling methods. All slices serialize as arrays, including byte
-slices. A nil slice becomes an empty array. In shared expressions use the Go
-field name. In the script use its wire key, for example `props.start` for
-`props.Start`.
+integer bound, finite `float64` values (rejecting `NaN` and `±Inf`), and UTF-8
+validity. Negative zero serializes as `-0` so server and browser observe the
+same value and print `0`. This projection includes every field and ignores Go
+marshaling methods. All slices serialize as arrays, including byte slices. A
+nil slice becomes an empty array. In shared expressions use the Go field name.
+In the script use its wire key, for example `props.start` for `props.Start`.
 
 ### State, expressions, and events
 
@@ -395,18 +397,22 @@ element and `$onCleanup(fn)` registers a disposer for the current setup
 scope.
 
 The fenced TypeScript runs inside setup. It can define handlers, closures,
-and helpers. esbuild checks syntax and removes types. Static import and export
-declarations inside the fence are unsupported. Code in the fence is trusted
-application code.
+and helpers. esbuild checks syntax and removes types. Import declarations go at
+the top of the fence, before other code, and move to the top level of the
+generated module. See [npm packages](packages.md). Fences in keyed rows cannot
+have them, and export declarations are unsupported. Code in the fence is
+trusted application code.
 
 Shared markup and state can use these expressions.
 
 | Expressions | Contract |
 | --- | --- |
-| String, boolean, and integer literals, parentheses, props and row fields, state names | Go literal spelling and field names. Use UTF-8 strings and safe integers. |
+| String, boolean, integer, and decimal float literals (`0.5`, `1e3`, `.5`), parentheses, props and row fields, state names | Go literal spelling and field names. Use UTF-8 strings, safe integers, and finite decimal floats. Hex floats and imaginary literals are rejected. |
 | `+`, `-`, `*`, `/`, `%` on integers, unary `+` and `-` | Exact signed arithmetic. Division truncates toward zero and remainder uses the dividend's sign. Division by zero or an intermediate outside ±(2^53−1) fails. Go returns a render error and the browser raises an exception. |
+| `+`, `-`, `*`, `/` on `float64`, unary `+` and `-` | IEEE 754 `float64` arithmetic evaluated at run time without FMA fusion or constant folding. `%` is rejected on floats. Division by zero or a non-finite result fails on both sides. Untyped integer literals combine with floats (`props.Price * 2`); integer and float values do not mix directly. |
+| `float64(expr)` | Exact conversion from an integer (or float) expression to `float64`. `state x = 1` stays an integer; `state x = 1.0` is a float. |
 | `+` on strings | Concatenation of strings. |
-| `==`, `!=`, `<`, `<=`, `>`, `>=` | Compare equal scalar kinds. String ordering is UTF-8 byte order. Booleans support equality and inequality. |
+| `==`, `!=`, `<`, `<=`, `>`, `>=` | Compare equal scalar kinds, or a float with an untyped integer literal. String ordering is UTF-8 byte order. Booleans support equality and inequality. |
 | `&&`, `\|\|`, `!` | Boolean operands with short-circuiting. |
 | `len(value)` | UTF-8 bytes for strings, element count for slices. |
 | `sortBy(items, enabled, item, item.Field, "first", "second")` | Stably sort a copy of a slice by the given order of string keys. Unlisted keys follow listed keys, and ties preserve input order. A false flag returns the original slice. |
@@ -415,9 +421,12 @@ The `sortBy` key expression can read its item binding and shared literals.
 It must return a string. Supply at least one distinct string literal in
 the desired order.
 
+Text and attribute bindings print `float64` values identically to JavaScript's
+`String(n)` (for example `0.1`, `100`, `1e+21`, `1e-7`, and `0` for `-0`).
+
 State references in markup implicitly read signals. Only the shared subset
 can run in browser-created markup. Go-only calls, indexing, method calls,
-conversions, floats, implicit coercion, and ternaries are outside it.
+other conversions, implicit coercion, and ternaries are outside it.
 The compiler reports the offending expression's source span. For any control
 whose value is browser-observed, replace arbitrary Go logic with wire fields or
 shared operations. Outside browser-created ranges, Go-only interpolations, attributes, and

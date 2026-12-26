@@ -18,6 +18,8 @@ const q = (r, s) => r.querySelector(s);
 const qa = (r, s) => [...r.querySelectorAll(s)];
 const ga = (e, k) => e?.getAttribute?.(k);
 const key = (u) => u.pathname + u.search;
+// Firefox sets the async property of every script it parses in a detached page.
+const lazy = (e) => e.hasAttribute("async");
 const html = (r) => /text\/html/i.test(r.headers.get("content-type") || "");
 // Unlike DOMParser, this keeps declarative shadow roots.
 const parse = async (r) => Document.parseHTMLUnsafe(await r.text());
@@ -196,7 +198,7 @@ function onNavigate(ev) {
               addCSS.push(l);
               waits.push(new Promise((r) => { const t = setTimeout(r, 5e3); l.onload = l.onerror = () => (clearTimeout(t), r()); }));
             }
-          } else if (e.type === "module" && ga(e, "src") && !e.async) {
+          } else if (e.type === "module" && ga(e, "src") && !lazy(e)) {
             const u = U(ga(e, "src"), url);
             if (same(u) && !loaded.has(u.href)) waits.push(import(u.href).then(() => loaded.add(u.href)));
           }
@@ -205,7 +207,7 @@ function onNavigate(ev) {
         if (sig.aborted || !ok) { addCSS.forEach((l) => l.remove()); return !sig.aborted && fail(url, go); }
 
         d.title = doc.title;
-        const mg = (e) => !(e.async || (e.name ? /^(viewport|weft-build|weft-dev-)/.test(e.name) : ga(e, "src")?.startsWith("/__weft/")));
+        const mg = (e) => !(lazy(e) || (e.name ? /^(viewport|weft-build|weft-dev-)/.test(e.name) : ga(e, "src")?.startsWith("/__weft/")));
         const wb = q(H0, "meta[name=weft-build]");
         qa(H0, M).forEach((e) => mg(e) && e.remove());
         qa(H1, M).forEach((e) => mg(e) && (e.name && wb ? wb.before(ad(e)) : H0.append(ad(e))));

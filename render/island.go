@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"math"
 	"reflect"
 	"slices"
 	"strconv"
@@ -45,6 +46,12 @@ func projectWire(v reflect.Value) (any, error) {
 		if n <= maxWireInteger {
 			return n, nil
 		}
+	case reflect.Float64:
+		f := v.Float()
+		if math.IsNaN(f) || math.IsInf(f, 0) {
+			return nil, fmt.Errorf("weftwood: wire float must be finite")
+		}
+		return f, nil
 	case reflect.Struct:
 		obj := make(map[string]any, v.NumField())
 		for i := range v.NumField() {
@@ -118,7 +125,7 @@ var islandEscape = strings.NewReplacer("\r", "&#13;", "\x00", "\uFFFD")
 
 // IslandValue writes a shared scalar, preserving CR through the HTML parser
 // and replacing NUL in both HTML and DOM writes.
-func IslandValue[T string | bool | int64](w io.Writer, value T) error {
+func IslandValue[T string | bool | int64 | float64](w io.Writer, value T) error {
 	switch value := any(value).(type) {
 	case string:
 		_, err := io.WriteString(w, islandEscape.Replace(html.EscapeString(value)))
@@ -129,14 +136,29 @@ func IslandValue[T string | bool | int64](w io.Writer, value T) error {
 	case int64:
 		_, err := io.WriteString(w, strconv.FormatInt(value, 10))
 		return err
+	case float64:
+		_, err := io.WriteString(w, formatJSFloat(value))
+		return err
 	}
 	panic("unreachable island value type")
+}
+
+// formatJSFloat formats a finite f as JavaScript's String(f) does.
+func formatJSFloat(f float64) string {
+	if f == 0 {
+		return "0" // -0 too
+	}
+	if abs := math.Abs(f); abs >= 1e-6 && abs < 1e21 {
+		return strconv.FormatFloat(f, 'f', -1, 64)
+	}
+	// Go pads the exponent to two digits.
+	return strings.Replace(strconv.FormatFloat(f, 'e', -1, 64), "e-0", "e-", 1)
 }
 
 var inputLineBreaks = strings.NewReplacer("\r", "", "\n", "")
 
 // IslandInputValue writes the canonical value of a single-line text input.
-func IslandInputValue[T string | bool | int64](w io.Writer, value T) error {
+func IslandInputValue[T string | bool | int64 | float64](w io.Writer, value T) error {
 	if text, ok := any(value).(string); ok {
 		return IslandValue(w, inputLineBreaks.Replace(text))
 	}
@@ -231,4 +253,28 @@ func absWire(n int64) int64 {
 		return -n
 	}
 	return n
+}
+
+// FloatNeg negates a float64 at run time so -0.0 retains its sign bit.
+func FloatNeg(a float64) float64 { return -a }
+
+// FloatOp evaluates float64 arithmetic with the browser's result. A call keeps
+// Go from folding constants exactly, and the conversions from fusing two
+// operations into one. Like the browser, it fails if the result is not finite.
+func FloatOp(op string, a, b float64) float64 {
+	var result float64
+	switch op {
+	case "+":
+		result = float64(a + b)
+	case "-":
+		result = float64(a - b)
+	case "*":
+		result = float64(a * b)
+	case "/":
+		result = float64(a / b)
+	}
+	if math.IsNaN(result) || math.IsInf(result, 0) {
+		panic(expressionFault("float result is not finite, as after a division by zero"))
+	}
+	return result
 }

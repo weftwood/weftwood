@@ -144,3 +144,31 @@ jobs:
       - name: Create, build and test a new app
         run: go test ./internal/scaffold -v
       - run: go test ./internal/dev -run '^TestE2E(ChromeDev|ChromeDevShader|DevRoutes)$' -v
+
+  packages:
+    runs-on: ubuntu-latest
+    env:
+      CHROME_PATH: /usr/bin/google-chrome
+    defaults:
+      run:
+        working-directory: examples/libraries
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+          cache-dependency-path: examples/libraries/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci --ignore-scripts
+      - name: Build with npm packages
+        run: go run ./cmd/weft build ./examples/libraries
+        working-directory: .
+      - run: go vet ./...
+      - name: Test charts, an editor and maps in Chrome
+        run: go test -v ./...
+      - name: Test page changes in Firefox
+        run: |
+          go build -o /tmp/libraries .
+          node firefox.mjs /tmp/libraries

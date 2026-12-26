@@ -7,6 +7,7 @@ import (
 	"go/constant"
 	goparser "go/parser"
 	"go/token"
+	"math"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -15,10 +16,12 @@ import (
 const maxWireInt = 1<<53 - 1
 
 type islandExpr struct {
-	goCode string
-	jsCode string
-	typ    *wireType
-	at     int
+	goCode     string
+	jsCode     string
+	typ        *wireType
+	at         int
+	untypedInt bool
+	intVal     int64
 }
 
 type exprScope map[string]islandExpr
@@ -65,7 +68,7 @@ func (x exprCompiler) lower(f fragment, n ast.Expr, depth int) *islandExpr {
 			return &ref
 		}
 		if n.Name == "true" || n.Name == "false" {
-			return &islandExpr{n.Name, n.Name, boolWire, 0}
+			return &islandExpr{goCode: n.Name, jsCode: n.Name, typ: boolWire}
 		}
 		return x.bad(f, n, "unknown shared name "+n.Name)
 	case *ast.BasicLit:
@@ -74,15 +77,29 @@ func (x exprCompiler) lower(f fragment, n ast.Expr, depth int) *islandExpr {
 			value, ok := constant.Int64Val(constant.MakeFromLiteral(n.Value, token.INT, 0))
 			if ok && value >= 0 && value <= maxWireInt {
 				dec := strconv.FormatInt(value, 10)
-				return &islandExpr{"int64(" + dec + ")", dec, intWire, 0}
+				return &islandExpr{goCode: "int64(" + dec + ")", jsCode: dec, typ: intWire, untypedInt: true, intVal: value}
 			}
+			return x.bad(f, n, "integer literal must be within ±(2^53-1)")
+		case token.FLOAT:
+			if strings.HasPrefix(n.Value, "0x") || strings.HasPrefix(n.Value, "0X") {
+				return x.bad(f, n, "hexadecimal float literals are not supported; use decimal float syntax")
+			}
+			value, _ := constant.Float64Val(constant.MakeFromLiteral(n.Value, token.FLOAT, 0))
+			if math.IsNaN(value) || math.IsInf(value, 0) {
+				return x.bad(f, n, "float literal must be finite")
+			}
+			dec := strconv.FormatFloat(value, 'g', -1, 64)
+			return &islandExpr{goCode: "float64(" + dec + ")", jsCode: dec, typ: floatWire}
+		case token.IMAG:
+			return x.bad(f, n, "imaginary literals are not supported")
 		case token.STRING:
 			value, err := strconv.Unquote(n.Value)
 			if err == nil && utf8.ValidString(value) {
-				return &islandExpr{strconv.Quote(value), jsQuote(value), stringWire, 0}
+				return &islandExpr{goCode: strconv.Quote(value), jsCode: jsQuote(value), typ: stringWire}
 			}
+			return x.bad(f, n, "string literal must be valid UTF-8")
 		}
-		return x.bad(f, n, "literal must be a valid UTF-8 string or an integer within ±(2^53-1)")
+		return x.bad(f, n, "literal must be a valid UTF-8 string, an integer within ±(2^53-1), or a decimal float")
 	case *ast.SelectorExpr:
 		base := recurse(n.X)
 		if base == nil {
@@ -100,11 +117,23 @@ func (x exprCompiler) lower(f fragment, n ast.Expr, depth int) *islandExpr {
 		}
 		switch {
 		case n.Op == token.NOT && arg.typ.kind == wireBool:
-			return &islandExpr{"(!" + arg.goCode + ")", "(!" + arg.jsCode + ")", boolWire, 0}
-		case n.Op == token.ADD && arg.typ.kind == wireInt:
+			return &islandExpr{goCode: "(!" + arg.goCode + ")", jsCode: "(!" + arg.jsCode + ")", typ: boolWire}
+		case n.Op == token.ADD && (arg.typ.kind == wireInt || arg.typ.kind == wireFloat):
 			return arg
 		case n.Op == token.SUB && arg.typ.kind == wireInt:
-			return &islandExpr{"(-" + arg.goCode + ")", x.jsHelper("integerOp") + "('-',0," + arg.jsCode + ")", intWire, 0}
+			return &islandExpr{
+				goCode:     "(-" + arg.goCode + ")",
+				jsCode:     x.jsHelper("integerOp") + "('-',0," + arg.jsCode + ")",
+				typ:        intWire,
+				untypedInt: arg.untypedInt,
+				intVal:     -arg.intVal,
+			}
+		case n.Op == token.SUB && arg.typ.kind == wireFloat:
+			return &islandExpr{
+				goCode: fmt.Sprintf("%sRender.FloatNeg(%s)", x.prefix, arg.goCode),
+				jsCode: "(-" + arg.jsCode + ")",
+				typ:    floatWire,
+			}
 		}
 		return x.bad(f, n, "unsupported unary operator or operand type")
 	case *ast.BinaryExpr:
@@ -118,8 +147,27 @@ func (x exprCompiler) lower(f fragment, n ast.Expr, depth int) *islandExpr {
 		if ok && name.Name == "sortBy" {
 			return x.sortBy(f, n, depth+1)
 		}
+		if ok && name.Name == "float64" {
+			if len(n.Args) != 1 || n.Ellipsis.IsValid() {
+				return x.bad(f, n, "float64 requires one argument")
+			}
+			arg := recurse(n.Args[0])
+			if arg == nil {
+				return nil
+			}
+			switch arg.typ.kind {
+			case wireInt:
+				if arg.untypedInt {
+					return x.asFloat(arg)
+				}
+				return &islandExpr{goCode: "float64(" + arg.goCode + ")", jsCode: arg.jsCode, typ: floatWire}
+			case wireFloat:
+				return &islandExpr{goCode: "float64(" + arg.goCode + ")", jsCode: arg.jsCode, typ: floatWire}
+			}
+			return x.bad(f, n, "float64 requires an integer or float argument")
+		}
 		if !ok || name.Name != "len" || len(n.Args) != 1 || n.Ellipsis.IsValid() {
-			return x.bad(f, n, "only len and sortBy can be called in a shared expression")
+			return x.bad(f, n, "only len, sortBy, and float64 can be called in a shared expression")
 		}
 		arg := recurse(n.Args[0])
 		if arg == nil {
@@ -127,9 +175,9 @@ func (x exprCompiler) lower(f fragment, n ast.Expr, depth int) *islandExpr {
 		}
 		switch arg.typ.kind {
 		case wireString:
-			return &islandExpr{"int64(len(" + arg.goCode + "))", x.jsHelper("byteLength") + "(" + arg.jsCode + ")", intWire, 0}
+			return &islandExpr{goCode: "int64(len(" + arg.goCode + "))", jsCode: x.jsHelper("byteLength") + "(" + arg.jsCode + ")", typ: intWire}
 		case wireSlice:
-			return &islandExpr{"int64(len(" + arg.goCode + "))", arg.jsCode + ".length", intWire, 0}
+			return &islandExpr{goCode: "int64(len(" + arg.goCode + "))", jsCode: arg.jsCode + ".length", typ: intWire}
 		}
 		return x.bad(f, n, "len requires a string or slice")
 	}
@@ -194,9 +242,32 @@ func (x exprCompiler) sortBy(f fragment, n *ast.CallExpr, depth int) *islandExpr
 	}
 }
 
+func (x exprCompiler) asFloat(e *islandExpr) *islandExpr {
+	if e.typ.kind == wireFloat {
+		return e
+	}
+	dec := strconv.FormatInt(e.intVal, 10)
+	js := dec
+	if e.intVal < 0 {
+		js = "(" + dec + ")"
+	}
+	return &islandExpr{goCode: "float64(" + dec + ")", jsCode: js, typ: floatWire}
+}
+
 func (x exprCompiler) binary(f fragment, n *ast.BinaryExpr, left, right *islandExpr) *islandExpr {
+	if left.typ.kind == wireFloat && right.untypedInt {
+		right = x.asFloat(right)
+	} else if right.typ.kind == wireFloat && left.untypedInt {
+		left = x.asFloat(left)
+	}
 	kind := left.typ.kind
-	if kind != right.typ.kind || kind > wireInt {
+	if kind != right.typ.kind {
+		if (kind == wireInt && right.typ.kind == wireFloat) || (kind == wireFloat && right.typ.kind == wireInt) {
+			return x.bad(f, n, "cannot mix integer and float operands; convert with float64(...)")
+		}
+		return x.bad(f, n, "operator operands must have matching scalar types")
+	}
+	if kind > wireFloat {
 		return x.bad(f, n, "operator operands must have matching scalar types")
 	}
 	op := n.Op.String()
@@ -206,14 +277,23 @@ func (x exprCompiler) binary(f fragment, n *ast.BinaryExpr, left, right *islandE
 	case token.ADD, token.SUB, token.MUL, token.QUO, token.REM:
 		if kind == wireInt {
 			return &islandExpr{
-				fmt.Sprintf("%sRender.IntegerOp(%q, %s, %s)", x.prefix, op, left.goCode, right.goCode),
-				fmt.Sprintf("%s(%q,%s,%s)", x.jsHelper("integerOp"), op, left.jsCode, right.jsCode),
-				intWire,
-				0,
+				goCode: fmt.Sprintf("%sRender.IntegerOp(%q, %s, %s)", x.prefix, op, left.goCode, right.goCode),
+				jsCode: fmt.Sprintf("%s(%q,%s,%s)", x.jsHelper("integerOp"), op, left.jsCode, right.jsCode),
+				typ:    intWire,
+			}
+		}
+		if kind == wireFloat {
+			if n.Op == token.REM {
+				return x.bad(f, n, "% is not supported on floats")
+			}
+			return &islandExpr{
+				goCode: fmt.Sprintf("%sRender.FloatOp(%q, %s, %s)", x.prefix, op, left.goCode, right.goCode),
+				jsCode: fmt.Sprintf("%s(%q,%s,%s)", x.jsHelper("floatOp"), op, left.jsCode, right.jsCode),
+				typ:    floatWire,
 			}
 		}
 		if n.Op != token.ADD || kind != wireString {
-			return x.bad(f, n, "arithmetic requires integers, or strings for concatenation")
+			return x.bad(f, n, "arithmetic requires integers or floats, or strings for concatenation")
 		}
 		result = stringWire
 	case token.LAND, token.LOR:
@@ -224,24 +304,22 @@ func (x exprCompiler) binary(f fragment, n *ast.BinaryExpr, left, right *islandE
 		jsOp += "="
 	case token.LSS, token.LEQ, token.GTR, token.GEQ:
 		if kind == wireBool {
-			return x.bad(f, n, "ordered comparison requires strings or integers")
+			return x.bad(f, n, "ordered comparison requires strings, integers, or floats")
 		}
 		if kind == wireString {
 			return &islandExpr{
-				fmt.Sprintf("(%s %s %s)", left.goCode, op, right.goCode),
-				fmt.Sprintf("(%s(%s,%s)%s0)", x.jsHelper("compareString"), left.jsCode, right.jsCode, op),
-				boolWire,
-				0,
+				goCode: fmt.Sprintf("(%s %s %s)", left.goCode, op, right.goCode),
+				jsCode: fmt.Sprintf("(%s(%s,%s)%s0)", x.jsHelper("compareString"), left.jsCode, right.jsCode, op),
+				typ:    boolWire,
 			}
 		}
 	default:
 		return x.bad(f, n, "unsupported shared operator")
 	}
 	return &islandExpr{
-		fmt.Sprintf("(%s %s %s)", left.goCode, op, right.goCode),
-		fmt.Sprintf("(%s %s %s)", left.jsCode, jsOp, right.jsCode),
-		result,
-		0,
+		goCode: fmt.Sprintf("(%s %s %s)", left.goCode, op, right.goCode),
+		jsCode: fmt.Sprintf("(%s %s %s)", left.jsCode, jsOp, right.jsCode),
+		typ:    result,
 	}
 }
 
@@ -250,6 +328,9 @@ func (x exprCompiler) ref(goCode, jsCode string, typ *wireType) *islandExpr {
 	case wireInt:
 		goCode = "int64(" + goCode + ")"
 		jsCode = x.jsHelper("safeInteger") + "(" + jsCode + ")"
+	case wireFloat:
+		goCode = "float64(" + goCode + ")"
+		jsCode = x.jsHelper("wireFloat") + "(" + jsCode + ")"
 	case wireString:
 		goCode = "string(" + goCode + ")"
 		jsCode = x.jsHelper("wireString") + "(" + jsCode + ")"
@@ -257,7 +338,7 @@ func (x exprCompiler) ref(goCode, jsCode string, typ *wireType) *islandExpr {
 		goCode = "bool(" + goCode + ")"
 		jsCode = x.jsHelper("wireBool") + "(" + jsCode + ")"
 	}
-	return &islandExpr{goCode, jsCode, typ, 0}
+	return &islandExpr{goCode: goCode, jsCode: jsCode, typ: typ}
 }
 
 func (x exprCompiler) jsHelper(name string) string { return x.prefix + "DOM." + name }
@@ -283,7 +364,7 @@ func nameIn(f fragment, names map[string]bool) bool {
 	return false
 }
 
-func scalar(v *islandExpr) bool { return v != nil && v.typ.kind <= wireInt }
+func scalar(v *islandExpr) bool { return v != nil && v.typ.kind <= wireFloat }
 
 func compilerPrefix(src string) string {
 	prefix := "__weft"

@@ -107,7 +107,7 @@ func (p *parser) planIslands(program *program, siblings packageReader) {
 			p.span(param.name, islandError, "props name %q is reserved; choose another identifier", param.name.text)
 			continue
 		}
-		for _, name := range []string{"bool", "error", "false", "int64", "len", "make", "string", "true"} {
+		for _, name := range []string{"bool", "error", "false", "float64", "int64", "len", "make", "string", "true"} {
 			if pkg.Scope().Lookup(name) != nil {
 				p.span(c.name, islandError, "package declaration %q shadows a Go builtin used by islands; rename it", name)
 			}
@@ -215,7 +215,7 @@ func (ctx *islandPlanner) nodes(body []node, parent string, recreate bool) []isl
 			if scalar(v) {
 				out = append(out, islandText{ctx.id(), *v})
 			} else if v != nil {
-				ctx.parser.span(n.fragment, exprError, "interpolate a string, boolean, or integer field")
+				ctx.parser.span(n.fragment, exprError, "interpolate a string, boolean, integer, or float field")
 			}
 		case control:
 			if n.key != nil {
@@ -353,7 +353,7 @@ func (ctx *islandPlanner) element(n element, parent string, recreate, root bool)
 				case urlAttrs[a.name.text] && attr.value.typ.kind != wireString:
 					ctx.parser.span(a.value, exprError, "URL attribute %s requires a string", a.name.text)
 				case !scalar(attr.value):
-					ctx.parser.span(a.value, exprError, "attribute %s requires a string, boolean, or integer", a.name.text)
+					ctx.parser.span(a.value, exprError, "attribute %s requires a string, boolean, integer, or float", a.name.text)
 				}
 			}
 		}
@@ -455,8 +455,8 @@ var eventName = regexp.MustCompile(`^[a-z][a-z0-9:_-]*$`)
 var eventHandler = regexp.MustCompile(`(?s)^(?:[$_a-zA-Z][$_a-zA-Z0-9]*|(?:async\s+)?(?:[$_a-zA-Z][$_a-zA-Z0-9]*|\([^)]*\))\s*=>.+)$`)
 
 var eventIdentifier = regexp.MustCompile(`^[$_a-zA-Z][$_a-zA-Z0-9]*$`)
-var islandBuiltins = words("bool error false int64 len make sortBy string true")
-var sharedNames = words("false len sortBy true")
+var islandBuiltins = words("bool error false float64 int64 len make sortBy string true")
+var sharedNames = words("false float64 len sortBy true")
 
 func validEventHandler(s string) bool {
 	if !eventHandler.MatchString(s) {

@@ -68,6 +68,7 @@ build time:
 
 - Wire integers (`int`, `int64`, `uint`, and named integer types) map to GLSL
   `float` or `int`.
+- Wire floats (`float64` and named `float64` types) map to GLSL `float`.
 - Wire booleans map to GLSL `bool` or `float` (`0.0` or `1.0`).
 
 Precision qualifiers (`highp`, `mediump`, `lowp`), comma-separated lists

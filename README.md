@@ -48,7 +48,7 @@ and a CI workflow. Its README explains the rest. From there:
 
 - [Pages, forms and uploads](docs/routing.md), [streaming](docs/streaming.md),
   [components and islands](docs/compiler.md), [UI kit](docs/ui.md),
-  [shaders](docs/shaders.md)
+  [npm packages](docs/packages.md), [shaders](docs/shaders.md)
 - [Signup, login and password reset](docs/auth.md), [email](docs/mail.md),
   [background jobs](docs/jobs.md)
 - [Running in production](docs/deploy.md), [security](docs/security.md)
@@ -74,7 +74,7 @@ Go renders the whole page. The counter and todo list are *islands* the runtime a
 The second counter stays inert until you click it, and that first click is not lost.
 
 The workbench is a Team tasks page with a progressively enhanced create form, a compiled
-`.weft` task board, and a native-first assignee combobox. It transfers **5,641 gzip bytes**
+`.weft` task board, and a native-first assignee combobox. It transfers **5,746 gzip bytes**
 of eager JavaScript. The combobox loads on first interaction, using the native input
 and datalist during the download. The [UI kit guide](docs/ui.md) covers installation,
 themable components, and the component gallery.

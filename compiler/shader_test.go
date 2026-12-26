@@ -58,6 +58,39 @@ island component Waves(props WavesProps) {
 	}
 }
 
+func TestShaderFloatUniform(t *testing.T) {
+	src := `package views
+
+type Props struct {
+	Gain  float64
+	Scale float64
+}
+
+island component Tone(props Props) {
+	state gain = props.Gain
+	computed scaled = gain * props.Scale + 0.5
+	<script lang="glsl">
+		uniform float gain, scaled;
+		void main() { color = vec4(gain, scaled, 0.0, 1.0); }
+	</script>
+	<canvas></canvas>
+}
+`
+	out, diags := compile("tone.weft", []byte(src), nil)
+	if len(diags) != 0 {
+		t.Fatalf("unexpected diagnostics: %v", diags)
+	}
+	clientSrc := string(out.Client)
+	for _, want := range []string{
+		`["gain", 0, () => gain()]`,
+		`["scaled", 0, () => scaled()]`,
+	} {
+		if !strings.Contains(clientSrc, want) {
+			t.Errorf("generated client missing %q:\n%s", want, clientSrc)
+		}
+	}
+}
+
 func TestShaderFenceOrderAndBoolUniform(t *testing.T) {
 	// GLSL fence before TS fence, and several declarations on one line.
 	src := `package views
@@ -505,6 +538,42 @@ island component IntBool(p P) {
 `,
 			code: shaderError,
 			want: "integer; use float or int",
+			line: 6,
+			col:  16,
+		},
+		{
+			name: "float state cannot bind int uniform",
+			src: `package p
+type P struct { Gain float64 }
+island component FloatInt(p P) {
+	state gain = p.Gain
+	<script lang="glsl">
+		uniform int gain;
+		void main() { color = vec4(1.0); }
+	</script>
+	<canvas></canvas>
+}
+`,
+			code: shaderError,
+			want: "float; use float",
+			line: 6,
+			col:  15,
+		},
+		{
+			name: "float state cannot bind bool uniform",
+			src: `package p
+type P struct { Gain float64 }
+island component FloatBool(p P) {
+	state gain = p.Gain
+	<script lang="glsl">
+		uniform bool gain;
+		void main() { color = vec4(1.0); }
+	</script>
+	<canvas></canvas>
+}
+`,
+			code: shaderError,
+			want: "float; use float",
 			line: 6,
 			col:  16,
 		},

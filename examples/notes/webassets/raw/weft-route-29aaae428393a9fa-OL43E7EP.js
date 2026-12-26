@@ -1,1 +1,0 @@
-import{a as t,b as n,c as s,d as i}from"./chunks/chunk-H6FCVPOH.js";import{b as f,d as a}from"./chunks/chunk-YQPNU2WR.js";a("weftRoute29aaae428393a9fa_Tally",(w,m)=>{let e=f(t(m.Start)),_=n(w);i(_.element(1),"click",(()=>e.update(o=>o+1))),s(_.range("t2"),()=>t(e()))});

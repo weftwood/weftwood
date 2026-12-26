@@ -1,10 +1,12 @@
 package compiler
 
 import (
+	"cmp"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf16"
@@ -14,12 +16,13 @@ import (
 )
 
 type clientGenerator struct {
-	parser *parser
-	prefix string
-	name   string
-	code   strings.Builder
-	setup  strings.Builder
-	mapped []clientMapping
+	parser   *parser
+	prefix   string
+	name     string
+	code     strings.Builder
+	setup    strings.Builder
+	mapped   []clientMapping
+	imported map[string]string // name -> what the file's scripts import as it
 }
 
 type clientMapping struct {
@@ -28,7 +31,7 @@ type clientMapping struct {
 }
 
 func (p *parser) generateClient(program program) []byte {
-	g := clientGenerator{parser: p, prefix: compilerPrefix(p.src)}
+	g := clientGenerator{parser: p, prefix: compilerPrefix(p.src), imported: make(map[string]string)}
 	header := generatedHeader
 	if p.islandPrefix != "" {
 		header = routeHeader
@@ -52,6 +55,9 @@ func (p *parser) generateClient(program program) []byte {
 			}
 		}
 		g.name = c.name.text
+		if c.island.script != nil {
+			c.island.script = g.imports(*c.island.script)
+		}
 		g.island(c)
 	}
 	if g.code.Len() == 0 {
@@ -69,6 +75,11 @@ func (p *parser) generateClient(program program) []byte {
 				}
 				at = m.source.at + min(offset-m.generated, len(m.source.text))
 			}
+		}
+		line := strings.TrimSpace(p.src[strings.LastIndexByte(p.src[:at], '\n')+1 : at])
+		if line == "import" || strings.HasPrefix(line, "import ") {
+			p.error(at, scriptError, "invalid import: %s; imports go at the top of an island's script, before other code", e.Text)
+			continue
 		}
 		p.error(at, scriptError, "invalid island TypeScript: %s", e.Text)
 	}
@@ -139,6 +150,125 @@ func (g *clientGenerator) states(states []islandState, indent string) {
 			g.emit(" = %sRuntime.signal(%s);\n", g.prefix, state.init.jsCode)
 		}
 	}
+}
+
+// imports moves the import declarations at the top of a script to the top level
+// of the module, and returns the rest of the script.
+func (g *clientGenerator) imports(script fragment) *fragment {
+	end := 0
+	for {
+		start := skipJSSpace(script.text, end)
+		length := importLength(script.text[start:])
+		if length == 0 {
+			break
+		}
+		end = start + length
+		declaration := fragment{script.text[start:end], script.at + start}
+		g.checkImport(declaration)
+		g.mapped = append(g.mapped, clientMapping{g.code.Len(), declaration})
+		g.code.WriteString(declaration.text + "\n")
+	}
+	return &fragment{script.text[end:], script.at + end}
+}
+
+var importedName = regexp.MustCompile(`(?:("(?:[^"\\]|\\.)*"|[^\s,{}"]+) as )?([^\s,{}"]+)`)
+
+// checkImport reports a name that islands in a file import from two places.
+// esbuild would silently give both islands the last one.
+func (g *clientGenerator) checkImport(declaration fragment) {
+	result := api.Transform(declaration.text, api.TransformOptions{
+		Loader: api.LoaderTS, LogLevel: api.LogLevelSilent,
+		TsconfigRaw: `{"compilerOptions": {"verbatimModuleSyntax": true}}`,
+	})
+	code := strings.TrimPrefix(string(result.Code), "import ")
+	at := strings.LastIndex(code, " from ")
+	if at < 0 {
+		return
+	}
+	names, from := code[:at], strings.TrimSuffix(strings.TrimSpace(code[at+len(" from "):]), ";")
+	if names[0] != '{' && names[0] != '*' {
+		names = "default as " + names
+	}
+	for _, m := range importedName.FindAllStringSubmatch(names, -1) {
+		name, source := m[2], cmp.Or(m[1], m[2])+" from "+from
+		if first := g.imported[name]; first != "" && first != source {
+			g.parser.error(declaration.at, scriptError, "this file already imports %s as %s; rename one of them with \"as\"", first, name)
+		}
+		g.imported[name] = source
+	}
+}
+
+// importLength returns the length of the import declaration that s starts with,
+// or zero.
+func importLength(s string) int {
+	rest, ok := strings.CutPrefix(s, "import")
+	if !ok || rest == "" || !strings.ContainsRune(" \t\r\n{*'\"/", rune(rest[0])) {
+		return 0
+	}
+	braces := 0
+	for i := len("import"); ; {
+		i = skipJSSpace(s, i)
+		if i >= len(s) {
+			return 0
+		}
+		switch c := s[i]; c {
+		case '(', '=', '.', ';':
+			return 0
+		case '{':
+			braces++
+		case '}':
+			braces--
+		case '\'', '"':
+			close := strings.IndexByte(s[i+1:], c)
+			if close < 0 {
+				return 0
+			}
+			i += close + 1
+			if braces == 0 {
+				return importTail(s, i+1)
+			}
+		}
+		i++
+	}
+}
+
+// importTail extends the end of an import over its attributes and semicolon.
+func importTail(s string, end int) int {
+	if with := skipJSSpace(s, end); strings.HasPrefix(s[with:], "with") {
+		if open := skipJSSpace(s, with+len("with")); strings.HasPrefix(s[open:], "{") {
+			if close := strings.IndexByte(s[open:], '}'); close > 0 {
+				end = open + close + 1
+			}
+		}
+	}
+	if next := skipJSSpace(s, end); strings.HasPrefix(s[next:], ";") {
+		return next + 1
+	}
+	return end
+}
+
+func skipJSSpace(s string, i int) int {
+	for i < len(s) {
+		end := -1
+		switch {
+		case strings.IndexByte(" \t\r\n", s[i]) >= 0:
+			i++
+			continue
+		case strings.HasPrefix(s[i:], "//"):
+			end = strings.IndexByte(s[i:], '\n')
+		case strings.HasPrefix(s[i:], "/*"):
+			if end = strings.Index(s[i+2:], "*/"); end >= 0 {
+				end += 4
+			}
+		default:
+			return i
+		}
+		if end < 0 {
+			return len(s)
+		}
+		i += end
+	}
+	return i
 }
 
 func (g *clientGenerator) script(script fragment) {

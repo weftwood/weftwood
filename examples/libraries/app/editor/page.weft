@@ -1,0 +1,47 @@
+package app
+
+type EditorProps struct{ Code string }
+
+component Page() {
+	<h1>Editor</h1>
+	<p>CodeMirror takes the place of a textarea, which still works without JavaScript.</p>
+	<Editor Code={"const answer = 42\n"} />
+}
+
+island component Editor(props EditorProps) {
+	state lines = 1
+	<script lang="ts">
+		import { javascript } from "@codemirror/lang-javascript"
+		import { basicSetup, EditorView } from "codemirror"
+
+		const area = $root.querySelector("textarea")!
+		const host = $root.querySelector<HTMLElement>(".editor")!
+		// CodeMirror adds its styles with a <style> tag, which a strict policy
+		// blocks. In a shadow root it uses a constructed stylesheet instead.
+		const root = host.shadowRoot ?? host.attachShadow({ mode: "open" })
+		const view = new EditorView({
+			doc: area.value,
+			parent: root,
+			root,
+			extensions: [basicSetup, javascript(), EditorView.updateListener.of((update) => {
+				area.value = update.state.doc.toString()
+				lines.set(update.state.doc.lines)
+			})],
+		})
+		lines.set(view.state.doc.lines)
+		area.hidden = true
+		$onCleanup(() => {
+			view.destroy()
+			area.hidden = false
+		})
+	</script>
+	<form>
+		<div class="editor"></div>
+		<server:CodeField code={props.Code} />
+		<p>Lines: <output>{lines}</output></p>
+	</form>
+}
+
+component CodeField(code string) {
+	<textarea name="code" aria-label="Code">{code}</textarea>
+}

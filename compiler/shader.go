@@ -235,6 +235,12 @@ func (p *parser) validateUniform(
 			return shaderUniform{}, false
 		}
 		return shaderUniform{name: name.text, isInt: glslType == "int"}, true
+	case wireFloat:
+		if glslType != "float" {
+			p.span(name, shaderError, "uniform %s is %s, but %s is a float; use float", name.text, glslType, name.text)
+			return shaderUniform{}, false
+		}
+		return shaderUniform{name: name.text, isInt: false}, true
 	case wireBool:
 		if glslType != "bool" && glslType != "float" {
 			p.span(name, shaderError, "uniform %s is %s, but %s is a boolean; use bool or float", name.text, glslType, name.text)
@@ -242,13 +248,13 @@ func (p *parser) validateUniform(
 		}
 		return shaderUniform{name: name.text, isInt: glslType == "bool"}, true
 	case wireString:
-		p.span(name, shaderError, "uniform %s cannot bind string state %s; only integer and boolean states can be shader uniforms", name.text, name.text)
+		p.span(name, shaderError, "uniform %s cannot bind string state %s; only integer, float, and boolean states can be shader uniforms", name.text, name.text)
 		return shaderUniform{}, false
 	case wireSlice:
-		p.span(name, shaderError, "uniform %s cannot bind slice state %s; only integer and boolean states can be shader uniforms", name.text, name.text)
+		p.span(name, shaderError, "uniform %s cannot bind slice state %s; only integer, float, and boolean states can be shader uniforms", name.text, name.text)
 		return shaderUniform{}, false
 	case wireStruct:
-		p.span(name, shaderError, "uniform %s cannot bind struct state %s; only integer and boolean states can be shader uniforms", name.text, name.text)
+		p.span(name, shaderError, "uniform %s cannot bind struct state %s; only integer, float, and boolean states can be shader uniforms", name.text, name.text)
 		return shaderUniform{}, false
 	default:
 		p.span(name, shaderError, "uniform %s has unsupported state type", name.text)

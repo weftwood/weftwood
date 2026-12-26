@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -43,6 +44,7 @@ type App struct {
 	Files         map[string][]byte   // public URL path -> contents
 	Manifest      map[string]string   // logical entry name -> public URL path
 	StaticImports map[string][]string // logical entry name -> transitive static JS imports
+	Styles        map[string]string   // logical entry name -> URL of the CSS that its modules import
 }
 
 var entryName = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
@@ -50,11 +52,13 @@ var entryName = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 // BuildApp bundles named entry files together so their shared imports, including
 // the embedded runtime, resolve to one module instance. Nothing is written to disk.
 func BuildApp(entries map[string]string, opt Options) (*App, error) {
-	options, err := appOptions(entries, opt)
+	var w workers
+	w.reset()
+	options, err := appOptions(entries, opt, &w)
 	if err != nil {
 		return nil, err
 	}
-	return appResult(api.Build(options), options)
+	return appResult(api.Build(options), options, &w)
 }
 
 // AppBuilder incrementally bundles the same entry set across calls. A change
@@ -65,12 +69,13 @@ type AppBuilder struct {
 	entries map[string]string
 	opt     Options
 	build   api.BuildOptions
+	workers workers
 }
 
 func (b *AppBuilder) Rebuild(entries map[string]string, opt Options) (*App, error) {
 	if b.context == nil || b.opt != opt || !maps.Equal(b.entries, entries) {
 		b.Close()
-		options, err := appOptions(entries, opt)
+		options, err := appOptions(entries, opt, &b.workers)
 		if err != nil {
 			return nil, err
 		}
@@ -80,17 +85,18 @@ func (b *AppBuilder) Rebuild(entries map[string]string, opt Options) (*App, erro
 		}
 		b.context, b.entries, b.opt, b.build = ctx, maps.Clone(entries), opt, options
 	}
-	return appResult(b.context.Rebuild(), b.build)
+	b.workers.reset()
+	return appResult(b.context.Rebuild(), b.build, &b.workers)
 }
 
 func (b *AppBuilder) Close() {
 	if b.context != nil {
 		b.context.Dispose()
-		*b = AppBuilder{}
+		b.context, b.entries = nil, nil
 	}
 }
 
-func appOptions(entries map[string]string, opt Options) (api.BuildOptions, error) {
+func appOptions(entries map[string]string, opt Options, w *workers) (api.BuildOptions, error) {
 	if len(entries) == 0 {
 		return api.BuildOptions{}, errors.New("bundle: at least one entry is required")
 	}
@@ -110,6 +116,9 @@ func appOptions(entries map[string]string, opt Options) (api.BuildOptions, error
 	options.EntryNames = "[name]-[hash]"
 	options.ChunkNames = "chunks/[name]-[hash]"
 	options.AssetNames = "files/[name]-[hash]"
+	options.PublicPath = AssetPrefix
+	options.Loader = fileLoaders
+	options.Plugins = append(options.Plugins, filesPlugin(options, w))
 	names := make([]string, 0, len(entries))
 	for name := range entries {
 		names = append(names, name)
@@ -126,21 +135,20 @@ func appOptions(entries map[string]string, opt Options) (api.BuildOptions, error
 	return options, nil
 }
 
-func appResult(result api.BuildResult, options api.BuildOptions) (*App, error) {
+func appResult(result api.BuildResult, options api.BuildOptions, w *workers) (*App, error) {
 	if err := buildError(result, options.AbsWorkingDir); err != nil {
 		return nil, err
 	}
-	app := &App{Files: make(map[string][]byte), Manifest: make(map[string]string)}
+	app := &App{Files: maps.Clone(w.files), Manifest: make(map[string]string)}
 	for _, output := range result.OutputFiles {
-		rel, err := filepath.Rel(options.Outdir, output.Path)
+		url, err := outputURL(output.Path, options)
 		if err != nil {
 			return nil, err
 		}
-		url := AssetPrefix + filepath.ToSlash(rel)
 		app.Files[url] = output.Contents
-		if filepath.Dir(rel) == "." && filepath.Ext(rel) == ".js" {
-			name := rel[:strings.LastIndexByte(rel, '-')]
-			app.Manifest[name] = url
+		name := strings.TrimPrefix(url, AssetPrefix)
+		if path.Dir(name) == "." && path.Ext(name) == ".js" {
+			app.Manifest[name[:strings.LastIndexByte(name, '-')]] = url
 		}
 	}
 	for _, entry := range options.EntryPointsAdvanced {
@@ -149,17 +157,34 @@ func appResult(result api.BuildResult, options api.BuildOptions) (*App, error) {
 			return nil, fmt.Errorf("bundle: no JavaScript output for entry %q", name)
 		}
 	}
-	imports, err := staticImports(result.Metafile, app.Manifest, options.AbsWorkingDir, options.Outdir)
-	if err != nil {
+	if err := app.readMetafile(result.Metafile, options); err != nil {
 		return nil, err
 	}
-	app.StaticImports = imports
+	// An entry's stylesheet includes the CSS of its dynamic imports, so the
+	// stylesheets of the chunks themselves are never loaded.
+	for url := range app.Files {
+		if strings.HasPrefix(url, AssetPrefix+"chunks/") && path.Ext(url) == ".css" {
+			delete(app.Files, url)
+		}
+	}
 	return app, nil
 }
 
-// Resolve the metafile's output paths relative to esbuild's working directory,
-// using the same outdir that was used to assign public URLs.
-func staticImports(metafile string, entries map[string]string, workingDir, outdir string) (map[string][]string, error) {
+// outputURL returns the public URL of an output file. Paths in a metafile are
+// relative to esbuild's working directory.
+func outputURL(output string, options api.BuildOptions) (string, error) {
+	file := filepath.FromSlash(output)
+	if !filepath.IsAbs(file) {
+		file = filepath.Join(options.AbsWorkingDir, file)
+	}
+	rel, err := filepath.Rel(options.Outdir, file)
+	if err != nil || !filepath.IsLocal(rel) {
+		return "", fmt.Errorf("bundle: unexpected output path %q", output)
+	}
+	return AssetPrefix + filepath.ToSlash(rel), nil
+}
+
+func (app *App) readMetafile(metafile string, options api.BuildOptions) error {
 	type dependency struct {
 		Path     string
 		Kind     string
@@ -167,58 +192,59 @@ func staticImports(metafile string, entries map[string]string, workingDir, outdi
 	}
 	var meta struct {
 		Outputs map[string]struct {
-			Imports []dependency
+			Imports   []dependency
+			CSSBundle string
 		}
 	}
 	if err := json.Unmarshal([]byte(metafile), &meta); err != nil {
-		return nil, err
-	}
-	url := func(output string) (string, error) {
-		output = filepath.FromSlash(output)
-		if !filepath.IsAbs(output) {
-			output = filepath.Join(workingDir, output)
-		}
-		rel, err := filepath.Rel(outdir, output)
-		if err != nil || !filepath.IsLocal(rel) {
-			return "", fmt.Errorf("bundle: unexpected output path %q", output)
-		}
-		return AssetPrefix + filepath.ToSlash(rel), nil
+		return err
 	}
 	graph := make(map[string][]string)
+	styles := make(map[string]string)
 	for output, info := range meta.Outputs {
-		from, err := url(output)
+		from, err := outputURL(output, options)
 		if err != nil {
-			return nil, err
+			return err
+		}
+		if info.CSSBundle != "" {
+			if styles[from], err = outputURL(info.CSSBundle, options); err != nil {
+				return err
+			}
 		}
 		for _, dep := range info.Imports {
 			if dep.External || dep.Kind != "import-statement" || filepath.Ext(dep.Path) != ".js" {
 				continue
 			}
-			to, err := url(dep.Path)
+			to, err := outputURL(dep.Path, options)
 			if err != nil {
-				return nil, err
+				return err
 			}
 			graph[from] = append(graph[from], to)
 		}
 	}
-	imports := make(map[string][]string)
-	for name, entry := range entries {
-		imports[name] = nil
+	app.StaticImports = make(map[string][]string)
+	app.Styles = make(map[string]string)
+	for name, entry := range app.Manifest {
+		if url := styles[entry]; url != "" {
+			app.Styles[name] = url
+		}
+		var imports []string
 		seen := map[string]bool{entry: true}
 		var visit func(string)
 		visit = func(from string) {
 			for _, to := range graph[from] {
 				if !seen[to] {
 					seen[to] = true
-					imports[name] = append(imports[name], to)
+					imports = append(imports, to)
 					visit(to)
 				}
 			}
 		}
 		visit(entry)
-		sort.Strings(imports[name])
+		sort.Strings(imports)
+		app.StaticImports[name] = imports
 	}
-	return imports, nil
+	return nil
 }
 
 func buildOptions(opt Options) api.BuildOptions {
@@ -250,9 +276,18 @@ func buildError(r api.BuildResult, workingDir string) error {
 				loc = fmt.Sprintf("%s:%d:%d: ", e.Location.File, e.Location.Line, e.Location.Column)
 			}
 		}
-		msgs = append(msgs, loc+e.Text)
+		msgs = append(msgs, loc+e.Text+installHint(e.Text))
 	}
 	return errors.New(strings.Join(msgs, "\n"))
+}
+
+var missingPackage = regexp.MustCompile(`^Could not resolve "((?:@[\w.-]+/)?[\w-][\w.-]*)`)
+
+func installHint(text string) string {
+	if m := missingPackage.FindStringSubmatch(text); m != nil {
+		return "; if it is an npm package, run npm install " + m[1]
+	}
+	return ""
 }
 
 var runtimePlugin = api.Plugin{

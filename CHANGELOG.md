@@ -5,6 +5,14 @@ change.
 
 ## Unreleased
 
+- Islands can use npm packages: write `import` lines at the top of the script. The
+  build links the CSS that packages import, and copies their images and fonts.
+  `?worker` bundles a web worker and `?url` gives the URL of a file. Asset URLs
+  inside scripts are now absolute, so rebuild with `weft build`. See
+  [npm packages](docs/packages.md).
+- Islands can use `float64` in props, state and expressions, with the same result
+  on the server and in the browser. See [wire data](docs/compiler.md#wire-data).
+
 - Streaming late page sections: start slow work in a page loader with
   `route.Go` and render it in `.weft` markup with
   `await name := expr { ... } pending { ... } failed { ... }`. Fast work

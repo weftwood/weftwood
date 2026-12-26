@@ -192,7 +192,7 @@ test("compiled keyed scopes keep drafts, validation and pending state through it
 });
 
 test("shared arithmetic uses exact signed operations and rejects unsafe results", async () => {
-  const { integerOp } = await import("../src/dom.js");
+  const { integerOp, domString } = await import("../src/dom.js");
   assert.equal(integerOp("/", -9, 4), -2);
   assert.equal(integerOp("%", -9, 4), -1);
   assert.equal(integerOp("-", 9007199254740991, 1), 9007199254740990);
@@ -200,4 +200,9 @@ test("shared arithmetic uses exact signed operations and rejects unsafe results"
   assert.throws(() => integerOp("+", 9007199254740991, 1), RangeError);
   assert.throws(() => integerOp("*", 3002399751580331, 3), RangeError);
   assert.throws(() => integerOp("/", 1, 0), RangeError);
+  assert.equal(domString(-0), "0");
+  assert.equal(domString(0.1 + 0.2), "0.30000000000000004");
+  assert.equal(domString(1e21), "1e+21");
+  assert.equal(domString(1e-7), "1e-7");
+  assert.equal(domString(123456789012345680000), "123456789012345680000");
 });

@@ -43,6 +43,15 @@ export function integerOp(op, a, b) {
   }
 }
 
+export function wireFloat(value) {
+  if (!Number.isFinite(value)) throw new RangeError("weftwood: float must be finite");
+  return value;
+}
+
+export function floatOp(op, a, b) {
+  return wireFloat(op === "+" ? a + b : op === "-" ? a - b : op === "*" ? a * b : a / b);
+}
+
 const encoder = new TextEncoder();
 export const byteLength = (s) => encoder.encode(s).length;
 

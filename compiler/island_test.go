@@ -21,12 +21,29 @@ func TestIslandDiagnostics(t *testing.T) {
 		{"private", "type P struct { private string }", "p P", "<div></div>", wireError, "exported"},
 		{"map", "type P struct { Lookup map[int]string }", "p P", "<div></div>", wireError, "outside the wire subset"},
 		{"pointer", "type P struct { Value *string }", "p P", "<div></div>", wireError, "outside the wire subset"},
-		{"float", "type P struct { Value float64 }", "p P", "<div></div>", wireError, "outside the wire subset"},
+		{"float32", "type P struct { Value float32 }", "p P", "<div></div>", wireError, "use float64"},
+		{"named float32", "type F float32\ntype P struct { Value F }", "p P", "<div></div>", wireError, "use float64"},
 		{"interface", "type P struct { Value any }", "p P", "<div></div>", wireError, "outside the wire subset"},
 		{"recursive", "type P struct { Children []P }", "p P", "<div></div>", wireError, "recursive"},
 		{"tag options", "type P struct { Value string `json:\"value,omitempty\"` }", "p P", "<div></div>", wireError, "without tag options"},
 		{"duplicate tag", "type P struct { A string `json:\"value\"`; B string `json:\"value\"` }", "p P", "<div></div>", wireError, "unique JSON key"},
 		{"unsafe integer", "type P struct{}", "p P", "state n = 9007199254740992\n<div>{n}</div>", exprError, "2^53"},
+		{"hex float", "type P struct{}", "p P", "state x = 0x1p-2\n<div>{x}</div>", exprError, "hexadecimal float"},
+		{"imaginary literal", "type P struct{}", "p P", "state x = 1i\n<div>{x}</div>", exprError, "imaginary"},
+		{"overflowing float literal", "type P struct{}", "p P", "state x = 1e309\n<div>{x}</div>", exprError, "finite"},
+		{"float remainder", "type P struct{ V float64 }", "p P", "state x = p.V % 2\n<div>{x}</div>", exprError, "% is not supported on floats"},
+		{"float remainder literal", "type P struct{ V float64 }", "p P", "state x = p.V % 1.0\n<div>{x}</div>", exprError, "% is not supported on floats"},
+		{"mix int and float props", "type P struct{ N int; V float64 }", "p P", "state x = p.N + p.V\n<div>{x}</div>", exprError, "cannot mix integer and float"},
+		{"mix int state and float", "type P struct{}", "p P", "state n = 1\ncomputed x = n + 0.5\n<div>{x}</div>", exprError, "cannot mix integer and float"},
+		{"mix int prop and float literal", "type P struct{ N int }", "p P", "computed ok = p.N == 1.5\n<div>{ok}</div>", exprError, "cannot mix integer and float"},
+		{"int conversion rejected", "type P struct{ V float64 }", "p P", "computed n = int(p.V)\n<div>{n}</div>", exprError, "only len"},
+		{"float64 bad arg", "type P struct{}", "p P", `computed x = float64("1")` + "\n<div>{x}</div>", exprError, "integer or float"},
+		{"float64 arity", "type P struct{}", "p P", "computed x = float64(1, 2)\n<div>{x}</div>", exprError, "one argument"},
+		{"float key in keyed for", "type P struct{ Items []float64 }", "p P", "<ul>\nfor _, x := range p.Items key={x} { <li>{x}</li> }\n</ul>", exprError, "string or integer row key"},
+		{"float if condition", "type P struct{ V float64 }", "p P", "<div>\nif p.V { <b></b> }\n</div>", exprError, "must be boolean"},
+		{"float bool attribute", "type P struct{ V float64 }", "p P", "<div><input disabled={p.V}></div>", exprError, "requires a boolean"},
+		{"float URL attribute", "type P struct{ V float64 }", "p P", "<div><a href={p.V}>X</a></div>", exprError, "requires a string"},
+		{"shadow float64 builtin", "type float64 int\ntype P struct{}", "p P", "<div></div>", islandError, "shadows a Go builtin"},
 		{"subset", "type P struct{}", "p P", "state n = 1\n<div>{bad(n)}</div>", exprError, "only len"},
 		{"nonbool condition", "type P struct{}", "p P", "state n = 1\n<div>\nif n { <b></b> }\n</div>", exprError, "must be boolean"},
 		{"bool attribute", "type P struct{}", "p P", "state n = 1\n<div><input disabled={n}></div>", exprError, "requires a boolean"},
@@ -212,6 +229,88 @@ func TestErrors(t *testing.T) {
 	}
 }
 
+func TestIslandScriptImports(t *testing.T) {
+	const source = `package views
+
+type P struct{ N int }
+
+island component One(props P) {
+	<script lang="ts">
+		// The chart library.
+		import Chart, { type Options, "odd name" as odd } from "chart" // drawn on a canvas
+		import "chart/style.css";
+		import data from './data.json' with { type: "json" }
+		import * as d3 from "d3"; import type { X } from "x"
+
+		const options: Options = {}
+		const chart = new Chart($root, options, odd, data, d3)
+		const lazy = import("lazy"), here = import.meta.url
+	</script>
+	<div>{props.N}</div>
+}
+
+island component Two(props P) {
+	<script lang="ts">import { type Other, "odd name" as odd, extra } from "chart"
+		import { default as Chart } from "chart"
+		importantCall(Chart, odd, extra)
+	</script>
+	<div></div>
+}
+
+island component Three(props P) {
+	<script lang="ts">
+		import("lazy").then(console.log)
+	</script>
+	<div></div>
+}
+`
+	out, diags := compile("views.weft", []byte(source), nil)
+	if len(diags) != 0 {
+		t.Fatal(diags)
+	}
+	top, _, _ := strings.Cut(string(out.Client), "__weftRuntime.island(")
+	for _, want := range []string{
+		`import Chart, { type Options, "odd name" as odd } from "chart"` + "\n",
+		`import "chart/style.css";` + "\n",
+		`import data from './data.json' with { type: "json" }` + "\n",
+		`import * as d3 from "d3";` + "\n",
+		`import type { X } from "x"` + "\n",
+	} {
+		if !strings.Contains(top, want) {
+			t.Errorf("%q is not at the top of the module:\n%s", want, out.Client)
+		}
+	}
+	for _, want := range []string{
+		"const chart = new Chart($root, options, odd, data, d3)\n\t\tconst lazy = import(\"lazy\"), here = import.meta.url",
+		"importantCall(Chart, odd, extra)", `import("lazy").then(console.log)`,
+	} {
+		if !strings.Contains(string(out.Client), want) {
+			t.Errorf("module lacks %q:\n%s", want, out.Client)
+		}
+	}
+}
+
+func TestIslandImportErrors(t *testing.T) {
+	for _, tt := range []struct {
+		script string
+		line   int
+		want   string
+	}{
+		{"\nimport { a } fron \"x\"\n", 5, "invalid import"},
+		{"\nimport { a, } from \"x\"\nimport { a } from \"y\"\n", 6, "already imports a from \"x\" as a"},
+		{"\nimport a from \"x\"\nimport b, * as a from \"x\"\n", 6, "already imports default from"},
+		{"\nimport { b, c as a } from \"x\"\nimport {\n a } from \"x\"\n", 6, "already imports c from"},
+		{"\nconst a = 1\nimport b from \"b\"\n", 6, "before other code"},
+		{"\nimport a from \"x\"\nconst b: = 1\n", 6, "invalid island TypeScript"},
+	} {
+		source := "package views\ntype P struct{}\nisland component One(props P) {\n<script lang=\"ts\">" + tt.script + "</script>\n<div></div>\n}\n"
+		_, diags := compile("views.weft", []byte(source), nil)
+		if len(diags) == 0 || diags[0].Code != scriptError || diags[0].Line != tt.line || !strings.Contains(diags[0].Message, tt.want) {
+			t.Errorf("%q: %v", tt.script, diags)
+		}
+	}
+}
+
 func TestIslandBundleSourceMapping(t *testing.T) {
 	dir := t.TempDir()
 	source := filepath.Join(dir, "fixture.weft")
@@ -228,6 +327,18 @@ func TestIslandBundleSourceMapping(t *testing.T) {
 	_, err := bundle.Build(client, bundle.Options{})
 	want := fmt.Sprintf("fixture.weft:5:%d: Could not resolve", strings.Index(line, `"./missing"`)+1)
 	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("bundle error = %v, want %q", err, want)
+	}
+
+	line = "\t\tconst emoji = 1"
+	src = "package p\ntype P struct{}\nisland component Fixture(p P) {\n\t<script lang=\"ts\">\n\t\timport \"uplot\"\n" + line +
+		"\n\t</script><button on:click={() => emoji}>Load</button>\n}\n"
+	if out, diags = CompileAssets(source, []byte(src)); len(diags) != 0 {
+		t.Fatal(diags)
+	}
+	write(t, client, out.Client)
+	_, err = bundle.Build(client, bundle.Options{})
+	if want = `fixture.weft:5:10: Could not resolve "uplot"`; err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("bundle error = %v, want %q", err, want)
 	}
 }

@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "dependencies": {
+    "@codemirror/lang-javascript": "^6.2.4",
+    "codemirror": "^6.0.2",
+    "leaflet": "^1.9.4",
+    "maplibre-gl": "^6.23.0",
+    "uplot": "^1.6.32"
+  }
+}
