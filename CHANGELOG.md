@@ -28,6 +28,9 @@ change.
   `color` are new too. See [forms and actions](docs/routing.md#forms-and-actions).
 - The props of an island can use types from other packages of your module, such as
   `[]models.Line`, instead of a copy of them. See [islands](docs/compiler.md#islands).
+- Islands can use ordinary components, such as `<Badge Count={count} />`, also with
+  content and in rows and branches that the browser creates. See
+  [components in islands](docs/compiler.md#components-in-islands).
 
 **Faster**
 

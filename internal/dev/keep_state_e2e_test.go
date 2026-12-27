@@ -125,6 +125,30 @@ func TestE2EChromeDevKeepsState(t *testing.T) {
 	click(0, 1)
 	b.WaitJS(counts(21, 1))
 
+	// The markup of a component in another package is also in the island, in what
+	// the server renders and in what the browser creates.
+	if err := os.Mkdir(filepath.Join(app, "notes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	note := "package notes\n\ncomponent Note(N int) { <b class=\"note\">Note {N}</b> }\n"
+	write("notes/notes.weft", note)
+	write("counter.weft", "package main\n\nimport \"github.com/weftwood/weftwood/examples/counter-weft/notes\"\n"+
+		strings.TrimPrefix(replace(replace(script, "</h2>", "</h2><notes.Note N={count} />"), "Above 9: {count}", "<notes.Note N={count} />"), "package main\n"))
+	notes := func(texts string) string {
+		return fmt.Sprintf(`[...document.querySelectorAll(".note")].map((el) => el.textContent).join() === %q && document.readyState === "complete"`, texts)
+	}
+	b.Load("http://" + address + "/?start=1")
+	b.WaitJS(notes("Note 1,Note 1"))
+	for _, edit := range []struct{ old, new, before, after string }{
+		{"Note {N}", "Text {N}", "Text 1,Text 1", "Text 11,Text 11,Text 1"},
+		{"Note {N}", "Sum {N + 1}", "Sum 12,Sum 12,Sum 2", "Sum 22,Sum 22,Sum 2"},
+	} {
+		write("notes/notes.weft", replace(note, edit.old, edit.new))
+		b.WaitJS(notes(edit.before))
+		click(0, 1)
+		b.WaitJS(notes(edit.after))
+	}
+
 	if problems := b.Problems(); len(problems) != 0 {
 		t.Errorf("browser problems: %v", problems)
 	}

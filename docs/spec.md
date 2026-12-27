@@ -224,8 +224,9 @@ SSR and client-created branches and rows keep the same compiler markers.
 
 ## Open
 
-- Client-renderable nested components and child slots inside compiled
-  islands and TypeScript completion in editors remain open.
+- An island contains the markup of the components it uses. Child slots of islands,
+  state and loops in those components, and TypeScript completion in editors
+  remain open.
 - The compiler validates common parser repairs and context-sensitive parents.
   Full HTML content-model validation and cross-component parent validation
   remain open.

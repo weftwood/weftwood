@@ -607,6 +607,53 @@ const read = (event: Event) => {
 }
 ```
 
+### Components in islands
+
+An island can use ordinary components, also in branches and rows that the browser
+creates:
+
+```go
+island component Cart(props CartProps) {
+    state lines = props.Lines
+    <section>
+        <Badge Count={len(lines)} />
+        <div>
+            for _, line := range lines key={line.ID} {
+                <LineRow Line={line}>
+                    <button type="button" on:click={() => lines.update(all => all.filter(l => l !== line()))}>Remove</button>
+                </LineRow>
+            }
+        </div>
+    </section>
+}
+
+component Badge(Count int) {
+    <span class="badge" hidden={Count == 0}>{Count}</span>
+}
+
+component LineRow(Line models.Line) {
+    <div class="line">{Line.Name} {children}</div>
+}
+```
+
+The compiler writes the markup of the component into the island. What depends on state
+follows it, and the rest adds no JavaScript. A component can come from the same file,
+another `.weft` file of the package, or another package of your Go module, and can use
+other components.
+
+In an island the component has to follow the rules of islands: shared expressions
+only, and parameters of types that can be sent to the browser. If it breaks one, the
+error is at the call and names the line in the component. A few things to know:
+
+- Handlers and state belong to the island. Pass a button as content, as above.
+- A component cannot have a loop, because loops in islands need a key. Write the loop
+  in the island, around the component.
+- A row can be a component if that starts with an HTML element.
+- Routes keep their components to themselves: put shared ones in a package.
+- The `<canvas>` of a shader has to be outside components, so that it is always there.
+
+For a component that needs Go code and never changes, use a server call.
+
 ### Opaque server calls
 
 Use a self-closing `<server:Component Prop={props.Field}/>` in fixed

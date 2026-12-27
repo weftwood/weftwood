@@ -31,7 +31,7 @@ island component Waves(props WavesProps) {
 Write GLSL ES 3.00 fragment code inside `<script lang="glsl">`. Place the fence
 in the island prelude, after `state` and `computed` declarations and either
 before or after an optional `<script lang="ts">`. An island can have one GLSL
-fence and one `<canvas>`, which cannot be inside an `if` or `for`. The rest of the
+fence and one `<canvas>`, which cannot be inside an `if`, a `for` or a component. The rest of the
 island is ordinary markup, so a button beside the canvas can change the state that
 the shader reads. GLSL fences are not supported in ordinary components or keyed
 rows.

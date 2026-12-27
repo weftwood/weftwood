@@ -1,0 +1,25 @@
+package fields
+
+import "github.com/weftwood/weftwood/compiler/testdata/fields/labels"
+
+// Frame shows its content twice.
+component Frame(Title, Level string) {
+    <div class="frame" title={Title + Level}>
+        if Level != "" {
+            <h3>{Title}</h3>
+        }
+        {children}
+        <small>{children}</small>
+    </div>
+}
+
+component LineRow(Line Line, Picked bool) {
+    <div class="line">
+        {Line.ID}
+        <labels.Amount Of={Line.Price} Factor={2} Strong={Picked} />
+        {children}
+    </div>
+    if Picked {
+        <p class="picked">{Line.ID} is picked</p>
+    }
+}

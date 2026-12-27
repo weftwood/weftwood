@@ -27,6 +27,7 @@ func App(dir string) (http.Handler, error) {
 	})
 	mux.HandleFunc("GET /fresh/fields", fresh(Fields))
 	mux.HandleFunc("GET /fresh/groups", fresh(Groups))
+	mux.HandleFunc("GET /fresh/parts", fresh(Parts))
 	return mux, nil
 }
 
