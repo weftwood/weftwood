@@ -176,6 +176,16 @@ component Page(Name string) {
 	if !strings.Contains(body, `<h1 class="title text-lg">Fast Path</h1><a href="#ZgotmplZ">A &amp; B</a><p>World</p>`) {
 		t.Fatalf("fast-path body = %q", body)
 	}
+	// So must an edit of the structure around the same Go code.
+	structured := strings.Replace(edited, "<p>{Name}</p>", `<section id="who"><h2>Name</h2><b title="x">{Name}</b></section>`, 1)
+	writeFile("demo/page.weft", structured)
+	if !p.apply(ctx, &changes{weft: true, packages: map[string]bool{".": true}}) {
+		t.Fatalf("structure apply failed:\n%s", logBuf.String())
+	}
+	body, pid := fetch()
+	if p.builds != 1 || pid != pid1 || !strings.Contains(body, `<section id="who"><h2>Name</h2><b title="x">World</b></section>`) {
+		t.Fatalf("structure edit: builds = %d, pid %d → %d, body = %q", p.builds, pid1, pid, body)
+	}
 	// Generated Go on disk must stay clean for weft gen -check.
 	var genErr bytes.Buffer
 	if status := compiler.RunGen([]string{"-check", appDir}, &genErr); status != 0 {

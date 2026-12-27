@@ -66,6 +66,30 @@ component Button(Kind string) {
 			name: "static href and placeholder edit",
 			src:  strings.Replace(strings.Replace(base, `href="/docs"`, `href="https://example.com/guide"`, 1), `placeholder="Search"`, `placeholder="Filter items"`, 1),
 		},
+		{
+			name: "tag rename",
+			src:  strings.Replace(strings.Replace(base, `<h2 class="heading">`, `<h3 class="heading">`, 1), "</h2>", "</h3>", 1),
+		},
+		{
+			name: "new attribute",
+			src:  strings.Replace(base, `<h2 class="heading">`, `<h2 class="heading" id="title">`, 1),
+		},
+		{
+			name: "attribute name change",
+			src:  strings.Replace(base, `class="heading"`, `id="heading"`, 1),
+		},
+		{
+			name: "input type change",
+			src:  strings.Replace(base, `type="text"`, `type="checkbox"`, 1),
+		},
+		{
+			name: "wrapper",
+			src:  strings.Replace(base, "<p>{Title}</p>", `<div class="row"><p>{Title}</p><hr></div>`, 1),
+		},
+		{
+			name: "removed element",
+			src:  strings.Replace(base, `<h2 class="heading">Hello</h2>`, "", 1),
+		},
 	}
 	for _, tc := range sameCases {
 		t.Run("same/"+tc.name, func(t *testing.T) {
@@ -86,22 +110,6 @@ component Button(Kind string) {
 		{
 			name: "expression edit",
 			src:  strings.Replace(base, "{Title}", `{Title + "!"}`, 1),
-		},
-		{
-			name: "tag rename",
-			src:  strings.Replace(strings.Replace(base, `<h2 class="heading">`, `<h3 class="heading">`, 1), "</h2>", "</h3>", 1),
-		},
-		{
-			name: "new attribute",
-			src:  strings.Replace(base, `<h2 class="heading">`, `<h2 class="heading" id="title">`, 1),
-		},
-		{
-			name: "attribute name change",
-			src:  strings.Replace(base, `class="heading"`, `id="heading"`, 1),
-		},
-		{
-			name: "input type change",
-			src:  strings.Replace(base, `type="text"`, `type="checkbox"`, 1),
 		},
 		{
 			name: "component name change",
@@ -159,7 +167,7 @@ island component Counter(props CounterProps) {
 `
 	baseOut := mustCompile(t, "counter.weft", base)
 
-	// Text and class edits in fixed and reactive island markup keep the same skeleton.
+	// Edits of fixed and reactive markup keep the same skeleton. Client code is separate.
 	for _, tc := range []struct {
 		name string
 		src  string
@@ -168,6 +176,8 @@ island component Counter(props CounterProps) {
 		{"fixed class", strings.Replace(base, `class="title"`, `class="title text-xl"`, 1)},
 		{"reactive branch text", strings.Replace(base, ">High</p>", ">Above five</p>", 1)},
 		{"reactive branch class", strings.Replace(base, `class="hi"`, `class="hi font-bold"`, 1)},
+		{"island marker moved to another element", strings.Replace(strings.Replace(base, `<button type="button" on:click={inc}>+</button>`, `<button type="button">+</button>`, 1), `<h2 class="title">`, `<h2 class="title" on:click={inc}>`, 1)},
+		{"new attribute on island element", strings.Replace(base, `<h2 class="title">`, `<h2 class="title" id="h">`, 1)},
 	} {
 		t.Run("same/"+tc.name, func(t *testing.T) {
 			got := mustCompile(t, "counter.weft", tc.src)
@@ -177,15 +187,11 @@ island component Counter(props CounterProps) {
 		})
 	}
 
-	// Marker, binding-mode, input-type, and state changes must invalidate the skeleton.
+	// Changes to values, how they are written, and state must invalidate the skeleton.
 	for _, tc := range []struct {
 		name string
 		src  string
 	}{
-		{
-			name: "island marker moved to another element",
-			src:  strings.Replace(strings.Replace(base, `<button type="button" on:click={inc}>+</button>`, `<button type="button">+</button>`, 1), `<h2 class="title">`, `<h2 class="title" on:click={inc}>`, 1),
-		},
 		{
 			name: "added dynamic text marker",
 			src:  strings.Replace(base, ">Counter</h2>", ">Counter {count}</h2>", 1),
@@ -193,10 +199,6 @@ island component Counter(props CounterProps) {
 		{
 			name: "input type changes binding mode",
 			src:  strings.Replace(base, `<input type="text" value={count}>`, `<input type="hidden" value={count}>`, 1),
-		},
-		{
-			name: "new attribute on island element",
-			src:  strings.Replace(base, `<h2 class="title">`, `<h2 class="title" id="h">`, 1),
 		},
 		{
 			name: "state initializer changed",
@@ -257,8 +259,8 @@ component Page() {
 	if len(diags) != 0 || out3.Go == nil {
 		t.Fatalf("compileRoute renamed: %v", diags)
 	}
-	if out1.SkeletonHash == out3.SkeletonHash {
-		t.Fatalf("route tag rename kept identical skeleton hash")
+	if out1.SkeletonHash != out3.SkeletonHash {
+		t.Fatalf("route tag rename changed skeleton hash")
 	}
 }
 

@@ -34,6 +34,9 @@ change.
 
 **Faster**
 
+- `weft dev` shows edits of page structure without a Go build: new elements, wrappers,
+  attributes and other tags appear about as fast as a text edit, in 76 ms instead of
+  747 ms (median on an M-series Mac). Only edits of Go code still need a build.
 - Islands send the browser only the props that its code reads, and nothing for values
   that no state can change. A page with an island in each of 50 rows renders in about
   15% less time and is 10% smaller. See [wire data](docs/compiler.md#wire-data).

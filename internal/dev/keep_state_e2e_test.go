@@ -67,7 +67,7 @@ func TestE2EChromeDevKeepsState(t *testing.T) {
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build weft: %v\n%s", err, output)
 	}
-	address, _, _ := startDevCLI(t, binary, "127.0.0.1:0", app)
+	address, log, _ := startDevCLI(t, binary, "127.0.0.1:0", app)
 
 	counts := func(first, second int) string {
 		return fmt.Sprintf(`[...document.querySelectorAll("#count")].map((el) => el.textContent).join() === "%d,%d"`, first, second)
@@ -97,6 +97,27 @@ func TestE2EChromeDevKeepsState(t *testing.T) {
 	b.WaitJS(counts(9, 12))
 	click(1, 1)
 	b.WaitJS(counts(9, 22))
+	// New markup around the same Go code needs no build, also in what the browser
+	// creates and when another element gets a handler.
+	builds := strings.Count(log.String(), "go build #")
+	structure := replace(script, `<p class="text-sm text-slate-600" id="threshold">Above 9: {count}</p>`,
+		`<div class="wrap"><p id="threshold">Above 9: <b>{count}</b></p><hr></div>`)
+	structure = replace(structure, `<h2 class="text-xl font-semibold" id="counter-heading">Script</h2>`,
+		`<header on:click={() => count.set(12)}><h2 id="counter-heading">Structure</h2></header>`)
+	write("counter.weft", structure)
+	b.WaitJS(heading("Structure"))
+	b.WaitJS(counts(9, 22))
+	b.WaitJS(`document.querySelectorAll(".wrap > hr").length === 1 && document.querySelector(".wrap b").textContent === "22"`)
+	b.Eval(`document.querySelectorAll("header")[0].click()`, nil)
+	b.WaitJS(counts(12, 22))
+	b.WaitJS(`document.querySelectorAll(".wrap > hr").length === 2`)
+	b.Eval(`document.querySelectorAll("#decrement")[0].click(); document.querySelectorAll("#decrement")[0].click(); document.querySelectorAll("#decrement")[0].click()`, nil)
+	b.WaitJS(counts(9, 22))
+	if got := strings.Count(log.String(), "go build #"); got != builds {
+		t.Errorf("the structure edit ran go build\n%s", log.String())
+	}
+	write("counter.weft", script)
+	b.WaitJS(heading("Script"))
 	write("main.go", strings.ReplaceAll(main, "Counter and tasks", "Go edit"))
 	b.WaitJS(`document.title === "Go edit" && document.readyState === "complete"`)
 	b.WaitJS(counts(9, 22))
