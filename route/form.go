@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const (
@@ -23,6 +24,7 @@ const (
 	formMin        = "Enter a higher value."
 	formMax        = "Enter a lower value."
 	formStep       = "Enter a value on the required step."
+	formColor      = "Enter a color such as #1e90ff."
 )
 
 // Field identifies a declared field of a particular form. Use the handles
@@ -102,6 +104,8 @@ func (e *FormErrors) InvalidFormValue(field Field) { e.SetField(field, formConve
 
 var (
 	htmlEmail  = regexp.MustCompile("\\A[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\\z")
+	htmlColor  = regexp.MustCompile(`\A#[0-9a-fA-F]{6}\z`)
+	htmlTime   = regexp.MustCompile(`\A(?:[0-9]{4}-[0-9]{2}-[0-9]{2})?T?(?:[0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]{1,3})?)?)?\z`)
 	htmlNumber = regexp.MustCompile(`\A-?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?\z`)
 )
 
@@ -120,6 +124,10 @@ func CheckFormText(value string, minlength, maxlength int, pattern *regexp.Regex
 		return formPattern
 	}
 	switch inputType {
+	case "color":
+		if !htmlColor.MatchString(value) {
+			return formColor
+		}
 	case "email":
 		if !htmlEmail.MatchString(value) {
 			return formEmail
@@ -244,6 +252,93 @@ func (r FormNumberRule) Check(value string) string {
 		}
 	}
 	return ""
+}
+
+// formTimes describes the values browsers submit for each type of input.
+var formTimes = map[string]struct {
+	layout, noun string
+	unit         int64 // of a step, in milliseconds
+}{
+	"date":           {"2006-01-02", "date", 24 * 60 * 60 * 1000},
+	"time":           {"15:04", "time", 1000},
+	"datetime-local": {"2006-01-02T15:04", "date and time", 1000},
+}
+
+// ParseFormTime parses the value of a date, time or datetime-local input. The
+// result is in UTC, because the browser sends no time zone. A time has the date
+// January 1, year 0.
+func ParseFormTime(inputType, raw string) (time.Time, bool) {
+	// time.Parse alone also takes values such as 9:05:00 and 09:05:00,5.
+	if !htmlTime.MatchString(raw) {
+		return time.Time{}, false
+	}
+	layout := formTimes[inputType].layout
+	if strings.Count(raw, ":") == 2 {
+		layout += ":05"
+	}
+	t, err := time.Parse(layout, raw)
+	return t, err == nil && (inputType == "time" || t.Year() > 0)
+}
+
+// InitialFormTime formats initial data for a date or datetime-local input, as
+// the clock shows it in the location of t. The zero time leaves the input empty.
+func InitialFormTime(inputType string, t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	layout := formTimes[inputType].layout
+	if inputType != "date" {
+		if t.Nanosecond() >= int(time.Millisecond) {
+			layout += ":05.000"
+		} else if t.Second() != 0 {
+			layout += ":05"
+		}
+	}
+	return t.Format(layout)
+}
+
+// FormTimeRule holds the immutable type, bounds and step of a generated date or
+// time field.
+type FormTimeRule struct {
+	inputType string
+	min, max  time.Time
+	base      time.Time // where steps start
+	step      int64     // in milliseconds, or 0
+}
+
+// NewFormTimeRule parses constraints checked by the generator.
+func NewFormTimeRule(inputType, min, max, step string) FormTimeRule {
+	rule := FormTimeRule{inputType: inputType, base: time.Unix(0, 0)}
+	if inputType == "time" {
+		rule.base, _ = ParseFormTime(inputType, "00:00")
+	}
+	if min != "" {
+		rule.min, _ = ParseFormTime(inputType, min)
+		rule.base = rule.min
+	}
+	if max != "" {
+		rule.max, _ = ParseFormTime(inputType, max)
+	}
+	n, _ := strconv.ParseInt(step, 10, 64)
+	rule.step = n * formTimes[inputType].unit
+	return rule
+}
+
+// Parse returns the submitted time, or a message if it breaks the rule.
+func (r FormTimeRule) Parse(raw string) (time.Time, string) {
+	t, ok := ParseFormTime(r.inputType, raw)
+	noun := formTimes[r.inputType].noun
+	switch {
+	case !ok:
+		return t, "Enter a " + noun + "."
+	case !r.min.IsZero() && t.Before(r.min):
+		return t, "Enter a later " + noun + "."
+	case !r.max.IsZero() && t.After(r.max):
+		return t, "Enter an earlier " + noun + "."
+	case r.step != 0 && (t.UnixMilli()-r.base.UnixMilli())%r.step != 0:
+		return t, formStep
+	}
+	return t, ""
 }
 
 // ParseFormText decodes a generated field that implements TextUnmarshaler.

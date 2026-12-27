@@ -217,6 +217,8 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 		} else if name.text != strings.ToLower(name.text) {
 			p.span(name, scriptError, "use a lowercase event name")
 		}
+	} else if el.call && strings.ToLower(name.text) == formFieldAttr {
+		p.span(name, formControlError, "weft:field={...} belongs on the control inside the component; pass it as a prop, such as Field={...}")
 	} else if !el.svg && (el.call && !token.IsIdentifier(name.text) ||
 		!el.call && strings.Contains(name.text, ":") && strings.ToLower(name.text) != formFieldAttr) {
 		p.error(name.at, syntaxError, "invalid attribute name %q", name.text)

@@ -28,6 +28,14 @@ func TestRouteFormDiagnostics(t *testing.T) {
 		{"unknown tag", "type Form struct{ Name string `require:\"true\"` }\n" + action, page, formSchemaError, "unknown form tag", 6},
 		{"malformed tag", "type Form struct{ Name string `required:true` }\n" + action, page, formSchemaError, "invalid struct tag syntax", 6},
 		{"incompatible tag", "type Form struct{ Name string `step:\"2\"` }\n" + action, page, formSchemaError, "requires a number field", 6},
+		{"unknown type", "type Form struct{ Name string `type:\"month\"` }\n" + action, page, formSchemaError, "type must be text, email", 6},
+		{"date type on number", "type Form struct{ Name int `type:\"date\"` }\n" + action, page, formSchemaError, "on a text field", 6},
+		{"clock time", "import \"time\"\ntype Form struct{ Name time.Time `type:\"time\"` }\n" + action, page, formSchemaError, "a time without a date", 7},
+		{"length of date", "type Form struct{ Name string `minlength:\"3\" type:\"date\"` }\n" + action, page, formSchemaError, "do not apply to type date", 6},
+		{"date min", "type Form struct{ Name string `min:\"12/31/2026\" type:\"date\"` }\n" + action, page, formSchemaError, "min must look like 2026-12-31", 6},
+		{"date range", "type Form struct{ Name string `type:\"date\" min:\"2026-12-31\" max:\"2026-12-30\"` }\n" + action, page, formSchemaError, "min must be at most max", 6},
+		{"date step", "type Form struct{ Name string `type:\"date\" step:\"any\"` }\n" + action, page, formSchemaError, "positive number of days", 6},
+		{"field on component", "type Form struct{ Name string }\n" + action, "component Page(form FormState) { <Input weft:field={form.Fields.Name}/> }\n", formControlError, "such as Field={...}", 8},
 		{"invalid step", "type Form struct{ Name int `step:\"0\"` }\n" + action, page, formSchemaError, "step must be positive", 6},
 		{"invalid range", "type Form struct{ Name float64 `min:\"1.5\" max:\"1.4\"` }\n" + action, page, formSchemaError, "min must be at most max", 6},
 		{"duplicate name", "type Form struct{ Name string; Other string `name:\"name\"` }\n" + action, page, formSchemaError, "is repeated", 6},
@@ -93,6 +101,12 @@ type Form struct {
 	Tags []string #required:"true"#
 	Custom Token
 	Date *time.Time
+	Due time.Time #type:"date" min:"2026-01-05" max:"2026-12-28" step:"7"#
+	Starts *time.Time #type:"datetime-local"#
+	Alarm string #type:"time" min:"08:00" max:"18:30" step:"900"#
+	Phone string #type:"tel" pattern:"[0-9 +]+"#
+	Shade string #type:"color"#
+	Query string #type:"search"#
 }
 
 func (f *Form) Validate(e *r.FormErrors) {
@@ -108,7 +122,7 @@ func action(_ *h.Request, _ Params, f Form, e *r.FormErrors) error {
 		return nil
 	}
 	if f.Name == "noopt" {
-		if f.IntOpt != nil || f.BigOpt != nil || f.UnsignedOpt != nil || f.PriceOpt != nil || f.Date != nil {
+		if f.IntOpt != nil || f.BigOpt != nil || f.UnsignedOpt != nil || f.PriceOpt != nil || f.Date != nil || f.Starts != nil || !f.Due.IsZero() {
 			panic("empty option was populated")
 		}
 		return nil
@@ -117,7 +131,9 @@ func action(_ *h.Request, _ Params, f Form, e *r.FormErrors) error {
 		f.Big != 9007199254740993 || f.Unsigned != 2 || f.Price != .3 ||
 		f.IntOpt == nil || *f.IntOpt != -1 || f.BigOpt == nil || *f.BigOpt != -2 ||
 		f.UnsignedOpt == nil || *f.UnsignedOpt != 4 || f.PriceOpt == nil || *f.PriceOpt != .25 ||
-		len(f.Tags) != 2 || f.Tags[1] != "b" || f.Custom != "ok" || f.Date == nil || f.Date.Year() != 2026 {
+		len(f.Tags) != 2 || f.Tags[1] != "b" || f.Custom != "ok" || f.Date == nil || f.Date.Year() != 2026 ||
+		f.Due != time.Date(2026, 1, 19, 0, 0, 0, 0, time.UTC) || f.Starts == nil ||
+		*f.Starts != time.Date(2026, 12, 6, 18, 30, 0, 0, time.UTC) || f.Alarm != "08:15" || f.Shade != "\x231E90ff" {
 		panic("decoded values differ from submission")
 	}
 	return nil
@@ -128,8 +144,10 @@ func actionDelete(_ *h.Request, p Params, _ DeleteForm, _ *r.FormErrors) error {
 	return r.Redirect(Path.EntriesByID(p.ID), h.StatusSeeOther)
 }
 
+var starts = time.Date(2026, 7, 1, 9, 30, 15, 0, time.FixedZone("", 3600))
+
 component Page(form FormState, deleteForm DeleteFormState) {
-	<Fields form={form.WithInitial(Form{Name: "first", Password: "initial-secret", Tags: []string{"a"}, Custom: "ok"})}/>
+	<Fields form={form.WithInitial(Form{Name: "first", Password: "initial-secret", Tags: []string{"a"}, Custom: "ok", Starts: &starts})}/>
 	<form action={deleteForm.URL} method="post"><input weft:field={deleteForm.Fields.Confirm}></form>
 }
 component Fields(form FormState) {
@@ -144,6 +162,15 @@ component Fields(form FormState) {
 		<input weft:field={form.Fields.Count}>
 		<p>{form.Fields.Count.Value()}</p>
 		<input weft:field={form.Fields.Custom}>
+		<input weft:field={form.Fields.Due}><p>{form.Fields.Due.Error()}</p>
+		<input weft:field={form.Fields.Starts}><p>{form.Fields.Starts.Error()}</p>
+		if form.Values.Starts == nil {
+			<p>no start</p>
+		}
+		<input weft:field={form.Fields.Alarm}><p>{form.Fields.Alarm.Error()}</p>
+		<input weft:field={form.Fields.Phone}>
+		<input weft:field={form.Fields.Shade}><p>{form.Fields.Shade.Error()}</p>
+		<input weft:field={form.Fields.Query}>
 		<select weft:field={form.Fields.Tags}>
 			<option value="a" selected={form.Fields.Tags.HasValue("a")}>A</option>
 			<option value="b" selected={form.Fields.Tags.HasValue("b")}>B</option>
@@ -216,6 +243,9 @@ func TestForms(t *testing.T) {
 		"name=\"display\"", "value=\"first\"", "minlength=\"2\"", "maxlength=\"5\"", " required",
 		"type=\"number\"", "min=\"1\"", "max=\"9\"", "step=\"2\"", "type=\"email\"", "type=\"url\"",
 		"pattern=\"[A-Z]{3}\"", "type=\"password\"", " multiple", "value=\"a\" selected", "value=\"ok\"",
+		"-Due\" type=\"date\" min=\"2026-01-05\" max=\"2026-12-28\" step=\"7\">",
+		"type=\"datetime-local\" value=\"2026-07-01T09:30:15\">", "type=\"time\" min=\"08:00\" max=\"18:30\" step=\"900\">",
+		"type=\"tel\" pattern=", "type=\"color\">", "type=\"search\">",
 	} {
 		if w.Code != 200 || !strings.Contains(body, want) { t.Errorf("GET missing %q: %d %s", want, w.Code, body) }
 	}
@@ -227,14 +257,15 @@ func TestForms(t *testing.T) {
 			"website": {"https://example.test/path"}, "code": {"ABC"}, "checked": {""}, "count": {"3.0e0"},
 			"big": {"9007199254740993"}, "unsigned": {"2"}, "price": {".3"}, "intopt": {"-1"},
 			"bigopt": {"-2"}, "unsignedopt": {"4"}, "priceopt": {".25"}, "tags": {"a", "b"},
-			"custom": {"ok"}, "date": {"2026-12-06T00:00:00Z"}, "unexpected": {"ignored", "ignored"},
+			"custom": {"ok"}, "date": {"2026-12-06T00:00:00Z"}, "due": {"2026-01-19"}, "starts": {"2026-12-06T18:30"},
+			"alarm": {"08:15"}, "phone": {"+31 6"}, "shade": {"#1E90ff"}, "query": {"x"}, "unexpected": {"ignored", "ignored"},
 		}
 	}
 	if w := request("POST", path, payload()); w.Code != 303 || w.Header().Get("Location") != path {
 		t.Fatalf("valid POST: %d %v %s", w.Code, w.Header(), w.Body.String())
 	}
 	values := payload()
-	for _, key := range []string{"intopt", "bigopt", "unsignedopt", "priceopt", "date"} { values.Set(key, "") }
+	for _, key := range []string{"intopt", "bigopt", "unsignedopt", "priceopt", "date", "due", "starts", "alarm", "shade"} { values.Set(key, "") }
 	values.Set("display", "noopt")
 	if w := request("POST", path, values); w.Code != 303 { t.Fatalf("optional values: %d %s", w.Code, w.Body.String()) }
 
@@ -256,6 +287,16 @@ func TestForms(t *testing.T) {
 		{"price", "0.35", "Go👋"},
 		{"custom", "bad-secret-message", "aria-invalid"},
 		{"checked", "", "Go👋"},
+		{"due", "19-01-2026", "value=\"19-01-2026\""},
+		{"due", "2026-01-19T00:00:00Z", "Enter a date."},
+		{"due", "2026-01-04", "Enter a later date."},
+		{"due", "2026-12-29", "Enter an earlier date."},
+		{"due", "2026-01-20", "required step"},
+		{"starts", "2026-12-06", "<p>Enter a date and time.</p><p>no start</p>"},
+		{"alarm", "07:45", "Enter a later time."},
+		{"alarm", "08:20", "required step"},
+		{"phone", "call me", "aria-invalid"},
+		{"shade", "red", "Enter a color such as"},
 		{"tags", "", "aria-invalid"},
 	} {
 		values := payload()

@@ -3,6 +3,7 @@ package compiler
 import (
 	"fmt"
 	"go/ast"
+	"maps"
 	"math"
 	"math/big"
 	"regexp"
@@ -146,6 +147,9 @@ func planFormFields(p *parser, pos func(ast.Node) int, structure *ast.StructType
 			p.error(pos(field.Type), formSchemaError, "%s must be a supported form field type or implement encoding.TextUnmarshaler", name)
 			continue
 		}
+		if strings.TrimSuffix(routeType(field.Type, imports), "*") == "time.Time" {
+			f.kind = "time"
+		}
 		at := pos(field)
 		if field.Tag != nil {
 			at = pos(field.Tag)
@@ -154,6 +158,9 @@ func planFormFields(p *parser, pos func(ast.Node) int, structure *ast.StructType
 				p.error(at, formSchemaError, "%s: %v", name, err)
 				continue
 			}
+		}
+		if f.kind == "time" && !f.temporal() {
+			f.kind = "text" // RFC 3339
 		}
 		f.secret = f.secret || f.inputType == "password"
 		if seen[f.key] {
@@ -203,12 +210,21 @@ func (f formField) number() bool {
 	return f.kind == "int" || f.kind == "int64" || f.kind == "uint" || f.kind == "float64"
 }
 
+// temporal reports whether the browser shows a date or time picker.
+func (f formField) temporal() bool {
+	return f.inputType == "date" || f.inputType == "time" || f.inputType == "datetime-local"
+}
+
+func (f formField) text() bool {
+	return f.kind == "string" || f.kind == "text" || f.kind == "time"
+}
+
 func (f formField) isFile() bool {
 	return f.kind == "file" || f.kind == "files"
 }
 
 func (f *formField) parseTags(raw string) error {
-	tags := make(map[string]bool)
+	tags := make(map[string]string)
 	for raw = strings.TrimSpace(raw); raw != ""; raw = strings.TrimSpace(raw) {
 		match := formTag.FindStringSubmatch(raw)
 		if match == nil || (len(match[0]) < len(raw) && raw[len(match[0])] != ' ') {
@@ -216,22 +232,41 @@ func (f *formField) parseTags(raw string) error {
 		}
 		key, value := match[1], match[2]
 		raw = raw[len(match[0]):]
-		if tags[key] {
+		if _, ok := tags[key]; ok {
 			return fmt.Errorf("duplicate %s tag", key)
 		}
-		tags[key] = true
 		value, err := strconv.Unquote(value)
 		if err != nil {
 			return fmt.Errorf("invalid %s tag: %w", key, err)
 		}
-		if err := f.setTag(key, value); err != nil {
+		tags[key] = value
+	}
+	// What the others may say depends on the type.
+	if value, ok := tags["type"]; ok {
+		if err := f.setTag("type", value); err != nil {
+			return err
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(tags)) {
+		if err := f.setTag(key, tags[key]); err != nil {
 			return err
 		}
 	}
 	if f.minLength >= 0 && f.maxLength >= 0 && f.minLength > f.maxLength {
 		return fmt.Errorf("minlength must be at most maxlength")
 	}
-	if f.min != "" && f.max != "" {
+	if f.temporal() {
+		if f.minLength >= 0 || f.maxLength >= 0 || f.pattern != "" {
+			return fmt.Errorf("minlength, maxlength and pattern do not apply to type %s", f.inputType)
+		}
+		if f.min != "" && f.max != "" {
+			min, _ := route.ParseFormTime(f.inputType, f.min)
+			max, _ := route.ParseFormTime(f.inputType, f.max)
+			if min.After(max) {
+				return fmt.Errorf("min must be at most max")
+			}
+		}
+	} else if f.min != "" && f.max != "" {
 		min, _ := new(big.Rat).SetString(f.min)
 		max, _ := new(big.Rat).SetString(f.max)
 		if min.Cmp(max) > 0 {
@@ -259,7 +294,7 @@ func (f *formField) setTag(key, value string) error {
 		}
 	case "minlength", "maxlength":
 		length, err := strconv.ParseUint(value, 10, 31)
-		if err != nil || (f.kind != "string" && f.kind != "text") {
+		if err != nil || !f.text() {
 			return fmt.Errorf("%s needs a nonnegative integer on a text field", key)
 		}
 		if key == "minlength" {
@@ -269,15 +304,19 @@ func (f *formField) setTag(key, value string) error {
 		}
 	case "type":
 		switch value {
-		case "email", "url", "text", "password":
-			if f.kind == "string" || f.kind == "text" {
-				f.inputType = value
-				return nil
+		case "text", "email", "url", "tel", "search", "password", "color", "date", "time", "datetime-local":
+			if !f.text() {
+				break
 			}
+			if f.kind == "time" && value == "time" {
+				return fmt.Errorf("a time without a date does not fit time.Time; use a string")
+			}
+			f.inputType = value
+			return nil
 		}
-		return fmt.Errorf("type must be email, url, text, or password on a text field")
+		return fmt.Errorf("type must be text, email, url, tel, search, password, color, date, time, or datetime-local on a text field")
 	case "pattern":
-		if f.kind != "string" && f.kind != "text" {
+		if !f.text() {
 			return fmt.Errorf("pattern requires a text field")
 		}
 		anchored := "\\A(?:" + value + ")\\z"
@@ -290,8 +329,11 @@ func (f *formField) setTag(key, value string) error {
 		}
 		f.pattern, f.htmlPattern = anchored, pattern
 	case "min", "max", "step":
+		if f.temporal() {
+			return f.setTimeTag(key, value)
+		}
 		if !f.number() {
-			return fmt.Errorf("%s requires a number field", key)
+			return fmt.Errorf("%s requires a number field, or type date, time, or datetime-local", key)
 		}
 		if key == "step" && value == "any" {
 			f.step = value
@@ -332,6 +374,30 @@ func (f *formField) setTag(key, value string) error {
 		f.maxSize = size
 	default:
 		return fmt.Errorf("unknown form tag %q", key)
+	}
+	return nil
+}
+
+func (f *formField) setTimeTag(key, value string) error {
+	if key == "step" {
+		if n, err := strconv.ParseUint(value, 10, 31); err != nil || n == 0 {
+			unit := "seconds"
+			if f.inputType == "date" {
+				unit = "days"
+			}
+			return fmt.Errorf("step must be a positive number of %s", unit)
+		}
+		f.step = value
+		return nil
+	}
+	if _, ok := route.ParseFormTime(f.inputType, value); !ok {
+		example := map[string]string{"date": "2026-12-31", "time": "18:30", "datetime-local": "2026-12-31T18:30"}
+		return fmt.Errorf("%s must look like %s", key, example[f.inputType])
+	}
+	if key == "min" {
+		f.min = value
+	} else {
+		f.max = value
 	}
 	return nil
 }
