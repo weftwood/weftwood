@@ -18,6 +18,7 @@ change.
   searching for words.
 - `weft new` writes an `AGENTS.md` for coding agents. An existing app can copy it from
   a new one.
+- `weft dev` sets `WEFT_DEV=1` for the app, and restarts it when a `.sql` file changes.
 - The `billing` package sells subscriptions through Stripe or Dodo Payments: checkout,
   customer portal and verified webhooks, without an SDK. A test provider works without
   an account. See [billing](docs/billing.md).

@@ -203,6 +203,9 @@ import (
 func main() {
 	addr := flag.String("addr", "", "listen address")
 	flag.Parse()
+	if os.Getenv("WEFT_DEV") != "1" {
+		log.Fatal("WEFT_DEV is not set")
+	}
 	// No server is configured, which is fine under weft dev.
 	sender, err := mail.NewSMTP(mail.SMTPOptions{})
 	if err != nil {
