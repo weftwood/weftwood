@@ -60,10 +60,10 @@ func weftRoutee276ac0e29ff9ae6Layout(__weftW __weftIO.Writer, __weftProps weftRo
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/layout.weft", 3, " Weftwood</a><nav aria-label=\"Main\"><a href=\"/docs\">Docs</a><a href=\"https://github.com/weftwood/weftwood\">GitHub</a></nav>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/layout.weft", 3, " Weftwood</a><nav aria-label=\"Main\"><a href=\"/docs\">Docs</a><a href=\"/benchmarks\">Benchmarks</a><a href=\"https://github.com/weftwood/weftwood\">GitHub</a></nav>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line layout.weft:38:5*/ ui.Search(__weftW, ui.SearchProps{}, __weftRender.NoChildren()); __weftErr != __weftOK {
+	if __weftErr := /*line layout.weft:39:5*/ ui.Search(__weftW, ui.SearchProps{}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/layout.weft", 4, "</header><main id=\"main\" tabindex=\"-1\">"); __weftErr != __weftOK {
@@ -72,7 +72,7 @@ func weftRoutee276ac0e29ff9ae6Layout(__weftW __weftIO.Writer, __weftProps weftRo
 	if __weftErr := __weftRender.WriteChildren(__weftW, __weftChildren); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/layout.weft", 5, "</main><footer class=\"bottom\"><p>Weftwood is free and open source under the MIT license.</p><nav aria-label=\"More\"><a href=\"https://github.com/weftwood/weftwood/blob/main/CHANGELOG.md\">Changes</a><a href=\"https://github.com/weftwood/weftwood/issues\">Report a problem</a><a href=\"https://github.com/weftwood/weftwood/tree/main/site\">Source of this site</a></nav></footer></body></html>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/layout.weft", 5, "</main><footer class=\"bottom\"><p>Weftwood is free and open source under the MIT license.</p><nav aria-label=\"More\"><a href=\"/benchmarks\">Benchmarks</a><a href=\"https://github.com/weftwood/weftwood\">GitHub</a><a href=\"https://github.com/weftwood/weftwood/blob/main/CHANGELOG.md\">Changes</a><a href=\"https://github.com/weftwood/weftwood/issues\">Report a problem</a><a href=\"https://github.com/weftwood/weftwood/tree/main/site\">Source of this site</a></nav></footer></body></html>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

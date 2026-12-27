@@ -1,0 +1,15 @@
+{
+  "generator": "weft build",
+  "entries": {
+    "weft-route-ed57407ef0415afb": "/assets/weft-route-ed57407ef0415afb-TN6NZQLI.js",
+    "weft-route-start": "/assets/weft-route-start-N4FO7YYU.js"
+  },
+  "preloads": {
+    "weft-route-ed57407ef0415afb": [
+      "/assets/chunks/chunk-XFYTEAKV.js"
+    ],
+    "weft-route-start": [
+      "/assets/chunks/chunk-XFYTEAKV.js"
+    ]
+  }
+}

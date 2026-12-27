@@ -84,6 +84,31 @@ jobs:
           go-version: "1.26"
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
+  benchmarks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: benchmarks
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Check generated code is current
+        run: |
+          go tool templ generate ./templ
+          git diff --exit-code
+          cd .. && go run ./cmd/weft build -check ./benchmarks/weft
+      - run: go vet ./...
+      - run: go test ./...
+      # Shared machines are too uneven for numbers to keep. This shows that the
+      # benchmark works.
+      - name: Run it briefly
+        run: go run . -rounds 1 -time 1s
+
   runtime:
     runs-on: ubuntu-latest
     defaults:

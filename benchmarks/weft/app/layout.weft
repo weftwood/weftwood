@@ -1,0 +1,16 @@
+package app
+
+import "github.com/weftwood/weftwood/render"
+
+component Layout(head render.Children) {
+	<!doctype html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8">
+			<meta name="viewport" content="width=device-width, initial-scale=1">
+			<title>Fabric</title>
+			{head}
+		</head>
+		<body>{children}</body>
+	</html>
+}

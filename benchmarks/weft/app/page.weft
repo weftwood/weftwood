@@ -1,0 +1,35 @@
+package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/benchmarks/products"
+	"github.com/weftwood/weftwood/benchmarks/weft/components"
+)
+
+type Data struct{ Products []products.Product }
+
+func load(r *http.Request, _ Params) (Data, error) {
+	return Data{products.List()}, nil
+}
+
+component Page(data Data) {
+	<main>
+		<h1>Fabric</h1>
+		<table>
+			<thead><tr><th>Name</th><th>Description</th><th>Price</th><th>Stock</th><th>Order</th></tr></thead>
+			<tbody>
+				for _, p := range data.Products {
+					<tr class={rowClass(p.Stock)}><td>{p.Name}</td><td>{p.Description}</td><td>{p.Price}</td><td>{p.Stock}</td><td><components.Add Name={p.Name} /></td></tr>
+				}
+			</tbody>
+		</table>
+	</main>
+}
+
+func rowClass(stock int) string {
+	if stock < 10 {
+		return "row low"
+	}
+	return "row"
+}

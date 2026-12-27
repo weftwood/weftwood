@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fabric</title>
+<script src="/add.js" defer></script>
+</head>
+<body>
+<main>
+<h1>Fabric</h1>
+<table>
+<thead><tr><th>Name</th><th>Description</th><th>Price</th><th>Stock</th><th>Order</th></tr></thead>
+<tbody>
+{{range .}}<tr class="row{{if lt .Stock 10}} low{{end}}"><td>{{.Name}}</td><td>{{.Description}}</td><td>{{.Price}}</td><td>{{.Stock}}</td><td>{{template "add" .Name}}</td></tr>
+{{end}}</tbody>
+</table>
+</main>
+</body>
+</html>
+{{define "add"}}<div><button type="button" aria-label="Add {{.}}" data-add>Add</button><output>0</output></div>{{end}}

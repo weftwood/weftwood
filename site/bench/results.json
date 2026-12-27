@@ -1,0 +1,63 @@
+{
+	"Date": "2026-12-27",
+	"Machine": "Apple M4, 10 cores",
+	"System": "darwin/arm64",
+	"Go": "1.26.12",
+	"Node": "26.15.1",
+	"Rounds": 3,
+	"Seconds": 3,
+	"Results": [
+		{
+			"Name": "Weftwood",
+			"Version": "v0.2.0-25-g7ce4a10",
+			"MedianMicros": 66.833,
+			"P99Micros": 124.917,
+			"PerSecond": 46495.07855892512,
+			"PerCPUSecond": 8047.462514417532,
+			"ScriptBytes": 3048,
+			"HTMLBytes": 1820,
+			"MemoryBytes": 25739264,
+			"StartMillis": 5.146,
+			"DeployBytes": 6521074
+		},
+		{
+			"Name": "Next.js",
+			"Version": "16.5.3",
+			"MedianMicros": 909.709,
+			"P99Micros": 2177.25,
+			"PerSecond": 1088.644601273981,
+			"PerCPUSecond": 794.1888619854722,
+			"ScriptBytes": 137477,
+			"HTMLBytes": 4786,
+			"MemoryBytes": 342573056,
+			"StartMillis": 157.672,
+			"DeployBytes": 32964316
+		},
+		{
+			"Name": "templ",
+			"Version": "0.3.1118",
+			"MedianMicros": 75.209,
+			"P99Micros": 201.209,
+			"PerSecond": 31170.22938698724,
+			"PerCPUSecond": 5541.64691943128,
+			"ScriptBytes": 153,
+			"HTMLBytes": 1475,
+			"MemoryBytes": 25690112,
+			"StartMillis": 5.445,
+			"DeployBytes": 6032018
+		},
+		{
+			"Name": "html/template",
+			"Version": "1.26.12",
+			"MedianMicros": 152.792,
+			"P99Micros": 313.833,
+			"PerSecond": 13050.10670582508,
+			"PerCPUSecond": 2058.8486140724945,
+			"ScriptBytes": 153,
+			"HTMLBytes": 1484,
+			"MemoryBytes": 26804224,
+			"StartMillis": 5.207,
+			"DeployBytes": 8000370
+		}
+	]
+}

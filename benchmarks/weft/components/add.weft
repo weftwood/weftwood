@@ -1,0 +1,10 @@
+package components
+
+type AddProps struct {
+	Name string
+}
+
+island component Add(props AddProps) {
+	state count = 0
+	<div><button type="button" aria-label={"Add " + props.Name} on:click={() => count.update((n) => n + 1)}>Add</button><output>{count}</output></div>
+}

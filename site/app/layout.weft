@@ -33,6 +33,7 @@ component Layout(head render.Children) {
 				<a class="brand" href="/"><ui.Mark Size={22} /> Weftwood</a>
 				<nav aria-label="Main">
 					<a href="/docs">Docs</a>
+					<a href="/benchmarks">Benchmarks</a>
 					<a href="https://github.com/weftwood/weftwood">GitHub</a>
 				</nav>
 				<ui.Search />
@@ -41,6 +42,8 @@ component Layout(head render.Children) {
 			<footer class="bottom">
 				<p>Weftwood is free and open source under the MIT license.</p>
 				<nav aria-label="More">
+					<a href="/benchmarks">Benchmarks</a>
+					<a href="https://github.com/weftwood/weftwood">GitHub</a>
 					<a href="https://github.com/weftwood/weftwood/blob/main/CHANGELOG.md">Changes</a>
 					<a href="https://github.com/weftwood/weftwood/issues">Report a problem</a>
 					<a href="https://github.com/weftwood/weftwood/tree/main/site">Source of this site</a>
