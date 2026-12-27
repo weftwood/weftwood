@@ -1,0 +1,194 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Weft",
+  "scopeName": "source.weft",
+  "patterns": [{ "include": "#component" }, { "include": "source.go" }],
+  "repository": {
+    "component": {
+      "begin": "^\\s*(?:(island)\\s+)?(component)\\s+([A-Za-z_]\\w*)\\s*(?=\\()",
+      "beginCaptures": {
+        "1": { "name": "storage.modifier.weft" },
+        "2": { "name": "storage.type.component.weft" },
+        "3": { "name": "entity.name.function.component.weft" }
+      },
+      "end": "(?<=\\})",
+      "patterns": [{ "include": "#params" }, { "include": "#block" }]
+    },
+    "params": {
+      "begin": "\\(", "end": "\\)",
+      "beginCaptures": { "0": { "name": "punctuation.definition.parameters.begin.weft" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.parameters.end.weft" } },
+      "patterns": [
+        { "include": "#params" },
+        {
+          "match": "([A-Za-z_]\\w*)(?=\\s*,\\s*[A-Za-z_]\\w*[\\s,)])|([A-Za-z_]\\w*)(?=\\s+[\\w*\\[(])",
+          "captures": { "1": { "name": "variable.parameter.weft" }, "2": { "name": "variable.parameter.weft" } }
+        },
+        { "match": "\\b(bool|string|error|any|byte|rune|u?int(?:8|16|32|64)?|float(?:32|64))\\b", "name": "storage.type.go" },
+        { "match": "(?:[a-z_]\\w*\\.)?[A-Za-z_]\\w*", "name": "entity.name.type.go" }
+      ]
+    },
+    "block": {
+      "begin": "\\{", "end": "\\}",
+      "beginCaptures": { "0": { "name": "punctuation.section.block.begin.weft" } },
+      "endCaptures": { "0": { "name": "punctuation.section.block.end.weft" } },
+      "contentName": "text.html.weft",
+      "patterns": [{ "include": "#markup" }]
+    },
+    "markup": {
+      "patterns": [
+        { "include": "#comment" },
+        { "include": "#state" },
+        { "include": "#script" },
+        { "include": "#style" },
+        { "include": "#control" },
+        { "include": "#clause" },
+        { "include": "#tag" },
+        { "include": "#expression" },
+        { "match": "&(?:[A-Za-z][A-Za-z0-9]*|#[0-9]+|#x[0-9A-Fa-f]+);", "name": "constant.character.entity.html" }
+      ]
+    },
+    "comment": {
+      "patterns": [
+        { "begin": "<!--", "end": "-->", "name": "comment.block.html" },
+        { "begin": "\\{/\\*", "end": "\\*/\\}", "name": "comment.block.weft" }
+      ]
+    },
+    "state": {
+      "begin": "^\\s*(state|computed)\\s+([A-Za-z_]\\w*)\\s*(=)", "end": "$",
+      "beginCaptures": {
+        "1": { "name": "storage.type.state.weft" },
+        "2": { "name": "variable.other.state.weft" },
+        "3": { "name": "keyword.operator.assignment.go" }
+      },
+      "contentName": "meta.embedded.line.go",
+      "patterns": [{ "include": "#go" }]
+    },
+    "script": {
+      "patterns": [
+        {
+          "begin": "(<)(script)(\\s+lang=)(\"ts\")(>)", "end": "(</)(script)(>)",
+          "beginCaptures": {
+            "1": { "name": "punctuation.definition.tag.begin.html" }, "2": { "name": "entity.name.tag.html" },
+            "3": { "name": "entity.other.attribute-name.html" }, "4": { "name": "string.quoted.double.html" },
+            "5": { "name": "punctuation.definition.tag.end.html" }
+          },
+          "endCaptures": {
+            "1": { "name": "punctuation.definition.tag.begin.html" }, "2": { "name": "entity.name.tag.html" },
+            "3": { "name": "punctuation.definition.tag.end.html" }
+          },
+          "patterns": [
+            { "begin": "\\G", "while": "^(?!\\s*</script>)", "contentName": "source.ts", "patterns": [{ "include": "source.ts" }] }
+          ]
+        },
+        {
+          "begin": "(<)(script)(\\s+lang=)(\"glsl\")(>)", "end": "(</)(script)(>)",
+          "beginCaptures": {
+            "1": { "name": "punctuation.definition.tag.begin.html" }, "2": { "name": "entity.name.tag.html" },
+            "3": { "name": "entity.other.attribute-name.html" }, "4": { "name": "string.quoted.double.html" },
+            "5": { "name": "punctuation.definition.tag.end.html" }
+          },
+          "endCaptures": {
+            "1": { "name": "punctuation.definition.tag.begin.html" }, "2": { "name": "entity.name.tag.html" },
+            "3": { "name": "punctuation.definition.tag.end.html" }
+          },
+          "contentName": "meta.embedded.block.glsl",
+          "patterns": [
+            { "match": "//.*$", "name": "comment.line.double-slash.glsl" },
+            { "begin": "/\\*", "end": "\\*/", "name": "comment.block.glsl" },
+            { "match": "^\\s*#.*$", "name": "keyword.control.preprocessor.glsl" },
+            { "match": "\\b(void|bool|u?int|float|[biu]?vec[234]|mat[234](?:x[234])?|sampler2D)\\b", "name": "storage.type.glsl" },
+            { "match": "\\b(uniform|const|in|out|inout|precision|highp|mediump|lowp|struct)\\b", "name": "storage.modifier.glsl" },
+            { "match": "\\b(if|else|for|while|do|return|break|continue|discard)\\b", "name": "keyword.control.glsl" },
+            { "match": "\\b[0-9]+\\.?[0-9]*(?:e[+-]?[0-9]+)?|\\.[0-9]+", "name": "constant.numeric.glsl" },
+            { "match": "\\b([A-Za-z_]\\w*)(?=\\s*\\()", "name": "entity.name.function.glsl" }
+          ]
+        }
+      ]
+    },
+    "style": {
+      "begin": "(<)(style)(>)", "end": "(</)(style)(>)",
+      "beginCaptures": { "2": { "name": "entity.name.tag.html" } },
+      "endCaptures": { "2": { "name": "entity.name.tag.html" } },
+      "contentName": "source.css",
+      "patterns": [{ "include": "source.css" }]
+    },
+    "control": {
+      "begin": "^\\s*(if|for|await)\\b(?=(?:(?!</?[A-Za-z]).)*\\{\\s*$)", "end": "(?=\\{\\s*$)",
+      "beginCaptures": { "1": { "name": "keyword.control.weft" } },
+      "contentName": "meta.embedded.line.go",
+      "patterns": [{ "match": "\\bkey\\b(?=\\s*\\()", "name": "keyword.control.weft" }, { "include": "#go" }]
+    },
+    "clause": {
+      "patterns": [
+        { "include": "#block-body" },
+        {
+          "match": "(?<=\\})\\s*(else)(?:\\s+(if)\\b)?", "captures": { "1": { "name": "keyword.control.weft" }, "2": { "name": "keyword.control.weft" } }
+        },
+        { "match": "(?<=\\})\\s*(pending|failed)\\b(?=\\s*\\{)", "captures": { "1": { "name": "keyword.control.weft" } } }
+      ]
+    },
+    "block-body": {
+      "begin": "\\{(?=\\s*$)", "end": "\\}",
+      "beginCaptures": { "0": { "name": "punctuation.section.block.begin.weft" } },
+      "endCaptures": { "0": { "name": "punctuation.section.block.end.weft" } },
+      "patterns": [{ "include": "#markup" }]
+    },
+    "tag": {
+      "patterns": [
+        {
+          "match": "(</)((?:server:)?[A-Za-z][\\w.:-]*)\\s*(>)",
+          "captures": {
+            "1": { "name": "punctuation.definition.tag.begin.html" },
+            "2": { "patterns": [{ "include": "#tag-name" }] },
+            "3": { "name": "punctuation.definition.tag.end.html" }
+          }
+        },
+        {
+          "begin": "(<!?)((?:server:)?[A-Za-z][\\w.:-]*)", "end": "/?>",
+          "beginCaptures": {
+            "1": { "name": "punctuation.definition.tag.begin.html" },
+            "2": { "patterns": [{ "include": "#tag-name" }] }
+          },
+          "endCaptures": { "0": { "name": "punctuation.definition.tag.end.html" } },
+          "patterns": [
+            { "include": "#expression" },
+            { "begin": "\"", "end": "\"", "name": "string.quoted.double.html" },
+            { "begin": "'", "end": "'", "name": "string.quoted.single.html" },
+            { "match": "\\b(?:on|weft):[A-Za-z][\\w-]*", "name": "entity.other.attribute-name.directive.weft" },
+            { "match": "[A-Za-z_][\\w:.-]*", "name": "entity.other.attribute-name.html" }
+          ]
+        }
+      ]
+    },
+    "tag-name": {
+      "patterns": [
+        { "match": "(?:server:)?(?:[a-z_]\\w*\\.)?[A-Z]\\w*", "name": "support.class.component.weft" },
+        { "match": "[A-Za-z][\\w:-]*", "name": "entity.name.tag.html" }
+      ]
+    },
+    "expression": {
+      "begin": "\\{", "end": "\\}",
+      "beginCaptures": { "0": { "name": "punctuation.section.embedded.begin.weft" } },
+      "endCaptures": { "0": { "name": "punctuation.section.embedded.end.weft" } },
+      "contentName": "meta.embedded.line.go",
+      "patterns": [{ "include": "#go" }]
+    },
+    "go": {
+      "patterns": [
+        { "begin": "\\{", "end": "\\}", "patterns": [{ "include": "#go" }] },
+        { "begin": "\"", "end": "\"", "name": "string.quoted.double.go", "patterns": [{ "match": "\\\\.", "name": "constant.character.escape.go" }] },
+        { "begin": "`", "end": "`", "name": "string.quoted.raw.go" },
+        { "match": "'(?:\\\\.|[^'\\\\])+'", "name": "constant.other.rune.go" },
+        { "match": "\\b(range|func|return|if|else|for|var|map|struct|interface|chan|go|defer|select|switch|case)\\b", "name": "keyword.control.go" },
+        { "match": "\\b(true|false|nil|iota)\\b", "name": "constant.language.go" },
+        { "match": "\\b(len|cap|append|min|max|make|new|string|bool|error|any|byte|rune|u?int(?:8|16|32|64)?|float(?:32|64))\\b", "name": "support.function.builtin.go" },
+        { "match": "\\b[0-9][\\w.]*", "name": "constant.numeric.go" },
+        { "match": "\\b([A-Za-z_]\\w*)(?=\\()", "name": "entity.name.function.go" },
+        { "match": "\\.([A-Za-z_]\\w*)", "captures": { "1": { "name": "variable.other.property.go" } } },
+        { "match": "\\b[A-Za-z_]\\w*", "name": "variable.other.go" },
+        { "match": ":=|[=!<>]=|&&|\\|\\||[-+*/%!<>=&|]", "name": "keyword.operator.go" }
+      ]
+    }
+  }
+}

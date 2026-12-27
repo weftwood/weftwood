@@ -173,6 +173,30 @@ jobs:
           go build -o /tmp/libraries .
           node firefox.mjs /tmp/libraries
 
+  editor:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: editors/vscode
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Test the language server
+        working-directory: .
+        run: go test ./internal/lsp -v
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - name: Test the extension in VS Code
+        run: |
+          go build -o /tmp/weft ../../cmd/weft
+          WEFT_BIN=/tmp/weft xvfb-run -a npm run test:editor
+      - run: npm run package
+
   safari:
     runs-on: macos-26
     steps:

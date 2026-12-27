@@ -48,7 +48,8 @@ and a CI workflow. Its README explains the rest. From there:
 
 - [Pages, forms and uploads](docs/routing.md), [streaming](docs/streaming.md),
   [components and islands](docs/compiler.md), [UI kit](docs/ui.md),
-  [npm packages](docs/packages.md), [shaders](docs/shaders.md)
+  [npm packages](docs/packages.md), [shaders](docs/shaders.md),
+  [editor support](docs/editor.md)
 - [Signup, login and password reset](docs/auth.md), [email](docs/mail.md),
   [background jobs](docs/jobs.md), [rate limits](docs/ratelimit.md)
 - [Running in production](docs/deploy.md), [security](docs/security.md)
