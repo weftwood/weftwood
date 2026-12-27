@@ -25,6 +25,7 @@ type parser struct {
 	fileID       string
 	islandPrefix string
 	diagnostics  []Diagnostic
+	readWeft     func(path string) ([]byte, error) // sibling .weft files; nil reads the disk
 }
 
 func (p *parser) position(at int) token.Position {

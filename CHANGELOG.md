@@ -9,6 +9,9 @@ change.
 
 - `weft dev` keeps the state of islands when an edit reloads the page. See
   [development](docs/dev.md#island-state).
+- `weft lsp`, a language server for `.weft` files: compiler and Go errors while you
+  type, completion, hover, go to definition and an outline. There is an extension for
+  VS Code in `editors/vscode`. See [editor support](docs/editor.md).
 
 ## v0.2.0
 

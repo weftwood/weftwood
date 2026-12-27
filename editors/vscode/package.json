@@ -1,0 +1,89 @@
+{
+  "name": "weftwood",
+  "displayName": "Weftwood",
+  "description": "Errors, completion, go to definition and colours for .weft files",
+  "version": "0.1.0",
+  "publisher": "weftwood",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/weftwood/weftwood",
+    "directory": "editors/vscode"
+  },
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "main": "./dist/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "The language server runs the go command in the workspace."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "weft",
+        "aliases": [
+          "Weft"
+        ],
+        "extensions": [
+          ".weft"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "weft",
+        "scopeName": "source.weft",
+        "path": "./syntaxes/weft.tmLanguage.json",
+        "embeddedLanguages": {
+          "source.go": "go",
+          "source.ts": "typescript",
+          "meta.embedded.block.glsl": "glsl",
+          "text.html.weft": "html"
+        }
+      }
+    ],
+    "configuration": {
+      "title": "Weftwood",
+      "properties": {
+        "weft.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "The weft command. When empty, it is looked up in PATH and in the go command's bin directory."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "weft.restart",
+        "title": "Weft: Restart Language Server"
+      }
+    ],
+    "configurationDefaults": {
+      "[weft]": {
+        "editor.wordBasedSuggestions": "off"
+      }
+    }
+  },
+  "scripts": {
+    "build": "esbuild src/extension.js --bundle --platform=node --format=cjs --external:vscode --minify --outfile=dist/extension.js",
+    "test": "node --test test/grammar.test.mjs",
+    "test:editor": "npm run build && node test/run.mjs",
+    "package": "npm run build && npx --yes @vscode/vsce@4.1.1 package --no-dependencies"
+  },
+  "devDependencies": {
+    "@vscode/test-electron": "^4.0.0",
+    "esbuild": "^0.28.2",
+    "vscode-languageclient": "^12.0.0",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.4.1"
+  }
+}
