@@ -645,6 +645,19 @@ func TestLateNeverStreamCases(t *testing.T) {
 		}
 	})
 
+	// Writing to the map directly does not give the names their canonical form.
+	for name, value := range map[string]string{"ETag": `"custom"`, "cache-control": "public, max-age=300"} {
+		t.Run("map_key_"+name, func(t *testing.T) {
+			set := func(r *http.Request) { Header(r)[name] = []string{value} }
+			h := New(Options{}, []Endpoint{{Pattern: "/{$}", Page: makePage(set, slow), Layouts: []Stage{docLayout()}}}, Endpoint{})
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+			if w.Header().Get("Weft-Late") != "" || w.Header().Get(name) != value || !strings.Contains(w.Body.String(), "<p>resolved</p>") {
+				t.Fatalf("header=%v body=%s", w.Header(), w.Body.String())
+			}
+		})
+	}
+
 	t.Run("public_cache_control", func(t *testing.T) {
 		for _, cc := range []string{Public(time.Minute, 0), "s-maxage=60", "max-age=60"} {
 			h := New(Options{}, []Endpoint{{Pattern: "/{$}", Page: makePage(func(r *http.Request) { CacheControl(r, cc) }, slow), Layouts: []Stage{docLayout()}}}, Endpoint{})

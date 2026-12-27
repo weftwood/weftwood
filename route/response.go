@@ -98,14 +98,27 @@ func (s *reqState) cancelAllLate() {
 func (s *reqState) hasCustomETagValue() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	vals, ok := s.header[etagHeader]
-	return ok && len(vals) > 0
+	return len(headerValues(s.header, etagHeader)) > 0
+}
+
+// headerValues returns the values of a header with a canonical name, however the
+// key is written: Header(r)["ETag"] skips the canonical form that Set gives it.
+func headerValues(h http.Header, name string) []string {
+	if vals, ok := h[name]; ok {
+		return vals
+	}
+	for key, vals := range h {
+		if textproto.CanonicalMIMEHeaderKey(key) == name {
+			return vals
+		}
+	}
+	return nil
 }
 
 func (s *reqState) hasSharedCacheControl() bool {
 	s.mu.Lock()
-	vals := s.header["Cache-Control"]
-	hasCookie := len(s.cookies) > 0 || len(s.header["Set-Cookie"]) > 0
+	vals := headerValues(s.header, "Cache-Control")
+	hasCookie := len(s.cookies) > 0 || len(headerValues(s.header, "Set-Cookie")) > 0
 	s.mu.Unlock()
 	return isSharedCacheControl(vals, hasCookie)
 }

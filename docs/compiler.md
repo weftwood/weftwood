@@ -296,7 +296,7 @@ diagnostic on stderr. Filesystem and staleness messages still use plain text.
 | WEFT0005 | Error | Invalid HTML nesting |
 | WEFT0006 | Error | Repeated HTML attribute or component prop |
 | WEFT0007 | Warning | Missing `alt` on an image |
-| WEFT0008 | Error | Unsupported HTML context or a dynamic value in a specialized context |
+| WEFT0008 | Error | Unsupported HTML context, an inline event handler, or a dynamic value in a specialized context |
 | WEFT0009 | Error | Client syntax outside an island or unsupported client declaration |
 | WEFT0010 | Error | Invalid or duplicate component name or prop declaration |
 | WEFT0011 | Error | Markup nesting exceeded the 256-level parser limit |
