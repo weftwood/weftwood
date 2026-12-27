@@ -32,9 +32,7 @@ export function shader(canvas, source, uniforms = [], file = "", baseLine = 1) {
   const lost = () => gl.isContextLost();
   const ext = (n) => gl.getExtension(n);
   const active = () => !dead && inst.v && !document.hidden && canvas.clientWidth && canvas.clientHeight;
-  const on = (t, e, f, o) => t.addEventListener(e, f, o);
-  const off = (t, e, f) => t.removeEventListener(e, f);
-  const listen = (t, e, f) => (on(t, e, f), onCleanup(() => off(t, e, f)));
+  const listen = (t, e, f) => (t.addEventListener(e, f), onCleanup(() => t.removeEventListener(e, f)));
 
   const stop = () => {
     if (frame) cancelAnimationFrame(frame);
@@ -42,7 +40,7 @@ export function shader(canvas, source, uniforms = [], file = "", baseLine = 1) {
   };
 
   const setPtr = (v) => {
-    if (v !== !!ptrOn) (ptrOn = v) ? on(globalThis, "pointermove", onPointer, { passive: true }) : off(globalThis, "pointermove", onPointer);
+    if (v !== !!ptrOn) (ptrOn = v) ? addEventListener("pointermove", onPointer, { passive: true }) : removeEventListener("pointermove", onPointer);
   };
 
   const onPointer = (e) => {
