@@ -1,0 +1,168 @@
+package compiler
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// Package is what an editor needs to know about the .weft files of one Go
+// package. Nothing is written to disk.
+type Package struct {
+	Dir   string // of the generated Go files
+	Files []File
+	// Table is the generated route table of a routes package.
+	Table     []byte
+	TablePath string
+	// Diagnostics belong to the package as a whole, such as route conflicts.
+	Diagnostics []Diagnostic
+}
+
+// File is one .weft file. Go is nil if the file has errors.
+type File struct {
+	Path        string
+	GoPath      string
+	Go          []byte
+	Scope       string // prefix of the names that a route file keeps to itself
+	Diagnostics []Diagnostic
+	Components  []Component
+}
+
+// Component is a declaration in a .weft file. Offsets count bytes.
+type Component struct {
+	Name   Name
+	Island bool
+	Params []Param
+	States []State // of an island and its keyed rows
+	Script Name    // the TypeScript of an island
+}
+
+type Name struct {
+	Text string
+	At   int
+}
+
+type Param struct{ Name, Type Name }
+
+type State struct {
+	Name, Init Name
+	Computed   bool
+}
+
+// AnalyzePackage compiles the .weft files of the package that dir belongs to.
+// read returns the current text of a .weft file, saved or not.
+func AnalyzePackage(dir string, read func(path string) ([]byte, error)) (*Package, error) {
+	root, err := owningRoutes(dir)
+	if err != nil {
+		return nil, err
+	}
+	if root != "" {
+		return analyzeRoutes(filepath.Clean(root), read)
+	}
+	dir = filepath.Clean(dir)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	result := &Package{Dir: dir}
+	for _, entry := range entries {
+		name := entry.Name()
+		if !entry.Type().IsRegular() || !strings.HasSuffix(name, ".weft") || strings.HasPrefix(name, ".") {
+			continue
+		}
+		path := filepath.Join(dir, name)
+		src, err := read(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out, diags := compile(path, src, func(p *parser, pkg string) []goSource {
+			p.readWeft = read
+			return readPackage(p, pkg)
+		})
+		result.Files = append(result.Files, File{
+			Path: path, GoPath: strings.TrimSuffix(path, ".weft") + "_weft.go",
+			Go: out.Go, Diagnostics: diags, Components: Components(path, src),
+		})
+	}
+	return result, nil
+}
+
+func analyzeRoutes(root string, read func(string) ([]byte, error)) (*Package, error) {
+	tree, diags, err := readRouteTree(root)
+	if err != nil {
+		return nil, err
+	}
+	result := &Package{Dir: root, Diagnostics: diags}
+	pkg, err := routePackage(root, tree)
+	if err != nil {
+		return nil, err
+	}
+	for _, src := range tree.sources {
+		data, err := read(src.path)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out, diags := compileRoute(src, root, pkg, data)
+		result.Files = append(result.Files, File{
+			Path: src.path, GoPath: src.goFile(root), Go: out.Go, Scope: src.prefix(),
+			Diagnostics: diags, Components: Components(src.path, data),
+		})
+	}
+	if len(result.Diagnostics) == 0 {
+		result.TablePath = filepath.Join(root, routeGoFile)
+		result.Table, err = routeTable(pkg, tree)
+	}
+	return result, err
+}
+
+// Components lists the components of a .weft file, also if it has errors.
+func Components(path string, src []byte) []Component {
+	p := newParser(path, src)
+	var result []Component
+	for _, c := range p.parse().components {
+		d := Component{Name: Name{c.name.text, c.name.at}, Island: c.island != nil}
+		for _, param := range c.params {
+			d.Params = append(d.Params, Param{Name{param.name.text, param.name.at}, Name{param.typ.text, param.typ.at}})
+		}
+		if c.island != nil {
+			d.addStates(c.island)
+			if c.island.script != nil {
+				d.Script = Name{c.island.script.text, c.island.script.at}
+			}
+			d.addRows(c.body)
+		}
+		result = append(result, d)
+	}
+	return result
+}
+
+func (c *Component) addStates(decl *islandDecl) {
+	for _, s := range decl.states {
+		c.States = append(c.States, State{Name{s.name.text, s.name.at}, Name{s.init.text, s.init.at}, s.computed})
+	}
+}
+
+func (c *Component) addRows(nodes []node) {
+	for _, n := range nodes {
+		switch n := n.(type) {
+		case element:
+			c.addRows(n.body)
+		case control:
+			if n.prelude != nil {
+				c.addStates(n.prelude)
+			}
+			c.addRows(n.body)
+			if n.other != nil {
+				c.addRows([]node{*n.other})
+			}
+		}
+	}
+}

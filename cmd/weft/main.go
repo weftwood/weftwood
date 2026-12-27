@@ -23,6 +23,7 @@ import (
 	"github.com/weftwood/weftwood/compiler"
 	"github.com/weftwood/weftwood/internal/appbuild"
 	"github.com/weftwood/weftwood/internal/dev"
+	"github.com/weftwood/weftwood/internal/lsp"
 	"github.com/weftwood/weftwood/internal/scaffold"
 )
 
@@ -44,6 +45,7 @@ Usage:
   weft retain [-keep n] [-from dir] [dir] keep the live build's files for open pages
   weft dev [-addr addr] [-host host]   run an app with browser reloads
   weft gen [-check] [-json] [dirs...]   generate Go and island TypeScript from .weft components
+  weft lsp                              serve editors: errors, completion, definitions
   weft bundle [-minify] [-o out] entry  bundle browser code with the embedded runtime (no Node.js)
   weft add [-dir dir] name...          copy registry components into an app
   weft diff [-dir dir] [name]          compare installed files with the registry
@@ -68,6 +70,8 @@ func main() {
 		os.Exit(dev.Run(os.Args[2:], os.Stderr))
 	case "gen":
 		os.Exit(compiler.RunGen(os.Args[2:], os.Stderr))
+	case "lsp":
+		os.Exit(lsp.Run(os.Args[2:], version(), os.Stdin, os.Stdout, os.Stderr))
 	case "bundle":
 		os.Exit(runBundle(os.Args[2:]))
 	case "add", "diff", "update":
