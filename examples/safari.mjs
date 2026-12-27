@@ -96,7 +96,9 @@ const tests = {
   async notes() {
     const { origin } = await start("notes");
     await open(origin + "/notes");
+    // GitHub's Macs ask for reduced motion, which turns the app's own rule off.
     await run(`globalThis.sameDocument = true;
+      document.styleSheets[0].insertRule("@view-transition { navigation: auto }", document.styleSheets[0].cssRules.length);
       const start = document.startViewTransition;
       document.startViewTransition = (options) => {
         const transition = start.call(document, options);
@@ -112,9 +114,7 @@ const tests = {
     await check("an island after a link", `document.querySelector("article output").textContent !== "0"`);
     await run("history.back()");
     await check("back", `location.pathname === "/notes" && !!document.querySelector("#new-note")`);
-    if (await read(`matchMedia("(prefers-reduced-motion: no-preference)").matches`)) {
-      await check("going back is animated", `globalThis.animated === "back"`);
-    }
+    await check("going back is animated", `globalThis.animated === "back"`);
     await run("history.forward()");
     await check("forward", `location.pathname === "/notes/welcome" && !!document.querySelector("article h1")`);
     await run("history.back()");
