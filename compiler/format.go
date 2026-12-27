@@ -31,7 +31,7 @@ func Format(filename string, src []byte, read func(path string) ([]byte, error))
 	}
 	compile := func(src []byte) (Output, []Diagnostic) {
 		return compile(filename, src, func(p *parser, pkg string) []goSource {
-			p.readWeft = read
+			p.read = read
 			return readPackage(p, pkg)
 		})
 	}
