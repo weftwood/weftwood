@@ -1,0 +1,63 @@
+package app
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/weftwood/weftwood/billing"
+	"github.com/weftwood/weftwood/jobs"
+	"github.com/weftwood/weftwood/mail"
+	"github.com/weftwood/weftwood/ratelimit"
+)
+
+// App is what pages and jobs work with.
+type App struct {
+	DB      *sql.DB
+	Queue   *jobs.Queue
+	Mail    mail.Sender
+	BaseURL string // without a slash at the end
+
+	// Billing is nil until a payment provider is set up.
+	Billing billing.Provider
+	// ProPrice is the provider's ID of the Pro plan's price.
+	ProPrice string
+
+	// Invitations limits how many people a team can email.
+	Invitations ratelimit.Limiter
+}
+
+type appContextKey struct{}
+
+// WithApp gives the pages of next access to a.
+func WithApp(next http.Handler, a *App) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), appContextKey{}, a)))
+	})
+}
+
+func appFor(r *http.Request) *App {
+	return r.Context().Value(appContextKey{}).(*App)
+}
+
+// inTx runs fn in a transaction, which it rolls back if fn returns an error.
+func (a *App) inTx(ctx context.Context, fn func(*sql.Tx) error) error {
+	tx, err := a.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func newID() string { return strings.ToLower(rand.Text()) }
+
+func now() int64 { return time.Now().UnixMilli() }
+
+func date(millis int64) string { return time.UnixMilli(millis).UTC().Format("2 January 2006") }

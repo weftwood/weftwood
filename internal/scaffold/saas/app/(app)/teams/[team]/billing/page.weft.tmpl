@@ -1,0 +1,119 @@
+package app
+
+import (
+	"log/slog"
+	"net/http"
+
+	"github.com/weftwood/weftwood/billing"
+	"github.com/weftwood/weftwood/route"
+
+	ui "MODULE_PATH/components"
+)
+
+type Data struct {
+	Team  Team
+	Ready bool // a payment provider is set up
+}
+
+func load(r *http.Request, _ Params) (Data, error) {
+	a := appFor(r)
+	team, err := ownTeam(r)
+	if err != nil || a.Billing == nil {
+		return Data{Team: team}, err
+	}
+	// A customer who comes back from the checkout can be faster than the webhook.
+	if id, err := a.Billing.Returned(r); err != nil {
+		slog.WarnContext(r.Context(), "reading the checkout failed", "error", err)
+	} else if id != "" {
+		// Anyone can write such an address, but the subscription is stored for the
+		// team that bought it.
+		s, err := a.Billing.Subscription(r.Context(), id)
+		if err == nil {
+			err = a.SaveSubscription(r.Context(), s)
+		}
+		if err != nil {
+			slog.WarnContext(r.Context(), "reading the subscription failed", "error", err)
+		}
+		return Data{}, route.Redirect(Path.TeamsByTeamBilling(team.ID), http.StatusSeeOther)
+	}
+	return Data{Team: team, Ready: true}, nil
+}
+
+func metadata(_ Params, _ Data) route.Metadata {
+	return route.Metadata{Title: "Billing"}
+}
+
+type UpgradeForm struct{}
+
+func actionUpgrade(r *http.Request, _ Params, _ UpgradeForm, _ *route.FormErrors) error {
+	a := appFor(r)
+	team, err := ownTeam(r)
+	if err != nil {
+		return err
+	}
+	if a.Billing == nil {
+		return route.NotFound()
+	}
+	if managed(team) {
+		return portal(r, team) // a second checkout would be a second subscription
+	}
+	user, _ := CurrentUser(r)
+	page := a.BaseURL + Path.TeamsByTeamBilling(team.ID)
+	link, err := a.Billing.Checkout(r.Context(), billing.CheckoutOptions{
+		Price: a.ProPrice, Reference: team.ID, CustomerID: team.CustomerID, Email: user.Email,
+		SuccessURL: page, CancelURL: page,
+	})
+	if err != nil {
+		return err
+	}
+	return route.Redirect(link, http.StatusSeeOther)
+}
+
+type ManageForm struct{}
+
+func actionManage(r *http.Request, _ Params, _ ManageForm, _ *route.FormErrors) error {
+	team, err := ownTeam(r)
+	if err != nil {
+		return err
+	}
+	return portal(r, team)
+}
+
+func portal(r *http.Request, team Team) error {
+	a := appFor(r)
+	if a.Billing == nil || team.CustomerID == "" {
+		return route.NotFound()
+	}
+	link, err := a.Billing.Portal(r.Context(), team.CustomerID, a.BaseURL+Path.TeamsByTeamBilling(team.ID))
+	if err != nil {
+		return err
+	}
+	return route.Redirect(link, http.StatusSeeOther)
+}
+
+// managed reports whether the team has a subscription that can go on.
+func managed(team Team) bool { return team.Status.Paid() || team.Status == billing.Suspended }
+
+component Page(data Data, upgradeForm UpgradeFormState, manageForm ManageFormState) {
+	<h1 class="text-3xl font-bold tracking-tight">Billing</h1>
+	<ui.Card>
+		<div class="grid gap-3">
+			<p>This team is on the <strong>{data.Team.Plan().Name}</strong> plan.</p>
+			if data.Team.Cancels && data.Team.Status.Paid() {
+				<p>It was cancelled and ends on {date(data.Team.PeriodEnd)}.</p>
+			}
+			if !data.Ready {
+				<p class="text-ui-muted-foreground">Payments are not set up. See README.md.</p>
+			} else if managed(data.Team) {
+				<form method="post" action={manageForm.URL}>
+					<ui.Button Type="submit" Variant="outline">Card, invoices and cancellation</ui.Button>
+				</form>
+			} else {
+				<p>{Pro.Name}: {projectLimit(Pro)} for {Pro.Price}.</p>
+				<form method="post" action={upgradeForm.URL}>
+					<ui.Button Type="submit">Upgrade to {Pro.Name}</ui.Button>
+				</form>
+			}
+		</div>
+	</ui.Card>
+}

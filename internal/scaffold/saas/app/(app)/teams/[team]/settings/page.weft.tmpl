@@ -1,0 +1,49 @@
+package app
+
+import (
+	"net/http"
+	"strings"
+
+	"github.com/weftwood/weftwood/route"
+
+	ui "MODULE_PATH/components"
+)
+
+type Data = Team
+
+func load(r *http.Request, _ Params) (Data, error) {
+	return ownTeam(r)
+}
+
+func metadata(_ Params, _ Data) route.Metadata {
+	return route.Metadata{Title: "Settings"}
+}
+
+type Form struct {
+	Name string `required:"true" maxlength:"60"`
+}
+
+func action(r *http.Request, _ Params, form Form, errs *route.FormErrors) error {
+	team, err := ownTeam(r)
+	if err != nil {
+		return err
+	}
+	name := strings.TrimSpace(form.Name)
+	if name == "" {
+		errs.SetField(FormFieldNames().Name, "Enter a name.")
+		return nil
+	}
+	_, err = renameTeam.Run(r.Context(), appFor(r).DB, name, team.ID)
+	return err
+}
+
+component Page(data Data, form FormState) {
+	<h1 class="text-3xl font-bold tracking-tight">Settings</h1>
+	<ui.Card>
+		<form class="grid gap-3" method="post" action={form.URL}>
+			<ui.Label For={form.Fields.Name.ID()}>Name of the team</ui.Label>
+			<ui.Input Field={form.WithInitial(Form{Name: data.Name}).Fields.Name} Autocomplete="organization" />
+			<div><ui.Button Type="submit">Save</ui.Button></div>
+		</form>
+	</ui.Card>
+}

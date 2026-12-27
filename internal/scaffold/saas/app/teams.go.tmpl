@@ -1,0 +1,163 @@
+package app
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/weftwood/weftwood/billing"
+	"github.com/weftwood/weftwood/query"
+	"github.com/weftwood/weftwood/route"
+)
+
+const (
+	owner  = "owner"  // also manages members, settings and billing
+	member = "member" // works on projects
+
+	maxTeams       = 10
+	invitationLife = 14 * 24 * time.Hour
+)
+
+// Team is a team as one of its members sees it.
+type Team struct {
+	ID, Name, Role string
+
+	// From the subscription, or empty without one.
+	CustomerID string
+	Status     billing.Status
+	Cancels    bool
+	PeriodEnd  int64
+}
+
+func (t Team) Owner() bool { return t.Role == owner }
+
+// Member is a person in a team.
+type Member struct {
+	UserID, Email, Role string
+}
+
+// Invitation asks a person with a confirmed address to join a team.
+type Invitation struct {
+	TeamID, TeamName, Email, InvitedBy string
+}
+
+var (
+	teamForUser = query.New[Team](`
+		SELECT t.id, t.name, m.role, COALESCE(s.customer_id, '') AS customer_id, COALESCE(s.status, '') AS status,
+			COALESCE(s.cancels, false) AS cancels, COALESCE(s.period_end, 0) AS period_end
+		FROM teams t JOIN members m ON m.team_id = t.id LEFT JOIN subscriptions s ON s.team_id = t.id
+		WHERE t.id = $1 AND m.user_id = $2`)
+	teamsOfUser = query.New[Team](`
+		SELECT t.id, t.name, m.role, COALESCE(s.customer_id, '') AS customer_id, COALESCE(s.status, '') AS status,
+			COALESCE(s.cancels, false) AS cancels, COALESCE(s.period_end, 0) AS period_end
+		FROM teams t JOIN members m ON m.team_id = t.id LEFT JOIN subscriptions s ON s.team_id = t.id
+		WHERE m.user_id = $1 ORDER BY t.created_at, t.id`)
+	addTeam    = query.NewCommand(`INSERT INTO teams (id, name, created_at) VALUES ($1, $2, $3)`)
+	renameTeam = query.NewCommand(`UPDATE teams SET name = $1 WHERE id = $2`)
+	lockTeam   = query.NewCommand(`UPDATE teams SET name = name WHERE id = $1`)
+
+	membersOf = query.New[Member](`
+		SELECT u.id AS user_id, u.email, m.role FROM members m JOIN users u ON u.id = m.user_id
+		WHERE m.team_id = $1 ORDER BY m.created_at, u.id`)
+	addMember = query.NewCommand(`
+		INSERT INTO members (team_id, user_id, role, created_at) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`)
+	setRole      = query.NewCommand(`UPDATE members SET role = $1 WHERE team_id = $2 AND user_id = $3`)
+	removeMember = query.NewCommand(`DELETE FROM members WHERE team_id = $1 AND user_id = $2`)
+	countOwners  = query.New[int](`SELECT count(*) FROM members WHERE team_id = $1 AND role = 'owner'`)
+	isMember     = query.New[int](`
+		SELECT count(*) FROM members m JOIN users u ON u.id = m.user_id WHERE m.team_id = $1 AND u.email = $2`)
+
+	invitationsOf = query.New[Invitation](`
+		SELECT i.team_id, t.name AS team_name, i.email, i.invited_by FROM invitations i JOIN teams t ON t.id = i.team_id
+		WHERE i.team_id = $1 AND i.created_at > $2 ORDER BY i.email`)
+	invitationsFor = query.New[Invitation](`
+		SELECT i.team_id, t.name AS team_name, i.email, i.invited_by FROM invitations i JOIN teams t ON t.id = i.team_id
+		WHERE i.email = $1 AND i.created_at > $2 ORDER BY t.name`)
+	addInvitation = query.NewCommand(`
+		INSERT INTO invitations (team_id, email, invited_by, created_at) VALUES ($1, $2, $3, $4)
+		ON CONFLICT (team_id, email) DO UPDATE SET invited_by = excluded.invited_by, created_at = excluded.created_at`)
+	takeInvitation    = query.NewCommand(`DELETE FROM invitations WHERE team_id = $1 AND email = $2 AND created_at > $3`)
+	deleteInvitations = query.NewCommand(`DELETE FROM invitations WHERE created_at <= $1`)
+)
+
+var errLastOwner = errors.New("a team needs an owner")
+
+func invitationsSince() int64 { return time.Now().Add(-invitationLife).UnixMilli() }
+
+// currentTeam is set by the layout of app/(app)/teams/[team], which every page
+// and action below it runs first.
+var currentTeam = route.NewKey[Team]()
+
+// teamOf returns the team in the address of a page.
+func teamOf(r *http.Request) Team {
+	team, ok := currentTeam.Get(r)
+	if !ok {
+		panic("teamOf: the page is not below teams/[team]")
+	}
+	return team
+}
+
+// ownTeam is teamOf for what only owners may do.
+func ownTeam(r *http.Request) (Team, error) {
+	team := teamOf(r)
+	if !team.Owner() {
+		return Team{}, route.Status(http.StatusForbidden)
+	}
+	return team, nil
+}
+
+func createTeam(ctx context.Context, tx *sql.Tx, name, userID string) (id string, err error) {
+	id = newID()
+	if _, err := addTeam.Run(ctx, tx, id, name, now()); err != nil {
+		return "", err
+	}
+	_, err = addMember.Run(ctx, tx, id, userID, owner, now())
+	return id, err
+}
+
+// changeMembers runs change, unless it leaves the team without an owner.
+func (a *App) changeMembers(ctx context.Context, teamID string, change func(*sql.Tx) error) error {
+	return a.inTx(ctx, func(tx *sql.Tx) error {
+		// Two owners who leave at the same moment have to take turns.
+		if _, err := lockTeam.Run(ctx, tx, teamID); err != nil {
+			return err
+		}
+		if err := change(tx); err != nil {
+			return err
+		}
+		owners, err := countOwners.One(ctx, tx, teamID)
+		if err == nil && owners == 0 {
+			err = errLastOwner
+		}
+		return err
+	})
+}
+
+// invite stores an invitation and queues its email.
+func (a *App) invite(ctx context.Context, team Team, email, invitedBy string) error {
+	err := a.inTx(ctx, func(tx *sql.Tx) error {
+		if _, err := addInvitation.Run(ctx, tx, team.ID, email, invitedBy, now()); err != nil {
+			return err
+		}
+		_, err := sendInvitation.Enqueue(ctx, a.Queue.In(tx), invitationEmail{TeamID: team.ID, Email: email})
+		return err
+	})
+	a.Queue.Wake()
+	return err
+}
+
+// join turns an invitation into a membership. It reports whether there was one.
+func (a *App) join(ctx context.Context, teamID string, user User) (joined bool, err error) {
+	err = a.inTx(ctx, func(tx *sql.Tx) error {
+		n, err := takeInvitation.Run(ctx, tx, teamID, user.Email, invitationsSince())
+		if err != nil || n == 0 {
+			return err
+		}
+		joined = true
+		_, err = addMember.Run(ctx, tx, teamID, user.ID, member, now())
+		return err
+	})
+	return joined, err
+}

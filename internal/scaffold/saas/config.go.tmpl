@@ -1,0 +1,116 @@
+package main
+
+import (
+	"cmp"
+	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"strings"
+
+	"github.com/weftwood/weftwood/billing"
+	"github.com/weftwood/weftwood/mail"
+)
+
+// config is what differs between development, tests and production.
+type config struct {
+	baseURL  string
+	keys     [][]byte
+	db       database
+	mail     mail.Sender
+	clientIP func(*http.Request) string
+	proPrice string
+	// billing makes the payment provider, which reports to store. Optional.
+	billing func(store storeSubscription) (billing.Provider, error)
+}
+
+type storeSubscription = func(context.Context, billing.Subscription) error
+
+// loadConfig reads the environment variables that README.md lists. Under weft
+// dev none is needed. Everywhere else a missing one is an error, because the
+// values of development are no secret.
+func loadConfig() (config, error) {
+	dev := os.Getenv("WEFT_DEV") == "1"
+	var missing []string
+	env := func(name, devValue string) string {
+		value := os.Getenv(name)
+		if value == "" && dev {
+			return devValue
+		}
+		if value == "" {
+			missing = append(missing, name)
+		}
+		return value
+	}
+	cfg := config{baseURL: env("WEFT_BASE_URL", "http://127.0.0.1:3000"), proPrice: "pro"}
+	databaseURL := env("DATABASE_URL", "sqlite:dev.db")
+	devKey := sha256.Sum256([]byte("APP_NAME in development"))
+	keys := env("SESSION_KEYS", base64.StdEncoding.EncodeToString(devKey[:]))
+	from := env("MAIL_FROM", "APP_NAME <app@localhost>")
+	smtp := env("SMTP_ADDR", "") // weft dev shows emails at /__weft/mail
+	if missing != nil {
+		return cfg, fmt.Errorf("set %s, or start the app with: go tool weft dev", strings.Join(missing, ", "))
+	}
+
+	for key := range strings.SplitSeq(keys, ",") {
+		decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(key))
+		if err != nil {
+			return cfg, errors.New("SESSION_KEYS is not base64; make a key with: openssl rand -base64 32")
+		}
+		cfg.keys = append(cfg.keys, decoded)
+	}
+	sender, err := mail.ParseAddress(from)
+	if err != nil {
+		return cfg, fmt.Errorf("MAIL_FROM: %w", err)
+	}
+	cfg.mail, err = mail.NewSMTP(mail.SMTPOptions{
+		Addr: smtp, Username: os.Getenv("SMTP_USERNAME"), Password: os.Getenv("SMTP_PASSWORD"), From: sender,
+	})
+	if err != nil {
+		return cfg, err
+	}
+	if header := os.Getenv("CLIENT_IP_HEADER"); header != "" {
+		cfg.clientIP = func(r *http.Request) string {
+			host, _, _ := net.SplitHostPort(r.RemoteAddr)
+			return cmp.Or(r.Header.Get(header), host)
+		}
+	}
+
+	stripe, dodo := os.Getenv("STRIPE_KEY"), os.Getenv("DODO_KEY")
+	switch {
+	case stripe != "":
+		cfg.billing = func(storeSubscription) (billing.Provider, error) {
+			return provider(billing.NewStripe(billing.StripeOptions{Key: stripe, WebhookSecret: os.Getenv("STRIPE_WEBHOOK_SECRET")}))
+		}
+	case dodo != "":
+		cfg.billing = func(storeSubscription) (billing.Provider, error) {
+			return provider(billing.NewDodo(billing.DodoOptions{
+				Key: dodo, WebhookSecret: os.Getenv("DODO_WEBHOOK_SECRET"), Live: os.Getenv("DODO_LIVE") == "true",
+			}))
+		}
+	case dev:
+		cfg.billing = func(store storeSubscription) (billing.Provider, error) {
+			return provider(billing.NewTest(cfg.baseURL, store))
+		}
+	}
+	if stripe+dodo != "" {
+		if cfg.proPrice = os.Getenv("PRO_PRICE"); cfg.proPrice == "" {
+			return cfg, errors.New("set PRO_PRICE to the ID of the Pro plan's price at the payment provider")
+		}
+	}
+
+	cfg.db, err = openDatabase(databaseURL)
+	return cfg, err
+}
+
+// provider keeps a nil pointer from becoming a Provider that is not nil.
+func provider[P billing.Provider](p P, err error) (billing.Provider, error) {
+	if err != nil {
+		return nil, err
+	}
+	return p, nil
+}

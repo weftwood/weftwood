@@ -1,0 +1,143 @@
+// Command APP_NAME runs the web server and the background jobs.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"log"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/weftwood/weftwood/billing"
+	"github.com/weftwood/weftwood/jobs"
+	"github.com/weftwood/weftwood/migrate"
+	"github.com/weftwood/weftwood/ratelimit"
+	"github.com/weftwood/weftwood/route"
+	"github.com/weftwood/weftwood/serve"
+	"github.com/weftwood/weftwood/session"
+	"github.com/weftwood/weftwood/token"
+
+	"MODULE_PATH/app"
+	"MODULE_PATH/webassets"
+)
+
+// Browsers load only what this policy allows. Add a source here before using
+// images, fonts or scripts from another site. Forms may lead to the payment
+// providers.
+const contentSecurityPolicy = "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; " +
+	"form-action 'self' https://checkout.stripe.com https://billing.stripe.com https://*.dodopayments.com"
+
+// server is the app without a network address, so that tests can use it.
+type server struct {
+	http.Handler
+	app   *app.App
+	queue *jobs.Queue
+}
+
+// newServer connects the parts of the app and brings the database up to date.
+func newServer(ctx context.Context, cfg config) (*server, error) {
+	db := cfg.db
+	if _, err := migrate.Up(ctx, db.DB, db.dialect, migrations); err != nil {
+		return nil, err
+	}
+	queue, err := jobs.New(db.DB, jobs.Options{Dialect: jobs.Dialect(db.dialect)})
+	if err != nil {
+		return nil, err
+	}
+	limits, err := ratelimit.New(db.DB, ratelimit.Dialect(db.dialect))
+	if err != nil {
+		return nil, err
+	}
+	if err := errors.Join(queue.Migrate(ctx), limits.Migrate(ctx)); err != nil {
+		return nil, err
+	}
+	sessions, err := session.New[app.Session](session.Options{
+		Name:        "session",
+		Keys:        cfg.keys,
+		MaxAge:      30 * 24 * time.Hour,
+		IdleTimeout: 7 * 24 * time.Hour,
+	})
+	if err != nil {
+		return nil, err
+	}
+	tokens, err := token.New(token.Options{Keys: cfg.keys})
+	if err != nil {
+		return nil, err
+	}
+
+	a := &app.App{
+		DB:          db.DB,
+		Queue:       queue,
+		Mail:        cfg.mail,
+		BaseURL:     strings.TrimSuffix(cfg.baseURL, "/"),
+		ProPrice:    cfg.proPrice,
+		Invitations: limits.Limiter("invitations", 50, 24*time.Hour),
+	}
+	auth := app.AuthConfig{
+		Users:          app.Users{App: a},
+		Sessions:       sessions,
+		Tokens:         tokens,
+		Mail:           cfg.mail,
+		BaseURL:        cfg.baseURL,
+		QueueEmail:     a.QueueAuthEmail,
+		Limits:         limits.Limiter,
+		AfterLoginPath: app.Path.Teams(),
+		ClientIP:       cfg.clientIP,
+	}
+	a.HandleJobs(auth)
+
+	pages := app.Routes(route.Options{
+		Assets:     webassets.Build,
+		Styles:     []string{"style"},
+		Navigation: true,
+	})
+	mux := http.NewServeMux()
+	mux.Handle("/", app.WithApp(app.WithAuth(pages, auth), a))
+	if cfg.billing != nil {
+		if a.Billing, err = cfg.billing(a.SaveSubscription); err != nil {
+			return nil, err
+		}
+		mux.Handle("POST /webhooks/billing", billing.Webhook(a.Billing, a.SaveSubscription, nil))
+		if test, ok := a.Billing.(*billing.Test); ok {
+			mux.Handle(billing.TestPath, test)
+		}
+	}
+
+	// Refuses forms posted from other sites.
+	handler := http.NewCrossOriginProtection().Handler(webassets.Build.Mount(mux))
+	handler = route.SecureHeaders(handler, route.SecureHeadersOptions{ContentSecurityPolicy: contentSecurityPolicy})
+	if strings.HasPrefix(cfg.baseURL, "https://") {
+		handler = route.TrustProxyProto(handler) // the proxy in front of the app does HTTPS
+	}
+	return &server{handler, a, queue}, nil
+}
+
+func main() {
+	addr := flag.String("addr", "", "listen address (default: all interfaces at $PORT, or 127.0.0.1:8080)")
+	flag.Parse()
+	if err := run(*addr); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run(addr string) error {
+	cfg, err := loadConfig()
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	srv, err := newServer(ctx, cfg)
+	if err != nil {
+		return errors.Join(err, cfg.db.Close())
+	}
+	srv.queue.Start()
+	return serve.Run(srv, serve.Options{
+		Addr: addr, LivePath: "/livez", ReadyPath: "/readyz", Ready: cfg.db.PingContext,
+		OnShutdown: func(ctx context.Context) error {
+			return errors.Join(srv.queue.Stop(ctx), cfg.db.Close())
+		},
+	})
+}

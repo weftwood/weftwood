@@ -18,6 +18,10 @@ change.
   searching for words.
 - `weft new` writes an `AGENTS.md` for coding agents. An existing app can copy it from
   a new one.
+- `weft new -saas` creates an app with accounts, teams, invitations, billing, background
+  jobs and a database, on SQLite or PostgreSQL, with tests for all of it. Under
+  `weft dev` it needs no setup.
+- `weft dev` sets `WEFT_DEV=1` for the app, and restarts it when a `.sql` file changes.
 - The `billing` package sells subscriptions through Stripe or Dodo Payments: checkout,
   customer portal and verified webhooks, without an SDK. A test provider works without
   an account. See [billing](docs/billing.md).

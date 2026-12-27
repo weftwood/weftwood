@@ -7,6 +7,9 @@ page, so your app never sees a card. There is no SDK to install.
 For development there is a third provider, `billing.NewTest`, that needs no
 account and moves no money.
 
+`weft new -saas` creates an app with all of this in place: plans, a billing page,
+the webhook and tests.
+
 ## Set up
 
 ```go
@@ -80,7 +83,8 @@ state, and passes that to your function:
 ```go
 var saveSQL = query.NewCommand(`
     UPDATE teams SET subscription_id = $1, customer_id = $2, price = $3, status = $4, period_end = $5, billing_as_of = $6
-    WHERE id = $7 AND billing_as_of < $6`)
+    WHERE id = $7 AND billing_as_of <= $6
+        AND (subscription_id = $1 OR $4 <> 'ended')`)
 
 func saveSubscription(ctx context.Context, s billing.Subscription) error {
     _, err := saveSQL.Run(ctx, db, s.ID, s.CustomerID, s.Price, string(s.Status), s.PeriodEnd, s.AsOf, s.Reference)
@@ -92,6 +96,8 @@ func saveSubscription(ctx context.Context, s billing.Subscription) error {
   moment, not of the event, so running it again does no harm.
 - Two events can be handled at once. The condition on `AsOf` keeps the newer
   state.
+- A customer can buy again after a subscription ended. The last condition keeps a
+  late event about the old one from ending the new one.
 - If the function returns an error, the provider sends the event again later.
 - `Reference` is empty for a subscription that was not made by `Checkout`, such as
   one you add in the provider's dashboard.
@@ -102,11 +108,15 @@ the subscription up on that page:
 ```go
 if id, err := pay.Returned(r); err == nil && id != "" {
     s, err := pay.Subscription(r.Context(), id)
-    if err == nil && s.Reference == team.ID { // anyone can write an address
+    if err == nil {
         err = saveSubscription(r.Context(), s)
     }
 }
 ```
+
+Anyone can write such an address, with someone else's subscription in it. That does
+no harm here, because `saveSubscription` stores it for its own `Reference`, not for
+the visitor.
 
 ## Who may use what
 

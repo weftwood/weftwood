@@ -1,0 +1,72 @@
+package app
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+
+	"github.com/weftwood/weftwood/jobs"
+	"github.com/weftwood/weftwood/mail"
+	"github.com/weftwood/weftwood/query"
+
+	"MODULE_PATH/emails"
+)
+
+// The names are stored with waiting jobs, so do not change them.
+var (
+	sendAuthEmail  = jobs.NewKind[AuthEmail]("auth-email", jobs.KindOptions{})
+	sendInvitation = jobs.NewKind[invitationEmail]("invitation-email", jobs.KindOptions{})
+	cleanUp        = jobs.NewKind[struct{}]("clean-up", jobs.KindOptions{})
+)
+
+type invitationEmail struct {
+	TeamID, Email string
+}
+
+var invitation = query.New[Invitation](`
+	SELECT i.team_id, t.name AS team_name, i.email, i.invited_by FROM invitations i JOIN teams t ON t.id = i.team_id
+	WHERE i.team_id = $1 AND i.email = $2`)
+
+// HandleJobs registers the work that runs in the background.
+func (a *App) HandleJobs(auth AuthConfig) {
+	sendAuthEmail.Handle(a.Queue, func(ctx context.Context, m AuthEmail) error {
+		return retryMail(auth.DeliverEmail(ctx, m))
+	})
+	sendInvitation.Handle(a.Queue, func(ctx context.Context, m invitationEmail) error {
+		i, err := invitation.One(ctx, a.DB, m.TeamID, m.Email)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil // taken back in the meantime
+		}
+		if err != nil {
+			return err
+		}
+		msg, err := mail.New(emails.Invitation, emails.InvitationProps{
+			Team: i.TeamName, InvitedBy: i.InvitedBy, Email: i.Email, URL: a.BaseURL + Path.Teams(),
+		})
+		if err != nil {
+			return err
+		}
+		msg.To = append(msg.To, mail.Address{Address: i.Email})
+		return retryMail(a.Mail.Send(ctx, msg))
+	})
+	cleanUp.Handle(a.Queue, func(ctx context.Context, _ struct{}) error {
+		_, err := deleteInvitations.Run(ctx, a.DB, invitationsSince())
+		return err
+	})
+	cleanUp.Schedule(a.Queue, jobs.Daily(3, 30, time.UTC), struct{}{})
+}
+
+// QueueAuthEmail is for AuthConfig.QueueEmail.
+func (a *App) QueueAuthEmail(ctx context.Context, m AuthEmail) error {
+	_, err := sendAuthEmail.Enqueue(ctx, a.Queue, m)
+	return err
+}
+
+// retryMail stops the retries of an email that the server refused for good.
+func retryMail(err error) error {
+	if mail.IsPermanent(err) {
+		return jobs.Permanent(err)
+	}
+	return err
+}

@@ -330,6 +330,8 @@ library `crypto/pbkdf2` with HMAC-SHA256:
 
 ## Plugging in a database-backed `UserStore`
 
+`weft new -saas` creates an app that has one, with teams and invitations.
+
 Replace `MemoryUserStore` with a `database/sql` implementation (for example
 PostgreSQL with your preferred driver):
 

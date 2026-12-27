@@ -1,0 +1,44 @@
+package main
+
+import (
+	"database/sql"
+	"embed"
+	"errors"
+	"net/url"
+	"strings"
+
+	_ "github.com/jackc/pgx/v5/stdlib"
+	_ "modernc.org/sqlite"
+
+	"github.com/weftwood/weftwood/migrate"
+)
+
+//go:embed migrations/*.sql
+var migrations embed.FS
+
+type database struct {
+	*sql.DB
+	dialect migrate.Dialect
+}
+
+// openDatabase opens sqlite:path/to/file.db or postgres://...
+//
+// The app's SQL runs on both. Once you have chosen one, you can remove the
+// other driver, which makes the binary smaller.
+func openDatabase(address string) (database, error) {
+	if strings.HasPrefix(address, "postgres://") || strings.HasPrefix(address, "postgresql://") {
+		db, err := sql.Open("pgx", address)
+		if err != nil {
+			return database{}, errors.New("DATABASE_URL is not a valid address") // the error can contain the password
+		}
+		db.SetMaxOpenConns(20)
+		return database{db, migrate.Postgres}, nil
+	}
+	path, ok := strings.CutPrefix(address, "sqlite:")
+	if !ok || path == "" {
+		return database{}, errors.New("DATABASE_URL must start with postgres:// or sqlite:")
+	}
+	db, err := sql.Open("sqlite", "file:"+(&url.URL{Path: path}).EscapedPath()+
+		"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_txlock=immediate")
+	return database{db, migrate.SQLite}, err
+}

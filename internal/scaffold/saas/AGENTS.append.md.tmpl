@@ -1,0 +1,15 @@
+
+## This app
+
+- Pages below `app/(app)/teams/[team]/` belong to a team. The layout there lets only
+  members in, before every page and action. Get the team with `teamOf(r)`, or with
+  `ownTeam(r)` for what only owners may do.
+- Every query about a team's data has `team_id = $n` in it, also `UPDATE` and
+  `DELETE` by ID. An ID from a form can be another team's.
+- Declare queries with `query.New` in package variables. `TestQueries` checks them all.
+- SQL has to run on SQLite and PostgreSQL. Use `$1`, and Unix milliseconds for times.
+- To change the database, add a file to `migrations/`. Never edit one that ran.
+- Send emails and call slow services in a job (`app/jobs.go`), not in a request.
+- Limits of the plans are in `app/plans.go`.
+- `main_test.go` tests the app as people use it: `srv.signUp(...)`, `ada.post(...)`.
+  Add a test there for each feature, with a person outside the team.

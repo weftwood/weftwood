@@ -1,0 +1,119 @@
+package app
+
+import (
+	"database/sql"
+	"net/http"
+	"strings"
+
+	"github.com/weftwood/weftwood/route"
+
+	ui "MODULE_PATH/components"
+)
+
+type Data struct {
+	Teams       []Team
+	Invitations []Invitation
+}
+
+func load(r *http.Request, _ Params) (Data, error) {
+	user, _ := CurrentUser(r)
+	teams, err := teamsOfUser.All(r.Context(), appFor(r).DB, user.ID)
+	if err != nil {
+		return Data{}, err
+	}
+	invitations, err := invitationsFor.All(r.Context(), appFor(r).DB, user.Email, invitationsSince())
+	return Data{teams, invitations}, err
+}
+
+func metadata(_ Params, _ Data) route.Metadata {
+	return route.Metadata{Title: "Teams"}
+}
+
+type JoinForm struct {
+	Team string `required:"true" maxlength:"64"`
+}
+
+func actionJoin(r *http.Request, _ Params, form JoinForm, errs *route.FormErrors) error {
+	user, _ := CurrentUser(r)
+	joined, err := appFor(r).join(r.Context(), form.Team, user)
+	if err != nil {
+		return err
+	}
+	if !joined {
+		errs.SetForm("This invitation is no longer open.")
+		return nil
+	}
+	return route.Redirect(Path.TeamsByTeam(form.Team), http.StatusSeeOther)
+}
+
+type CreateForm struct {
+	Name string `required:"true" maxlength:"60"`
+}
+
+func actionCreate(r *http.Request, _ Params, form CreateForm, errs *route.FormErrors) error {
+	a := appFor(r)
+	user, _ := CurrentUser(r)
+	name := strings.TrimSpace(form.Name)
+	if name == "" {
+		errs.SetField(CreateFormFieldNames().Name, "Enter a name.")
+		return nil
+	}
+	teams, err := teamsOfUser.All(r.Context(), a.DB, user.ID)
+	if err != nil {
+		return err
+	}
+	if len(teams) >= maxTeams {
+		errs.SetForm("You are in as many teams as one person can be.")
+		return nil
+	}
+	var id string
+	err = a.inTx(r.Context(), func(tx *sql.Tx) error {
+		var err error
+		id, err = createTeam(r.Context(), tx, name, user.ID)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	return route.Redirect(Path.TeamsByTeam(id), http.StatusSeeOther)
+}
+
+component Page(data Data, joinForm JoinFormState, createForm CreateFormState) {
+	<h1 class="text-3xl font-bold tracking-tight">Teams</h1>
+	if joinForm.Error != "" {
+		<p class="ui-error" role="alert">{joinForm.Error}</p>
+	}
+	for _, i := range data.Invitations {
+		<ui.Card>
+			<form class="flex flex-wrap items-center justify-between gap-4" method="post" action={joinForm.URL}>
+				<p>{i.InvitedBy} invited you to <strong>{i.TeamName}</strong>.</p>
+				<input type="hidden" name="team" value={i.TeamID}>
+				<ui.Button Type="submit">Join</ui.Button>
+			</form>
+		</ui.Card>
+	}
+	if len(data.Teams) == 0 {
+		<p class="text-ui-muted-foreground">You are not in a team. Create one below.</p>
+	} else {
+		<ul class="grid gap-3">
+			for _, team := range data.Teams {
+				<li>
+					<a class="ui-card flex items-center justify-between gap-4" href={Path.TeamsByTeam(team.ID)}>
+						<strong class="break-words">{team.Name}</strong>
+						<ui.Badge Variant="secondary">{team.Plan().Name}</ui.Badge>
+					</a>
+				</li>
+			}
+		</ul>
+	}
+	<ui.Card>
+		<form class="grid gap-3" method="post" action={createForm.URL}>
+			<ui.Label For={createForm.Fields.Name.ID()}>New team</ui.Label>
+			<ui.Input Field={createForm.Fields.Name} Placeholder="Acme" Autocomplete="organization" />
+			if createForm.Error != "" {
+				<p class="ui-error" role="alert">{createForm.Error}</p>
+			}
+			<div><ui.Button Type="submit">Create team</ui.Button></div>
+		</form>
+	</ui.Card>
+}
