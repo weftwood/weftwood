@@ -347,7 +347,7 @@ export function activate(el) {
     let url;
     try {
       url = new URL(module, el.ownerDocument.URL);
-      if (!/^https?:$/.test(url.protocol) || url.origin !== el.ownerDocument.location.origin) {
+      if (!url.href.startsWith(el.ownerDocument.location.origin + "/")) {
         throw new Error("weftwood: expected a same-origin module URL");
       }
     } catch (error) {
