@@ -104,7 +104,7 @@ func compileRoute(src *routeSource, root, pkg string, input []byte) (Output, []D
 	if p.failed() {
 		return Output{}, p.diagnostics
 	}
-	client := p.generateClient(program)
+	client, mapped := p.generateClient(program)
 	if p.failed() {
 		return Output{}, p.diagnostics
 	}
@@ -127,6 +127,7 @@ func compileRoute(src *routeSource, root, pkg string, input []byte) (Output, []D
 	}
 	output = withRouteHeader(output)
 	return Output{
+		mapped:       mapped,
 		Go:           output,
 		Client:       client,
 		hasAwait:     programHasAwait(program),

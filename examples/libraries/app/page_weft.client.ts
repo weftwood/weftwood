@@ -6,8 +6,8 @@ import { effect } from "@weftwood/runtime"
 import uPlot from "uplot"
 import "uplot/dist/uPlot.min.css"
 
-__weftRuntime.island("weftRouteed57407ef0415afb_Chart", (__weftRoot, props) => {
-  const week = __weftRuntime.signal(false);
+__weftRuntime.island("weftRouteed57407ef0415afb_Chart", (__weftRoot: __weftRuntime.ElementOf<"section">, props: { readonly "Points": readonly ({ readonly "Day": number; readonly "Revenue": number })[] }) => {
+  const week = __weftRuntime.signal<boolean>(false);
   const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
 
@@ -29,7 +29,7 @@ __weftRuntime.island("weftRouteed57407ef0415afb_Chart", (__weftRoot, props) => {
 			chart.destroy()
 		})
   const __weftSites = __weftDOM.sites(__weftRoot);
-  __weftDOM.attribute(__weftSites.element(1), "aria-pressed", () => __weftDOM.wireBool(week()), "attribute");
-  __weftDOM.listen(__weftSites.element(1), "click", (() => week.update((v) => !v)));
+  __weftDOM.attribute(__weftSites.element<"button">(1), "aria-pressed", () => __weftDOM.wireBool(week()), "attribute");
+  __weftDOM.listen(__weftSites.element<"button">(1), "click", (() => week.update((v) => !v)));
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbInBhZ2Uud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7O0FBNEJFO0FBQ0E7QUFDQTs7cUVBTHFCO1FBQ2hCOztBQUk0QjtBQUNuQztBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7OztxREFHc0QifQ==
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbInBhZ2Uud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7O0FBNEJFO0FBQ0E7QUFDQTs7eUdBTHFCO1FBQ2hCOztBQUk0QjtBQUNuQztBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7OzsrREFHc0QifQ==

@@ -24,7 +24,7 @@ func Check(args []string, stdout, stderr io.Writer) int {
 	flags.SetOutput(stderr)
 	asJSON := flags.Bool("json", false, "print one JSON object per problem")
 	flags.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: weft check [-json] [dir]\n\nReports compiler errors, Go type errors and go vet problems. It writes no files.")
+		fmt.Fprintln(stderr, "Usage: weft check [-json] [dir]\n\nReports compiler errors, Go type errors, go vet problems and, with \"typescript\": true\nin weft.json, TypeScript errors in islands. It writes no files to the app.")
 		flags.PrintDefaults()
 	}
 	if err := flags.Parse(args); errors.Is(err, flag.ErrHelp) {
@@ -40,11 +40,7 @@ func Check(args []string, stdout, stderr io.Writer) int {
 	if flags.NArg() == 1 {
 		dir = flags.Arg(0)
 	}
-	problems, err := checkApp(dir)
-	if err != nil {
-		fmt.Fprintln(stderr, "weft check:", err)
-		return 1
-	}
+	problems, failure := checkApp(dir, stderr)
 	status := 0
 	for _, d := range problems {
 		if d.Severity == "error" {
@@ -63,10 +59,14 @@ func Check(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stdout, d)
 		}
 	}
+	if failure != nil {
+		fmt.Fprintln(stderr, "weft check:", failure)
+		return 1
+	}
 	return status
 }
 
-func checkApp(dir string) ([]compiler.Diagnostic, error) {
+func checkApp(dir string, stderr io.Writer) ([]compiler.Diagnostic, error) {
 	root, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, err
@@ -107,6 +107,11 @@ func checkApp(dir string) ([]compiler.Diagnostic, error) {
 		imports := check(pkg, readDisk, make(map[string][]byte), nil).imports()
 		add(check(pkg, readDisk, make(map[string][]byte), loadExports(pkg.Dir, imports, nil)).goErrors())
 	}
+	list, err := checkScripts(packages, stderr)
+	if err != nil {
+		return result, err
+	}
+	add(list)
 	if failed {
 		// The errors of the imported package are in the list too.
 		isImport := func(d compiler.Diagnostic) bool { return strings.HasSuffix(d.Message, ": "+brokenImport) }
@@ -115,7 +120,7 @@ func checkApp(dir string) ([]compiler.Diagnostic, error) {
 		}
 		return result, nil
 	}
-	list, err := vet(root)
+	list, err = vet(root)
 	add(list)
 	return result, err
 }

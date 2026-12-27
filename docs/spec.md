@@ -220,8 +220,8 @@ SSR and client-created branches and rows keep the same compiler markers.
 ## Open
 
 - Client-renderable nested components and child slots inside compiled
-  islands, TypeScript type checking and editor mappings, lists with multiple
-  nodes per row, and two-way bindings for selects and textareas remain open.
+  islands, TypeScript completion in editors, lists with multiple nodes per
+  row, and two-way bindings for selects and textareas remain open.
 - The compiler validates common parser repairs and context-sensitive parents.
   Full HTML content-model validation and cross-component parent validation
   remain open.

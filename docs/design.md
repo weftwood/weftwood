@@ -23,7 +23,7 @@ the browser's reactive threads are the weft.
 | Browser updates | Fine-grained signals + template cloning | Where Solid, Svelte 5, Vue Vapor and Marko converged |
 | Server/browser boundary | **Explicit islands** in v1; automatic splitting later | Inference across Go and JS is hard to make safe |
 | Data sent to the browser | **Explicit public wire types**; the compiler refuses anything else | Prevents leaking private fields; inference is only an optimization |
-| Client code in components | Fenced TypeScript block, plus sibling `*.client.ts` files | Real TS tooling; TypeScript 7.1 content mappers can type-check it in place |
+| Client code in components | Fenced TypeScript block, plus sibling `*.client.ts` files | Real TS tooling; TypeScript 7.1 checks it with types from Go |
 | Island markers | `data-island` on a real element, never a wrapper element | Wrappers break HTML content models (tables, lists) |
 | Activation | `load` by default; `idle`/`visible`/`interaction` opt-in | Replaying early events is risky for forms and links |
 | Lists | Keyed, adopt server rows, minimal moves (LIS), `moveBefore` when available | Keeps focus, inputs and iframes intact |

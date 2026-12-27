@@ -6,8 +6,8 @@ import type { Map } from "maplibre-gl"
 import workerURL from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"
 import "maplibre-gl/dist/maplibre-gl.css"
 
-__weftRuntime.island("weftRoute65dbbfac00ba26b3_Globe", (__weftRoot, props) => {
-  const ready = __weftRuntime.signal(false);
+__weftRuntime.island("weftRoute65dbbfac00ba26b3_Globe", (__weftRoot: __weftRuntime.ElementOf<"section">, props: { readonly "Zoom": number }) => {
+  const ready = __weftRuntime.signal<boolean>(false);
   const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
 
@@ -38,6 +38,6 @@ __weftRuntime.island("weftRoute65dbbfac00ba26b3_Globe", (__weftRoot, props) => {
 			map.once("idle", () => ready.set(true))
 		})
   const __weftSites = __weftDOM.sites(__weftRoot);
-  __weftDOM.attribute(__weftSites.element(1), "aria-busy", () => (!__weftDOM.wireBool(ready())), "attribute");
+  __weftDOM.attribute(__weftSites.element<"section">(1), "aria-busy", () => (!__weftDOM.wireBool(ready())), "attribute");
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbInBhZ2Uud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7O0FBYUU7QUFDQTtBQUNBOztxRUFMcUI7UUFDaEI7O0FBSW9DO0FBQzNDO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQSJ9
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbInBhZ2Uud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7O0FBYUU7QUFDQTtBQUNBOzt5R0FMcUI7UUFDaEI7O0FBSW9DO0FBQzNDO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQSJ9

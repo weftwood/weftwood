@@ -4,16 +4,16 @@ import * as __weftDOM from "@weftwood/runtime/dom";
 const __weftTemplateFabric_5_0 = __weftDOM.template("");
 const __weftTemplateFabric_5_1 = __weftDOM.template("\u003cp\u003eShipping is free from 10 metres.\u003c/p\u003e");
 
-__weftRuntime.island("Fabric", (__weftRoot, props) => {
-  const metres = __weftRuntime.signal(__weftDOM.safeInteger(props["Metres"]));
-  const total = __weftRuntime.computed(() => __weftDOM.integerOp("*",__weftDOM.safeInteger(metres()),__weftDOM.safeInteger(props["Price"])));
+__weftRuntime.island("Fabric", (__weftRoot: __weftRuntime.ElementOf<"section">, props: { readonly "Metres": number; readonly "Price": number }) => {
+  const metres = __weftRuntime.signal<number>(__weftDOM.safeInteger(props["Metres"]));
+  const total = __weftRuntime.computed<number>(() => __weftDOM.integerOp("*",__weftDOM.safeInteger(metres()),__weftDOM.safeInteger(props["Price"])));
   const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
 		const add = (n: number) => metres.update((m) => Math.max(1, m + n))
   const __weftSites = __weftDOM.sites(__weftRoot);
-  __weftDOM.listen(__weftSites.element(1), "click", (() => add(-1)));
+  __weftDOM.listen(__weftSites.element<"button">(1), "click", (() => add(-1)));
   __weftDOM.text(__weftSites.range("t2"), () => __weftDOM.safeInteger(metres()));
-  __weftDOM.listen(__weftSites.element(3), "click", (() => add(1)));
+  __weftDOM.listen(__weftSites.element<"button">(3), "click", (() => add(1)));
   __weftDOM.text(__weftSites.range("t4"), () => __weftDOM.safeInteger(total()));
   __weftDOM.branch(__weftSites.range("b5"), () => (__weftDOM.safeInteger(metres()) >= 10), [
     [__weftTemplateFabric_5_0, (__weftSites5) => {
@@ -22,4 +22,4 @@ __weftRuntime.island("Fabric", (__weftRoot, props) => {
     }],
   ]);
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImZhYnJpYy53ZWZ0Il0sIm5hbWVzIjpbXSwibWFwcGluZ3MiOiI7Ozs7Ozs0Q0FPd0I7UUFDakI7UUFDRzs7QUFDUztBQUNuQjs7cURBS3FEOztxREFFQSJ9
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImZhYnJpYy53ZWZ0Il0sIm5hbWVzIjpbXSwibWFwcGluZ3MiOiI7Ozs7OztnRkFPd0I7UUFDakI7UUFDRzs7QUFDUztBQUNuQjs7K0RBS3FEOzsrREFFQSJ9

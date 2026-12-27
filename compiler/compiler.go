@@ -75,7 +75,7 @@ func compile(filename string, src []byte, siblings packageReader) (Output, []Dia
 	if p.failed() {
 		return Output{}, p.diagnostics
 	}
-	client := p.generateClient(program)
+	client, mapped := p.generateClient(program)
 	if p.failed() {
 		return Output{}, p.diagnostics
 	}
@@ -95,6 +95,7 @@ func compile(filename string, src []byte, siblings packageReader) (Output, []Dia
 		Client:       client,
 		islands:      islands,
 		hasAwait:     programHasAwait(program),
+		mapped:       mapped,
 		FileID:       p.fileID,
 		Literals:     literals,
 		SkeletonHash: computeSkeletonHash(out, prefix, program),
@@ -125,6 +126,7 @@ type Output struct {
 	SkeletonHash [32]byte
 	islands      []string
 	hasAwait     bool
+	mapped       []clientMapping
 }
 
 type fragment struct {

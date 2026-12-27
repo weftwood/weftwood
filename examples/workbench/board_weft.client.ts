@@ -5,11 +5,11 @@ const __weftTemplateWorkbench_5_ = __weftDOM.template("\u003cli\u003e\u003cdiv c
 const __weftTemplateWorkbench_8_0 = __weftDOM.template("\u003c!--w:t9--\u003e\u003c!--/w:t9--\u003e");
 const __weftTemplateWorkbench_8_1 = __weftDOM.template("Unassigned");
 
-__weftRuntime.island("Workbench", (__weftRoot, props) => {
-  const tasks = __weftRuntime.signal(props["tasks"]);
-  const sorted = __weftRuntime.signal(false);
-  const rows = __weftRuntime.computed(() => __weftDOM.sortBy(tasks(), __weftDOM.wireBool(sorted()), (__weftSortItem1) => __weftDOM.wireString(__weftSortItem1["task"]["priority"]), ["high", "medium", "low"]));
-  const requestError = __weftRuntime.signal("");
+__weftRuntime.island("Workbench", (__weftRoot: __weftRuntime.ElementOf<"div">, props: { readonly "create": { readonly "Assignee": string; readonly "AssigneeError": string; readonly "Module": string; readonly "Priority": string; readonly "PriorityError": string; readonly "Title": string; readonly "TitleError": string }; readonly "tasks": readonly ({ readonly "draft": string; readonly "error": string; readonly "task": { readonly "assignee": string; readonly "done": boolean; readonly "id": string; readonly "priority": string; readonly "title": string } })[] }) => {
+  const tasks = __weftRuntime.signal<readonly ({ readonly "draft": string; readonly "error": string; readonly "task": { readonly "assignee": string; readonly "done": boolean; readonly "id": string; readonly "priority": string; readonly "title": string } })[]>(props["tasks"]);
+  const sorted = __weftRuntime.signal<boolean>(false);
+  const rows = __weftRuntime.computed<readonly ({ readonly "draft": string; readonly "error": string; readonly "task": { readonly "assignee": string; readonly "done": boolean; readonly "id": string; readonly "priority": string; readonly "title": string } })[]>(() => __weftDOM.sortBy(tasks(), __weftDOM.wireBool(sorted()), (__weftSortItem1) => __weftDOM.wireString(__weftSortItem1["task"]["priority"]), ["high", "medium", "low"]));
+  const requestError = __weftRuntime.signal<string>("");
   const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
       function lifetime() {
@@ -18,8 +18,8 @@ __weftRuntime.island("Workbench", (__weftRoot, props) => {
         return controller.signal;
       }
 
-      async function post(form, signal) {
-        const fields = Object.fromEntries(new FormData(form));
+      async function post(form: HTMLFormElement, signal: AbortSignal) {
+        const fields: Record<string, unknown> = Object.fromEntries(new FormData(form));
         if (form.dataset.action === "toggle") fields.done = fields.done === "true";
         const response = await fetch(form.action, {
           method: "POST",
@@ -32,20 +32,21 @@ __weftRuntime.island("Workbench", (__weftRoot, props) => {
         return response.json();
       }
 
-      function fieldError(input, message) {
+      function fieldError(input: Element, message?: string) {
         if (message) input.setAttribute("aria-invalid", "true");
         else input.removeAttribute("aria-invalid");
-        document.getElementById(input.getAttribute("aria-describedby")).textContent = message || "";
+        document.getElementById(input.getAttribute("aria-describedby")!)!.textContent = message || "";
       }
 
-      function mountCreate(form, add) {
+      function mountCreate(form: HTMLFormElement, add: (task: any) => void) {
         const signal = lifetime();
-        const assignee = form.elements.assignee;
-        const button = form.querySelector("button");
+        const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+        const assignee = field("assignee");
+        const button = form.querySelector("button")!;
         $onCleanup(() => (button.disabled = false));
-        const error = form.querySelector("[data-create-error]");
-        function showErrors(errors = {}) {
-          for (const field of ["title", "priority", "assignee"]) fieldError(form.elements[field], errors[field]);
+        const error = form.querySelector("[data-create-error]")!;
+        function showErrors(errors: Record<string, string> = {}) {
+          for (const name of ["title", "priority", "assignee"]) fieldError(field(name), errors[name]);
         }
 
         form.addEventListener("submit", async (event) => {
@@ -59,12 +60,12 @@ __weftRuntime.island("Workbench", (__weftRoot, props) => {
             if (signal.aborted) return;
             if (result.errors) {
               showErrors(result.errors);
-              form.elements[Object.keys(result.errors)[0]].focus();
+              field(Object.keys(result.errors)[0]).focus();
               return;
             }
             add(result);
-            form.elements.title.value = "";
-            form.elements.priority.value = "low";
+            field("title").value = "";
+            field("priority").value = "low";
             assignee.value = "";
             assignee.dispatchEvent(new Event("change", { bubbles: true }));
           } catch {
@@ -75,14 +76,14 @@ __weftRuntime.island("Workbench", (__weftRoot, props) => {
         }, { signal });
       }
 
-      const updateTask = (id, task) => tasks.update((all) =>
+      const updateTask = (id: string, task?: any) => tasks.update((all) =>
         task ? all.map((row) => row.task.id === id ? { ...row, task } : row)
           : all.filter((row) => row.task.id !== id));
 
-      mountCreate($root.querySelector("#create-task"), (task) =>
+      mountCreate($root.querySelector<HTMLFormElement>("#create-task")!, (task) =>
         tasks.update((all) => [{ task, draft: task.title, error: "" }, ...all]));
 
-      const sort = $root.querySelector('[data-island="Sort"] button');
+      const sort = $root.querySelector<HTMLButtonElement>('[data-island="Sort"] button')!;
       const sortClick = (event: MouseEvent) => {
         if ((event.target as Element).closest("button") !== sort) return;
         sorted.update((value) => !value);
@@ -94,14 +95,14 @@ __weftRuntime.island("Workbench", (__weftRoot, props) => {
       sort.hidden = false;
       $onCleanup(() => (sort.hidden = true));
   const __weftSites = __weftDOM.sites(__weftRoot);
-  __weftDOM.listen(__weftSites.element(2), "click", (sortClick));
-  __weftDOM.listen(__weftSites.element(2), "mousedown", (keepEditorFocus));
+  __weftDOM.listen(__weftSites.element<"header">(2), "click", (sortClick));
+  __weftDOM.listen(__weftSites.element<"header">(2), "mousedown", (keepEditorFocus));
   __weftDOM.text(__weftSites.range("t4"), () => __weftDOM.wireString(requestError()));
-  __weftDOM.rows(__weftSites.element(20), () => rows(), (row) => __weftDOM.wireString(row["task"]["id"]), __weftTemplateWorkbench_5_, (__weftSites5, __weftRowSignal5) => {
+  __weftDOM.rows(__weftSites.element<"ul">(20), () => rows(), (row) => __weftDOM.wireString(row["task"]["id"]), __weftTemplateWorkbench_5_, (__weftSites5, __weftRowSignal5) => {
     const row = () => __weftRowSignal5();
-    const draft = __weftRuntime.signal(__weftDOM.wireString(row()["draft"]));
-    const errorMessage = __weftRuntime.signal(__weftDOM.wireString(row()["error"]));
-    const pending = __weftRuntime.signal(false);
+    const draft = __weftRuntime.signal<string>(__weftDOM.wireString(row()["draft"]));
+    const errorMessage = __weftRuntime.signal<string>(__weftDOM.wireString(row()["error"]));
+    const pending = __weftRuntime.signal<boolean>(false);
     const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
                       const requestSignal = lifetime();
@@ -150,24 +151,24 @@ __weftRuntime.island("Workbench", (__weftRoot, props) => {
       [__weftTemplateWorkbench_8_1, (__weftSites8) => {
       }],
     ]);
-    __weftDOM.attribute(__weftSites5.element(10), "action", () => (("/tasks/" + __weftDOM.wireString(row()["task"]["id"])) + "/toggle"), "url");
-    __weftDOM.listen(__weftSites5.element(10), "submit", (submit));
-    __weftDOM.attribute(__weftSites5.element(11), "checked", () => __weftDOM.wireBool(row()["task"]["done"]), "checked");
-    __weftDOM.attribute(__weftSites5.element(11), "disabled", () => __weftDOM.wireBool(pending()), "boolean");
-    __weftDOM.listen(__weftSites5.element(11), "change", ((event) => event.currentTarget.form.requestSubmit()));
-    __weftDOM.attribute(__weftSites5.element(12), "disabled", () => __weftDOM.wireBool(pending()), "boolean");
-    __weftDOM.attribute(__weftSites5.element(13), "action", () => (("/tasks/" + __weftDOM.wireString(row()["task"]["id"])) + "/rename"), "url");
-    __weftDOM.listen(__weftSites5.element(13), "submit", (submit));
-    __weftDOM.attribute(__weftSites5.element(14), "aria-describedby", () => ("rename-error-" + __weftDOM.wireString(row()["task"]["id"])), "attribute");
-    __weftDOM.attribute(__weftSites5.element(14), "value", () => __weftDOM.wireString(draft()), "input-text");
-    __weftDOM.attribute(__weftSites5.element(14), "aria-invalid", () => (__weftDOM.wireString(errorMessage()) !== ""), "attribute");
-    __weftDOM.listen(__weftSites5.element(14), "input", (readDraft));
-    __weftDOM.attribute(__weftSites5.element(15), "disabled", () => __weftDOM.wireBool(pending()), "boolean");
-    __weftDOM.attribute(__weftSites5.element(16), "action", () => (("/tasks/" + __weftDOM.wireString(row()["task"]["id"])) + "/delete"), "url");
-    __weftDOM.listen(__weftSites5.element(16), "submit", (submit));
-    __weftDOM.attribute(__weftSites5.element(17), "disabled", () => __weftDOM.wireBool(pending()), "boolean");
-    __weftDOM.attribute(__weftSites5.element(18), "id", () => ("rename-error-" + __weftDOM.wireString(row()["task"]["id"])), "attribute");
+    __weftDOM.attribute(__weftSites5.element<"form">(10), "action", () => (("/tasks/" + __weftDOM.wireString(row()["task"]["id"])) + "/toggle"), "url");
+    __weftDOM.listen(__weftSites5.element<"form">(10), "submit", (submit));
+    __weftDOM.attribute(__weftSites5.element<"input">(11), "checked", () => __weftDOM.wireBool(row()["task"]["done"]), "checked");
+    __weftDOM.attribute(__weftSites5.element<"input">(11), "disabled", () => __weftDOM.wireBool(pending()), "boolean");
+    __weftDOM.listen(__weftSites5.element<"input">(11), "change", ((event) => event.currentTarget.form!.requestSubmit()));
+    __weftDOM.attribute(__weftSites5.element<"button">(12), "disabled", () => __weftDOM.wireBool(pending()), "boolean");
+    __weftDOM.attribute(__weftSites5.element<"form">(13), "action", () => (("/tasks/" + __weftDOM.wireString(row()["task"]["id"])) + "/rename"), "url");
+    __weftDOM.listen(__weftSites5.element<"form">(13), "submit", (submit));
+    __weftDOM.attribute(__weftSites5.element<"input">(14), "aria-describedby", () => ("rename-error-" + __weftDOM.wireString(row()["task"]["id"])), "attribute");
+    __weftDOM.attribute(__weftSites5.element<"input">(14), "value", () => __weftDOM.wireString(draft()), "input-text");
+    __weftDOM.attribute(__weftSites5.element<"input">(14), "aria-invalid", () => (__weftDOM.wireString(errorMessage()) !== ""), "attribute");
+    __weftDOM.listen(__weftSites5.element<"input">(14), "input", (readDraft));
+    __weftDOM.attribute(__weftSites5.element<"button">(15), "disabled", () => __weftDOM.wireBool(pending()), "boolean");
+    __weftDOM.attribute(__weftSites5.element<"form">(16), "action", () => (("/tasks/" + __weftDOM.wireString(row()["task"]["id"])) + "/delete"), "url");
+    __weftDOM.listen(__weftSites5.element<"form">(16), "submit", (submit));
+    __weftDOM.attribute(__weftSites5.element<"button">(17), "disabled", () => __weftDOM.wireBool(pending()), "boolean");
+    __weftDOM.attribute(__weftSites5.element<"p">(18), "id", () => ("rename-error-" + __weftDOM.wireString(row()["task"]["id"])), "attribute");
     __weftDOM.text(__weftSites5.range("t19"), () => __weftDOM.wireString(errorMessage()));
   });
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImJvYXJkLndlZnQiXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6Ijs7Ozs7OzsrQ0FRMkI7UUFDakI7UUFDQTtRQUNHO1FBQ0g7O0FBQ1k7QUFDdEI7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBOztxREFLOEI7eURBQXlCOzs7O1VBTzdCO1VBQ0E7VUFDQTs7QUFDWTtBQUN0QztBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTs7Ozs7Ozs7Ozs7MERBZTZIOzs7MERBQ2dCOzs7MERBR2hCOzs7O3lEQUMyRjs7OzBEQUczRiJ9
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImJvYXJkLndlZnQiXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6Ijs7Ozs7OzsrRUFRMkI7UUFDakI7UUFDQTtRQUNHO1FBQ0g7O0FBQ1k7QUFDdEI7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7OytEQUs4QjttRUFBeUI7Ozs7VUFPN0I7VUFDQTtVQUNBOztBQUNZO0FBQ3RDO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBOzs7Ozs7Ozs7OztrRUFlNkg7OzttRUFDZ0I7OztrRUFHaEI7Ozs7a0VBQzJGOzs7a0VBRzNGIn0=

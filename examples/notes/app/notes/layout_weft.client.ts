@@ -3,10 +3,10 @@
 import * as __weftRuntime from "@weftwood/runtime";
 import * as __weftDOM from "@weftwood/runtime/dom";
 
-__weftRuntime.island("weftRoute29aaae428393a9fa_Tally", (__weftRoot, props) => {
-  const count = __weftRuntime.signal(__weftDOM.safeInteger(props["Start"]));
+__weftRuntime.island("weftRoute29aaae428393a9fa_Tally", (__weftRoot: __weftRuntime.ElementOf<"p">, props: { readonly "Start": number }) => {
+  const count = __weftRuntime.signal<number>(__weftDOM.safeInteger(props["Start"]));
   const __weftSites = __weftDOM.sites(__weftRoot);
-  __weftDOM.listen(__weftSites.element(1), "click", (() => count.update(n => n + 1)));
+  __weftDOM.listen(__weftSites.element<"button">(1), "click", (() => count.update(n => n + 1)));
   __weftDOM.text(__weftSites.range("t2"), () => __weftDOM.safeInteger(count()));
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImxheW91dC53ZWZ0Il0sIm5hbWVzIjpbXSwibWFwcGluZ3MiOiI7Ozs7O3FFQThCdUI7UUFDaEI7O3FEQUUyQiJ9
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImxheW91dC53ZWZ0Il0sIm5hbWVzIjpbXSwibWFwcGluZ3MiOiI7Ozs7O21HQThCdUI7UUFDaEI7OytEQUUyQiJ9

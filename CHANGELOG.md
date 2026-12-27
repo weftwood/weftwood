@@ -10,6 +10,10 @@ change.
 - Page changes can be animated with a few lines of CSS: the standard
   `@view-transition` rule now also works with enhanced navigation. See
   [animated page changes](docs/navigation.md#animated-page-changes).
+- `weft check` and the editor find type errors in the TypeScript of islands, with the
+  types of your Go props and states. New apps have it; in others, add
+  `"typescript": true` to `weft.json`. It needs no Node.js. See
+  [type checking](docs/compiler.md#type-checking).
 
 **Faster**
 

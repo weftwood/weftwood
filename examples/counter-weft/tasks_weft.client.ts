@@ -3,9 +3,9 @@ import * as __weftRuntime from "@weftwood/runtime";
 import * as __weftDOM from "@weftwood/runtime/dom";
 const __weftTemplateTasks_5_ = __weftDOM.template("\u003cli class=\"flex flex-wrap items-center gap-2 py-3\"\u003e\u003cstrong class=\"w-full\"\u003e\u003c!--w:t6--\u003e\u003c!--/w:t6--\u003e\u003c/strong\u003e\u003clabel class=\"flex flex-wrap items-center gap-2 text-sm\"\u003eTask title \u003cinput data-w-b=\"7\" class=\"row-title rounded-md border border-slate-300 px-3 py-2\" readonly\u003e\u003c/label\u003e\u003cform data-w-b=\"8\" method=\"post\"\u003e\u003cbutton class=\"rounded-md px-3 py-2 text-sm text-red-700 hover:bg-red-50\" type=\"submit\"\u003eRemove\u003c/button\u003e\u003c/form\u003e\u003c/li\u003e");
 
-__weftRuntime.island("Tasks", (__weftRoot, props) => {
-  const tasks = __weftRuntime.signal(props["tasks"]);
-  const message = __weftRuntime.signal(__weftDOM.wireString(props["message"]));
+__weftRuntime.island("Tasks", (__weftRoot: __weftRuntime.ElementOf<"section">, props: { readonly "message": string; readonly "tasks": readonly ({ readonly "id": string; readonly "title": string })[]; readonly "title": string }) => {
+  const tasks = __weftRuntime.signal<readonly ({ readonly "id": string; readonly "title": string })[]>(props["tasks"]);
+  const message = __weftRuntime.signal<string>(__weftDOM.wireString(props["message"]));
   const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
       const controller = new AbortController()
@@ -38,16 +38,16 @@ __weftRuntime.island("Tasks", (__weftRoot, props) => {
         }
       }
   const __weftSites = __weftDOM.sites(__weftRoot);
-  __weftDOM.listen(__weftSites.element(1), "submit", (post));
+  __weftDOM.listen(__weftSites.element<"form">(1), "submit", (post));
   __weftDOM.text(__weftSites.range("t2"), () => __weftDOM.wireString(message()));
-  __weftDOM.listen(__weftSites.element(3), "submit", (post));
-  __weftDOM.listen(__weftSites.element(4), "mousedown", ((event) => event.preventDefault()));
-  __weftDOM.rows(__weftSites.element(9), () => tasks(), (task) => __weftDOM.wireString(task["id"]), __weftTemplateTasks_5_, (__weftSites5, __weftRowSignal5) => {
+  __weftDOM.listen(__weftSites.element<"form">(3), "submit", (post));
+  __weftDOM.listen(__weftSites.element<"button">(4), "mousedown", ((event) => event.preventDefault()));
+  __weftDOM.rows(__weftSites.element<"ul">(9), () => tasks(), (task) => __weftDOM.wireString(task["id"]), __weftTemplateTasks_5_, (__weftSites5, __weftRowSignal5) => {
     const task = () => __weftRowSignal5();
     __weftDOM.text(__weftSites5.range("t6"), () => __weftDOM.wireString(task()["title"]));
-    __weftDOM.attribute(__weftSites5.element(7), "value", () => __weftDOM.wireString(task()["title"]), "input-text");
-    __weftDOM.attribute(__weftSites5.element(8), "action", () => (("/tasks/" + __weftDOM.wireString(task()["id"])) + "/remove"), "url");
-    __weftDOM.listen(__weftSites5.element(8), "submit", (post));
+    __weftDOM.attribute(__weftSites5.element<"input">(7), "value", () => __weftDOM.wireString(task()["title"]), "input-text");
+    __weftDOM.attribute(__weftSites5.element<"form">(8), "action", () => (("/tasks/" + __weftDOM.wireString(task()["id"])) + "/remove"), "url");
+    __weftDOM.listen(__weftSites5.element<"form">(8), "submit", (post));
   });
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbInRhc2tzLndlZnQiXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6Ijs7Ozs7MkNBRXVCO1FBQ2I7UUFDQTs7QUFDWTtBQUN0QjtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBOztzREFJdUg7O3NEQWNyQzt5REFDOEM7Ozs7Ozt5REFPcEMifQ==
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbInRhc2tzLndlZnQiXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6Ijs7Ozs7K0VBRXVCO1FBQ2I7UUFDQTs7QUFDWTtBQUN0QjtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBOzs4REFJdUg7OzhEQWNyQzttRUFDOEM7Ozs7OztpRUFPcEMifQ==

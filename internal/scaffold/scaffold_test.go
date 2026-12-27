@@ -18,6 +18,7 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"github.com/weftwood/weftwood/internal/navtest"
+	"github.com/weftwood/weftwood/internal/tsc"
 )
 
 func TestWrite(t *testing.T) {
@@ -225,6 +226,12 @@ func checkAgentGuide(t *testing.T, dir string, run func(...string) string) {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(path, []byte(sample[2]), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Otherwise the first check says that it downloads this.
+	if binary, err := tsc.Installed(); err == nil && binary == "" {
+		if _, err := tsc.Install(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 	}

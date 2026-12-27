@@ -4,8 +4,8 @@ import * as __weftDOM from "@weftwood/runtime/dom";
 const __weftTemplateCounter_6_0 = __weftDOM.template("\u003cp class=\"text-sm text-slate-600\" id=\"threshold\"\u003eAt or below 9\u003c/p\u003e");
 const __weftTemplateCounter_6_1 = __weftDOM.template("\u003cp class=\"text-sm text-slate-600\" id=\"threshold\"\u003eAbove 9: \u003c!--w:t7--\u003e\u003c!--/w:t7--\u003e\u003c/p\u003e");
 
-__weftRuntime.island("Counter", (__weftRoot, props) => {
-  const count = __weftRuntime.signal(__weftDOM.safeInteger(props["start"]));
+__weftRuntime.island("Counter", (__weftRoot: __weftRuntime.ElementOf<"section">, props: { readonly "start": number }) => {
+  const count = __weftRuntime.signal<number>(__weftDOM.safeInteger(props["start"]));
   const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
       const inc = () => count.update(n => n + 1)
@@ -18,13 +18,13 @@ __weftRuntime.island("Counter", (__weftRoot, props) => {
         }
       }
   const __weftSites = __weftDOM.sites(__weftRoot);
-  __weftDOM.listen(__weftSites.element(1), "click", (inc));
-  __weftDOM.listen(__weftSites.element(2), "click", (dec));
-  __weftDOM.attribute(__weftSites.element(3), "data-count", () => __weftDOM.safeInteger(count()), "attribute");
+  __weftDOM.listen(__weftSites.element<"button">(1), "click", (inc));
+  __weftDOM.listen(__weftSites.element<"button">(2), "click", (dec));
+  __weftDOM.attribute(__weftSites.element<"output">(3), "data-count", () => __weftDOM.safeInteger(count()), "attribute");
   __weftDOM.text(__weftSites.range("t4"), () => __weftDOM.safeInteger(count()));
-  __weftDOM.attribute(__weftSites.element(5), "value", () => __weftDOM.safeInteger(count()), "input-text");
-  __weftDOM.attribute(__weftSites.element(5), "disabled", () => (__weftDOM.safeInteger(count()) > 9), "boolean");
-  __weftDOM.listen(__weftSites.element(5), "input", (readInput));
+  __weftDOM.attribute(__weftSites.element<"input">(5), "value", () => __weftDOM.safeInteger(count()), "input-text");
+  __weftDOM.attribute(__weftSites.element<"input">(5), "disabled", () => (__weftDOM.safeInteger(count()) > 9), "boolean");
+  __weftDOM.listen(__weftSites.element<"input">(5), "input", (readInput));
   __weftDOM.branch(__weftSites.range("b6"), () => (__weftDOM.safeInteger(count()) > 9), [
     [__weftTemplateCounter_6_0, (__weftSites6) => {
     }],
@@ -33,4 +33,4 @@ __weftRuntime.island("Counter", (__weftRoot, props) => {
     }],
   ]);
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImNvdW50ZXIud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7Ozs7NkNBRXlCO1FBQ2Y7O0FBQ1k7QUFDdEI7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBOztxREFLMkk7cURBQ0Y7Ozs7O3FEQUdvRiJ9
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImNvdW50ZXIud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7Ozs7aUZBRXlCO1FBQ2Y7O0FBQ1k7QUFDdEI7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBOzsrREFLMkk7K0RBQ0Y7Ozs7OzhEQUdvRiJ9

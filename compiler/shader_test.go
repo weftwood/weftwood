@@ -147,8 +147,8 @@ island component Card(props P) {
 }
 `
 	for class, want := range map[string]string{
-		`class="a"`:           "__weftShader.shader(__weftSites.element(2),",
-		`data-lit={props.On}`: "__weftShader.shader(__weftSites.element(2),",
+		`class="a"`:           "__weftShader.shader(__weftSites.element<\"canvas\">(2),",
+		`data-lit={props.On}`: "__weftShader.shader(__weftSites.element<\"canvas\">(2),",
 	} {
 		out, diags := compile("card.weft", []byte(strings.Replace(page, "CLASS", class, 1)), nil)
 		if len(diags) != 0 {

@@ -30,6 +30,7 @@ type Config struct {
 	Output     string         `json:"output"`
 	Routes     string         `json:"routes"`
 	Navigation bool           `json:"navigation"`
+	TypeScript bool           `json:"typescript"` // read by weft check and weft lsp
 	JS         map[string]js  `json:"js"`
 	CSS        map[string]css `json:"css"`
 	Dev        *dev           `json:"dev"`

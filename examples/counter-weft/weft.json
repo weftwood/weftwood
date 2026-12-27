@@ -6,5 +6,6 @@
   },
   "css": {
     "style": {"path": "app.css", "tailwind": true}
-  }
+  },
+  "typescript": true
 }
