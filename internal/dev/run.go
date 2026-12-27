@@ -291,9 +291,10 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 		}
 		compiled = res.Files
 		genFull = true
-	} else if touchesRoutes(p.dir, p.config, pending.packages) {
-		// Rebuild the entire route table for additions, removals and moves, and
-		// the browser entries for islands in packages that routes import.
+	} else if touchesOthers(p.config, pending.packages) {
+		// Rebuild the entire route table for additions, removals and moves, the
+		// browser entries for islands in packages that routes import, and the
+		// islands that use types of the edited packages.
 		// A deleted directory may also have taken a generated module with it.
 		res, status := compiler.GenerateDevFiles(p.dir, true, &log)
 		if status != 0 {
@@ -306,27 +307,13 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 			pending.scripts = true
 		}
 	} else if len(pending.packages) > 0 {
-		dirs := make([]string, 0, len(pending.packages))
-		for dir := range pending.packages {
-			dirs = append(dirs, dir)
-		}
-		slices.Sort(dirs)
-		failed := false
-		for _, dir := range dirs {
-			absDir := filepath.Join(p.dir, dir)
-			if _, err := os.Stat(absDir); errors.Is(err, os.ErrNotExist) {
-				pending.goBuild = true
-				continue
-			}
-			res, status := compiler.GenerateDevFiles(absDir, false, &log)
-			pending.scripts = pending.scripts || res.ClientChanged
-			failed = failed || status != 0
-			compiled = append(compiled, res.Files...)
-			genDirs = append(genDirs, absDir)
-		}
-		if failed {
+		res, status := compiler.GenerateDevFiles(p.dir, false, &log)
+		pending.scripts = pending.scripts || res.ClientChanged
+		if status != 0 {
 			return fail("GEN", errors.New("weft gen failed"))
 		}
+		compiled = res.Files
+		genDirs = []string{p.dir}
 	}
 	current := p.pool.current()
 	rebuild := pending.full || pending.goBuild || routeTableChanged || current == nil

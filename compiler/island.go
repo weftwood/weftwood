@@ -107,7 +107,7 @@ func (p *parser) planIslands(program *program, siblings packageReader) {
 	if !slices.ContainsFunc(program.components, func(c component) bool { return c.island != nil }) {
 		return
 	}
-	pkg, fs := p.wirePackage(siblings)
+	pkg, imp := p.wirePackage(siblings)
 	prefix := compilerPrefix(p.src)
 	for i := range program.components {
 		c := &program.components[i]
@@ -128,7 +128,7 @@ func (p *parser) planIslands(program *program, siblings packageReader) {
 				p.span(c.name, islandError, "package declaration %q shadows a Go builtin used by islands; rename it", name)
 			}
 		}
-		wire := p.propsType(param, pkg, fs)
+		wire := p.propsType(param, pkg, imp)
 		if wire == nil {
 			continue
 		}
@@ -137,7 +137,7 @@ func (p *parser) planIslands(program *program, siblings packageReader) {
 			continue
 		}
 		ctx := islandPlanner{
-			exprCompiler: exprCompiler{p, prefix, exprScope{param.name.text: {goCode: param.name.text, jsCode: param.name.text, typ: wire}}},
+			exprCompiler: exprCompiler{p, prefix, exprScope{param.name.text: {goCode: param.name.text, jsCode: param.name.text, typ: wire}}, pkg},
 			mutable:      make(map[string]bool),
 			hasScript:    c.island.script != nil,
 			canvas:       -1,

@@ -1,14 +1,18 @@
 package compiler
 
 import (
+	"fmt"
 	"go/ast"
 	"go/build"
 	goparser "go/parser"
 	"go/token"
 	"go/types"
+	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/weftwood/weftwood/render"
@@ -39,7 +43,7 @@ func readPackageDir(p *parser, pkg, dir string, weft bool) []goSource {
 	for _, entry := range entries {
 		name := entry.Name()
 		path := filepath.Join(dir, name)
-		if !entry.Type().IsRegular() || name == filepath.Base(p.file.Name()) ||
+		if !entry.Type().IsRegular() || path == filepath.Clean(p.file.Name()) ||
 			strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
 			continue
 		}
@@ -52,7 +56,7 @@ func readPackageDir(p *parser, pkg, dir string, weft bool) []goSource {
 			}
 			sibling := newParser(path, src)
 			sibling.parse()
-			if sibling.packageName == pkg {
+			if pkg == "" || sibling.packageName == pkg {
 				sources = append(sources, goSource{path, sibling.masked})
 			}
 		case strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") && !strings.HasSuffix(name, "_weft.go"):
@@ -71,39 +75,159 @@ func readPackageDir(p *parser, pkg, dir string, weft bool) []goSource {
 	return sources
 }
 
-// Only wire types declared by this package are eligible. We intentionally
-// omit imports and ignore unrelated type errors. An unresolved type still
-// reaches wire validation as an invalid type if a DTO refers to it.
-func (p *parser) wirePackage(siblings packageReader) (*types.Package, *token.FileSet) {
+// wirePackage checks the declarations of this package. Unrelated type errors are
+// ignored: a type that cannot be resolved still reaches wire validation as an
+// invalid type if a DTO refers to it.
+func (p *parser) wirePackage(siblings packageReader) (*types.Package, *wireImporter) {
 	sources := []goSource{{p.file.Name(), p.masked}}
+	imp := &wireImporter{p: p, fs: token.NewFileSet(), packages: make(map[string]*types.Package)}
 	if siblings != nil {
 		sources = append(sources, siblings(p, p.packageName)...)
+		if dir, err := filepath.Abs(filepath.Dir(p.file.Name())); err == nil {
+			imp.root, imp.module = findModule(dir)
+		}
 	}
-	fs := token.NewFileSet()
+	return imp.check(p.packageName, p.packageName, sources), imp
+}
+
+// wireImporter loads the types of other packages in the app's module, so that
+// wire types can be shared. Other modules are out of reach: finding their source
+// takes the go command.
+type wireImporter struct {
+	p            *parser
+	fs           *token.FileSet
+	root, module string // "" without a module
+	specs        []*ast.ImportSpec
+	packages     map[string]*types.Package // nil while loading, or if it failed
+}
+
+func (imp *wireImporter) Import(path string) (*types.Package, error) {
+	dir, ok := imp.dir(path)
+	if !ok {
+		return nil, fmt.Errorf("%s is not in this module", path)
+	}
+	pkg, seen := imp.packages[path]
+	if !seen {
+		imp.packages[path] = nil
+		sources := readPackageDir(imp.p, "", dir, true)
+		if len(sources) > 0 {
+			pkg = imp.check(path, "", sources)
+			imp.packages[path] = pkg
+		}
+	}
+	if pkg == nil {
+		return nil, fmt.Errorf("cannot load %s", path)
+	}
+	return pkg, nil
+}
+
+// check type-checks a package. An empty name takes that of the first file, and
+// skips what cannot affect a type.
+func (imp *wireImporter) check(path, name string, sources []goSource) *types.Package {
+	own := name != ""
 	var files []*ast.File
-	for _, src := range sources {
-		f, _ := goparser.ParseFile(fs, src.name, src.src, goparser.SkipObjectResolution)
-		if f == nil || f.Name == nil || f.Name.Name != p.packageName {
+	for i, src := range sources {
+		f, _ := goparser.ParseFile(imp.fs, src.name, src.src, goparser.SkipObjectResolution)
+		if f == nil || f.Name == nil {
 			continue
 		}
-		f.Imports = nil
+		if name == "" {
+			name = f.Name.Name
+		}
+		if f.Name.Name != name {
+			continue
+		}
+		if own && i == 0 {
+			imp.specs = f.Imports
+		}
+		used := make(map[string]bool)
 		var decls []ast.Decl
 		for _, d := range f.Decls {
-			switch d := d.(type) {
-			case *ast.GenDecl:
-				if d.Tok != token.IMPORT {
-					decls = append(decls, d)
-				}
-			case *ast.FuncDecl:
+			gen, ok := d.(*ast.GenDecl)
+			switch {
+			case ok && gen.Tok == token.IMPORT:
+				// Added below.
+			case ok && (gen.Tok == token.TYPE || gen.Tok == token.CONST):
+				decls = append(decls, d)
+				ast.Inspect(d, func(n ast.Node) bool {
+					if sel, ok := n.(*ast.SelectorExpr); ok {
+						if id, ok := sel.X.(*ast.Ident); ok {
+							used[id.Name] = true
+						}
+					}
+					return true
+				})
+			case own:
 				decls = append(decls, d)
 			}
 		}
-		f.Decls = decls
+		// Loading a package takes time, so leave out those that no type needs.
+		f.Imports = imp.neededImports(f.Imports, used)
+		f.Decls = nil
+		for _, spec := range f.Imports {
+			f.Decls = append(f.Decls, &ast.GenDecl{Tok: token.IMPORT, TokPos: spec.Pos(), Specs: []ast.Spec{spec}})
+		}
+		f.Decls = append(f.Decls, decls...)
 		files = append(files, f)
 	}
-	cfg := types.Config{IgnoreFuncBodies: true, Error: func(error) {}}
-	pkg, _ := cfg.Check(p.packageName, fs, files, nil)
-	return pkg, fs
+	cfg := types.Config{IgnoreFuncBodies: true, Error: func(error) {}, Importer: imp}
+	pkg, _ := cfg.Check(path, imp.fs, files, nil)
+	return pkg
+}
+
+// neededImports returns the imports of this module that types can refer to. used
+// holds the package names in the types.
+func (imp *wireImporter) neededImports(specs []*ast.ImportSpec, used map[string]bool) []*ast.ImportSpec {
+	// A name that no import seems to have belongs to a package that is not named
+	// after its directory. It could be any of them.
+	unknown := maps.Clone(used)
+	paths := make([]string, len(specs))
+	for i, spec := range specs {
+		paths[i], _ = strconv.Unquote(spec.Path.Value)
+		if spec.Name != nil {
+			delete(unknown, spec.Name.Name)
+		} else {
+			delete(unknown, path.Base(paths[i]))
+		}
+	}
+	var needed []*ast.ImportSpec
+	for i, spec := range specs {
+		_, ok := imp.dir(paths[i])
+		switch {
+		case !ok:
+		case spec.Name == nil && (used[path.Base(paths[i])] || len(unknown) > 0),
+			spec.Name != nil && (used[spec.Name.Name] || spec.Name.Name == "."):
+			needed = append(needed, spec)
+		}
+	}
+	return needed
+}
+
+// dir returns the directory of a package in this module.
+func (imp *wireImporter) dir(path string) (string, bool) {
+	rel, ok := strings.CutPrefix(path+"/", imp.module+"/")
+	return filepath.Join(imp.root, filepath.FromSlash(rel)), ok && imp.module != ""
+}
+
+// lookup finds the type that a file of this package names.
+func (imp *wireImporter) lookup(pkg *types.Package, name string) *types.TypeName {
+	if qualifier, member, ok := strings.Cut(name, "."); ok {
+		pkg = nil
+		for _, spec := range imp.specs {
+			path, err := strconv.Unquote(spec.Path.Value)
+			if err != nil || spec.Name != nil && spec.Name.Name != strings.TrimSpace(qualifier) {
+				continue
+			}
+			if found, err := imp.Import(path); err == nil && (spec.Name != nil || found.Name() == strings.TrimSpace(qualifier)) {
+				pkg = found
+			}
+		}
+		if name = strings.TrimSpace(member); pkg == nil || !token.IsExported(name) {
+			return nil
+		}
+	}
+	obj, _ := pkg.Scope().Lookup(name).(*types.TypeName)
+	return obj
 }
 
 type wireKind int
@@ -119,10 +243,10 @@ const (
 )
 
 type wireType struct {
-	kind   wireKind
-	elem   *wireType
-	elemGo string
-	fields map[string]wireField
+	kind     wireKind
+	elem     *wireType
+	elemType types.Type // of a slice
+	fields   map[string]wireField
 }
 
 // typeScript returns the type of a wire value in the browser. It is read-only:
@@ -158,16 +282,15 @@ var (
 	floatWire  = &wireType{kind: wireFloat}
 )
 
-func (p *parser) propsType(param parameter, pkg *types.Package, fs *token.FileSet) *wireType {
-	obj, ok := pkg.Scope().Lookup(param.typ.text).(*types.TypeName)
-	if ok && !obj.IsAlias() {
+func (p *parser) propsType(param parameter, pkg *types.Package, imp *wireImporter) *wireType {
+	if obj := imp.lookup(pkg, param.typ.text); obj != nil && !obj.IsAlias() {
 		if named, ok := obj.Type().(*types.Named); ok && named.TypeParams().Len() == 0 {
 			if _, ok := named.Underlying().(*types.Struct); ok {
-				return p.checkWire(named, fs, param.typ, map[types.Type]*wireType{})
+				return p.checkWire(named, imp.fs, param.typ, map[types.Type]*wireType{})
 			}
 		}
 	}
-	p.span(param.typ, wireError, "island props must be a named, non-generic struct in this package; declare a public wire DTO")
+	p.span(param.typ, wireError, "island props must be a named, non-generic struct of this Go module; declare a public wire DTO")
 	return nil
 }
 
@@ -203,7 +326,7 @@ func (p *parser) checkWire(t types.Type, fs *token.FileSet, at fragment, seen ma
 	case *types.Slice:
 		elem := p.checkWire(base.Elem(), fs, at, seen)
 		if elem != nil {
-			w = &wireType{kind: wireSlice, elem: elem, elemGo: types.TypeString(base.Elem(), func(*types.Package) string { return "" })}
+			w = &wireType{kind: wireSlice, elem: elem, elemType: base.Elem()}
 		}
 	case *types.Struct:
 		fields := make(map[string]wireField)
@@ -240,7 +363,9 @@ func (p *parser) checkWire(t types.Type, fs *token.FileSet, at fragment, seen ma
 		seen[t] = w
 		return w
 	}
-	if w == nil {
+	if t == types.Typ[types.Invalid] {
+		p.span(at, wireError, "this type is not declared in the app's Go module; use a wire DTO with strings, booleans, safe integers, float64, structs, or slices")
+	} else if w == nil {
 		p.span(at, wireError, "type %s is outside the wire subset; use strings, booleans, safe integers, float64, structs, or slices", t)
 	} else {
 		seen[t] = w
