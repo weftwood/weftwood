@@ -3,7 +3,36 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
-## Unreleased
+## v0.3.0
+
+To upgrade: run `go get github.com/weftwood/weftwood@v0.3.0`, `weft update` and
+`weft build`, and read the entry marked **Change**.
+
+**New**
+
+- The `webtest` package tests pages, forms and islands without a browser: `page.Click`,
+  `page.Fill`, `page.See`. It runs the app's real scripts, in milliseconds. `weft test`
+  builds the app and runs its tests. See [testing](docs/testing.md).
+- `weft lsp`, a language server for `.weft` files: compiler and Go errors while you
+  type, completion, hover, go to definition and an outline. There is an extension for
+  VS Code in `editors/vscode`. See [editor support](docs/editor.md).
+- `weft check` reports every compiler error, Go type error and `go vet` problem at
+  its place in the `.weft` or Go file, without writing files. `-json` is for tools.
+- `weft dev` keeps the state of islands when an edit reloads the page. See
+  [development](docs/dev.md#island-state).
+- The `query` package loads rows into Go structs: `query.New[Note]("SELECT ...")`. One
+  test with `query.Check` tries every query of the app against its tables. See
+  [database](docs/database.md#queries).
+- The `migrate` package runs numbered `.sql` files on PostgreSQL or SQLite when the app
+  starts. A file that fails leaves nothing behind. See [database](docs/database.md#migrations).
+- `weft docs` prints the guides for the installed version: by topic, by section, or by
+  searching for words.
+- `weft new` writes an `AGENTS.md` for coding agents. An existing app can copy it from
+  a new one.
+- Clearer errors for habits from React and other template languages: conditions with
+  `&&`, `.map(...)`, `?:`, `{{ }}`, `onClick`, `style={...}`. `className`, `htmlFor`
+  and `key` on an HTML element now give a warning.
+- `weft dev` sets `WEFT_DEV=1` for the app, and restarts it when a `.sql` file changes.
 
 **Faster**
 
@@ -11,36 +40,17 @@ change.
   time, because the app keeps the compressed copy, up to 4 MiB in all. It is also up to
   15% smaller. See [deployment](docs/deploy.md#compression).
 - The state of an island is encoded 10 times faster and takes less space in the page.
-  `data-state` now has single quotes around it: update tests that look for `&#34;` in it.
 
-**New**
+**Change**
 
-- `weft dev` keeps the state of islands when an edit reloads the page. See
-  [development](docs/dev.md#island-state).
-- `weft lsp`, a language server for `.weft` files: compiler and Go errors while you
-  type, completion, hover, go to definition and an outline. There is an extension for
-  VS Code in `editors/vscode`. See [editor support](docs/editor.md).
-- The `webtest` package tests pages, forms and islands without a browser: `page.Click`,
-  `page.Fill`, `page.See`. It runs the app's real scripts, in milliseconds. `weft test`
-  builds the app and runs its tests. See [testing](docs/testing.md).
-- `weft check` reports every compiler error, Go type error and `go vet` problem at
-  its place in the `.weft` or Go file, without writing files. `-json` is for tools.
-- `weft docs` prints the guides for the installed version: by topic, by section, or by
-  searching for words.
-- `weft new` writes an `AGENTS.md` for coding agents. An existing app can copy it from
-  a new one.
-- `weft dev` sets `WEFT_DEV=1` for the app, and restarts it when a `.sql` file changes.
-- The `billing` package sells subscriptions through Stripe or Dodo Payments: checkout,
-  customer portal and verified webhooks, without an SDK. A test provider works without
-  an account. See [billing](docs/billing.md).
-- The `query` package loads rows into Go structs: `query.New[Note]("SELECT ...")`. One
-  test with `query.Check` tries every query of the app against its tables. See
-  [database](docs/database.md#queries).
-- The `migrate` package runs numbered `.sql` files on PostgreSQL or SQLite when the app
-  starts. A file that fails leaves nothing behind. See [database](docs/database.md#migrations).
-- Clearer errors for habits from React and other template languages: conditions with
-  `&&`, `.map(...)`, `?:`, `{{ }}`, `onClick`, `style={...}`. `className`, `htmlFor`
-  and `key` on an HTML element now give a warning.
+- `data-state` in the HTML of an island now has single quotes around it. Update tests
+  that look for `&#34;` in it.
+
+**Known limits**
+
+- The VS Code extension is not in the Marketplace yet: build it from `editors/vscode`.
+- The language server does not check the TypeScript inside islands.
+- Safari on iOS is not tested. Chrome, Firefox and Safari on a computer are.
 
 ## v0.2.0
 
