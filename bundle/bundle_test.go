@@ -258,7 +258,7 @@ island component A(props AProps) {
 	state open = props.Open
 	state mine = 1
 	state rows = props.Rows
-	<p on:click={() => mine.set(2)} hidden={open}>{mine} {len(rows)}</p>
+	<button type="button" on:click={() => mine.set(2)} hidden={open}>{mine} {len(rows)}</button>
 }
 `
 	out, diags := compiler.CompileAssets(path, []byte(source))

@@ -117,11 +117,11 @@ island component Fields(props FieldsProps) {
         <ul>
             for _, row := range rows key={row.ID} {
                 <li>
-                    <select value={row.Label}>
+                    <select aria-label="Label" value={row.Label}>
                         <option value="a">A</option>
                         <option value="b">B</option>
                     </select>
-                    <textarea>{row.Label}</textarea>
+                    <textarea aria-label="Text">{row.Label}</textarea>
                 </li>
             }
         </ul>

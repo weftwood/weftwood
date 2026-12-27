@@ -77,8 +77,8 @@ island component Fixture(props FixtureProps) {
         <table><tbody id="rows">
             for _, row := range rows key={row.ID} {
                 <tr>
-                    <td><input type="checkbox" checked={row.Checked}></td>
-                    <td><input value={row.Title}></td>
+                    <td><input type="checkbox" aria-label="Checked" checked={row.Checked}></td>
+                    <td><input aria-label="Title" value={row.Title}></td>
                     <td>{row.Title}</td>
                     <td>
                         if row.Checked {
@@ -133,7 +133,7 @@ island component RowState(props RowStateProps) {
                 </script>
                 <li on:weft-error={showError} on:weft-pending={() => pending.set(true)} on:weft-accept={accept}>
                     <strong>{row.Title}</strong>
-                    <input value={draft} aria-invalid={invalid} on:input={readDraft}>
+                    <input aria-label="Draft" value={draft} aria-invalid={invalid} on:input={readDraft}>
                     <button type="button" disabled={pending}>Save</button>
                     <output>{errorMessage}</output>
                 </li>

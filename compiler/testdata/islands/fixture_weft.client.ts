@@ -7,7 +7,7 @@ const __weftTemplateFixture_20_0 = __weftDOM.template("\u003ci id=\"nested\"\u00
 const __weftTemplateFixture_20_1 = __weftDOM.template("\u003cb id=\"nested\"\u003e\u003c!--w:t21--\u003e\u003c!--/w:t21--\u003e\u003c/b\u003e\u003csvg data-w-b=\"22\" id=\"fixture-icon\" viewBox=\"0 0 12 12\"\u003e\u003ctitle\u003eFixture\u003c/title\u003e\u003cpath data-w-b=\"23\" stroke=\"currentColor\" d=\"M2 2h8\"/\u003e\u003c/svg\u003e");
 const __weftTemplateFixture_25_0 = __weftDOM.template("\u003coption value=\"empty\"\u003eEmpty\u003c/option\u003e");
 const __weftTemplateFixture_25_1 = __weftDOM.template("\u003coption data-w-b=\"26\"\u003e\u003c!--w:t27--\u003e\u003c!--/w:t27--\u003e\u003c/option\u003e");
-const __weftTemplateFixture_28_ = __weftDOM.template("\u003ctr\u003e\u003ctd\u003e\u003cinput data-w-b=\"29\" type=\"checkbox\"\u003e\u003c/td\u003e\u003ctd\u003e\u003cinput data-w-b=\"30\"\u003e\u003c/td\u003e\u003ctd\u003e\u003c!--w:t31--\u003e\u003c!--/w:t31--\u003e\u003c/td\u003e\u003ctd\u003e\u003c!--w:b32--\u003e\u003c!--/w:b32--\u003e\u003c/td\u003e\u003c/tr\u003e");
+const __weftTemplateFixture_28_ = __weftDOM.template("\u003ctr\u003e\u003ctd\u003e\u003cinput data-w-b=\"29\" type=\"checkbox\" aria-label=\"Checked\"\u003e\u003c/td\u003e\u003ctd\u003e\u003cinput data-w-b=\"30\" aria-label=\"Title\"\u003e\u003c/td\u003e\u003ctd\u003e\u003c!--w:t31--\u003e\u003c!--/w:t31--\u003e\u003c/td\u003e\u003ctd\u003e\u003c!--w:b32--\u003e\u003c!--/w:b32--\u003e\u003c/td\u003e\u003c/tr\u003e");
 const __weftTemplateFixture_32_0 = __weftDOM.template("");
 const __weftTemplateFixture_32_1 = __weftDOM.template("\u003cspan\u003eChecked\u003c/span\u003e");
 
@@ -90,7 +90,7 @@ __weftRuntime.island("Fixture", (__weftRoot: __weftRuntime.ElementOf<"section">,
     ]);
   });
 });
-const __weftTemplateRowState_3_ = __weftDOM.template("\u003cli data-w-b=\"4\"\u003e\u003cstrong\u003e\u003c!--w:t5--\u003e\u003c!--/w:t5--\u003e\u003c/strong\u003e\u003cinput data-w-b=\"6\"\u003e\u003cbutton data-w-b=\"7\" type=\"button\"\u003eSave\u003c/button\u003e\u003coutput\u003e\u003c!--w:t8--\u003e\u003c!--/w:t8--\u003e\u003c/output\u003e\u003c/li\u003e");
+const __weftTemplateRowState_3_ = __weftDOM.template("\u003cli data-w-b=\"4\"\u003e\u003cstrong\u003e\u003c!--w:t5--\u003e\u003c!--/w:t5--\u003e\u003c/strong\u003e\u003cinput data-w-b=\"6\" aria-label=\"Draft\"\u003e\u003cbutton data-w-b=\"7\" type=\"button\"\u003eSave\u003c/button\u003e\u003coutput\u003e\u003c!--w:t8--\u003e\u003c!--/w:t8--\u003e\u003c/output\u003e\u003c/li\u003e");
 
 __weftRuntime.island("RowState", (__weftRoot: __weftRuntime.ElementOf<"section">, props: { readonly "Rows": readonly ({ readonly "checked": boolean; readonly "id": string; readonly "title": string })[]; readonly "Sorted": boolean }) => {
   const items = __weftRuntime.signal<readonly ({ readonly "checked": boolean; readonly "id": string; readonly "title": string })[]>(props["Rows"]);
@@ -133,4 +133,4 @@ __weftRuntime.island("RowState", (__weftRoot: __weftRuntime.ElementOf<"section">
     __weftDOM.text(__weftSites3.range("t8"), () => __weftDOM.wireString(errorMessage()));
   });
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImZpeHR1cmUud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7Ozs7Ozs7Ozs7O2lGQTJCeUI7UUFDZjtRQUNBO1FBQ0E7UUFDQTtRQUNBOztBQUNZO0FBQ3RCO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7O3NFQUU2Qjs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7OztrRkE2REg7UUFDaEI7UUFDQTtRQUNHOztBQUNTO0FBQ3RCO0FBQ0E7O3NFQUU2QjtzRUFBd0I7OztVQUkvQjtVQUNBO1VBQ0E7VUFDRzs7QUFDUztBQUNsQztBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO21FQUVtQztxRUFBNEI7b0VBQXlDOzs7O2lFQUU5QiJ9
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImZpeHR1cmUud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7Ozs7Ozs7Ozs7O2lGQTJCeUI7UUFDZjtRQUNBO1FBQ0E7UUFDQTtRQUNBOztBQUNZO0FBQ3RCO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7O3NFQUU2Qjs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7OztrRkE2REg7UUFDaEI7UUFDQTtRQUNHOztBQUNTO0FBQ3RCO0FBQ0E7O3NFQUU2QjtzRUFBd0I7OztVQUkvQjtVQUNBO1VBQ0E7VUFDRzs7QUFDUztBQUNsQztBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO21FQUVtQztxRUFBNEI7b0VBQXlDOzs7O2lFQUVYIn0=
