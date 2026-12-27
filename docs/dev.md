@@ -59,6 +59,25 @@ When a file is added, renamed, or removed in the
 [file-based routes tree](routing.md), dev regenerates the complete route
 table and its browser entries. The next Go child serves the updated routes.
 
+### Island state
+
+An edit that reloads the page keeps the state of its islands: the count, the open
+tab or the half-filled wizard you were testing is still there after you change the
+island's markup, its script, or Go code. Just before the reload, dev saves every
+`state` that differs from its initial value in the tab's `sessionStorage`. Each
+island gets it back when it activates.
+
+- Reload the page yourself to start from the initial state.
+- If the initial value changed, because you edited it or the server sent other
+  data, the new value wins. A renamed `state` starts from its initial value.
+- Copies of an island are told apart by their `id`, or else by their position on
+  the page.
+- Only `state` is kept. Variables in the script, values that JSON cannot hold, and
+  text in fields that no `state` follows start again.
+
+This is part of the scripts that dev serves. The output package has the same bytes
+as after `weft build`.
+
 ### Literal fast path
 
 Generated `*_weft.go` files emit static HTML chunks through `render.WriteStatic`
@@ -191,8 +210,8 @@ can keep running until stopped by hand. Tailwind also monitors its stdin
 pipe for parent exit.
 Windows uses unique executable names so a running file
 can stay open. The watcher covers the app subtree and the listed source types.
-States owned by the app reset when it restarts, and page state resets on
-navigation. CSS hot swap covers manifest-backed stylesheet links.
+States owned by the app reset when it restarts. [Island state](#island-state)
+survives reloads after edits and resets on navigation. CSS hot swap covers manifest-backed stylesheet links.
 
 ## Measured edit latency
 

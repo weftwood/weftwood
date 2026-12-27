@@ -175,7 +175,7 @@ type pipeline struct {
 	assets              *appbuild.DevAssets
 
 	config            appbuild.Config
-	tree              map[string][]byte
+	tree              map[string][]byte // as served
 	files             map[string]bool
 	public            map[string][]byte // as last saved
 	builds            int
@@ -371,11 +371,11 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 
 	var goErr error
 	if assetsChanged {
-		tree, err := p.assets.Prepare(ctx, p.dir, p.config, pending.full, pending.scripts, &log)
+		tree, live, err := p.assets.Prepare(ctx, p.dir, p.config, pending.full, pending.scripts, &log)
 		var tailwindErr *appbuild.TailwindError
 		p.tailwindFailed = errors.As(err, &tailwindErr)
 		if err == nil {
-			err = p.saveFiles(tree)
+			err = p.saveFiles(live)
 		}
 		if goBuild != nil {
 			goErr = <-goBuild
@@ -390,7 +390,7 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 		if err != nil {
 			return fail("ASSET", err)
 		}
-		p.tree = tree
+		p.tree = live
 		if rebuild && packageErr != nil {
 			startGo()
 		}

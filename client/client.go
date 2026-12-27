@@ -43,3 +43,12 @@ const LateImportPath = ImportPath + "/late"
 //
 //go:embed src/late.js
 var LateSource string
+
+// DevImportPath is the module specifier that weft dev adds to island modules.
+const DevImportPath = ImportPath + "/dev"
+
+// DevSource keeps the state of islands across development reloads
+// (client/src/dev.js).
+//
+//go:embed src/dev.js
+var DevSource string

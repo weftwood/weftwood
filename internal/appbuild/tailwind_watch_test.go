@@ -29,7 +29,7 @@ func TestTailwindWatchLifecycle(t *testing.T) {
 
 	// Removing an input closes the watch, even while the dev session stays open.
 	cfg.CSS = nil
-	if _, err := assets.Prepare(t.Context(), dir, cfg, true, false, io.Discard); err != nil {
+	if _, _, err := assets.Prepare(t.Context(), dir, cfg, true, false, io.Discard); err != nil {
 		t.Fatal(err)
 	}
 	if err := syscall.Kill(pid, 0); !errors.Is(err, syscall.ESRCH) {
@@ -125,7 +125,7 @@ done
 
 func prepareWatchFixture(t *testing.T, assets *DevAssets, dir string, cfg Config, want string) string {
 	t.Helper()
-	tree, err := assets.Prepare(t.Context(), dir, cfg, false, false, io.Discard)
+	tree, _, err := assets.Prepare(t.Context(), dir, cfg, false, false, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}

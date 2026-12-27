@@ -143,7 +143,7 @@ jobs:
       - run: go test ./examples/stream/ -run E2E -v
       - name: Create, build and test a new app
         run: go test ./internal/scaffold -v
-      - run: go test ./internal/dev -run '^TestE2E(ChromeDev|ChromeDevShader|DevRoutes)$' -v
+      - run: go test ./internal/dev -run '^TestE2E(ChromeDev|ChromeDevKeepsState|ChromeDevShader|DevRoutes)$' -v
 
   packages:
     runs-on: ubuntu-latest

@@ -2,6 +2,7 @@ package appbuild
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -20,9 +21,9 @@ type DevAssets struct {
 	watches map[string]*tailwindWatch // a nil watch uses one-shot builds
 	css     map[string]css
 
-	js      bundle.AppBuilder
-	entries map[string]string
-	app     *bundle.App
+	js, liveJS bundle.AppBuilder
+	entries    map[string]string
+	app, live  *bundle.App
 }
 
 func NewDevAssets(temp string) *DevAssets {
@@ -34,9 +35,14 @@ func NewDevAssets(temp string) *DevAssets {
 func (d *DevAssets) Changed() <-chan struct{} { return d.changed }
 
 func (d *DevAssets) Close() {
-	d.js.Close()
-	d.entries, d.app = nil, nil
+	d.closeJS()
 	d.resetTailwind()
+}
+
+func (d *DevAssets) closeJS() {
+	d.js.Close()
+	d.liveJS.Close()
+	d.entries, d.app, d.live = nil, nil, nil
 }
 
 func (d *DevAssets) resetTailwind() {
@@ -104,26 +110,59 @@ func (d *DevAssets) WatchError() (err error, fallback bool) {
 	return err, fallback
 }
 
-func (d *DevAssets) Prepare(ctx context.Context, dir string, cfg Config, full, scripts bool, stderr io.Writer) (map[string][]byte, error) {
+// Prepare returns the output package as weft build would write it, and the tree
+// to serve during development. They differ only in their scripts: the live ones
+// keep the state of islands across reloads.
+func (d *DevAssets) Prepare(ctx context.Context, dir string, cfg Config, full, scripts bool, stderr io.Writer) (tree, live map[string][]byte, err error) {
 	if !maps.Equal(d.css, cfg.CSS) {
 		d.resetTailwind()
 		d.css = maps.Clone(cfg.CSS)
 	}
 	entries, err := jsEntries(dir, cfg)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if len(entries) == 0 {
-		d.js.Close()
-		d.entries, d.app = nil, nil
+		d.closeJS()
 	} else if d.app == nil || scripts || full || len(d.app.Styles) > 0 || !maps.Equal(d.entries, entries) {
-		app, err := d.js.Rebuild(entries, bundle.Options{Minify: true, WorkingDir: dir})
-		if err != nil {
-			return nil, err
+		if err := d.bundle(entries, dir); err != nil {
+			return nil, nil, err
 		}
-		d.entries, d.app = entries, app
 	}
-	return generate(ctx, dir, cfg, d.app, d.readTailwind, stderr)
+	// Both trees need the same CSS, which one-shot Tailwind builds slowly.
+	styles := make(map[string][]byte)
+	readTailwind := func(ctx context.Context, dir, input string, stderr io.Writer) ([]byte, error) {
+		if data, ok := styles[input]; ok {
+			return data, nil
+		}
+		data, err := d.readTailwind(ctx, dir, input, stderr)
+		if err == nil {
+			styles[input] = data
+		}
+		return data, err
+	}
+	if tree, err = generate(ctx, dir, cfg, d.app, readTailwind, stderr); err != nil {
+		return nil, nil, err
+	}
+	live, err = generate(ctx, dir, cfg, d.live, readTailwind, stderr)
+	return tree, live, err
+}
+
+func (d *DevAssets) bundle(entries map[string]string, dir string) error {
+	var live *bundle.App
+	var liveErr error
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		live, liveErr = d.liveJS.Rebuild(entries, bundle.Options{Minify: true, WorkingDir: dir, KeepState: true})
+	}()
+	app, err := d.js.Rebuild(entries, bundle.Options{Minify: true, WorkingDir: dir})
+	<-done
+	if err = cmp.Or(err, liveErr); err != nil {
+		return err
+	}
+	d.entries, d.app, d.live = entries, app, live
+	return nil
 }
 
 func (d *DevAssets) readTailwind(ctx context.Context, dir, input string, stderr io.Writer) ([]byte, error) {
