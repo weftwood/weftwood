@@ -273,7 +273,7 @@ func (g *islandGraph) modules(src *routeSource) ([]string, error) {
 		}
 		seen[file] = true
 		if file.hasAwait {
-			g.late = true
+			g.late, src.late = true, true
 		}
 		if file != start && file.client != "" {
 			modules = append(modules, file.client)

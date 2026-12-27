@@ -46,6 +46,9 @@ type App struct {
 	Manifest      map[string]string   // logical entry name -> public URL path
 	StaticImports map[string][]string // logical entry name -> transitive static JS imports
 	Styles        map[string]string   // logical entry name -> URL of the CSS that its modules import
+	// Modules is the size in bytes of each source file in a script, by the
+	// script's URL. Paths are relative to the working directory.
+	Modules map[string]map[string]int
 }
 
 var entryName = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
@@ -195,6 +198,7 @@ func (app *App) readMetafile(metafile string, options api.BuildOptions) error {
 		Outputs map[string]struct {
 			Imports   []dependency
 			CSSBundle string
+			Inputs    map[string]struct{ BytesInOutput int }
 		}
 	}
 	if err := json.Unmarshal([]byte(metafile), &meta); err != nil {
@@ -202,10 +206,18 @@ func (app *App) readMetafile(metafile string, options api.BuildOptions) error {
 	}
 	graph := make(map[string][]string)
 	styles := make(map[string]string)
+	app.Modules = make(map[string]map[string]int)
 	for output, info := range meta.Outputs {
 		from, err := outputURL(output, options)
 		if err != nil {
 			return err
+		}
+		if path.Ext(from) == ".js" {
+			modules := make(map[string]int, len(info.Inputs))
+			for input, size := range info.Inputs {
+				modules[input] = size.BytesInOutput
+			}
+			app.Modules[from] = modules
 		}
 		if info.CSSBundle != "" {
 			if styles[from], err = outputURL(info.CSSBundle, options); err != nil {

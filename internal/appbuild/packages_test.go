@@ -42,7 +42,7 @@ func TestImportedStyles(t *testing.T) {
 	}
 
 	cfg.JS["map"] = js{Path: "map.js", Deferred: true}
-	if _, err := PrepareAssets(t.Context(), dir, cfg, &log); err == nil || !strings.Contains(err.Error(), `deferred entry "map" imports CSS`) {
+	if _, _, err := prepareAssets(t.Context(), dir, cfg, &log); err == nil || !strings.Contains(err.Error(), `deferred entry "map" imports CSS`) {
 		t.Errorf("deferred entry: %v", err)
 	}
 }

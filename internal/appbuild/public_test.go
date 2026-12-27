@@ -25,7 +25,7 @@ func TestPublicBuild(t *testing.T) {
 	run := func(check bool, want string) {
 		t.Helper()
 		var out bytes.Buffer
-		err := build(t.Context(), dir, check, &out)
+		err := build(t.Context(), dir, check, false, &out)
 		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
 			t.Fatalf("build(check=%v) = %v, want %q\n%s", check, err, want, &out)
 		}

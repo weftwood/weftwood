@@ -70,6 +70,7 @@ type routeSource struct {
 	kind          routeKind
 	node          *routeNode
 	entry         string
+	late          bool // it or something it uses has a late section
 	actions       []routeAction
 }
 
@@ -374,6 +375,53 @@ func registerPattern(mux *http.ServeMux, pattern string) (problem string) {
 	}()
 	mux.Handle(pattern, http.NotFoundHandler())
 	return ""
+}
+
+// RoutePage describes the browser code of one page.
+type RoutePage struct {
+	Path    string   // the URL with parameters as in the folder names: /notes/[id]
+	Entries []string // of its layouts and the page itself
+	Late    bool     // it can stream late sections
+}
+
+func (t routeTree) routePages() []RoutePage {
+	var pages []RoutePage
+	for _, src := range t.pages {
+		page := RoutePage{Path: routePath(src.node.segments)}
+		add := func(src *routeSource) {
+			if src != nil {
+				page.Late = page.Late || src.late
+				if src.entry != "" {
+					page.Entries = append(page.Entries, src.entry)
+				}
+			}
+		}
+		add(src)
+		for node := src.node; node != nil; node = node.parent {
+			add(node.files[layoutRoute])
+		}
+		slices.Reverse(page.Entries)
+		pages = append(pages, page)
+	}
+	return pages
+}
+
+func routePath(segments []routeSegment) string {
+	if len(segments) == 0 {
+		return "/"
+	}
+	var path strings.Builder
+	for _, s := range segments {
+		switch {
+		case s.multi:
+			path.WriteString("/[..." + s.param + "]")
+		case s.param != "":
+			path.WriteString("/[" + s.param + "]")
+		default:
+			path.WriteString("/" + s.literal)
+		}
+	}
+	return path.String()
 }
 
 // RouteEntries returns generated browser entries after generation succeeds.

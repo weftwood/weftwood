@@ -49,7 +49,7 @@ func (a retainApp) release(version string) *assets.Build {
 
 func (a retainApp) build(check bool, want string) {
 	a.t.Helper()
-	a.expect(build(a.t.Context(), a.dir, check, io.Discard), want)
+	a.expect(build(a.t.Context(), a.dir, check, false, io.Discard), want)
 }
 
 func (a retainApp) retain(from string, keep int, want string) {
