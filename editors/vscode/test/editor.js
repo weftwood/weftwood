@@ -40,8 +40,19 @@ exports.run = async () => {
   await vscode.commands.executeCommand("undo");
   await until("the error to go away", () => vscode.languages.getDiagnostics(file).length === 0);
 
+  const rename = () => ask("vscode.executeDocumentRenameProvider", at("Heading string"), "Headline");
+  const edits = (await rename()).get(file);
+  assert.equal(edits.length, document.getText().match(/\bHeading\b/g).length);
+  assert.ok(edits.every((edit) => edit.newText === "Headline" && document.getText(edit.range) === "Heading"));
+  const [main] = await vscode.workspace.findFiles("main.go");
+  const goEditor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(main));
+  await goEditor.edit((edit) => edit.insert(new vscode.Position(0, 0), "\n"));
+  await assert.rejects(rename, /Save the open Go files first/);
+  await vscode.commands.executeCommand("workbench.action.files.revert");
+  await vscode.window.showTextDocument(document);
+
   const formatted = document.getText();
-  await editor.edit((edit) => edit.insert(at("{data.Heading}"), "  "));
+  await vscode.window.activeTextEditor.edit((edit) => edit.insert(at("{data.Heading}"), "  "));
   await vscode.commands.executeCommand("editor.action.formatDocument");
   assert.equal(document.getText(), formatted);
   await vscode.commands.executeCommand("weft.restart");

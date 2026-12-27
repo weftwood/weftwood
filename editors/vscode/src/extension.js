@@ -38,6 +38,15 @@ async function start() {
   client = new LanguageClient("weft", "Weftwood", server, {
     documentSelector: [{ scheme: "file", language: "weft" }],
     synchronize: { fileEvents: vscode.workspace.createFileSystemWatcher("**/{*.go,*.weft,go.mod,weft.json}") },
+    middleware: {
+      provideRenameEdits: (document, position, name, token, next) => {
+        // The server reads Go files from the disk.
+        if (vscode.workspace.textDocuments.some((file) => file.languageId === "go" && file.isDirty)) {
+          throw new Error("Save the open Go files first. A rename can change them too.");
+        }
+        return next(document, position, name, token);
+      },
+    },
   });
   try {
     await client.start();

@@ -53,6 +53,11 @@ change.
   writes one that would behave differently. The UI kit is formatted too: if you have
   copied components, run `weft update` before the first `weft fmt`. See
   [format](docs/compiler.md#format).
+- Editors can find all references to a name and rename it everywhere: components with
+  their closing tags, props, `state` in markup, TypeScript and shaders, and Go names, also
+  in other packages and tests. The result is checked first. If the code would no longer
+  compile, or a use cannot be followed for certain, nothing changes and the message says
+  why. See [renaming](docs/editor.md#renaming).
 
 **Faster**
 
