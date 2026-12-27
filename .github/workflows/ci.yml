@@ -28,7 +28,7 @@ jobs:
       - run: go build ./...
       - name: Check production example dependencies
         run: |
-          for app in ./mail ./serve ./jobs ./ratelimit ./examples/{workbench,counter-weft,todos,hello-weft,notes,ui-gallery,auth,shader,stream}; do
+          for app in ./mail ./serve ./jobs ./ratelimit ./migrate ./query ./billing ./examples/{workbench,counter-weft,todos,hello-weft,notes,ui-gallery,auth,shader,stream}; do
             deps=$(go list -deps -f '{{if .Standard}}stdlib{{else}}{{.ImportPath}}{{end}}' "$app")
             awk -v app="$app" '
               $0 == "stdlib" { standard++; next }
@@ -74,6 +74,12 @@ jobs:
         run: go test -race -timeout 5m ./...
         env:
           WEFT_TEST_POSTGRES: postgres://postgres:weft@127.0.0.1:5432/postgres?sslmode=disable
+      - name: Test the SaaS app with PostgreSQL
+        run: go test ./internal/scaffold -run TestNewSaaS -v
+        working-directory: .
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          TEST_DATABASE_URL: postgres://postgres:weft@127.0.0.1:5432/postgres?sslmode=disable
 
   vulnerabilities:
     runs-on: ubuntu-latest

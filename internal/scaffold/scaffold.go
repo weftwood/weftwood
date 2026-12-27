@@ -21,7 +21,7 @@ import (
 // The .tmpl suffix keeps the files out of this module's packages, and the
 // missing dots keep them in the embedded file system.
 //
-//go:embed template
+//go:embed template all:saas
 var templates embed.FS
 
 const framework = "github.com/weftwood/weftwood"
@@ -37,9 +37,10 @@ func Run(args []string, version string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("weft new", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	module := flags.String("module", "", "Go module path (default: the directory's name)")
+	saas := flags.Bool("saas", false, "start with accounts, teams, billing, jobs and a database")
 	local := flags.String("local", "", "use the Weftwood checkout in this directory instead of a release")
 	flags.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: weft new [-module path] [-local dir] directory")
+		fmt.Fprintln(stderr, "Usage: weft new [-saas] [-module path] [-local dir] directory")
 		flags.PrintDefaults()
 	}
 	if err := flags.Parse(args); errors.Is(err, flag.ErrHelp) {
@@ -52,11 +53,15 @@ func Run(args []string, version string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	dir := flags.Arg(0)
-	if err := write(dir, *module, *local, version); err != nil {
+	if err := write(dir, *module, *local, version, *saas); err != nil {
 		fmt.Fprintf(stderr, "weft new: %v\n", err)
 		return 1
 	}
-	if err := uikit.Run("add", dir, []string{"button", "card", "input", "label", "textarea"}, io.Discard); err != nil {
+	components := []string{"button", "card", "input", "label", "textarea"}
+	if *saas {
+		components = append(components, "badge", "auth")
+	}
+	if err := uikit.Run("add", dir, components, io.Discard); err != nil {
 		fmt.Fprintf(stderr, "weft new: %v\n", err)
 		return 1
 	}
@@ -85,7 +90,7 @@ func Run(args []string, version string, stdout, stderr io.Writer) int {
 
 // write creates the app's files in dir, which must be empty or a new
 // repository.
-func write(dir, module, local, version string) error {
+func write(dir, module, local, version string, saas bool) error {
 	absolute, err := filepath.Abs(dir)
 	if err != nil {
 		return err
@@ -117,7 +122,17 @@ func write(dir, module, local, version string) error {
 	}
 
 	replacer := strings.NewReplacer("MODULE_PATH", module, "APP_NAME", name)
-	return fs.WalkDir(templates, "template", func(path string, entry fs.DirEntry, err error) error {
+	// The saas directory adds to the plain app and replaces some of its files.
+	if err := copyTemplates("template", dir, requirement, replacer, func(path string) bool {
+		return saas && strings.HasPrefix(path, "app/messages")
+	}); err != nil || !saas {
+		return err
+	}
+	return copyTemplates("saas", dir, requirement, replacer, func(string) bool { return false })
+}
+
+func copyTemplates(root, dir, requirement string, replacer *strings.Replacer, skip func(string) bool) error {
+	return fs.WalkDir(templates, root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
 			return err
 		}
@@ -126,7 +141,10 @@ func write(dir, module, local, version string) error {
 			return err
 		}
 		content := replacer.Replace(string(data))
-		target := strings.TrimSuffix(strings.TrimPrefix(path, "template/"), ".tmpl")
+		target := strings.TrimSuffix(strings.TrimPrefix(path, root+"/"), ".tmpl")
+		if skip(target) {
+			return nil
+		}
 		switch target {
 		case "gitignore", "dockerignore", "github/workflows/ci.yml":
 			target = "." + target
@@ -137,8 +155,21 @@ func write(dir, module, local, version string) error {
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return err
 		}
+		if name, ok := strings.CutSuffix(target, ".append.md"); ok {
+			return extend(name+".md", content)
+		}
 		return os.WriteFile(target, []byte(content), 0o644)
 	})
+}
+
+// extend adds what only the saas app has to a file about both.
+func extend(path, content string) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	text := strings.Replace(string(data), "app/messages/page.weft", "app/(app)/teams/[team]/page.weft", 1)
+	return os.WriteFile(path, []byte(text+content), 0o644)
 }
 
 // standardPackage reports whether module would clash with a package such as

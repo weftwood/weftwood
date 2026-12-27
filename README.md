@@ -44,7 +44,11 @@ go tool weft dev
 ```
 
 The new app has a layout, a page with an interactive part, a form, error pages, tests, a Dockerfile
-and a CI workflow. Its README explains the rest. From there:
+and a CI workflow. Its README explains the rest.
+
+`weft new -saas shop` creates more: accounts, teams with invitations, billing through Stripe
+or Dodo Payments, background jobs and a database (SQLite or PostgreSQL), with tests for all
+of it. Under `weft dev` it needs no setup, not even for emails and payments. From there:
 
 - [Pages, forms and uploads](docs/routing.md), [streaming](docs/streaming.md),
   [components and islands](docs/compiler.md), [UI kit](docs/ui.md),

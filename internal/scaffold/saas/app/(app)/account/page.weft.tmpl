@@ -1,0 +1,45 @@
+package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/route"
+
+	ui "MODULE_PATH/components"
+)
+
+type Data struct {
+	Email string
+}
+
+func load(r *http.Request, _ Params) (Data, error) {
+	user, _ := CurrentUser(r)
+	return Data{Email: user.Email}, nil
+}
+
+func metadata(_ Params, _ Data) route.Metadata {
+	return route.Metadata{Title: "Account"}
+}
+
+type SignoutForm struct{}
+
+func actionSignout(r *http.Request, _ Params, _ SignoutForm, _ *route.FormErrors) error {
+	user, _ := CurrentUser(r)
+	if _, err := revokeSessions.Run(r.Context(), appFor(r).DB, user.ID); err != nil {
+		return err
+	}
+	return route.Redirect(Path.Login(), http.StatusSeeOther)
+}
+
+component Page(data Data, signoutForm SignoutFormState) {
+	<h1 class="text-3xl font-bold tracking-tight">Account</h1>
+	<ui.Card>
+		<div class="grid gap-3">
+			<p>You are signed in as <strong>{data.Email}</strong>.</p>
+			<p><a class="text-ui-primary underline" href={Path.ForgotPassword()}>Choose a new password</a></p>
+			<form method="post" action={signoutForm.URL}>
+				<ui.Button Type="submit" Variant="outline">Sign out on all devices</ui.Button>
+			</form>
+		</div>
+	</ui.Card>
+}

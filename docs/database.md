@@ -5,6 +5,8 @@ package creates and changes the tables, and the `query` package loads rows into
 Go structs. They support PostgreSQL 14+ and SQLite 3.35+, and add no
 dependencies and no tool to install.
 
+`weft new -saas` creates an app that uses all of this.
+
 ## Queries
 
 You write SQL, and say which Go type a row is:

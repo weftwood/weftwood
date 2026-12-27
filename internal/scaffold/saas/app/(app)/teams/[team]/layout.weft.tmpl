@@ -1,0 +1,49 @@
+package app
+
+import (
+	"database/sql"
+	"errors"
+	"net/http"
+
+	"github.com/weftwood/weftwood/billing"
+	"github.com/weftwood/weftwood/route"
+)
+
+type Data = Team
+
+// load guards every page and action below teams/[team]. For people outside the
+// team, it does not exist.
+func load(r *http.Request, p Params) (Data, error) {
+	user, _ := CurrentUser(r)
+	team, err := teamForUser.One(r.Context(), appFor(r).DB, p.Team, user.ID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Data{}, route.NotFound()
+	}
+	if err != nil {
+		return Data{}, err
+	}
+	currentTeam.Set(r, team)
+	return team, nil
+}
+
+func metadata(_ Params, team Data) route.Metadata {
+	return route.Metadata{Title: team.Name}
+}
+
+component Layout(data Data) {
+	<div class="grid gap-3 border-b border-ui-border pb-4">
+		<p class="text-lg font-semibold break-words">{data.Name}</p>
+		<nav class="flex flex-wrap gap-5 text-sm" aria-label="Team">
+			<a class="site-link" href={Path.TeamsByTeam(data.ID)}>Projects</a>
+			<a class="site-link" href={Path.TeamsByTeamMembers(data.ID)}>Members</a>
+			if data.Owner() {
+				<a class="site-link" href={Path.TeamsByTeamBilling(data.ID)}>Billing</a>
+				<a class="site-link" href={Path.TeamsByTeamSettings(data.ID)}>Settings</a>
+			}
+		</nav>
+	</div>
+	if data.Status == billing.PastDue || data.Status == billing.Suspended {
+		<p class="ui-card" role="status">The last payment failed. An owner of the team can update the card under Billing.</p>
+	}
+	{children}
+}

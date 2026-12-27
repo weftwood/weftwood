@@ -1,0 +1,43 @@
+package app
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+
+	"github.com/weftwood/weftwood/query"
+)
+
+// Project is an example of what teams work on. Replace it with your product.
+type Project struct {
+	ID, Name  string
+	CreatedAt int64
+}
+
+// Every query names the team, so that nobody reaches another team's projects.
+var (
+	projectsOf    = query.New[Project](`SELECT id, name, created_at FROM projects WHERE team_id = $1 ORDER BY created_at DESC, id`)
+	countProjects = query.New[int](`SELECT count(*) FROM projects WHERE team_id = $1`)
+	addProject    = query.NewCommand(`INSERT INTO projects (id, team_id, name, created_at) VALUES ($1, $2, $3, $4)`)
+	deleteProject = query.NewCommand(`DELETE FROM projects WHERE id = $1 AND team_id = $2`)
+)
+
+var errPlanLimit = errors.New("the plan has no room for another project")
+
+func (a *App) createProject(ctx context.Context, team Team, name string) error {
+	return a.inTx(ctx, func(tx *sql.Tx) error {
+		// Requests at the same moment take turns, so none slips past the limit.
+		if _, err := lockTeam.Run(ctx, tx, team.ID); err != nil {
+			return err
+		}
+		n, err := countProjects.One(ctx, tx, team.ID)
+		if err != nil {
+			return err
+		}
+		if limit := team.Plan().Projects; limit > 0 && n >= limit {
+			return errPlanLimit
+		}
+		_, err = addProject.Run(ctx, tx, newID(), team.ID, name, now())
+		return err
+	})
+}

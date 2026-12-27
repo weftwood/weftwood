@@ -1,0 +1,49 @@
+package app
+
+import (
+	"context"
+
+	"github.com/weftwood/weftwood/billing"
+	"github.com/weftwood/weftwood/query"
+)
+
+// Plan is what a team gets for its money.
+type Plan struct {
+	Name, Price string
+	Projects    int // 0 is without a limit
+}
+
+// Change the prices here and at the payment provider.
+var (
+	Free = Plan{Name: "Free", Price: "$0", Projects: 3}
+	Pro  = Plan{Name: "Pro", Price: "$19 a month"}
+
+	plans = []Plan{Free, Pro}
+)
+
+// Plan is what the team may use now.
+func (t Team) Plan() Plan {
+	if t.Status.Paid() {
+		return Pro
+	}
+	return Free
+}
+
+// A subscription replaces the stored one if it is newer. An ended one does not
+// replace a paid one that the team bought after it.
+var saveSubscription = query.NewCommand(`
+	INSERT INTO subscriptions (team_id, id, customer_id, price, status, cancels, period_end, as_of)
+	SELECT id, $1, $2, $3, $4, $5, $6, $7 FROM teams WHERE id = $8
+	ON CONFLICT (team_id) DO UPDATE SET id = excluded.id, customer_id = excluded.customer_id, price = excluded.price,
+		status = excluded.status, cancels = excluded.cancels, period_end = excluded.period_end, as_of = excluded.as_of
+	WHERE subscriptions.as_of <= excluded.as_of AND (subscriptions.id = excluded.id
+		OR excluded.status IN ('active', 'trialing', 'past_due')
+		OR subscriptions.status NOT IN ('active', 'trialing', 'past_due'))`)
+
+// SaveSubscription stores what the payment provider says about a team. It does
+// nothing for a subscription that belongs to no team.
+func (a *App) SaveSubscription(ctx context.Context, s billing.Subscription) error {
+	_, err := saveSubscription.Run(ctx, a.DB, s.ID, s.CustomerID, s.Price, string(s.Status), s.Cancels,
+		s.PeriodEnd.UnixMilli(), s.AsOf.UnixMilli(), s.Reference)
+	return err
+}

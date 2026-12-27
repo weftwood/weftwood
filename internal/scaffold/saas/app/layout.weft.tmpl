@@ -1,0 +1,56 @@
+package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/render"
+	"github.com/weftwood/weftwood/route"
+)
+
+type Data struct {
+	SignedIn bool
+}
+
+func load(r *http.Request, _ Params) (Data, error) {
+	// Pages differ for each visitor, so no cache may share them.
+	route.Header(r).Set("Cache-Control", "private, no-store")
+	_, ok, err := LoadUser(r)
+	return Data{SignedIn: ok}, err
+}
+
+func metadata(_ Params, _ Data) route.Metadata {
+	return route.Metadata{
+		Title: "APP_NAME",
+		Meta:  map[string]string{"description": "Projects for teams."},
+	}
+}
+
+component Layout(head render.Children, data Data) {
+	<!doctype html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8">
+			<meta name="viewport" content="width=device-width, initial-scale=1">
+			<link rel="icon" href="/icon.svg" type="image/svg+xml">
+			{head}
+		</head>
+		<body class="min-h-screen bg-ui-background font-sans text-ui-foreground antialiased">
+			<header class="border-b border-ui-border bg-ui-card">
+				<nav class="mx-auto flex max-w-4xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 text-sm" aria-label="Main">
+					<a class="mr-auto text-base font-bold" href={Path.Root()}>APP_NAME</a>
+					if data.SignedIn {
+						<a class="site-link" href={Path.Teams()}>Teams</a>
+						<a class="site-link" href={Path.Account()}>Account</a>
+						<form method="post" action={Action.Logout().Default()}>
+							<AuthButton Type="submit" Variant="outline">Sign out</AuthButton>
+						</form>
+					} else {
+						<a class="site-link" href={Path.Login()}>Sign in</a>
+						<a class="ui-button" href={Path.Signup()}>Get started</a>
+					}
+				</nav>
+			</header>
+			<main class="mx-auto grid max-w-4xl gap-8 px-4 py-10">{children}</main>
+		</body>
+	</html>
+}

@@ -1,0 +1,87 @@
+# APP_NAME
+
+A [Weftwood](https://github.com/weftwood/weftwood) app with accounts, teams,
+billing and background jobs. It needs Go 1.26 or newer and no Node.js.
+
+## Develop
+
+```sh
+go tool weft dev      # http://127.0.0.1:3000, reloads when you save
+go tool weft check    # all errors in .weft and Go files
+go test ./...
+```
+
+Nothing has to be set up. The database is the file `dev.db`; delete it to start
+again. Emails are not sent: read them at http://127.0.0.1:3000/__weft/mail.
+Payments are a test page that moves no money.
+
+## What is here
+
+- **Accounts:** signup by email link, login, password reset, sign out on all
+  devices, with limits on attempts
+- **Teams:** owners and members, invitations by email. Everyone starts with a team
+- **Billing:** a free plan with 3 projects and a paid one, through Stripe or Dodo
+  Payments
+- **Projects:** an example of what teams work on. Replace it with your product
+- **Background jobs** that send the emails and clean up, stored in the database
+
+| Path | What |
+| --- | --- |
+| `app/(app)/teams/[team]/` | Pages of a team. Its layout lets only members in. |
+| `app/(auth)/`, `app/auth.go` | Signup, login and password reset |
+| `app/teams.go`, `app/projects.go`, `app/users.go` | The SQL and the rules |
+| `app/plans.go` | Plans, prices and limits |
+| `app/jobs.go` | Background jobs |
+| `emails/`, `components/` | Email templates and UI components, yours to edit |
+| `migrations/` | The database. Add a file for each change; never edit one that ran. |
+| `config.go` | The settings below |
+| `webassets/`, `*_weft.go`, `*_weft.client.ts` | Generated. Commit them, but do not edit them. |
+
+`go tool weft docs` prints the guides, for example `go tool weft docs database`.
+`AGENTS.md` tells coding agents how this app works.
+
+## Settings
+
+Under `weft dev` none is needed. Everywhere else the app does not start without the
+first five.
+
+| Variable | Example |
+| --- | --- |
+| `WEFT_BASE_URL` | `https://example.com`, the public address |
+| `DATABASE_URL` | `postgres://user:password@host/db` or `sqlite:/data/app.db` |
+| `SESSION_KEYS` | From `openssl rand -base64 32`. To change it, put the new key first: `new,old` |
+| `SMTP_ADDR` | `smtp.example.com:587`, with `SMTP_USERNAME` and `SMTP_PASSWORD` |
+| `MAIL_FROM` | `APP_NAME <hello@example.com>` |
+| `CLIENT_IP_HEADER` | The header in which your proxy or host puts the visitor's address, such as `CF-Connecting-IP`. Without it, everyone behind the proxy shares the login limits. |
+| `STRIPE_KEY`, `STRIPE_WEBHOOK_SECRET` | To sell through Stripe |
+| `DODO_KEY`, `DODO_WEBHOOK_SECRET`, `DODO_LIVE=true` | Or through Dodo Payments |
+| `PRO_PRICE` | The ID of the Pro plan's price at the provider |
+
+The provider's webhook address is `https://example.com/webhooks/billing`. See
+`go tool weft docs billing`.
+
+## Deploy
+
+```sh
+go tool weft build
+docker build -t my-app .
+```
+
+The app listens on `$PORT`, or on `127.0.0.1:8080` if that is unset. Put a proxy or
+host in front of it that does HTTPS. At each start the app updates its database, and
+several servers can start at once if they share a PostgreSQL database.
+
+With SQLite, run one server and keep the file on a disk that survives a deploy. Use
+PostgreSQL if you need more than one server.
+
+To test with PostgreSQL, set `TEST_DATABASE_URL`. Each test makes its own schema and
+removes it.
+
+## Before you launch
+
+- Put your terms, your privacy policy and a contact address on the site.
+- Buy, cancel and let a payment fail once in the provider's test mode.
+- Back up the database, and restore a backup once.
+- Not included: deleting accounts and teams, changing the email address, and a second
+  factor at login.
+- Read `go tool weft docs deploy`.

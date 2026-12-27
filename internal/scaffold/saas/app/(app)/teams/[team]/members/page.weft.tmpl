@@ -1,0 +1,185 @@
+package app
+
+import (
+	"database/sql"
+	"errors"
+	"net/http"
+
+	"github.com/weftwood/weftwood/route"
+
+	ui "MODULE_PATH/components"
+)
+
+type Data struct {
+	Team        Team
+	UserID      string
+	Members     []Member
+	Invitations []Invitation
+}
+
+func load(r *http.Request, _ Params) (Data, error) {
+	a, team := appFor(r), teamOf(r)
+	user, _ := CurrentUser(r)
+	members, err := membersOf.All(r.Context(), a.DB, team.ID)
+	if err != nil {
+		return Data{}, err
+	}
+	invitations, err := invitationsOf.All(r.Context(), a.DB, team.ID, invitationsSince())
+	return Data{team, user.ID, members, invitations}, err
+}
+
+func metadata(_ Params, _ Data) route.Metadata {
+	return route.Metadata{Title: "Members"}
+}
+
+type InviteForm struct {
+	Email string `required:"true" type:"email" maxlength:"254"`
+}
+
+func actionInvite(r *http.Request, _ Params, form InviteForm, errs *route.FormErrors) error {
+	team, err := ownTeam(r)
+	if err != nil {
+		return err
+	}
+	a, email := appFor(r), normalizeEmail(form.Email)
+	n, err := isMember.One(r.Context(), a.DB, team.ID, email)
+	if err != nil {
+		return err
+	}
+	if n > 0 {
+		errs.SetField(InviteFormFieldNames().Email, "This person is already in the team.")
+		return nil
+	}
+	if wait, err := a.Invitations.Take(r.Context(), team.ID); err != nil {
+		return err
+	} else if wait > 0 {
+		errs.SetForm("That is a lot of invitations. Try again tomorrow.")
+		return nil
+	}
+	user, _ := CurrentUser(r)
+	return a.invite(r.Context(), team, email, user.Email)
+}
+
+type CancelForm struct {
+	Email string `required:"true" maxlength:"254"`
+}
+
+func actionCancel(r *http.Request, _ Params, form CancelForm, _ *route.FormErrors) error {
+	team, err := ownTeam(r)
+	if err != nil {
+		return err
+	}
+	_, err = takeInvitation.Run(r.Context(), appFor(r).DB, team.ID, form.Email, 0)
+	return err
+}
+
+type RoleForm struct {
+	User string `required:"true" maxlength:"64"`
+	Role string `required:"true" pattern:"owner|member"`
+}
+
+func actionRole(r *http.Request, _ Params, form RoleForm, errs *route.FormErrors) error {
+	team, err := ownTeam(r)
+	if err != nil {
+		return err
+	}
+	return lastOwner(errs, appFor(r).changeMembers(r.Context(), team.ID, func(tx *sql.Tx) error {
+		_, err := setRole.Run(r.Context(), tx, form.Role, team.ID, form.User)
+		return err
+	}))
+}
+
+type RemoveForm struct {
+	User string `required:"true" maxlength:"64"`
+}
+
+// actionRemove also lets a member leave.
+func actionRemove(r *http.Request, _ Params, form RemoveForm, errs *route.FormErrors) error {
+	team := teamOf(r)
+	user, _ := CurrentUser(r)
+	if form.User != user.ID && !team.Owner() {
+		return route.Status(http.StatusForbidden)
+	}
+	err := appFor(r).changeMembers(r.Context(), team.ID, func(tx *sql.Tx) error {
+		_, err := removeMember.Run(r.Context(), tx, team.ID, form.User)
+		return err
+	})
+	if err == nil && form.User == user.ID {
+		return route.Redirect(Path.Teams(), http.StatusSeeOther)
+	}
+	return lastOwner(errs, err)
+}
+
+func lastOwner(errs *route.FormErrors, err error) error {
+	if errors.Is(err, errLastOwner) {
+		errs.SetForm("A team needs an owner. Make someone else an owner first.")
+		return nil
+	}
+	return err
+}
+
+component Page(data Data, inviteForm InviteFormState, cancelForm CancelFormState, roleForm RoleFormState, removeForm RemoveFormState) {
+	<h1 class="text-3xl font-bold tracking-tight">Members</h1>
+	if roleForm.Error + removeForm.Error != "" {
+		<p class="ui-error" role="alert">{roleForm.Error + removeForm.Error}</p>
+	}
+	<ul class="grid gap-3">
+		for _, m := range data.Members {
+			<li class="ui-card flex flex-wrap items-center justify-between gap-4">
+				<p class="min-w-0 break-words">{m.Email} <ui.Badge Variant="secondary">{m.Role}</ui.Badge></p>
+				<div class="flex flex-wrap gap-2">
+					if data.Team.Owner() {
+						<form method="post" action={roleForm.URL}>
+							<input type="hidden" name="user" value={m.UserID}>
+							<input type="hidden" name="role" value={otherRole(m.Role)}>
+							<ui.Button Type="submit" Variant="outline">Make {otherRole(m.Role)}</ui.Button>
+						</form>
+					}
+					if data.Team.Owner() || m.UserID == data.UserID {
+						<form method="post" action={removeForm.URL}>
+							<input type="hidden" name="user" value={m.UserID}>
+							if m.UserID == data.UserID {
+								<ui.Button Type="submit" Variant="outline">Leave team</ui.Button>
+							} else {
+								<ui.Button Type="submit" Variant="outline">Remove</ui.Button>
+							}
+						</form>
+					}
+				</div>
+			</li>
+		}
+	</ul>
+	if data.Team.Owner() {
+		<ui.Card>
+			<form class="grid gap-3" method="post" action={inviteForm.URL}>
+				<ui.Label For={inviteForm.Fields.Email.ID()}>Invite by email</ui.Label>
+				<ui.Input Field={inviteForm.Fields.Email} Placeholder="ada@example.com" Autocomplete="off" />
+				if inviteForm.Error != "" {
+					<p class="ui-error" role="alert">{inviteForm.Error}</p>
+				}
+				<div><ui.Button Type="submit">Send invitation</ui.Button></div>
+			</form>
+		</ui.Card>
+		if len(data.Invitations) > 0 {
+			<h2 class="text-xl font-semibold">Open invitations</h2>
+			<ul class="grid gap-3">
+				for _, i := range data.Invitations {
+					<li class="ui-card flex flex-wrap items-center justify-between gap-4">
+						<p class="min-w-0 break-words">{i.Email}</p>
+						<form method="post" action={cancelForm.URL}>
+							<input type="hidden" name="email" value={i.Email}>
+							<ui.Button Type="submit" Variant="outline">Take back</ui.Button>
+						</form>
+					</li>
+				}
+			</ul>
+		}
+	}
+}
+
+func otherRole(role string) string {
+	if role == owner {
+		return member
+	}
+	return owner
+}

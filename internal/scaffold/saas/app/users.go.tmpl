@@ -1,0 +1,64 @@
+package app
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"strings"
+
+	"github.com/weftwood/weftwood/query"
+)
+
+var (
+	userByID    = query.New[User](`SELECT id, email, password_hash, session_version FROM users WHERE id = $1`)
+	userByEmail = query.New[User](`SELECT id, email, password_hash, session_version FROM users WHERE email = $1`)
+	addUser     = query.New[User](`
+		INSERT INTO users (id, email, password_hash, session_version, created_at) VALUES ($1, $2, $3, 1, $4)
+		ON CONFLICT (email) DO NOTHING RETURNING id, email, password_hash, session_version`)
+	setPassword = query.NewCommand(`
+		UPDATE users SET password_hash = $1, session_version = $2
+		WHERE id = $3 AND password_hash = $4 AND session_version = $5`)
+	revokeSessions = query.NewCommand(`UPDATE users SET session_version = session_version + 1 WHERE id = $1`)
+)
+
+// Users keeps the accounts of auth.go in the database.
+type Users struct{ App *App }
+
+func (s Users) FindByID(ctx context.Context, id string) (User, bool, error) {
+	return found(userByID.One(ctx, s.App.DB, id))
+}
+
+func (s Users) FindByEmail(ctx context.Context, email string) (User, bool, error) {
+	return found(userByEmail.One(ctx, s.App.DB, email))
+}
+
+func found(user User, err error) (User, bool, error) {
+	if errors.Is(err, sql.ErrNoRows) {
+		return User{}, false, nil
+	}
+	return user, err == nil, err
+}
+
+// Create adds an account and a first team for it.
+func (s Users) Create(ctx context.Context, email, passwordHash string) (User, error) {
+	var user User
+	err := s.App.inTx(ctx, func(tx *sql.Tx) error {
+		var err error
+		user, err = addUser.One(ctx, tx, newID(), email, passwordHash, now())
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrEmailTaken
+		}
+		if err != nil {
+			return err
+		}
+		name, _, _ := strings.Cut(email, "@")
+		_, err = createTeam(ctx, tx, name+"'s team", user.ID)
+		return err
+	})
+	return user, err
+}
+
+func (s Users) SetPassword(ctx context.Context, user User, passwordHash string, sessionVersion int) (bool, error) {
+	n, err := setPassword.Run(ctx, s.App.DB, passwordHash, sessionVersion, user.ID, user.PasswordHash, user.SessionVersion)
+	return n == 1, err
+}

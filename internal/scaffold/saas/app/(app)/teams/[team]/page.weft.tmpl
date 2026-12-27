@@ -1,0 +1,81 @@
+package app
+
+import (
+	"errors"
+	"net/http"
+	"strings"
+
+	"github.com/weftwood/weftwood/route"
+
+	ui "MODULE_PATH/components"
+)
+
+type Data struct {
+	Team     Team
+	Projects []Project
+}
+
+func load(r *http.Request, _ Params) (Data, error) {
+	team := teamOf(r)
+	projects, err := projectsOf.All(r.Context(), appFor(r).DB, team.ID)
+	return Data{team, projects}, err
+}
+
+type AddForm struct {
+	Name string `required:"true" maxlength:"80"`
+}
+
+func actionAdd(r *http.Request, _ Params, form AddForm, errs *route.FormErrors) error {
+	name := strings.TrimSpace(form.Name)
+	if name == "" {
+		errs.SetField(AddFormFieldNames().Name, "Enter a name.")
+		return nil
+	}
+	err := appFor(r).createProject(r.Context(), teamOf(r), name)
+	if errors.Is(err, errPlanLimit) {
+		errs.SetForm("Your plan has room for " + projectLimit(teamOf(r).Plan()) + ". Upgrade under Billing to add more.")
+		return nil
+	}
+	return err
+}
+
+type DeleteForm struct {
+	ID string `required:"true" maxlength:"64"`
+}
+
+func actionDelete(r *http.Request, _ Params, form DeleteForm, _ *route.FormErrors) error {
+	_, err := deleteProject.Run(r.Context(), appFor(r).DB, form.ID, teamOf(r).ID)
+	return err
+}
+
+component Page(data Data, addForm AddFormState, deleteForm DeleteFormState) {
+	<h1 class="text-3xl font-bold tracking-tight">Projects</h1>
+	<ui.Card>
+		<form class="grid gap-3" method="post" action={addForm.URL}>
+			<ui.Label For={addForm.Fields.Name.ID()}>New project</ui.Label>
+			<ui.Input Field={addForm.Fields.Name} Placeholder="Website" Autocomplete="off" />
+			if addForm.Error != "" {
+				<p class="ui-error" role="alert">{addForm.Error}</p>
+			}
+			<div><ui.Button Type="submit">Add project</ui.Button></div>
+		</form>
+	</ui.Card>
+	if len(data.Projects) == 0 {
+		<p class="text-ui-muted-foreground">No projects yet.</p>
+	} else {
+		<ul class="grid gap-3">
+			for _, project := range data.Projects {
+				<li class="ui-card flex items-center justify-between gap-4">
+					<div class="min-w-0">
+						<p class="font-semibold break-words">{project.Name}</p>
+						<p class="text-sm text-ui-muted-foreground">Since {date(project.CreatedAt)}</p>
+					</div>
+					<form method="post" action={deleteForm.URL}>
+						<input type="hidden" name="id" value={project.ID}>
+						<ui.Button Type="submit" Variant="outline">Delete</ui.Button>
+					</form>
+				</li>
+			}
+		</ul>
+	}
+}

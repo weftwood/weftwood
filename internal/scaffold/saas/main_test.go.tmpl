@@ -1,0 +1,349 @@
+package main
+
+import (
+	"crypto/rand"
+	"io"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/weftwood/weftwood/billing"
+	"github.com/weftwood/weftwood/mail"
+	"github.com/weftwood/weftwood/query"
+
+	"MODULE_PATH/app"
+)
+
+// testApp is the whole app with an empty database. Emails go to mailbox, and
+// jobs run when runJobs is called.
+type testApp struct {
+	*testing.T
+	*server
+	url     string
+	mailbox *mail.Recorder
+}
+
+func newTestApp(t *testing.T) testApp {
+	t.Helper()
+	db := testDatabase(t)
+	web := httptest.NewUnstartedServer(nil)
+	t.Cleanup(web.Close)
+	mailbox := new(mail.Recorder)
+	base := "http://" + web.Listener.Addr().String()
+	srv, err := newServer(t.Context(), config{
+		baseURL: base, db: db, mail: mailbox, proPrice: "pro",
+		keys: [][]byte{[]byte("a key for tests, 32 bytes or more")},
+		billing: func(store storeSubscription) (billing.Provider, error) {
+			return provider(billing.NewTest(base, store))
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	web.Config.Handler = srv
+	web.Start()
+	return testApp{t, srv, base, mailbox}
+}
+
+// testDatabase uses a SQLite file, or a new schema at TEST_DATABASE_URL.
+func testDatabase(t *testing.T) database {
+	t.Helper()
+	address := "sqlite:" + filepath.Join(t.TempDir(), "test.db")
+	if base := os.Getenv("TEST_DATABASE_URL"); base != "" {
+		admin, err := openDatabase(base)
+		if err != nil {
+			t.Fatal(err)
+		}
+		schema := "test_" + strings.ToLower(rand.Text())
+		if _, err := admin.Exec("CREATE SCHEMA " + schema); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			_, _ = admin.Exec("DROP SCHEMA " + schema + " CASCADE")
+			admin.Close()
+		})
+		u, err := url.Parse(base)
+		if err != nil {
+			t.Fatal(err)
+		}
+		values := u.Query()
+		values.Set("search_path", schema)
+		u.RawQuery = values.Encode()
+		address = u.String()
+	}
+	db, err := openDatabase(address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	return db
+}
+
+func (t testApp) runJobs() {
+	t.Helper()
+	if err := t.queue.RunDue(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// person is someone with a browser.
+type person struct {
+	testApp
+	http  *http.Client
+	email string
+}
+
+func (t testApp) visitor(email string) person {
+	jar, _ := cookiejar.New(nil)
+	return person{t, &http.Client{Jar: jar}, email}
+}
+
+// signUp creates an account as a person would, through the link in the email.
+func (t testApp) signUp(email string) person {
+	t.Helper()
+	p := t.visitor(email)
+	p.post("/signup", 200, "Check your email", "email", email)
+	t.runJobs()
+	p.post(p.mailLink("/signup/confirm"), 200, "Teams", "password", "correct horse battery")
+	return p
+}
+
+// mailLink returns the link to path in the newest email to p.
+func (p person) mailLink(path string) string {
+	p.Helper()
+	messages := p.mailbox.Messages()
+	for i := len(messages) - 1; i >= 0; i-- {
+		if messages[i].To[0].Address != p.email {
+			continue
+		}
+		for _, link := range regexp.MustCompile(`https?://[^\s<>"()]+`).FindAllString(messages[i].Text, -1) {
+			if u, err := url.Parse(link); err == nil && u.Path == path {
+				return strings.TrimPrefix(link, p.url)
+			}
+		}
+	}
+	p.Fatalf("no email to %s links to %s", p.email, path)
+	return ""
+}
+
+// page is where a request led to, after redirects.
+type page struct{ path, body string }
+
+func (p person) get(path string, status int, want string) page {
+	p.Helper()
+	res, err := p.http.Get(p.url + path)
+	return p.check(res, err, status, want)
+}
+
+// post sends a form with the fields given as pairs.
+func (p person) post(path string, status int, want string, fields ...string) page {
+	p.Helper()
+	form := url.Values{}
+	for i := 0; i < len(fields); i += 2 {
+		form.Set(fields[i], fields[i+1])
+	}
+	res, err := p.http.PostForm(p.url+path, form)
+	return p.check(res, err, status, want)
+}
+
+func (p person) check(res *http.Response, err error, status int, want string) page {
+	p.Helper()
+	if err != nil {
+		p.Fatal(err)
+	}
+	defer res.Body.Close()
+	body, err := io.ReadAll(res.Body)
+	if err != nil {
+		p.Fatal(err)
+	}
+	if res.StatusCode != status || !strings.Contains(string(body), want) {
+		_, main, _ := strings.Cut(string(body), "<main")
+		text := regexp.MustCompile(`(<[^>]*>|\s)+`).ReplaceAllString("<main"+main, " ")
+		p.Fatalf("%s %s = %d, want %d with %q. The page says:\n%s", res.Request.Method, res.Request.URL, res.StatusCode, status, want, text)
+	}
+	return page{res.Request.URL.RequestURI(), string(body)}
+}
+
+// team returns the ID of the first team of p.
+func (p person) team() string {
+	p.Helper()
+	m := regexp.MustCompile(`href="/teams/([a-z0-9]+)"`).FindStringSubmatch(p.get("/teams", 200, "Teams").body)
+	if m == nil {
+		p.Fatal("not in a team")
+	}
+	return m[1]
+}
+
+func TestQueries(t *testing.T) {
+	srv := newTestApp(t)
+	if err := query.Check(t.Context(), srv.app.DB); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPublicPages(t *testing.T) {
+	visitor := newTestApp(t).visitor("")
+	visitor.get("/", 200, "Pricing")
+	visitor.get("/missing", 404, "Page not found")
+	visitor.get("/icon.svg", 200, "<svg")
+	if p := visitor.get("/teams", 200, "Sign in"); p.path != "/login?next=%2Fteams" {
+		t.Errorf("sent to %s", p.path)
+	}
+}
+
+func TestAccount(t *testing.T) {
+	srv := newTestApp(t)
+	ada := srv.signUp("ada@example.com")
+	ada.get("/teams", 200, "ada&#39;s team")
+
+	phone := srv.visitor("ada@example.com")
+	phone.post("/login", 422, "Invalid email or password", "email", "ada@example.com", "password", "wrong password")
+	phone.post("/login", 200, "Teams", "email", "Ada@example.com", "password", "correct horse battery")
+	ada.post(app.Action.Account().Signout(), 200, "Sign in")
+	phone.get("/account", 200, "Sign in")
+
+	ada.post("/forgot-password", 200, "", "email", "ada@example.com")
+	srv.runJobs()
+	ada.post(ada.mailLink("/reset-password"), 200, "Teams", "password", "another good password")
+	phone.post("/login", 200, "Teams", "email", "ada@example.com", "password", "another good password")
+}
+
+func TestProjects(t *testing.T) {
+	srv := newTestApp(t)
+	ada, eve := srv.signUp("ada@example.com"), srv.signUp("eve@example.com")
+	team := app.Action.TeamsByTeam(ada.team())
+	home := app.Path.TeamsByTeam(ada.team())
+
+	ada.post(team.Add(), 422, "Enter a name", "name", " ")
+	body := ada.post(team.Add(), 200, "Bread &lt;&amp;&gt; butter", "name", "Bread <&> butter").body
+	id := regexp.MustCompile(`name="id" value="([a-z0-9]+)"`).FindStringSubmatch(body)[1]
+
+	// For people outside the team it does not exist.
+	eve.get(home, 404, "Page not found")
+	eve.post(team.Add(), 404, "Page not found", "name", "Mine")
+	eve.post(app.Action.TeamsByTeam(eve.team()).Delete(), 200, "", "id", id)
+	ada.get(home, 200, "Bread")
+
+	ada.post(team.Delete(), 200, "No projects yet", "id", id)
+	for _, name := range []string{"One", "Two", "Three"} {
+		ada.post(team.Add(), 200, name, "name", name)
+	}
+	ada.post(team.Add(), 422, "room for 3 projects", "name", "Four")
+}
+
+func TestMembers(t *testing.T) {
+	srv := newTestApp(t)
+	ada, bob, eve := srv.signUp("ada@example.com"), srv.signUp("bob@example.com"), srv.signUp("eve@example.com")
+	id := ada.team()
+	home, members := app.Path.TeamsByTeam(id), app.Action.TeamsByTeamMembers(id)
+	userID := func(p person) string {
+		user, _, err := app.Users{App: srv.app}.FindByEmail(t.Context(), p.email)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return user.ID
+	}
+
+	ada.post(members.Invite(), 422, "already in the team", "email", "ADA@example.com")
+	ada.post(members.Invite(), 200, "bob@example.com", "email", "Bob@example.com")
+	srv.runJobs()
+	bob.get(bob.mailLink("/teams"), 200, "ada@example.com invited you")
+	eve.post(app.Action.Teams().Join(), 422, "no longer open", "team", id)
+	bob.post(app.Action.Teams().Join(), 200, "Projects", "team", id)
+	bob.post(app.Action.Teams().Join(), 422, "no longer open", "team", id)
+
+	// A member works on projects, and only owners manage the team.
+	bob.post(app.Action.TeamsByTeam(id).Add(), 200, "Bob&#39;s project", "name", "Bob's project")
+	bob.post(members.Invite(), 403, "", "email", "eve@example.com")
+	bob.post(members.Role(), 403, "", "user", userID(bob), "role", "owner")
+	bob.post(members.Remove(), 403, "", "user", userID(ada))
+	bob.get(app.Path.TeamsByTeamBilling(id), 403, "")
+	bob.post(app.Action.TeamsByTeamBilling(id).Upgrade(), 403, "")
+	bob.post(app.Action.TeamsByTeamSettings(id).Default(), 403, "", "name", "Bob's")
+
+	// The last owner stays.
+	ada.post(members.Remove(), 422, "A team needs an owner", "user", userID(ada))
+	ada.post(members.Role(), 422, "A team needs an owner", "user", userID(ada), "role", "member")
+	ada.post(members.Role(), 200, "Members", "user", userID(bob), "role", "owner")
+	ada.post(members.Remove(), 200, "Teams", "user", userID(ada))
+	ada.get(home, 404, "Page not found")
+	bob.post(app.Action.TeamsByTeamSettings(id).Default(), 200, "Bob&#39;s", "name", "Bob's")
+
+	// An invitation can be taken back before its email is sent.
+	bob.post(members.Invite(), 200, "eve@example.com", "email", "eve@example.com")
+	bob.post(members.Cancel(), 200, "Members", "email", "eve@example.com")
+	before := len(srv.mailbox.Messages())
+	srv.runJobs()
+	if n := len(srv.mailbox.Messages()); n != before {
+		t.Errorf("%d emails for an invitation that was taken back", n-before)
+	}
+}
+
+func TestBilling(t *testing.T) {
+	srv := newTestApp(t)
+	ada, eve := srv.signUp("ada@example.com"), srv.signUp("eve@example.com")
+	id := ada.team()
+	page, action := app.Path.TeamsByTeamBilling(id), app.Action.TeamsByTeamBilling(id)
+
+	checkout := ada.post(action.Upgrade(), 200, "Test payments")
+	ada.get(page, 200, "<strong>Free</strong>")
+	if p := ada.post(checkout.path, 200, "<strong>Pro</strong>", "do", "pay"); p.path != page {
+		t.Errorf("came back to %s", p.path)
+	}
+	for _, name := range []string{"One", "Two", "Three", "Four"} {
+		ada.post(app.Action.TeamsByTeam(id).Add(), 200, name, "name", name)
+	}
+
+	// The address that Ada came back to is of no use to Eve.
+	sub, err := query.One[string](t.Context(), srv.app.DB, "SELECT id FROM subscriptions WHERE team_id = $1", id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	eve.get(app.Path.TeamsByTeamBilling(eve.team())+"?subscription_id="+url.QueryEscape(sub), 200, "<strong>Free</strong>")
+
+	portal := ada.post(action.Upgrade(), 200, "Test payments") // no second subscription
+	if !strings.Contains(portal.path, "portal") {
+		t.Errorf("a paying team was sent to %s", portal.path)
+	}
+	ada.post(portal.path, 200, "ends on", "do", "cancel")
+	ada.get(page, 200, "It was cancelled")
+	ada.post(portal.path, 200, "past_due", "do", "fail")
+	ada.get(page, 200, "The last payment failed")
+	ada.post(portal.path, 200, "ended", "do", "end")
+	ada.get(page, 200, "<strong>Free</strong>")
+
+	// What the provider said earlier, or about an old subscription, changes
+	// nothing that is newer.
+	store := func(s billing.Subscription, want string) {
+		t.Helper()
+		s.Reference = id
+		if err := srv.app.SaveSubscription(t.Context(), s); err != nil {
+			t.Fatal(err)
+		}
+		ada.get(page, 200, "<strong>"+want+"</strong>")
+	}
+	later := time.Now().Add(time.Hour)
+	store(billing.Subscription{ID: "new", Status: billing.Active, AsOf: later}, "Pro")
+	store(billing.Subscription{ID: "new", Status: billing.Ended, AsOf: later.Add(-time.Minute)}, "Pro")
+	store(billing.Subscription{ID: "old", Status: billing.Ended, AsOf: later.Add(time.Minute)}, "Pro")
+	store(billing.Subscription{ID: "new", Status: billing.Suspended, AsOf: later.Add(time.Minute)}, "Free")
+}
+
+// Without the settings of production, the app must not start with the known
+// values of development.
+func TestConfigNeedsSecrets(t *testing.T) {
+	for _, name := range []string{"WEFT_DEV", "WEFT_BASE_URL", "DATABASE_URL", "SESSION_KEYS", "MAIL_FROM", "SMTP_ADDR", "STRIPE_KEY", "DODO_KEY"} {
+		t.Setenv(name, "")
+	}
+	_, err := loadConfig()
+	if err == nil || !strings.Contains(err.Error(), "SESSION_KEYS") {
+		t.Fatal(err)
+	}
+}

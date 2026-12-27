@@ -22,7 +22,7 @@ import (
 
 func TestWrite(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "my-shop")
-	if err := write(dir, "", "", "v1.2.3"); err != nil {
+	if err := write(dir, "", "", "v1.2.3", false); err != nil {
 		t.Fatal(err)
 	}
 	files := map[string]string{}
@@ -62,6 +62,45 @@ func TestWrite(t *testing.T) {
 	}
 }
 
+func TestWriteSaaS(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "my-shop")
+	if err := write(dir, "", "", "v1.2.3", true); err != nil {
+		t.Fatal(err)
+	}
+	found := map[string]string{}
+	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		rel, _ := filepath.Rel(dir, path)
+		found[filepath.ToSlash(rel)] = string(data)
+		for _, bad := range []string{"MODULE_PATH", "APP_NAME", "app/messages"} {
+			if strings.Contains(string(data), bad) || strings.HasSuffix(rel, ".tmpl") {
+				t.Errorf("%s: %s", rel, bad)
+			}
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"migrations/0001_start.sql", "app/(app)/teams/[team]/billing/page.weft", "app/error.weft", "public/icon.svg", "Dockerfile", ".gitignore"} {
+		if found[want] == "" {
+			t.Errorf("%s is missing", want)
+		}
+	}
+	if found["app/messages/page.weft"]+found["AGENTS.append.md"] != "" {
+		t.Error("files of the plain app or the generator are left")
+	}
+	if a := found["AGENTS.md"]; !strings.Contains(a, "## Rules") || !strings.Contains(a, "## This app") {
+		t.Error("AGENTS.md does not cover both")
+	}
+	if !strings.Contains(found["go.mod"], "modernc.org/sqlite") || !strings.Contains(found["go.mod"], "weftwood v1.2.3") {
+		t.Errorf("go.mod:\n%s", found["go.mod"])
+	}
+}
+
 func TestWriteRefuses(t *testing.T) {
 	full := t.TempDir()
 	keep := filepath.Join(full, "main.go")
@@ -81,7 +120,7 @@ func TestWriteRefuses(t *testing.T) {
 		"a standard path":        {empty, "net/http", ""},
 		"no checkout":            {empty, "example.com/shop", empty},
 	} {
-		if err := write(args[0], args[1], args[2], ""); err == nil {
+		if err := write(args[0], args[1], args[2], "", false); err == nil {
 			t.Errorf("%s was accepted", name)
 		}
 	}
@@ -96,7 +135,7 @@ func TestWriteRefuses(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(repo, ".git"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := write(repo, "example.com/shop", "", ""); err != nil {
+	if err := write(repo, "example.com/shop", "", "", false); err != nil {
 		t.Errorf("a new repository: %v", err)
 	}
 }

@@ -1,0 +1,54 @@
+-- This SQL runs on SQLite and on PostgreSQL. Times are Unix milliseconds.
+
+CREATE TABLE users (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    session_version INTEGER NOT NULL,
+    created_at BIGINT NOT NULL
+);
+
+CREATE TABLE teams (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    created_at BIGINT NOT NULL
+);
+
+CREATE TABLE members (
+    team_id TEXT NOT NULL REFERENCES teams ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK (role IN ('owner', 'member')),
+    created_at BIGINT NOT NULL,
+    PRIMARY KEY (team_id, user_id)
+);
+CREATE INDEX members_user ON members (user_id);
+
+CREATE TABLE invitations (
+    team_id TEXT NOT NULL REFERENCES teams ON DELETE CASCADE,
+    email TEXT NOT NULL,
+    invited_by TEXT NOT NULL,
+    created_at BIGINT NOT NULL,
+    PRIMARY KEY (team_id, email)
+);
+CREATE INDEX invitations_email ON invitations (email);
+
+-- What the payment provider last said about each team.
+CREATE TABLE subscriptions (
+    team_id TEXT PRIMARY KEY REFERENCES teams ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    customer_id TEXT NOT NULL,
+    price TEXT NOT NULL,
+    status TEXT NOT NULL,
+    cancels BOOLEAN NOT NULL,
+    period_end BIGINT NOT NULL,
+    as_of BIGINT NOT NULL
+);
+
+-- An example of what teams work on. Replace it with your product.
+CREATE TABLE projects (
+    id TEXT PRIMARY KEY,
+    team_id TEXT NOT NULL REFERENCES teams ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    created_at BIGINT NOT NULL
+);
+CREATE INDEX projects_team ON projects (team_id);

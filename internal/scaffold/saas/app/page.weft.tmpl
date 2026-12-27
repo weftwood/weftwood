@@ -1,0 +1,34 @@
+package app
+
+import (
+	"strconv"
+
+	ui "MODULE_PATH/components"
+)
+
+component Page() {
+	<section class="grid max-w-2xl gap-4 py-8">
+		<h1 class="text-4xl font-bold tracking-tight">Projects for your whole team</h1>
+		<p class="text-lg text-ui-muted-foreground">Say here what APP_NAME does and for whom. This page is <code class="font-mono text-sm">app/page.weft</code>.</p>
+		<p><a class="ui-button" href={Path.Signup()}>Start for free</a></p>
+	</section>
+	<section class="grid gap-4" aria-labelledby="pricing">
+		<h2 class="text-2xl font-bold tracking-tight" id="pricing">Pricing</h2>
+		<div class="grid gap-4 sm:grid-cols-2">
+			for _, plan := range plans {
+				<ui.Card>
+					<h3 class="font-semibold">{plan.Name}</h3>
+					<p class="text-2xl font-bold">{plan.Price}</p>
+					<p class="text-ui-muted-foreground">{projectLimit(plan)}, and as many people as you like</p>
+				</ui.Card>
+			}
+		</div>
+	</section>
+}
+
+func projectLimit(plan Plan) string {
+	if plan.Projects == 0 {
+		return "Unlimited projects"
+	}
+	return strconv.Itoa(plan.Projects) + " projects"
+}
