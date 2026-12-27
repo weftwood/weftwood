@@ -591,10 +591,15 @@ func (req *request) stream(w http.ResponseWriter, c *lateCollector) {
 	headInject.WriteString(html.EscapeString(refreshURL))
 	headInject.WriteString(`"></noscript>`)
 	if req.document.opts != nil && req.document.opts.Assets != nil {
-		if lateURL := req.document.opts.Assets.URL(LateEntry); lateURL != "" {
-			headInject.WriteString(`<script type="module" async src="`)
-			headInject.WriteString(html.EscapeString(lateURL))
-			headInject.WriteString(`"></script>`)
+		_, preloads, scripts := req.document.opts.Assets.Resolve(nil, []string{LateEntry})
+		head := req.buf.Bytes()[:req.document.headEnd]
+		for _, url := range preloads {
+			if url = html.EscapeString(url); !bytes.Contains(head, []byte(url)) {
+				headInject.WriteString(`<link rel="modulepreload" href="` + url + `">`)
+			}
+		}
+		for _, url := range scripts {
+			headInject.WriteString(`<script type="module" async src="` + html.EscapeString(url) + `"></script>`)
 		}
 	}
 

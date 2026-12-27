@@ -35,6 +35,8 @@ Go package.
   `tailwind` to compile a stylesheet with the standalone CLI.
 - `typescript` lets `weft check` and the editor find
   [type errors in islands](compiler.md#type-checking). It does not change the build.
+- `budget` limits the JavaScript of each page. See
+  [a budget for JavaScript](#a-budget-for-javascript).
 - `output` names a direct child directory and Go package. Keep the directory
   dedicated to generated files. Use distinct logical names across JS and CSS,
   with ASCII letters, digits, hyphens, and underscores.
@@ -56,6 +58,51 @@ with Tailwind enabled can populate the Tailwind cache.
 
 `weft retain` keeps the files of earlier builds in the same package for pages
 that are open during a deploy. See [deploy.md](deploy.md#pages-that-are-open-during-a-deploy).
+
+## A budget for JavaScript
+
+`weft build` ends with the page that loads the most JavaScript, and
+`weft build -pages` lists every page:
+
+```
+weft build: shop/webassets: 96120 B raw, 38404 B gzip variants; heaviest page /editor loads 24.1 kB of JS
+    5.9 kB  /
+   24.1 kB  /editor
+    7.4 kB  /orders/[id]
+```
+
+To keep pages small as the app grows, set a limit in `weft.json`:
+
+```json
+{
+  "output": "webassets",
+  "budget": {"js": 15, "routes": {"/editor": 40}}
+}
+```
+
+`js` is the limit for each page, in kB (1000 bytes) after gzip. `routes` replaces it
+for single pages, named as `-pages` prints them. `0` allows no JavaScript, and `null`
+lifts the limit. `weft build`, `weft build -check` and `weft test` then fail when a page
+is over its budget, and show what takes the room:
+
+```
+/ loads 78.2 kB of JavaScript (gzip), over its budget of 15 kB
+the largest parts, about:
+   66.9 kB  chart.js
+    9.8 kB  @weftwood/runtime
+    1.5 kB  components/sales.weft
+```
+
+The size of a page is exactly what its HTML asks for: the islands of the page and its
+layouts, the runtime, the npm packages that they import, and the navigation and
+late-section scripts if it uses them.
+
+- Eager entries under `js` in `weft.json` count for every page, since only your Go code
+  knows where it uses them. Without file-based routes, the budget is for all of them
+  together.
+- Code that loads later does not count: `deferred` entries, `import()` and workers.
+- `not-found.weft` and `error.weft` have no budget.
+- `weft dev` does not check it.
 
 ## Public files
 

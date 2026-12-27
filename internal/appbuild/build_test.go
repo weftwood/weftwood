@@ -55,7 +55,7 @@ island component Counter(props Props) {
 	run := func(base string, check bool, want string) {
 		t.Helper()
 		var out bytes.Buffer
-		err := build(t.Context(), base, check, &out)
+		err := build(t.Context(), base, check, false, &out)
 		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
 			t.Fatalf("build(check=%v): %v\n%s", check, err, &out)
 		}
@@ -191,7 +191,7 @@ island component PageIsland(props PageIslandProps) { <output>{props.Start}</outp
 	buildApp := func(check bool) {
 		t.Helper()
 		var log bytes.Buffer
-		if err := build(t.Context(), dir, check, &log); err != nil {
+		if err := build(t.Context(), dir, check, false, &log); err != nil {
 			t.Fatalf("build check=%v: %v\n%s", check, err, &log)
 		}
 	}

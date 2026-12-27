@@ -34,9 +34,15 @@ change.
 - Mark a Go function with `//weft:shared` to use it in islands too. The compiler
   translates it to TypeScript with the same results, so a price or a search is written
   once. See [Go functions in islands](docs/compiler.md#go-functions-in-islands).
+- A limit for the JavaScript of each page: with `"budget": {"js": 15}` in `weft.json`,
+  `weft build` fails when a page loads more than 15 kB, and shows what takes the room.
+  `weft build -pages` lists the size of every page. See
+  [a budget for JavaScript](docs/build.md#a-budget-for-javascript).
 
 **Faster**
 
+- A page with late sections announces all the files of the script that shows them. In
+  apps with navigation, the browser used to find one of them a round trip later.
 - `weft dev` shows edits of page structure without a Go build: new elements, wrappers,
   attributes and other tags appear about as fast as a text edit, in 76 ms instead of
   747 ms (median on an M-series Mac). Only edits of Go code still need a build.

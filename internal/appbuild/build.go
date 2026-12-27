@@ -3,6 +3,7 @@ package appbuild
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -34,6 +35,7 @@ type Config struct {
 	JS         map[string]js  `json:"js"`
 	CSS        map[string]css `json:"css"`
 	Dev        *dev           `json:"dev"`
+	Budget     *budget        `json:"budget"`
 }
 
 type dev struct {
@@ -80,6 +82,7 @@ func Run(args []string, stderr io.Writer) int {
 	flags := flag.NewFlagSet("weft build", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	check := flags.Bool("check", false, "check generated assets without writing")
+	pages := flags.Bool("pages", false, "list the JavaScript that each page loads")
 	if err := flags.Parse(args); errors.Is(err, flag.ErrHelp) {
 		return 0
 	} else if err != nil {
@@ -91,7 +94,7 @@ func Run(args []string, stderr io.Writer) int {
 	}
 	status := 0
 	for _, dir := range dirs {
-		if err := build(context.Background(), dir, *check, stderr); err != nil {
+		if err := build(context.Background(), dir, *check, *pages, stderr); err != nil {
 			fmt.Fprintf(stderr, "weft build: %s: %v\n", dir, err)
 			status = 1
 		}
@@ -135,6 +138,9 @@ func ReadConfig(dir string) (Config, error) {
 	}) {
 		return cfg, errors.New("weft.json: dev.args must include {addr}")
 	}
+	if err := cfg.Budget.validate(root != ""); err != nil {
+		return cfg, err
+	}
 	for name, entry := range cfg.JS {
 		if !logicalName.MatchString(name) || !filepath.IsLocal(entry.Path) || root != "" && strings.HasPrefix(name, "weft-route-") {
 			return cfg, fmt.Errorf("weft.json: invalid JS entry %q", name)
@@ -151,7 +157,7 @@ func ReadConfig(dir string) (Config, error) {
 	return cfg, nil
 }
 
-func build(ctx context.Context, dir string, check bool, stderr io.Writer) error {
+func build(ctx context.Context, dir string, check, listPages bool, stderr io.Writer) error {
 	dir, err := filepath.Abs(dir)
 	if err != nil {
 		return err
@@ -160,18 +166,16 @@ func build(ctx context.Context, dir string, check bool, stderr io.Writer) error 
 	if err != nil {
 		return err
 	}
-	args := []string{dir}
-	if check {
-		args = append([]string{"-check"}, args...)
-	}
-	if compiler.RunGen(args, stderr) != 0 {
+	generated, status := compiler.GenerateApp(dir, check, stderr)
+	if status != 0 {
 		return errors.New("weft gen failed")
 	}
 
-	tree, err := BuildAssets(ctx, dir, cfg, check, stderr)
+	tree, app, err := buildAssets(ctx, dir, cfg, check, stderr)
 	if err != nil {
 		return err
 	}
+	pages := weighPages(cfg, generated.Pages, tree, app)
 	var raw, compressed, public int
 	for name, data := range tree {
 		switch {
@@ -187,58 +191,62 @@ func build(ctx context.Context, dir string, check bool, stderr io.Writer) error 
 	if public != 0 {
 		fmt.Fprintf(stderr, ", %d B from %s", public, PublicDir)
 	}
+	if len(pages) != 0 {
+		if p := heaviest(pages); p.path == "" {
+			fmt.Fprintf(stderr, "; a page loads %s of JS", kilobytes(p.size))
+		} else {
+			fmt.Fprintf(stderr, "; heaviest page %s loads %s of JS", p.path, kilobytes(p.size))
+		}
+	}
 	fmt.Fprintln(stderr)
-	return nil
+	if listPages {
+		for _, p := range pages {
+			fmt.Fprintf(stderr, "%10s  %s\n", kilobytes(p.size), cmp.Or(p.path, "all eager entries"))
+		}
+	}
+	return cfg.Budget.check(pages)
 }
 
-// BuildAssets generates the deterministic output tree after the compiler has run.
-func BuildAssets(ctx context.Context, dir string, cfg Config, check bool, stderr io.Writer) (map[string][]byte, error) {
+// buildAssets generates the deterministic output tree after the compiler has run.
+func buildAssets(ctx context.Context, dir string, cfg Config, check bool, stderr io.Writer) (map[string][]byte, *bundle.App, error) {
 	// Report orphaned directories before invoking the bundler in check mode.
 	if check {
 		orphans, err := orphanOutputs(dir, cfg.Output)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if len(orphans) != 0 {
-			return nil, fmt.Errorf("orphaned generated output: %s", strings.Join(orphans, ", "))
+			return nil, nil, fmt.Errorf("orphaned generated output: %s", strings.Join(orphans, ", "))
 		}
 	}
-	tree, err := PrepareAssets(ctx, dir, cfg, stderr)
+	tree, app, err := prepareAssets(ctx, dir, cfg, stderr)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if check {
-		return tree, syncOutput(filepath.Join(dir, cfg.Output), tree, true)
+		return tree, app, syncOutput(filepath.Join(dir, cfg.Output), tree, true)
 	}
-	return tree, PublishAssets(dir, cfg, tree)
+	return tree, app, PublishAssets(dir, cfg, tree)
 }
 
-// PrepareAssets bundles browser assets without replacing the output package.
-func PrepareAssets(ctx context.Context, dir string, cfg Config, stderr io.Writer) (map[string][]byte, error) {
-	return prepareAssets(ctx, dir, cfg, bundle.BuildApp, compileTailwind, stderr)
-}
-
-func prepareAssets(ctx context.Context, dir string, cfg Config,
-	buildJS func(map[string]string, bundle.Options) (*bundle.App, error),
-	buildTailwind func(context.Context, string, string, io.Writer) ([]byte, error),
-	stderr io.Writer,
-) (map[string][]byte, error) {
+// prepareAssets bundles browser assets without replacing the output package.
+func prepareAssets(ctx context.Context, dir string, cfg Config, stderr io.Writer) (map[string][]byte, *bundle.App, error) {
 	entries, err := jsEntries(dir, cfg)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var app *bundle.App
 	if len(entries) > 0 {
-		app, err = buildJS(entries, bundle.Options{Minify: true, WorkingDir: dir})
+		app, err = bundle.BuildApp(entries, bundle.Options{Minify: true, WorkingDir: dir})
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
-	tree, err := generate(ctx, dir, cfg, app, buildTailwind, stderr)
+	tree, err := generate(ctx, dir, cfg, app, compileTailwind, stderr)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return tree, ctx.Err()
+	return tree, app, ctx.Err()
 }
 
 // PublishAssets replaces the generated asset package and removes old builds.

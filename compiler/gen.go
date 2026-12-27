@@ -52,6 +52,12 @@ type DevGenResult struct {
 	ClientChanged     bool
 	RouteTableChanged bool
 	Files             []DevFile
+	Pages             []RoutePage
+}
+
+// GenerateApp is weft gen for one app directory. The result includes its pages.
+func GenerateApp(dir string, check bool, stderr io.Writer) (DevGenResult, int) {
+	return generateDir(dir, true, check, false, false, stderr)
 }
 
 // GenerateDev generates an app or a single package and removes owned outputs
@@ -113,6 +119,9 @@ func generateDir(dir string, recursive, check, asJSON, prune bool, stderr io.Wri
 				res.ClientChanged = res.ClientChanged || routes.ClientChanged
 				res.RouteTableChanged = res.RouteTableChanged || routes.RouteTableChanged
 				res.Files = append(res.Files, routes.Files...)
+				if filepath.Dir(path) == dir { // not of an app inside this one
+					res.Pages = routes.Pages
+				}
 				return filepath.SkipDir
 			}
 			if path != dir && (!recursive || name == "vendor" || name == "node_modules" ||

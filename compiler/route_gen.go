@@ -153,6 +153,7 @@ func generateRoutes(root string, compiled compileCache, check bool, report func(
 		res.ClientChanged = true
 	}
 	res.Files = files
+	res.Pages = tree.routePages()
 	return res
 }
 
