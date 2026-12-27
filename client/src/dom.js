@@ -30,17 +30,11 @@ export function safeInteger(value) {
 }
 
 export function integerOp(op, a, b) {
-  // Use exact intermediates. Number division can round up to an integer
-  // before truncation, and multiplication can round before the bounds check.
-  a = BigInt(a);
-  b = BigInt(b);
-  switch (op) {
-    case "+": return safeInteger(Number(a + b));
-    case "-": return safeInteger(Number(a - b));
-    case "*": return safeInteger(Number(a * b));
-    case "/": return Number(a / b);
-    case "%": return Number(a % b);
-  }
+  // A result beyond the safe integers rounds to a number beyond them, so the check
+  // finds it. A quotient of safe integers never rounds up to an integer: it is at
+  // least 1/b away, which is more than half the distance between numbers of its size.
+  // No result is -0.
+  return safeInteger((op === "+" ? a + b : op === "-" ? a - b : op === "*" ? a * b : op === "/" ? Math.trunc(a / b) : a % b) + 0);
 }
 
 export function wireFloat(value) {
@@ -63,6 +57,28 @@ export function compareString(a, b) {
   }
   return x.length - y.length;
 }
+
+// What Go functions marked //weft:shared need, with the results of Go.
+export function at(items, index) {
+  if (index < 0 || index >= items.length) throw new RangeError("weftwood: index out of range");
+  return items[index];
+}
+
+export function slice(items, low, high = items.length) {
+  if (low < 0 || low > high || high > items.length) throw new RangeError("weftwood: slice out of range");
+  return items.slice(low, high);
+}
+
+export function round(x) {
+  const whole = Math.trunc(x);
+  return Math.abs(x - whole) >= 0.5 ? whole + Math.sign(x) : whole;
+}
+
+// Go maps each character by itself, and to a single one.
+export const toLower = (s) => s.replace(/[A-Z\x80-\u{10FFFF}]/gu, (c) => c === "\u0130" ? "i" : c.toLowerCase());
+
+const space = "[\\t-\\r \\x85\\xA0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]+";
+export const trimSpace = (s) => s.replace(new RegExp(`^${space}|${space}$`, "g"), "");
 
 export function sortBy(items, enabled, key, order) {
   if (!enabled) return items;

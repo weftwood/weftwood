@@ -51,6 +51,11 @@ declare module "@weftwood/runtime/dom" {
   export function floatOp(op: string, a: number, b: number): number;
   export function byteLength(value: string): number;
   export function compareString(a: string, b: string): number;
+  export function at<T>(items: readonly T[], index: number): T;
+  export function slice<T>(items: readonly T[], low: number, high?: number): readonly T[];
+  export function round(x: number): number;
+  export function toLower(s: string): string;
+  export function trimSpace(s: string): string;
   export function sortBy<T>(items: readonly T[], enabled: boolean, key: (item: T) => string, order: readonly string[]): readonly T[];
   export function template(html: string): Clone;
   export function sites(root: Node, end?: Node | null): Sites;

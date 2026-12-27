@@ -1,0 +1,62 @@
+package fields
+
+import money "github.com/weftwood/weftwood/compiler/testdata/fields/labels"
+
+type SharedProps struct {
+    Query string `json:"query"`
+    Lines []Line `json:"lines"`
+    Rate float64 `json:"rate"`
+    Limit int `json:"limit"`
+}
+
+//weft:shared
+func matching(lines []Line, query string, limit int) []Line {
+    query = money.Fold(query)
+    var out []Line
+    for _, line := range lines {
+        if len(out) == limit {
+            break
+        }
+        if money.Matches(line.ID, query) {
+            out = append(out, line)
+        }
+    }
+    return out
+}
+
+// total is in cents.
+//weft:shared
+func total(lines []Line, rate float64) int64 {
+    sum := 0.0
+    for _, line := range lines {
+        sum += float64(float64(line.Price.Amount) * rate)
+    }
+    return money.Cents(sum)
+}
+
+island component Shared(props SharedProps) {
+    state query = props.Query
+    state lines = props.Lines
+    state rate = props.Rate
+    computed shown = matching(lines, query, props.Limit)
+    computed cents = total(shown, rate)
+    <script lang="ts">
+        const refresh = (event: CustomEvent) => {
+            query.set(event.detail.query)
+            lines.set(event.detail.lines)
+            rate.set(event.detail.rate)
+        }
+    </script>
+    <section on:weft-update={refresh}>
+        <h2 title={money.Format(cents, "EUR")}>{money.Format(cents, "€")}</h2>
+        <money.Fee Cents={cents + 1} />
+        <ul>
+            for _, line := range matching(lines, query, props.Limit) key={line.ID} {
+                <li>{money.Fold(line.ID)}: {money.Format(line.Price.Amount, line.Price.Currency)}</li>
+            }
+        </ul>
+        if money.Matches("none", query) {
+            <p>{money.Format(total(lines, rate), "all")}</p>
+        }
+    </section>
+}

@@ -9,7 +9,6 @@ import (
 	"go/token"
 	"go/types"
 	"math"
-	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -33,7 +32,8 @@ type exprCompiler struct {
 	prefix string
 	scope  exprScope
 	pkg    *types.Package
-	callAt *int // where a component is used, for the expressions in it
+	specs  []*ast.ImportSpec // of the file with the expressions
+	callAt *int              // where a component is used, for the expressions in it
 }
 
 func (x exprCompiler) parse(f fragment) *islandExpr {
@@ -173,8 +173,11 @@ func (x exprCompiler) lower(f fragment, n ast.Expr, depth int) *islandExpr {
 			}
 			return x.bad(f, n, "float64 requires an integer or float argument")
 		}
-		if !ok || name.Name != "len" || len(n.Args) != 1 || n.Ellipsis.IsValid() {
-			return x.bad(f, n, "only len, sortBy, and float64 can be called in a shared expression")
+		if !ok || name.Name != "len" {
+			return x.call(f, n, depth+1)
+		}
+		if len(n.Args) != 1 || n.Ellipsis.IsValid() {
+			return x.bad(f, n, "len requires a string or slice")
 		}
 		arg := recurse(n.Args[0])
 		if arg == nil {
@@ -253,18 +256,103 @@ func (x exprCompiler) sortBy(f fragment, n *ast.CallExpr, depth int) *islandExpr
 	}
 }
 
+// call translates a call of a function that is marked as shared.
+func (x exprCompiler) call(f fragment, n *ast.CallExpr, depth int) *islandExpr {
+	refs := x.parser.refs
+	var fn *types.Func
+	goName, written := "", ""
+	switch fun := n.Fun.(type) {
+	case *ast.Ident:
+		written = fun.Name
+		fn, _ = x.pkg.Scope().Lookup(fun.Name).(*types.Func)
+	case *ast.SelectorExpr:
+		if id, ok := fun.X.(*ast.Ident); ok && !x.has(id.Name) {
+			written = id.Name + "." + fun.Sel.Name
+			if pkg := refs.imp.importedAs(x.specs, id.Name); pkg != nil && fun.Sel.IsExported() {
+				fn, _ = pkg.Scope().Lookup(fun.Sel.Name).(*types.Func)
+			}
+		}
+	}
+	if fn == nil || refs.imp.funcs[fn] == nil || n.Ellipsis.IsValid() {
+		return x.bad(f, n, "only len, sortBy, float64 and functions of this module marked "+sharedDirective+" can be called in a shared expression")
+	}
+	fail := func(n ast.Expr, format string, args ...any) *islandExpr {
+		x.parser.span(subexpr(f, n), exprError, "%s cannot be called here: %s", written, fmt.Sprintf(format, args...))
+		return nil
+	}
+	switch {
+	case fn.Pkg() == refs.own:
+		goName = fn.Name()
+	case !fn.Exported():
+		return fail(n.Fun, "another package uses this component, so export the function")
+	case x.callAt == nil:
+		goName = written
+	default:
+		goName = refs.goImport(x.prefix, fn.Pkg().Path()) + "." + fn.Name()
+	}
+	shared := refs.function(fn, x.prefix)
+	if err := shared.check(); err != nil {
+		return fail(n.Fun, "%v", err)
+	}
+	if len(n.Args) != len(shared.params) {
+		return fail(n, "it has %d parameters", len(shared.params))
+	}
+	var goArgs, jsArgs []string
+	for i, arg := range n.Args {
+		value := x.lower(f, arg, depth)
+		if value == nil {
+			return nil
+		}
+		want, wire := shared.params[i], shared.wires[i]
+		if wire.kind == wireFloat && value.untypedInt {
+			value = x.asFloat(value)
+		}
+		typ := types.TypeString(want, types.RelativeTo(refs.own))
+		if value.typ.kind != wire.kind || !types.Identical(value.typ.elemType, wire.elemType) || !types.Identical(value.typ.goType, wire.goType) {
+			return fail(arg, "this parameter has the type %s", typ)
+		}
+		goArg := value.goCode
+		if _, named := want.(*types.Named); named && wire.kind != wireStruct || scalar(value) {
+			spelled, ok := x.goType(want)
+			if !ok {
+				return fail(arg, "export the type %s", typ)
+			}
+			goArg = spelled + "(" + goArg + ")"
+		}
+		goArgs = append(goArgs, goArg)
+		jsArgs = append(jsArgs, value.jsCode)
+	}
+	goCode := goName + "(" + strings.Join(goArgs, ", ") + ")"
+	jsCode := shared.name + "(" + strings.Join(jsArgs, ", ") + ")"
+	switch shared.result.kind {
+	case wireInt: // the operations check the range of the result
+		goCode = fmt.Sprintf("%sRender.IntegerOp(\"+\", int64(%s), 0)", x.prefix, goCode)
+		jsCode = x.jsHelper("safeInteger") + "(" + jsCode + ")"
+	case wireFloat:
+		goCode = fmt.Sprintf("%sRender.FloatOp(\"*\", float64(%s), 1)", x.prefix, goCode)
+		jsCode = x.jsHelper("wireFloat") + "(" + jsCode + ")"
+	case wireString:
+		goCode = "string(" + goCode + ")"
+	case wireBool:
+		goCode = "bool(" + goCode + ")"
+	}
+	return &islandExpr{goCode: goCode, jsCode: jsCode, typ: shared.result}
+}
+
+func (x exprCompiler) has(name string) bool {
+	_, ok := x.scope[name]
+	return ok
+}
+
 // goType spells a type in generated Go. It fails for an unexported type of
 // another package.
 func (x exprCompiler) goType(t types.Type) (string, bool) {
-	p := x.parser
+	refs := x.parser.refs
 	code := types.TypeString(t, func(pkg *types.Package) string {
-		if pkg == x.pkg {
+		if pkg == refs.own {
 			return ""
 		}
-		if !slices.Contains(p.typeImports, pkg.Path()) {
-			p.typeImports = append(p.typeImports, pkg.Path())
-		}
-		return typeImport(x.prefix, slices.Index(p.typeImports, pkg.Path()))
+		return refs.goImport(x.prefix, pkg.Path())
 	})
 	for _, name := range strings.Split(code, x.prefix+"Type")[1:] {
 		if _, name, _ = strings.Cut(name, "."); !token.IsExported(name) {

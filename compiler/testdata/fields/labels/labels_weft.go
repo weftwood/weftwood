@@ -96,3 +96,26 @@ func Plain(__weftW __weftIO.Writer, __weftProps PlainProps, __weftChildren __wef
 	}
 	return __weftOK
 }
+
+// FeeProps holds the props for Fee.
+type FeeProps struct {
+	/*line labels.weft:21:14*/ Cents /*line labels.weft:21:20*/ int64
+}
+
+//line labels.weft:21:6
+func Fee(__weftW __weftIO.Writer, __weftProps FeeProps, __weftChildren __weftRender.Children) error {
+	type __weftError = error
+	var __weftOK __weftError
+	Cents := __weftProps.Cents
+	_ = Cents
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/labels/labels.weft", 7, "<small>"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.Value /*line labels.weft:22:12*/ (__weftW, ( /*line labels.weft:22:12*/ Format(Cents, "fee"))); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/labels/labels.weft", 8, "</small>"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	return __weftOK
+}

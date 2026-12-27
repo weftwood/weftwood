@@ -1,7 +1,9 @@
 // Runs in a page of fields_test.go, in Chrome and in webtest's browser.
 import { activate, deactivate, flush } from "@weftwood/runtime";
 import "./fields_weft.client.ts";
+import { toLower, trimSpace } from "@weftwood/runtime/dom";
 import "./parts_weft.client.ts";
+import "./shared_weft.client.ts";
 
 const options = (...ids) => ids.map((id) => ({ id, label: "Option " + id }));
 const base = {
@@ -267,10 +269,43 @@ async function checkParts() {
   }
 }
 
+// Go functions in the browser: the same nodes as a fresh render, which runs Go.
+async function checkShared() {
+  const line = (id, amount) => ({ id, price: { amount, currency: "EUR" } });
+  const from = { query: "", lines: [line("Zoë", 105), line("İpek", 33), line(" none ", -7), line("ZOË 2", 1999)], rate: 0.1, limit: 3 };
+  const root = await render(from, "shared");
+  activate(root);
+  for (const to of [{}, { query: " zoË" }, { rate: 1.1 }, { query: "i" }, { query: "\u0085N" }, { rate: -0.07, query: "" }, { lines: [] }, { lines: [line("a", 5), line("A", 15)], query: "a", rate: 0.005 }]) {
+    root.dispatchEvent(new CustomEvent("weft-update", { detail: Object.assign(from, to) }));
+    flush();
+    const other = await render(from, "shared");
+    same("shared functions with " + JSON.stringify(to), root.innerHTML, other.innerHTML);
+    other.parentNode.remove();
+  }
+  deactivate(root);
+  root.parentNode.remove();
+
+  // Every character of the planes that have letters, many at a time.
+  const { lower, space } = await (await fetch("/unicode")).json();
+  const wrong = [];
+  for (let start = 0; start < 0x20000; start += 256) {
+    const chars = [];
+    for (let c = start; c < start + 256; c++) if (c < 0xd800 || c >= 0xe000) chars.push(String.fromCodePoint(c));
+    if (toLower(chars.join("")) === chars.map((s) => lower[s] ?? s).join("")) continue;
+    wrong.push(...chars.filter((s) => toLower(s) !== (lower[s] ?? s)));
+  }
+  // Browsers can know letters that are newer than Go's tables.
+  const known = await (await fetch("/unicode?known=" + encodeURIComponent(wrong.join("")))).text();
+  same("letters that Go lowers in another way", known, "");
+  const other = ["\ufeff", "\u200b", "\u180e", "\x1c", "\0", "x"];
+  same("space", [space, other].map((list) => list.filter((s) => trimSpace(`${s}a${s}b${s}${s}`) === `a${s}b`).length), [space.length, 0]);
+  same("only space", trimSpace(space.join("")), "");
+}
+
 // For fields_test.go to type in.
 globalThis.open = async () => activate(await render(base));
 
-checkAll().then(checkGroups).then(checkParts).catch((error) => failures.push(String(error.stack))).then(() => {
+checkAll().then(checkGroups).then(checkParts).then(checkShared).catch((error) => failures.push(String(error.stack))).then(() => {
   const answer = document.createElement("pre");
   answer.id = "answers";
   answer.textContent = failures.length ? failures.join("\n") : "all passed";

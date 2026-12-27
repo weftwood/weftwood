@@ -149,7 +149,7 @@ func (p *parser) planIslands(program *program, siblings packageReader) {
 			continue
 		}
 		ctx := islandPlanner{
-			exprCompiler: exprCompiler{p, prefix, exprScope{param.name.text: {goCode: param.name.text, jsCode: param.name.text, typ: wire}}, pkg, nil},
+			exprCompiler: exprCompiler{p, prefix, exprScope{param.name.text: {goCode: param.name.text, jsCode: param.name.text, typ: wire}}, pkg, imp.specs, nil},
 			mutable:      make(map[string]bool),
 			hasScript:    c.island.script != nil,
 			canvas:       -1,

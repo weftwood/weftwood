@@ -1,6 +1,7 @@
 package compiler
 
 import (
+	"bytes"
 	"fmt"
 	"go/ast"
 	"go/build"
@@ -80,14 +81,15 @@ func readPackageDir(p *parser, pkg, dir string, weft bool) []goSource {
 // invalid type if a DTO refers to it.
 func (p *parser) wirePackage(siblings packageReader) (*types.Package, *wireImporter) {
 	sources := []goSource{{p.file.Name(), p.masked}}
-	imp := &wireImporter{p: p, fs: token.NewFileSet(), packages: make(map[string]*types.Package)}
+	imp := &wireImporter{p: p, fs: token.NewFileSet(), packages: make(map[string]*types.Package), funcs: make(map[*types.Func]*ast.FuncDecl)}
 	if siblings != nil {
 		sources = append(sources, siblings(p, p.packageName)...)
 		if dir, err := filepath.Abs(filepath.Dir(p.file.Name())); err == nil {
 			imp.root, imp.module = findModule(dir)
 		}
 	}
-	return imp.check(p.packageName, p.packageName, sources), imp
+	p.refs.imp, p.refs.own = imp, imp.check(p.packageName, p.packageName, sources)
+	return p.refs.own, imp
 }
 
 // wireImporter loads the types of other packages in the app's module, so that
@@ -98,10 +100,14 @@ type wireImporter struct {
 	fs           *token.FileSet
 	root, module string // "" without a module
 	specs        []*ast.ImportSpec
-	packages     map[string]*types.Package // nil while loading, or if it failed
+	packages     map[string]*types.Package     // nil while loading, or if it failed
+	funcs        map[*types.Func]*ast.FuncDecl // shared ones
 }
 
 func (imp *wireImporter) Import(path string) (*types.Package, error) {
+	if pkg := sharedStd()[path]; pkg != nil {
+		return pkg, nil
+	}
 	dir, ok := imp.dir(path)
 	if !ok {
 		return nil, fmt.Errorf("%s is not in this module", path)
@@ -126,8 +132,13 @@ func (imp *wireImporter) Import(path string) (*types.Package, error) {
 func (imp *wireImporter) check(path, name string, sources []goSource) *types.Package {
 	own := name != ""
 	var files []*ast.File
+	var shared []*ast.FuncDecl
 	for i, src := range sources {
-		f, _ := goparser.ParseFile(imp.fs, src.name, src.src, goparser.SkipObjectResolution)
+		mode := goparser.SkipObjectResolution
+		if bytes.Contains(src.src, []byte(sharedDirective)) {
+			mode |= goparser.ParseComments
+		}
+		f, _ := goparser.ParseFile(imp.fs, src.name, src.src, mode)
 		if f == nil || f.Name == nil {
 			continue
 		}
@@ -144,7 +155,12 @@ func (imp *wireImporter) check(path, name string, sources []goSource) *types.Pac
 		var decls []ast.Decl
 		for _, d := range f.Decls {
 			gen, ok := d.(*ast.GenDecl)
+			fn, _ := d.(*ast.FuncDecl)
 			switch {
+			case fn != nil && fn.Recv == nil && isShared(fn):
+				decls = append(decls, d)
+				shared = append(shared, fn)
+				usedInFunc(fn, used)
 			case ok && gen.Tok == token.IMPORT:
 				// Added below.
 			case ok && (gen.Tok == token.TYPE || gen.Tok == token.CONST):
@@ -172,7 +188,52 @@ func (imp *wireImporter) check(path, name string, sources []goSource) *types.Pac
 	}
 	cfg := types.Config{IgnoreFuncBodies: true, Error: func(error) {}, Importer: imp}
 	pkg, _ := cfg.Check(path, imp.fs, files, nil)
+	for _, decl := range shared {
+		if fn, ok := pkg.Scope().Lookup(decl.Name.Name).(*types.Func); ok {
+			imp.funcs[fn] = decl
+		}
+	}
 	return pkg
+}
+
+// usedInFunc adds the package names that a function can refer to: those before a
+// dot, except its variables.
+func usedInFunc(fn *ast.FuncDecl, used map[string]bool) {
+	names, variables := make(map[string]bool), make(map[string]bool)
+	ast.Inspect(fn, func(n ast.Node) bool {
+		var declared []ast.Expr
+		switch n := n.(type) {
+		case *ast.SelectorExpr:
+			if id, ok := n.X.(*ast.Ident); ok {
+				names[id.Name] = true
+			}
+		case *ast.Field:
+			for _, id := range n.Names {
+				declared = append(declared, id)
+			}
+		case *ast.ValueSpec:
+			for _, id := range n.Names {
+				declared = append(declared, id)
+			}
+		case *ast.AssignStmt:
+			if n.Tok == token.DEFINE {
+				declared = n.Lhs
+			}
+		case *ast.RangeStmt:
+			declared = []ast.Expr{n.Key, n.Value}
+		}
+		for _, e := range declared {
+			if id, ok := e.(*ast.Ident); ok {
+				variables[id.Name] = true
+			}
+		}
+		return true
+	})
+	for name := range names {
+		if !variables[name] {
+			used[name] = true
+		}
+	}
 }
 
 // neededImports returns the imports of this module that types can refer to. used
@@ -193,6 +254,7 @@ func (imp *wireImporter) neededImports(specs []*ast.ImportSpec, used map[string]
 	var needed []*ast.ImportSpec
 	for i, spec := range specs {
 		_, ok := imp.dir(paths[i])
+		ok = ok || sharedStd()[paths[i]] != nil
 		switch {
 		case !ok:
 		case spec.Name == nil && (used[path.Base(paths[i])] || len(unknown) > 0),
@@ -270,6 +332,7 @@ type wireType struct {
 	kind     wireKind
 	elem     *wireType
 	elemType types.Type // of a slice
+	goType   types.Type // of a struct
 	fields   map[string]wireField
 }
 
@@ -380,7 +443,7 @@ func (p *parser) checkWire(t types.Type, fs *token.FileSet, at fragment, seen ma
 			}
 		}
 		if valid {
-			w = &wireType{kind: wireStruct, fields: fields}
+			w = &wireType{kind: wireStruct, goType: t, fields: fields}
 		}
 		seen[t] = w
 		return w

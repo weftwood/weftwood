@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
+	"strings"
+	"unicode"
 
 	"github.com/weftwood/weftwood/bundle"
 	"github.com/weftwood/weftwood/render"
@@ -28,6 +30,30 @@ func App(dir string) (http.Handler, error) {
 	mux.HandleFunc("GET /fresh/fields", fresh(Fields))
 	mux.HandleFunc("GET /fresh/groups", fresh(Groups))
 	mux.HandleFunc("GET /fresh/parts", fresh(Parts))
+	mux.HandleFunc("GET /fresh/shared", fresh(Shared))
+	mux.HandleFunc("GET /unicode", func(w http.ResponseWriter, r *http.Request) {
+		if r.Form = r.URL.Query(); r.Form.Has("known") {
+			_, _ = io.WriteString(w, strings.Map(func(c rune) rune {
+				if unicode.IsGraphic(c) {
+					return c
+				}
+				return -1
+			}, r.Form.Get("known")))
+			return
+		}
+		// Every character that these functions change.
+		lower, space := make(map[string]string), []string{}
+		for c := rune(0); c <= unicode.MaxRune; c++ {
+			s := string(c)
+			if to := strings.ToLower(s); to != s {
+				lower[s] = to
+			}
+			if strings.TrimSpace(s) == "" {
+				space = append(space, s)
+			}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"lower": lower, "space": space})
+	})
 	return mux, nil
 }
 

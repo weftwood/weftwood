@@ -654,6 +654,61 @@ error is at the call and names the line in the component. A few things to know:
 
 For a component that needs Go code and never changes, use a server call.
 
+### Go functions in islands
+
+Mark a Go function with `//weft:shared` to call it in the expressions of an island. The
+server runs it as Go. For the browser, the compiler translates it to TypeScript, so a
+price, a search or a check has one source:
+
+```go
+// Total is in cents, after a discount in percent.
+//
+//weft:shared
+func Total(lines []Line, discount int) int {
+    sum := 0
+    for _, line := range lines {
+        sum += line.Price * line.Quantity
+    }
+    return sum - sum*discount/100
+}
+```
+
+```go
+island component Cart(props CartProps) {
+    state lines = props.Lines
+    computed total = Total(lines, props.Discount)
+    <p>{total} cents</p>
+}
+```
+
+The function can be in a `.go` or `.weft` file of the island's package, or in another
+package of your Go module, such as `pricing.Total(lines, discount)`. Your server code
+and tests call it like any other function. To use the result in a script, give it to a
+`computed` and read that.
+
+Both versions return the same result, to the last bit. So only a part of Go is
+possible, and anything else is an error that names the line:
+
+- **Values:** strings, booleans, `int`, `int64` and `float64`, and slices and structs
+  of what can be [wire data](#wire-data). Arithmetic with smaller integers needs
+  `int(x)` first.
+- **Statements:** variables, `if`, `switch`, `for` over a slice, a number or a
+  condition, `break`, `continue` and `return` of one value.
+- **Calls:** other shared functions, `len`, `min`, `max`, `append`, conversions,
+  `strconv.Itoa`, `Contains`, `HasPrefix`, `HasSuffix`, `Join`, `ToLower` and
+  `TrimSpace` of `strings`, and `Abs`, `Ceil`, `Floor`, `Round`, `Sqrt` and `Trunc` of
+  `math`.
+- **No changes to what others hold:** a function can set its own variables, but not
+  a field or an element. Build a new slice with `out = append(out, item)`, which can
+  start as `append([]Line{}, lines...)`.
+- **Products of floats:** write `float64(a*b) + c`. On many processors Go computes
+  `a*b + c` with one rounding instead of two, and browsers do not.
+
+There are three differences. An integer beyond ±(2^53-1) is exact in Go and an error in
+the browser, as is `items[:n]` with an `n` beyond the length but within the capacity.
+And `strings.ToLower` changes only the letters that the Unicode version of Go, or of the
+browser, knows.
+
 ### Opaque server calls
 
 Use a self-closing `<server:Component Prop={props.Field}/>` in fixed
