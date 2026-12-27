@@ -1,10 +1,86 @@
 # Database
 
 Weftwood apps use `database/sql` with the driver you choose. The `migrate`
-package creates and changes the tables. It supports PostgreSQL 14+ and SQLite
-3.35+, and adds no dependencies and no tool to install.
+package creates and changes the tables, and the `query` package loads rows into
+Go structs. They support PostgreSQL 14+ and SQLite 3.35+, and add no
+dependencies and no tool to install.
 
-## Set up
+## Queries
+
+You write SQL, and say which Go type a row is:
+
+```go
+type Note struct {
+    ID         int64
+    Title      string
+    ArchivedAt *time.Time // NULL is nil
+}
+
+var (
+    notesOf    = query.New[Note](`SELECT id, title, archived_at FROM notes WHERE user_id = $1 ORDER BY id`)
+    noteByID   = query.New[Note](`SELECT id, title, archived_at FROM notes WHERE id = $1 AND user_id = $2`)
+    addNote    = query.New[int64](`INSERT INTO notes (user_id, title) VALUES ($1, $2) RETURNING id`)
+    deleteNote = query.NewCommand(`DELETE FROM notes WHERE id = $1 AND user_id = $2`)
+)
+
+notes, err := notesOf.All(ctx, db, user.ID)
+note, err := noteByID.One(ctx, db, id, user.ID)
+id, err := addNote.One(ctx, db, user.ID, "Groceries")
+deleted, err := deleteNote.Run(ctx, db, id, user.ID) // the number of rows
+```
+
+- `db` is a `*sql.DB`, or a `*sql.Tx` to do several things in one transaction.
+- `One` returns `sql.ErrNoRows` if there is no row, and an error if there are
+  several. In a page loader, turn the first into a 404:
+
+  ```go
+  if errors.Is(err, sql.ErrNoRows) {
+      return Data{}, route.NotFound()
+  }
+  ```
+
+- `Each` reads a large result row by row: `for note, err := range q.Each(ctx, db)`.
+- A field matches the column with its name in snake case: `UserID` is `user_id`.
+  Use the tag `db:"name"` for another name and `db:"-"` for a field that is not a
+  column. Put a shared struct inside another one to add columns to it.
+- A column without a field is an error, and so is a field without a column. A
+  misspelled name never becomes an empty value.
+- A column that can be `NULL` needs a pointer or `sql.Null[T]`.
+- For SQL that you put together at run time, such as optional filters, use
+  `query.All[Note](ctx, db, text, args...)` and `query.One`. Pass values in
+  `args`, never inside the text.
+
+## Test every query
+
+One test checks all queries that the app declared with `New` and `NewCommand`
+against the real tables:
+
+```go
+func TestQueries(t *testing.T) {
+    db := testDB(t) // an empty database
+    if _, err := migrate.Up(t.Context(), db, migrate.Postgres, migrations); err != nil {
+        t.Fatal(err)
+    }
+    if err := query.Check(t.Context(), db); err != nil {
+        t.Fatal(err)
+    }
+}
+```
+
+It reports wrong SQL, tables and columns that do not exist, and columns that do
+not fit the struct, with the file and line of each query:
+
+```
+query at app/notes.go:12: ERROR: column "titel" does not exist (SQLSTATE 42703)
+query at app/notes.go:15: the query has no column title for field Title of app.Note
+```
+
+So when a migration renames a column, the test lists the queries to change.
+`Check` only sees packages that the test imports. It can't tell that a column may
+be `NULL` or has another type than its field. It runs the queries in transactions
+that it rolls back, so don't give it a database that matters.
+
+## Migrations
 
 Put numbered SQL files in a directory:
 

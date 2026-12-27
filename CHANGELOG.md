@@ -18,8 +18,11 @@ change.
   searching for words.
 - `weft new` writes an `AGENTS.md` for coding agents. An existing app can copy it from
   a new one.
+- The `query` package loads rows into Go structs: `query.New[Note]("SELECT ...")`. One
+  test with `query.Check` tries every query of the app against its tables. See
+  [database](docs/database.md#queries).
 - The `migrate` package runs numbered `.sql` files on PostgreSQL or SQLite when the app
-  starts. A file that fails leaves nothing behind. See [database](docs/database.md).
+  starts. A file that fails leaves nothing behind. See [database](docs/database.md#migrations).
 - Clearer errors for habits from React and other template languages: conditions with
   `&&`, `.map(...)`, `?:`, `{{ }}`, `onClick`, `style={...}`. `className`, `htmlFor`
   and `key` on an HTML element now give a warning.
