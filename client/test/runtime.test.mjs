@@ -585,3 +585,101 @@ test("deactivate cancels pending idle and visible activation; removed lazy islan
   assert.equal(rt.isActive(lazy), false);
   assert.deepEqual(errors, []);
 });
+
+test("lists: only the rows outside the longest increasing run move", () => {
+  const { reorder } = rt;
+  const ul = document.createElement("ul");
+  ul.innerHTML = "<li></li>".repeat(8);
+  const rows = [...ul.children];
+  let moves = [];
+  const insertBefore = ul.insertBefore;
+  ul.insertBefore = function (node, ref) {
+    moves.push(rows.indexOf(node));
+    return insertBefore.call(this, node, ref);
+  };
+  const place = (order) => {
+    moves = [];
+    const nodes = order.map((i) => rows[i] ??= document.createElement("li"));
+    reorder(ul, nodes);
+    assert.deepEqual([...ul.children], nodes);
+    return moves.sort((a, b) => a - b);
+  };
+  assert.deepEqual(place([0, 1, 2, 3, 4, 5, 6, 7]), []);
+  assert.deepEqual(place([7, 0, 1, 2, 3, 4, 5, 6]), [7]);
+  assert.deepEqual(place([7, 5, 1, 2, 3, 4, 0, 6]), [0, 5]);
+  assert.deepEqual(place([7, 5, 8, 1, 2, 3, 4, 0, 6, 9]), [8, 9]);
+  assert.equal(place([9, 6, 0, 4, 3, 2, 1, 8, 5, 7]).length, 9);
+});
+
+test("a write runs effects in a microtask, also after flush and after a disposed effect", async () => {
+  const { signal, effect, flush } = rt;
+  const a = signal(0), b = signal(0), seen = [];
+  const stop = effect(() => seen.push("a" + a()));
+  effect(() => seen.push("b" + b()));
+  seen.length = 0;
+  a.set(1);
+  flush();
+  b.set(1);
+  assert.deepEqual(seen, ["a1"]);
+  await null;
+  assert.deepEqual(seen, ["a1", "b1"]);
+  a.set(2);
+  stop();
+  b.set(2);
+  await null;
+  assert.deepEqual(seen, ["a1", "b1", "b2"]);
+  b.set(3);
+  await null;
+  assert.deepEqual(seen, ["a1", "b1", "b2", "b3"]);
+});
+
+test("each retry of a failed module asks for a new URL, and islands share it", async (t) => {
+  const requests = moduleHook(t, "twice.js", (url) => url.search === "?v=1&_weft_retry=2"
+    ? `import { island } from ${JSON.stringify(runtimeURL)}; island("Twice", () => {});`
+    : 'throw new Error("not yet");');
+  document.body.innerHTML = '<div data-island="Twice" data-on="interaction" data-module="/assets/twice.js?v=1"></div>'.repeat(2);
+  const [first, second] = document.body.children;
+  const errors = [];
+  document.body.addEventListener("weftwood:island-error", (event) => errors.push(event.target));
+  for (let failed = 2; failed <= 4; failed += 2) {
+    rt.activate(first);
+    rt.activate(second);
+    await eventually(() => errors.length === failed);
+  }
+  rt.activate(first);
+  rt.activate(second);
+  await eventually(() => rt.isActive(first) && rt.isActive(second));
+  assert.deepEqual(requests.map((url) => new URL(url).search), ["?v=1", "?v=1&_weft_retry=1", "?v=1&_weft_retry=2"]);
+});
+
+test("module URLs of a similar origin are refused", () => {
+  for (const url of ["http://localhost.example/a.js", "http://localhost:81/a.js", "https://localhost/a.js", "file:///a.js"]) {
+    const el = document.createElement("div");
+    el.dataset.island = "Foreign";
+    el.dataset.module = url;
+    let error;
+    el.addEventListener("weftwood:island-error", (event) => (error = event.detail));
+    rt.activate(el);
+    assert.match(error?.message ?? "", /same-origin module URL/, url);
+  }
+});
+
+test("only a click on a button of the island itself waits for its module", async (t) => {
+  let release;
+  globalThis.testButtonGate = new Promise((resolve) => (release = resolve));
+  t.after(() => delete globalThis.testButtonGate);
+  moduleHook(t, "button.js", () => `
+    import { island } from ${JSON.stringify(runtimeURL)};
+    await globalThis.testButtonGate;
+    island("Button", () => {});
+  `);
+  const island = (inner) => `data-island="Button" data-on="interaction" data-module="/assets/button.js">${inner}`;
+  document.body.innerHTML = `<button type="button"><span ${island("<b></b>")}</span></button>` +
+    `<div ${island('<button type="button"><i></i></button>')}</div><button type="button" ${island("<u></u>")}</button>`;
+  rt.start();
+  const prevented = (selector) =>
+    !document.querySelector(selector).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  assert.deepEqual(["b", "i", "u"].map(prevented), [false, true, true]);
+  release();
+  await eventually(() => [...document.querySelectorAll("[data-island]")].every(rt.isActive));
+});
