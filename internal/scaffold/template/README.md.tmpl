@@ -9,7 +9,7 @@ Node.js.
 ```sh
 go tool weft dev      # http://127.0.0.1:3000, reloads when you save
 go tool weft check    # all errors in .weft and Go files
-go test ./...
+go tool weft test     # builds the app and runs its tests
 ```
 
 `go tool weft` runs the version of Weftwood in `go.mod`, so everyone who works

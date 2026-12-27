@@ -21,7 +21,7 @@ func TestCheck(t *testing.T) {
 	}
 	dir := t.TempDir()
 	files := map[string]string{
-		"go.mod":         "module example.com/app\n\ngo 1.26\n\nrequire github.com/weftwood/weftwood v0.0.0\n\nreplace github.com/weftwood/weftwood => " + root + "\n",
+		"go.mod":         "module example.com/app\n\ngo 1.26.0\n\nrequire github.com/weftwood/weftwood v0.0.0\n\nreplace github.com/weftwood/weftwood => " + root + "\n",
 		"weft.json":      "{}",
 		"app/page.weft":  "package app\n\nimport \"example.com/app/ui\"\n\ncomponent Page() {\n\t<p>\n\t\t<ui.Badge Text=\"a\" />\n\t</p>\n}\n",
 		"ui/badge.weft":  "package ui\n\ncomponent Badge(Text string) {\n\t<b>{Text}</b>\n}\n",

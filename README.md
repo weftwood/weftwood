@@ -49,7 +49,7 @@ and a CI workflow. Its README explains the rest. From there:
 - [Pages, forms and uploads](docs/routing.md), [streaming](docs/streaming.md),
   [components and islands](docs/compiler.md), [UI kit](docs/ui.md),
   [npm packages](docs/packages.md), [shaders](docs/shaders.md),
-  [editor support](docs/editor.md)
+  [testing](docs/testing.md), [editor support](docs/editor.md)
 - [Database](docs/database.md),
   [signup, login and password reset](docs/auth.md), [email](docs/mail.md),
   [background jobs](docs/jobs.md), [billing](docs/billing.md), [rate limits](docs/ratelimit.md)
@@ -65,6 +65,8 @@ installed version. New apps have an `AGENTS.md` for coding agents.
 - **Tiny client.** The standalone runtime is 2,385 bytes minified and gzipped. Static parts of a page ship zero JS.
 - **One binary.** `weft build` generates embedded assets. `go build` packages the whole app with standard-library Go dependencies.
 - **Safety by construction.** Only explicit public types reach the browser; output is escaped.
+- **Tests in milliseconds.** `webtest` clicks, types and runs islands in Go, with no browser to
+  install, and is checked against Chrome.
 - **Real look and feel.** Tailwind v4 works as-is (standalone binary, no Node), and accessible
   widgets build on native HTML with small, dependency-free enhancements.
 
@@ -123,6 +125,7 @@ go run ./cmd/weft bundle -minify -o app.js path/to/entry.js
 | `query/` | Typed SQL queries, and one test that checks them all. |
 | `migrate/` | Database migrations for PostgreSQL and SQLite. |
 | `ratelimit/` | Limits on logins, emails and the like, in memory or shared through the database. |
+| `webtest/` | Tests of pages, forms and islands without a browser. |
 | `ui/` | The UI kit and recipes that `weft add` copies. |
 | `cmd/weft/` | The `weft` CLI. |
 | `examples/todos/` | First end-to-end example. |

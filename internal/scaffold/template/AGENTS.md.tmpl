@@ -8,13 +8,13 @@ are Go, and there is no React.
 
 ```sh
 go tool weft check                 # after every edit: all errors, by file and line
-go tool weft build && go test ./...  # before you finish: writes generated files, runs tests
+go tool weft test                  # before you finish: writes generated files, runs tests
 go tool weft docs                  # guides for this version
 go tool weft docs routing forms    # one section
 go tool weft docs file uploads     # search
 ```
 
-Do not edit `*_weft.go`, `*_weft.client.ts` or `webassets/`. `weft build` writes them.
+Do not edit `*_weft.go`, `*_weft.client.ts` or `webassets/`. `weft build` and `weft test` write them.
 Commit them with your change.
 
 ## Pages
@@ -103,6 +103,20 @@ island component Stepper(props StepperProps) {
   `count.update(fn)`. In markup, write `{count}`.
 - A list in an island needs a key: `for _, task := range tasks key={task.ID} {`.
 - Prefer links and forms to an island. They work without JavaScript and navigate fast.
+
+## Tests
+
+Test pages, forms and islands with `webtest`, as in `main_test.go`. It finds things by the
+words a person sees and needs no browser and no mocks. Do not add Playwright or jsdom.
+
+```go
+page := webtest.Open(t, newHandler(), "/messages")
+page.Fill("Name", "Ada")
+page.Click("Send")
+page.Within("li", "Ada").See("Hello")
+```
+
+When a step fails, its message lists what is on the page. See `go tool weft docs testing`.
 
 ## Rules
 

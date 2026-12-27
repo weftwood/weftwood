@@ -12,6 +12,9 @@ change.
 - `weft lsp`, a language server for `.weft` files: compiler and Go errors while you
   type, completion, hover, go to definition and an outline. There is an extension for
   VS Code in `editors/vscode`. See [editor support](docs/editor.md).
+- The `webtest` package tests pages, forms and islands without a browser: `page.Click`,
+  `page.Fill`, `page.See`. It runs the app's real scripts, in milliseconds. `weft test`
+  builds the app and runs its tests. See [testing](docs/testing.md).
 - `weft check` reports every compiler error, Go type error and `go vet` problem at
   its place in the `.weft` or Go file, without writing files. `-json` is for tools.
 - `weft docs` prints the guides for the installed version: by topic, by section, or by

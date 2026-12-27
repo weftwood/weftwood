@@ -134,6 +134,24 @@ func TestNew(t *testing.T) {
 	run("go", "tool", "weft", "build", "-check")
 	run("go", "vet", "./...")
 	run("go", "test", "./...")
+	// weft test runs an island as it is now, not as it was built before.
+	page := filepath.Join(dir, "app", "page.weft")
+	source, err := os.ReadFile(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(page, bytes.Replace(source, []byte("n => n + step"), []byte("n => n + 2 * step"), 1), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	failing := exec.Command("go", "tool", "weft", "test", "./...", "-run", "Home")
+	failing.Dir, failing.Env = dir, append(os.Environ(), "GOWORK=off", "GOFLAGS=")
+	if out, err := failing.CombinedOutput(); err == nil || !strings.Contains(string(out), `See("4")`) {
+		t.Errorf("weft test after an edit that breaks the counter: %v\n%s", err, out)
+	}
+	if err := os.WriteFile(page, source, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run("go", "tool", "weft", "test")
 	run("go", "build", "-o", "bin/server", ".")
 	if out := run("gofmt", "-l", "."); out != "" {
 		t.Errorf("not formatted: %s", out)

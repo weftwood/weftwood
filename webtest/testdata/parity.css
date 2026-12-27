@@ -1,0 +1,10 @@
+@layer base, utilities;
+@layer utilities { .hidden { display: none } .block { display: block } @media (min-width: 48rem) { .md\:block { display: block } .md\:hidden { display: none } } }
+@layer base { [hidden]:where(:not([hidden="until-found"])) { display: none !important } p.hidden { display: block } }
+@layer utilities { p.low.layered { display: none } }
+.low { display: block }
+.force { display: block !important }
+.ghost { visibility: hidden } .ghost .solid { visibility: visible }
+.nest { & i { display: none } }
+@media print { .print { display: none } }
+.dark-only { display: none } @media (prefers-color-scheme: dark) { .dark-only { display: block } }
