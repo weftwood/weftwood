@@ -128,6 +128,60 @@ island component Fields(props FieldsProps) {
     </form>
 }
 
+type GroupsProps struct {
+    Items []Item `json:"items"`
+    Open bool `json:"open"`
+}
+
+type Item struct {
+    ID string `json:"id"`
+    Name string `json:"name"`
+    Tags []Option `json:"tags"`
+}
+
+island component Groups(props GroupsProps) {
+    state items = props.Items
+    state open = props.Open
+    <script lang="ts">
+        const refresh = (event: CustomEvent) => {
+            items.set(event.detail.items)
+            open.set(event.detail.open)
+        }
+    </script>
+    <section on:weft-update={refresh}>
+        <table><tbody>
+            for _, item := range items key={item.ID} {
+                state more = false
+                <tr>
+                    <td><button type="button" aria-expanded={more} on:click={() => more.set(!more())}>{item.Name}</button></td>
+                </tr>
+                if more || open {
+                    <tr class="detail"><td>
+                        <input aria-label={item.Name}>
+                        <ul>
+                            for _, tag := range item.Tags key={tag.ID} {
+                                <li>{tag.Label}</li>
+                            }
+                        </ul>
+                    </td></tr>
+                }
+            }
+        </tbody></table>
+        <dl>
+            for _, item := range items key={item.ID} {
+                <dt>{item.Name}</dt>
+                <dd>{len(item.Tags)}</dd>
+                <dd title={item.Name}>Same</dd>
+            }
+        </dl>
+        <p>
+            for _, item := range items key={item.ID} {
+                <b>{item.Name}</b>: {len(item.Tags)};
+            }
+        </p>
+    </section>
+}
+
 component Plain(Choice string, Level size, Text string) {
     <select value={Choice}>
         <option value="a">A</option>

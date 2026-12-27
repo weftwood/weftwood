@@ -194,7 +194,7 @@ export function tpl(html) {
 
 // ---------- keyed lists ----------
 
-const move =
+export const move =
   typeof Element !== "undefined" && "moveBefore" in Element.prototype
     ? (parent, node, ref) => (node.isConnected ? parent.moveBefore(node, ref) : parent.insertBefore(node, ref))
     : (parent, node, ref) => parent.insertBefore(node, ref);
@@ -205,7 +205,7 @@ const move =
  * row(itemSignal, existingNodeOrNull) runs in a per-key scope and returns
  * the row element. Returns a disposer for the list's effects and row scopes.
  */
-export function list(parent, items, key, row) {
+export function list(parent, items, key, row, place = reorder) {
   return root((dispose) => {
     const scope = owner;
     let rows = new Map();
@@ -241,7 +241,7 @@ export function list(parent, items, key, row) {
           r.node.remove();
         }
       }
-      reorder(parent, nodes);
+      place(parent, nodes);
       rows = next;
     });
     return dispose;
@@ -249,7 +249,7 @@ export function list(parent, items, key, row) {
 }
 
 // Move only the nodes outside the longest increasing subsequence of current positions.
-function reorder(parent, nodes) {
+export function reorder(parent, nodes) {
   const pos = new Map([...parent.children].map((n, i) => [n, i]));
   const keep = lis(nodes.map((n) => pos.get(n) ?? -1));
   let anchor = null;

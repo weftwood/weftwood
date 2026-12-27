@@ -13,9 +13,9 @@ const same = (name, got, want) => {
   if (got !== want) failures.push(`${name}: got ${got}, want ${want}`);
 };
 
-async function render(props) {
+async function render(props, island = "fields") {
   const holder = document.createElement("div");
-  holder.innerHTML = await (await fetch("/fresh?props=" + encodeURIComponent(JSON.stringify(props)))).text();
+  holder.innerHTML = await (await fetch(`/fresh/${island}?props=` + encodeURIComponent(JSON.stringify(props)))).text();
   document.body.append(holder);
   return holder.firstElementChild;
 }
@@ -162,10 +162,67 @@ async function checkAll() {
   });
 }
 
+// Rows with several nodes: the live island must have the nodes of a fresh render.
+async function checkGroups() {
+  const item = (id, tags = 0) => ({ id, name: "Item " + id, tags: options(..."xyz".slice(0, tags)) });
+  const html = (el) => el.innerHTML.replace(/ data-state="[^"]*"/, "");
+  for (const open of [false, true]) {
+    const root = await render({ items: [item("a", 2), item("b"), item("c", 1)], open }, "groups");
+    const changes = [];
+    const observer = new MutationObserver((records) => changes.push(...records));
+    observer.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
+    activate(root);
+    same("activation writes nothing", changes.concat(observer.takeRecords()).length, 0);
+    observer.disconnect();
+    const button = (id) => root.querySelector(`tr[data-k="${id}"] button`);
+    const body = root.querySelector("tbody"), b = button("b");
+    let step = 0;
+    const set = async (items, open) => {
+      root.dispatchEvent(new CustomEvent("weft-update", { detail: { items, open } }));
+      flush();
+      const other = await render({ items, open }, "groups");
+      same(`rows, open ${open}, step ${++step}`, html(root), html(other));
+      other.parentNode.remove();
+    };
+    await set([item("c", 1), item("a", 2), item("b")], open);
+    await set([item("b"), item("c", 3), item("a", 2)], open);
+    await set([item("a"), item("d", 1), item("b", 1)], !open);
+    await set([item("e"), item("b", 1), item("d"), item("a")], open);
+    await set([item("a"), item("b", 1), item("c"), item("d"), item("e")], !open);
+    await set([item("e"), item("d"), item("c"), item("b", 1), item("a")], !open);
+    same("rows keep their element", button("b") === b, true);
+    await set([], open);
+    await set([item("b"), item("a", 1)], open);
+
+    // A row's own state moves with it, and what the person typed.
+    await set([item("a"), item("b", 1), item("c")], false);
+    button("a").click();
+    flush();
+    const detail = body.querySelector(".detail"), field = detail.querySelector("input");
+    same("the detail row opens below its row", detail.previousElementSibling.dataset.k, "a");
+    field.value = "typed";
+    root.dispatchEvent(new CustomEvent("weft-update", { detail: { items: [item("c"), item("b"), item("a")], open: false } }));
+    flush();
+    same("the detail row moves along", [...body.children].map((tr) => tr.dataset.k ?? tr.querySelector("input").value), ["c", "b", "a", "typed"]);
+    same("the same detail row", body.lastElementChild === detail, true);
+    let error = "";
+    try {
+      root.dispatchEvent(new CustomEvent("weft-update", { detail: { items: [item("a"), item("x"), item("x")], open: false } }));
+      flush();
+    } catch (e) {
+      error = e.message;
+    }
+    same("a repeated key", [error, body.children.length], ['weftwood: duplicate list key "x"', 4]);
+    deactivate(root);
+    same("deactivation leaves the rows", body.children.length, 4);
+    root.parentNode.remove();
+  }
+}
+
 // For fields_test.go to type in.
 globalThis.open = async () => activate(await render(base));
 
-checkAll().catch((error) => failures.push(String(error.stack))).then(() => {
+checkAll().then(checkGroups).catch((error) => failures.push(String(error.stack))).then(() => {
   const answer = document.createElement("pre");
   answer.id = "answers";
   answer.textContent = failures.length ? failures.join("\n") : "all passed";

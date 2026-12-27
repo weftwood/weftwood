@@ -53,7 +53,7 @@ func TestIslandDiagnostics(t *testing.T) {
 		{"reserved attribute", "type P struct{}", "p P", `<div data-w-b="1"></div>`, islandError, "reserved"},
 		{"unkeyed state loop", "type P struct{ Items []int }", "p P", "state items = p.Items\n<ul>\nfor _, i := range items { <li>{i}</li> }\n</ul>", islandError, "Go-only markup"},
 		{"non-shared row", "type P struct{ Items []int }", "p P", "state items = p.Items\n<ul>\nfor _, i := range items key={i} { <li><Other/></li> }\n</ul>", islandError, "browser-created"},
-		{"invalid row shape", "type P struct{ Items []int }", "p P", "state items = p.Items\n<ul>\nfor _, i := range items key={i} { <li></li><li></li> }\n</ul>", islandError, "one real HTML row"},
+		{"invalid row shape", "type P struct{ Items []int }", "p P", "state items = p.Items\n<ul>\nfor _, i := range items key={i} {\nif i > 0 { <li></li> }\n}\n</ul>", islandError, "start each row"},
 		{"row state collision", "type P struct{ Rows []string }", "p P", "<ul>\nfor _, row := range p.Rows key={row} {\nstate row = row\n<li></li>\n}\n</ul>", islandError, "conflicts with a shared name"},
 		{"row state placement", "type P struct{ Rows []string }", "p P", "<ul>\nfor _, row := range p.Rows key={row} {\n<li>\nstate draft = row\n</li>\n}\n</ul>", islandError, "before the markup"},
 		{"row state outside key", "type P struct{ Rows []string }", "p P", "<div>\nfor _, row := range p.Rows {\nstate draft = row\n}\n</div>", islandError, "before the markup"},

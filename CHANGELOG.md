@@ -19,6 +19,9 @@ change.
   `<select value={size}>`, `<textarea>{note}</textarea>`, and inputs for numbers, dates,
   times, colors, email addresses and URLs. `<select value={...}>` also works in
   components that are not islands. See [form fields](docs/compiler.md#form-fields).
+- A row of a keyed list can have several elements, such as `<dt>` with `<dd>`, or a table
+  row with a detail row that opens. See
+  [lists](docs/compiler.md#branches-lists-and-sinks).
 
 **Faster**
 
@@ -46,6 +49,8 @@ change.
   stop streaming, as `Header(r).Set` does. A page with `cache-control: public` could be
   streamed, and lost its own `ETag`.
 - `<textarea>{text}</textarea>` lost a line break at the start of its text.
+- `webtest` no longer hangs when a script moves an element before itself with
+  `moveBefore`.
 - A closing tag in capitals, such as `</TITLE>`, gives an error that says so.
 - `weft dev` no longer turns `Infinity` and `NaN` in an island's state into `null` when
   it reloads the page.

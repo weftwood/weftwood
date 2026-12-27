@@ -222,6 +222,7 @@ func (g *generator) islandList(list islandList) {
 	g.checked("%sRender.UniqueIslandKey(%s, %s)", g.prefix, seen, key)
 	g.islandStates(list.states)
 	g.islandElement(list.row, "", key)
+	g.islandNodes(list.rest)
 	g.flush()
 	g.emit("}\n")
 }

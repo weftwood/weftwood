@@ -262,6 +262,9 @@ class Node extends EventTarget {
   }
   moveBefore(node, ref) {
     if (!node.isConnected || !this.isConnected) throw new DOMException("moveBefore needs connected nodes.", "HierarchyRequestError");
+    if (node.contains(this)) throw new DOMException("The new child element contains the parent.", "HierarchyRequestError");
+    if (ref && ref.parentNode !== this) throw new DOMException("The node before which the node is to be moved is not a child of this node.", "NotFoundError");
+    if (node === ref) ref = node.nextSibling;
     const active = document._active;
     unlink(node);
     link(this, node, ref ?? null);
