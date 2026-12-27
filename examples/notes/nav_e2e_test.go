@@ -192,7 +192,7 @@ func TestE2EChromeNavPreserve(t *testing.T) {
 	if state.Title != "Welcome" || state.Focus != "h1:Welcome" || state.Y != 0 {
 		t.Fatalf("title/focus/scroll after push: %+v", state)
 	}
-	b.Run(chromedp.Poll(`document.querySelector("[data-weft-announcer]").textContent === "Welcome"`, nil))
+	b.Run(chromedp.Poll(`document.querySelector("[data-weft-announcer][role=status][aria-live=polite]").textContent === "Welcome"`, nil))
 	b.Run(chromedp.Click("article button", chromedp.ByQuery),
 		chromedp.Poll(`document.querySelector("article output").textContent === "1"`, nil))
 

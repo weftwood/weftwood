@@ -329,9 +329,11 @@ export function startNav() {
   const s = new CSSStyleSheet();
   s.replaceSync(CSS);
   d.adoptedStyleSheets.push(s);
-  const t = d.createElement("template");
-  t.innerHTML = '<div data-weft-announcer role=status aria-live=polite></div>';
-  d.body?.append((ann = t.content.firstChild));
+  ann = d.createElement("div");
+  ann.setAttribute("data-weft-announcer", "");
+  ann.role = "status";
+  ann.ariaLive = "polite";
+  d.body?.append(ann);
   addEventListener("pageshow", (e) => e.persisted && (clear(), drop()));
   for (const t of ["pointerover", "pointerdown", "pointercancel"]) d.addEventListener(t, onPointer);
   navigation.addEventListener("navigate", onNavigate);
