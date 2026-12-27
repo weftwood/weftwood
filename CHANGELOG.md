@@ -48,6 +48,11 @@ change.
   attributes, and clicks that the keyboard cannot reach. It stays silent when a component
   or a dynamic value could supply what is missing. See
   [accessibility](docs/compiler.md#accessibility).
+- `weft fmt` gives `.weft` files one style, without options, as gofmt does for Go. Editors
+  can format on save. It compiles every file it changes before and after, and never
+  writes one that would behave differently. The UI kit is formatted too: if you have
+  copied components, run `weft update` before the first `weft fmt`. See
+  [format](docs/compiler.md#format).
 
 **Faster**
 

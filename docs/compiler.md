@@ -391,7 +391,7 @@ diagnostic on stderr. Filesystem and staleness messages still use plain text.
 | WEFT0031 | Warning | `id` that is on the page more than once, or `<label for>` without its element |
 | WEFT0032 | Warning | Unknown ARIA attribute or role, or invalid value |
 | WEFT0033 | Warning | Problem for keyboard users, such as `on:click` on a `<div>` |
-| WEFT0040 | Error | `weft fmt` would change what the file does; this is a bug in it |
+| WEFT0034 | Error | `weft fmt` would change what the file does; this is a bug in it |
 
 Island diagnostics and accessibility warnings can include `endLine` and `endColumn` in JSON. These fields
 mark the exclusive end of the offending source span. Syntax errors from esbuild

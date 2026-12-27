@@ -14,7 +14,7 @@ import (
 	"github.com/evanw/esbuild/pkg/api"
 )
 
-const formatError = "WEFT0040"
+const formatError = "WEFT0034"
 
 // Format returns src in the one style of weft fmt. It changes nothing but
 // layout: it compiles a file that it changed again and compares the results.
