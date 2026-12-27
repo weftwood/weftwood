@@ -256,7 +256,7 @@ function onNavigate(ev) {
             if (n.hasAttribute("data-island")) is.push(n);
             is.push(...qa(n, "[data-island]"));
           }
-          for (let i = is.length; i--; ) try { deactivate(is[i]); } catch (e) { globalThis.reportError?.(e); }
+          for (let i = is.length; i--; ) try { deactivate(is[i]); } catch (e) { reportError(e); }
 
           let box;
           if (!k) {
@@ -299,7 +299,7 @@ function onNavigate(ev) {
           queueMicrotask(() => (ann.textContent = d.title));
         };
         // A swipe back may have been animated by the browser already.
-        const vt = go && !ev.hasUAVisualTransition && d.startViewTransition && rule(d.styleSheets);
+        const vt = go && !ev.hasUAVisualTransition && rule(d.styleSheets);
         if (vt?.navigation === "auto") {
           const t = d.startViewTransition({ update: swap, types: [...vt.types, dir] });
           // This rejects when the browser skips the animation, as in a hidden tab.
@@ -327,7 +327,9 @@ export function startNav() {
   const d = document;
   bid = q(d, "meta[name=weft-build]")?.content || "";
   qa(d, "script[type=module][src]").forEach((s) => loaded.add(s.src));
-  try { const s = new CSSStyleSheet(); s.replaceSync(CSS); d.adoptedStyleSheets.push(s); } catch {}
+  const s = new CSSStyleSheet();
+  s.replaceSync(CSS);
+  d.adoptedStyleSheets.push(s);
   const t = d.createElement("template");
   t.innerHTML = '<div data-weft-announcer role=status aria-live=polite></div>';
   d.body?.append((ann = t.content.firstChild));
