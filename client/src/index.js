@@ -386,7 +386,7 @@ function capture(ev) {
   // Focus and editing events keep their native behavior. Before a module is
   // available, only explicit type=button clicks can safely wait for replay.
   const replay = lazy
-    ? ev.type === "click" && ev.target.closest('button[type="button"]')?.closest("[data-island]") === el
+    ? ev.type === "click" && el.contains(ev.target.closest('button[type="button"]'))
     : defs[el.dataset.island] && (ev.type === "click" || ev.type === "submit");
   if (replay) {
     ev.stopImmediatePropagation();
