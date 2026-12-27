@@ -47,6 +47,7 @@ Usage:
   weft dev [-addr addr] [-host host]   run an app with browser reloads
   weft gen [-check] [-json] [dirs...]   generate Go and island TypeScript from .weft components
   weft check [-json] [dir]              report all errors in .weft and Go files; writes nothing
+  weft test [go test arguments]         build the app here, then run its tests
   weft docs [topic] [words...]          print the guides for this version
   weft lsp                              serve editors: errors, completion, definitions
   weft bundle [-minify] [-o out] entry  bundle browser code with the embedded runtime (no Node.js)
@@ -75,6 +76,8 @@ func main() {
 		os.Exit(compiler.RunGen(os.Args[2:], os.Stderr))
 	case "check":
 		os.Exit(lsp.Check(os.Args[2:], os.Stdout, os.Stderr))
+	case "test":
+		os.Exit(runTest(os.Args[2:], os.Stdout, os.Stderr))
 	case "docs":
 		os.Exit(guide.Run(os.Args[2:], version(), os.Stdout, os.Stderr))
 	case "lsp":

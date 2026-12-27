@@ -13,6 +13,7 @@ var Topics = []struct{ Name, About string }{
 	{"ui", "the UI kit: weft add, diff and update, themes"},
 	{"build", "weft.json, assets, Tailwind CSS, public files"},
 	{"dev", "weft dev: live reload and the error overlay"},
+	{"testing", "test pages, forms and islands without a browser"},
 	{"editor", "weft lsp and editor setup"},
 	{"streaming", "send slow parts of a page later with await"},
 	{"navigation", "navigation without full page loads, prefetching"},

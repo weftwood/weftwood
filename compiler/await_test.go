@@ -230,7 +230,7 @@ func TestAwaitGoTypeErrorPosition(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	goMod := "module example.com/awaittest\n\ngo 1.26\n\nrequire github.com/weftwood/weftwood v0.0.0\nreplace github.com/weftwood/weftwood => " + repoRoot + "\n"
+	goMod := "module example.com/awaittest\n\ngo 1.26.0\n\nrequire github.com/weftwood/weftwood v0.0.0\nreplace github.com/weftwood/weftwood => " + repoRoot + "\n"
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(goMod), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -312,7 +312,7 @@ func TestAwaitRouteDiscoveryAndLateEntry(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("go.mod", "module example.com/streamapp\n\ngo 1.26\n")
+	write("go.mod", "module example.com/streamapp\n\ngo 1.26.0\n")
 	write("weft.json", `{"output":"webassets","routes":"app"}`)
 	write("widgets/badge.weft", `package widgets
 

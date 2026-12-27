@@ -374,7 +374,7 @@ func main() {
 	if err != nil { panic(err) }
 	s.Send(nil, &mail.Message{})
 }`
-	mod := "module example.test/app\ngo 1.26\nrequire github.com/weftwood/weftwood v0.0.0\nreplace github.com/weftwood/weftwood => " + root + "\n"
+	mod := "module example.test/app\ngo 1.26.0\nrequire github.com/weftwood/weftwood v0.0.0\nreplace github.com/weftwood/weftwood => " + root + "\n"
 	for name, content := range map[string]string{"main.go": source, "go.mod": mod} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
 			t.Fatal(err)

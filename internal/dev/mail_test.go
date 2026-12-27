@@ -183,7 +183,7 @@ func TestMailFromDevApp(t *testing.T) {
 	}
 	app := t.TempDir()
 	for name, content := range map[string]string{
-		"go.mod": "module example.test/app\n\ngo 1.26\nrequire github.com/weftwood/weftwood v0.0.0\n" +
+		"go.mod": "module example.test/app\n\ngo 1.26.0\nrequire github.com/weftwood/weftwood v0.0.0\n" +
 			"replace github.com/weftwood/weftwood => " + strconv.Quote(root) + "\n",
 		"weft.json": `{"output":"webassets","css":{"style":{"path":"app.css"}}}`,
 		"app.css":   "body { color: black; }\n",

@@ -20,7 +20,7 @@ func tempModule(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	write(t, filepath.Join(dir, "go.mod"), []byte("module fixture\n\ngo 1.26\n"+
+	write(t, filepath.Join(dir, "go.mod"), []byte("module fixture\n\ngo 1.26.0\n"+
 		"require github.com/weftwood/weftwood v0.0.0\n"+
 		"replace github.com/weftwood/weftwood => "+strconv.Quote(root)+"\n"))
 	return dir

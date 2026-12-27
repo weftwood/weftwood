@@ -134,6 +134,8 @@ jobs:
         with:
           go-version: "1.26"
       - run: test -x "$CHROME_PATH"
+      - name: Check that webtest behaves like Chrome
+        run: go test ./webtest -run E2E -v
       - run: go test ./examples/workbench/ -run E2E -v
       - run: go test ./examples/ui-gallery/ -run E2E -v
       - run: go test ./examples/counter-weft/ -run E2E -v

@@ -1,0 +1,278 @@
+[
+ [
+  "pointerdown plain",
+  "mousedown plain 1 0 1",
+  "focus plain",
+  "focusin plain",
+  "pointerup plain",
+  "mouseup plain 1 0 0",
+  "click plain 1 0 0"
+ ],
+ [
+  "pointerdown nofocus",
+  "mousedown nofocus 1 0 1",
+  "pointerup nofocus",
+  "mouseup nofocus 1 0 0",
+  "click nofocus 1 0 0"
+ ],
+ [
+  "keydown plain Enter Enter 13",
+  "keypress plain Enter Enter 13",
+  "click plain 0 0 0",
+  "keyup plain Enter Enter 13"
+ ],
+ [
+  "keydown plain   Space 32",
+  "keypress plain   Space 32",
+  "keyup plain   Space 32",
+  "click plain 0 0 0"
+ ],
+ [
+  "pointerdown send",
+  "mousedown send 1 0 1",
+  "blur plain",
+  "focusout plain",
+  "focus send",
+  "focusin send",
+  "pointerup send",
+  "mouseup send 1 0 0",
+  "click send 1 0 0",
+  "invalid name",
+  "blur send",
+  "focusout send",
+  "focus name",
+  "focusin name"
+ ],
+ [
+  "keydown name h KeyH 72",
+  "keypress name h KeyH 104",
+  "beforeinput name insertText h",
+  "input name insertText h",
+  "keyup name h KeyH 72"
+ ],
+ [
+  "keydown name i KeyI 73",
+  "keypress name i KeyI 105",
+  "beforeinput name insertText i",
+  "input name insertText i",
+  "keyup name i KeyI 73"
+ ],
+ [
+  "keydown name Backspace Backspace 8",
+  "beforeinput name deleteContentBackward null",
+  "input name deleteContentBackward null",
+  "keyup name Backspace Backspace 8"
+ ],
+ [
+  "keydown name Enter Enter 13",
+  "keypress name Enter Enter 13",
+  "beforeinput name insertLineBreak null",
+  "change name",
+  "click send 0 0 0",
+  "submit form",
+  "submitter send",
+  "keyup name Enter Enter 13"
+ ],
+ [
+  "keydown name Tab Tab 9",
+  "blur name",
+  "focusout name",
+  "focus agree",
+  "focusin agree",
+  "keyup agree Tab Tab 9"
+ ],
+ [
+  "keydown agree   Space 32",
+  "keypress agree   Space 32",
+  "keyup agree   Space 32",
+  "click agree 0 0 0",
+  "input agree",
+  "change agree"
+ ],
+ [
+  "pointerdown agree",
+  "mousedown agree 1 0 1",
+  "pointerup agree",
+  "mouseup agree 1 0 0",
+  "click agree 1 0 0",
+  "input agree",
+  "change agree"
+ ],
+ [
+  "pointerdown r2",
+  "mousedown r2 1 0 1",
+  "blur agree",
+  "focusout agree",
+  "focus r2",
+  "focusin r2",
+  "pointerup r2",
+  "mouseup r2 1 0 0",
+  "click r2 1 0 0",
+  "input r2",
+  "change r2"
+ ],
+ [
+  "keydown r2 ArrowUp ArrowUp 38",
+  "blur r2",
+  "focusout r2",
+  "focus r1",
+  "focusin r1",
+  "click r1 0 0 0",
+  "input r1",
+  "change r1",
+  "keyup r1 ArrowUp ArrowUp 38"
+ ],
+ [
+  "keydown r1 Tab Tab 9",
+  "blur r1",
+  "focusout r1",
+  "focus notes",
+  "focusin notes",
+  "keyup notes Tab Tab 9"
+ ],
+ [
+  "keydown notes x KeyX 88",
+  "keypress notes x KeyX 120",
+  "beforeinput notes insertText x",
+  "input notes insertText x",
+  "keyup notes x KeyX 88"
+ ],
+ [
+  "keydown notes Enter Enter 13",
+  "keypress notes Enter Enter 13",
+  "beforeinput notes insertLineBreak null",
+  "input notes insertLineBreak null",
+  "keyup notes Enter Enter 13"
+ ],
+ [
+  "pointerdown send",
+  "mousedown send 1 0 1",
+  "change notes",
+  "blur notes",
+  "focusout notes",
+  "focus send",
+  "focusin send",
+  "pointerup send",
+  "mouseup send 1 0 0",
+  "click send 1 0 0",
+  "submit form",
+  "submitter send"
+ ],
+ [
+  "pointerdown sum",
+  "mousedown sum 1 0 1",
+  "blur send",
+  "focusout send",
+  "focus sum",
+  "focusin sum",
+  "pointerup sum",
+  "mouseup sum 1 0 0",
+  "click sum 1 0 0",
+  "toggle more"
+ ],
+ [
+  "keydown sum Enter Enter 13",
+  "keypress sum Enter Enter 13",
+  "click sum 0 0 0",
+  "keyup sum Enter Enter 13",
+  "toggle more"
+ ],
+ [
+  "pointerdown frag",
+  "mousedown frag 1 0 1",
+  "blur sum",
+  "focusout sum",
+  "focus frag",
+  "focusin frag",
+  "pointerup frag",
+  "mouseup frag 1 0 0",
+  "click frag 1 0 0",
+  "blur frag",
+  "focusout frag",
+  "hashchange window"
+ ],
+ [
+  "pointerdown open",
+  "mousedown open 1 0 1",
+  "focus open",
+  "focusin open",
+  "pointerup open",
+  "mouseup open 1 0 0",
+  "click open 1 0 0",
+  "blur open",
+  "focusout open",
+  "focus inside",
+  "focusin inside",
+  "toggle dialog"
+ ],
+ [
+  "pointerdown inside",
+  "mousedown inside 1 0 1",
+  "pointerup inside",
+  "mouseup inside 1 0 0",
+  "click inside 1 0 0"
+ ],
+ [
+  "keydown inside Escape Escape 27",
+  "cancel dialog",
+  "blur inside",
+  "focusout inside",
+  "focus open",
+  "focusin open",
+  "close dialog",
+  "keyup open Escape Escape 27",
+  "toggle dialog"
+ ],
+ [
+  "pointerdown pop",
+  "mousedown pop 1 0 1",
+  "blur open",
+  "focusout open",
+  "focus pop",
+  "focusin pop",
+  "pointerup pop",
+  "mouseup pop 1 0 0",
+  "click pop 1 0 0",
+  "toggle menu"
+ ],
+ [
+  "pointerdown item",
+  "mousedown item 1 0 1",
+  "blur pop",
+  "focusout pop",
+  "focus item",
+  "focusin item",
+  "pointerup item",
+  "mouseup item 1 0 0",
+  "click item 1 0 0"
+ ],
+ [
+  "pointerdown tabs",
+  "mousedown tabs 1 0 1",
+  "blur item",
+  "focusout item",
+  "focus tabs",
+  "focusin tabs",
+  "pointerup tabs",
+  "mouseup tabs 1 0 0",
+  "click tabs 1 0 0",
+  "toggle menu"
+ ],
+ [
+  "pointerdown pop",
+  "mousedown pop 1 0 1",
+  "blur tabs",
+  "focusout tabs",
+  "focus pop",
+  "focusin pop",
+  "pointerup pop",
+  "mouseup pop 1 0 0",
+  "click pop 1 0 0",
+  "toggle menu"
+ ],
+ [
+  "keydown pop Escape Escape 27",
+  "keyup pop Escape Escape 27",
+  "toggle menu"
+ ]
+]

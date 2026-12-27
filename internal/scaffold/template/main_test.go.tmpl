@@ -1,48 +1,44 @@
 package main
 
 import (
-	"io"
-	"net/http"
-	"net/http/httptest"
-	"net/url"
-	"strings"
 	"testing"
+
+	"github.com/weftwood/weftwood/webtest"
 )
 
-func TestPages(t *testing.T) {
-	srv := httptest.NewServer(newHandler())
-	defer srv.Close()
+func TestHome(t *testing.T) {
+	page := webtest.Open(t, newHandler(), "/")
+	page.See("Welcome to APP_NAME")
+	page.Click("Increase")
+	page.Within("output").See("4")
+}
 
-	check := func(res *http.Response, err error, status int, want string) {
-		t.Helper()
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer res.Body.Close()
-		body, err := io.ReadAll(res.Body)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if res.StatusCode != status || !strings.Contains(string(body), want) {
-			t.Errorf("%s %s = %d, want %d with %q", res.Request.Method, res.Request.URL.Path, res.StatusCode, status, want)
-		}
-	}
-	get := func(path string, status int, want string) {
-		t.Helper()
-		res, err := http.Get(srv.URL + path)
-		check(res, err, status, want)
-	}
-	post := func(form url.Values, status int, want string) {
-		t.Helper()
-		res, err := http.PostForm(srv.URL+"/messages", form)
-		check(res, err, status, want)
-	}
+func TestMessages(t *testing.T) {
+	page := webtest.Open(t, newHandler(), "/messages")
+	page.See("No messages yet.")
+	page.Fill("Name", "Ada")
+	page.Fill("Message", "Hello <world>")
+	page.Click("Send")
+	page.Within("li", "Ada").See("Hello <world>")
+}
 
-	get("/", 200, "APP_NAME")
-	get("/missing", 404, "Page not found")
-	get("/icon.svg", 200, "<svg")
-	get("/messages", 200, "No messages yet")
-	post(url.Values{"name": {"Ada"}, "text": {""}}, 422, `value="Ada"`)
-	// A valid message redirects back to the page, which shows it.
-	post(url.Values{"name": {"Ada"}, "text": {"Hello <world>"}}, 200, "Hello &lt;world&gt;")
+// A browser does not send a form with an empty required field, but anyone can.
+func TestMessageNeedsText(t *testing.T) {
+	page := webtest.Open(t, newHandler(), "/messages")
+	page.SkipBrowserChecks()
+	page.Fill("Name", "Grace")
+	page.Click("Send")
+	page.Status(422)
+	page.See("This field is required.")
+	if got := page.Value("Name"); got != "Grace" {
+		t.Errorf("the form lost the name: %q", got)
+	}
+}
+
+func TestMissingPage(t *testing.T) {
+	page := webtest.Open(t, newHandler(), "/missing")
+	page.Status(404)
+	page.See("Page not found")
+	page.Open("/icon.svg")
+	page.Status(200)
 }

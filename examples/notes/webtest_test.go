@@ -1,0 +1,38 @@
+package main
+
+import (
+	"testing"
+
+	"github.com/weftwood/weftwood/webtest"
+)
+
+func TestNotes(t *testing.T) {
+	page := webtest.Open(t, newHandler(), "/notes")
+	page.Click("Tally")
+	page.Within(".tally").See("1")
+	page.Fill("Title", "Groceries")
+	page.Fill("Text", "Milk & <eggs>")
+	page.Click("Create note")
+	page.See("Milk & <eggs>")
+	page.Click("Like")
+	page.Within("article").See("1")
+	page.Fill("Title", "x")
+	page.SkipBrowserChecks()
+	page.Click("Save note")
+	page.Status(422)
+	page.Click("Delete note")
+	page.At("/notes")
+	page.DontSee("Groceries")
+
+	// Another visitor.
+	webtest.Open(t, newHandler(), "/nowhere").Status(404)
+}
+
+func TestAttachment(t *testing.T) {
+	page := webtest.Open(t, newHandler(), "/attachments")
+	png := []byte("\x89PNG\r\n\x1a\n0123456789")
+	page.Fill("Caption", "A cat")
+	page.Attach("Image (PNG or JPEG, up to 2 MB)", "cat.png", png)
+	page.Click("Attach image")
+	page.See("A cat — cat.png (image/png, 18 bytes)")
+}

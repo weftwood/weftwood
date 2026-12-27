@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title> Parity
+ page </title><link rel="stylesheet" href="/parity.css"><script type="module" src="/parity.js"></script></head>
+<body class="a b">
+<main id="main"><h1>Heading</h1>
+<ul id="list"><li class="x one" data-n="1">One</li><li class="x two" data-n="2">Two</li><li class="three" data-n="3" lang="en-GB">Three <b>bold</b></li></ul>
+<form id="f" action="/send?x=1" method="post"><fieldset id="fs"><legend>Who</legend>
+<label for="name">Name</label><input id="name" name="name" value="Ada" required minlength="2" maxlength="10">
+<label>Email <input name="email" type="email" value="ada@example.com"></label>
+<input type="hidden" name="h" value="1"><input type="checkbox" name="c" checked><input type="checkbox" name="c" value="two">
+<input type="radio" name="r" value="a"><input type="radio" name="r" value="b" checked><input type="radio" name="r" value="c">
+<select name="s"><option>one</option><option value="2" selected>two</option><option disabled>three</option></select>
+<select name="m" multiple><option selected>p</option><option>q</option><option selected value="R">r</option></select>
+<select name="none"><option disabled>x</option><option>y</option></select>
+<textarea name="t">
+line 1
+line 2</textarea><input name="off" disabled value="no"><input type="number" name="num" value="5" min="1" max="9" step="2"><input type="file" name="file">
+<button name="go" value="yes">Go</button><button type="button" name="other">Other</button></fieldset></form>
+<details id="d"><summary>More</summary><p>Hidden text</p></details>
+<div id="vis"><p class="hidden">css hidden</p><p class="hidden md:block">wide</p><p class="block md:hidden">narrow</p><p hidden>attr hidden</p><p hidden class="block">hidden but block</p><p style="display:none">style none</p><p style="display:none" class="force">forced</p><p class="ghost">ghost <span class="solid">solid</span></p><p class="nest"><i>nested</i></p><p class="low layered">layers</p><p class="print">print</p><p class="dark-only">dark</p></div>
+<table id="tbl"><tr><td>1</td><td colspan="2">2</td></tr></table>
+<svg id="svg" viewBox="0 0 1 1"><circle r="1"/></svg><template id="tpl"><p>in <b>template</b></p></template>
+</main></body></html>

@@ -39,7 +39,7 @@ func TestLiteralFastPathAndFallback(t *testing.T) {
 		}
 	}
 
-	writeFile("go.mod", "module example.com/litfast\n\ngo 1.26\n"+
+	writeFile("go.mod", "module example.com/litfast\n\ngo 1.26.0\n"+
 		"require github.com/weftwood/weftwood v0.0.0\n"+
 		"replace github.com/weftwood/weftwood => "+strconv.Quote(root)+"\n")
 	writeFile("demo/weft.json", `{"output":"webassets","css":{"style":{"path":"app.css"}}}`)
