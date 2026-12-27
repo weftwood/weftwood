@@ -20,6 +20,7 @@ var Topics = []struct{ Name, About string }{
 	{"shaders", "WebGL shaders in islands"},
 	{"auth", "sessions, signup, login, password reset"},
 	{"mail", "email templates and sending"},
+	{"database", "migrations for PostgreSQL and SQLite"},
 	{"jobs", "background and scheduled jobs"},
 	{"ratelimit", "limits for logins, emails and the like"},
 	{"caching", "HTTP caching"},
