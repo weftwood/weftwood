@@ -1,0 +1,60 @@
+package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/route"
+	ui "github.com/weftwood/weftwood/site/components"
+	"github.com/weftwood/weftwood/site/guides"
+)
+
+type Data struct{}
+
+func load(r *http.Request, _ Params) (Data, error) {
+	cachePublic(r)
+	return Data{}, nil
+}
+
+func metadata(_ Params, _ Data) route.Metadata {
+	return route.Metadata{Title: "Get started · Weftwood"}
+}
+
+component Page(data Data) {
+	<article class="guide">
+		<h1>Get started</h1>
+		<p class="lead">You need Go 1.26 or later. Nothing else has to be installed.</p>
+		<h2>Create an app</h2>
+		<ui.Code Tokens={installCode} />
+		<p>Open <code>http://127.0.0.1:3000</code>. Edit <code>app/page.weft</code> and save: the page changes and its islands keep their state.</p>
+		<h2>Write a page</h2>
+		<p>The directories under <code>app</code> are the addresses of the site. This is <code>app/hello/[name]/page.weft</code>, which answers <code>/hello/ada</code>:</p>
+		<ui.Code Tokens={pageCode} />
+		<p>A <code>.weft</code> file is Go with <code>component</code> declarations. See <a href="/docs/routing">pages and routes</a> and <a href="/docs/compiler">components</a>.</p>
+		<h2>Check, test and ship it</h2>
+		<ui.Code Tokens={shipCode} />
+		<p>The binary holds the pages, scripts and styles. Copy it to a server and run it, or use the <code>Dockerfile</code> that came with the app. See <a href="/docs/deploy">running in production</a>.</p>
+		<h2>Use a coding agent</h2>
+		<p>New apps have an <code>AGENTS.md</code>. It tells agents to run <code>go tool weft check</code> after each edit and to read these guides with <code>go tool weft docs</code>, in the version that your app uses.</p>
+		<h2>All guides</h2>
+		for _, group := range guides.Groups {
+			<h3>{group.Title}</h3>
+			<ul class="guide-list">
+				for _, g := range group.Guides {
+					<li><a href={"/docs/" + g.Name}>{g.Title}</a> <span>{sentence(g.About)}</span></li>
+				}
+			</ul>
+		}
+	</article>
+}
+
+var (
+	pageCode = guides.Highlight("weft", `package app
+
+component Page(params Params) {
+	<h1>Hello, {params.Name}</h1>
+	<a href="/">Home</a>
+}`)
+	shipCode = guides.Highlight("sh", `go tool weft check   # every error in .weft and Go files
+go tool weft test    # builds the app and runs its tests
+go build             # one binary with everything in it`)
+)

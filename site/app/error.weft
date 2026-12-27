@@ -1,0 +1,8 @@
+package app
+
+component Error() {
+	<div class="plain">
+		<h1>This page did not load</h1>
+		<p>Something went wrong on the server. Try again in a moment, or go to the <a href="/">home page</a>.</p>
+	</div>
+}

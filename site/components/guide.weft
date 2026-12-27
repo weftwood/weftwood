@@ -1,0 +1,156 @@
+package components
+
+import (
+
+	"github.com/weftwood/weftwood/site/guides"
+)
+
+// Blocks renders a guide. Everything in it is text that the compiler escapes.
+component Blocks(List []guides.Block) {
+	for _, b := range List {
+		if b.Kind == guides.Heading {
+			<Heading Block={b} />
+		} else if b.Kind == guides.Code {
+			<Code Tokens={b.Tokens} />
+		} else if b.Kind == guides.List {
+			<ul>
+				for _, item := range b.Items {
+					<li><Item Content={item} /></li>
+				}
+			</ul>
+		} else if b.Kind == guides.Numbered {
+			<ol>
+				for _, item := range b.Items {
+					<li><Item Content={item} /></li>
+				}
+			</ol>
+		} else if b.Kind == guides.Table {
+			<div class="table" tabindex="0" role="region" aria-label="Table">
+				<table>
+					<thead>
+						<tr>
+							for _, cell := range b.Head {
+								<th scope="col"><Inline List={cell} /></th>
+							}
+						</tr>
+					</thead>
+					<tbody>
+						for _, row := range b.Rows {
+							<tr>
+								for _, cell := range row {
+									<td><Inline List={cell} /></td>
+								}
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		} else {
+			<p><Inline List={b.Text} /></p>
+		}
+	}
+}
+
+// Item leaves out the paragraph of a list item with a single one.
+component Item(Content []guides.Block) {
+	if len(Content) > 0 && Content[0].Kind == guides.Paragraph {
+		<Inline List={Content[0].Text} />
+		<Blocks List={Content[1:]} />
+	} else {
+		<Blocks List={Content} />
+	}
+}
+
+component Heading(Block guides.Block) {
+	if Block.Level <= 2 {
+		<h2 id={Block.ID}><a href={"#" + Block.ID}><Inline List={Block.Text} /></a></h2>
+	} else if Block.Level == 3 {
+		<h3 id={Block.ID}><a href={"#" + Block.ID}><Inline List={Block.Text} /></a></h3>
+	} else {
+		<h4 id={Block.ID}><a href={"#" + Block.ID}><Inline List={Block.Text} /></a></h4>
+	}
+}
+
+component Inline(List []guides.Inline) {
+	for _, in := range List {
+		if in.Kind == guides.Text {
+			{in.Text}
+		} else if in.Kind == guides.Code {
+			<code>{in.Text}</code>
+		} else if in.Kind == guides.Strong {
+			<strong><Inline List={in.Kids} /></strong>
+		} else if in.Kind == guides.Em {
+			<em><Inline List={in.Kids} /></em>
+		} else if in.Kind == guides.Link {
+			<a href={in.Href}><Inline List={in.Kids} /></a>
+		}
+	}
+}
+
+component Code(Tokens []guides.Token) {
+	<div class="code">
+		<pre tabindex="0"><code>
+			for _, token := range Tokens {
+				if token.Class == "" {
+					{token.Text}
+				} else {
+					<span class={"t-" + token.Class}>{token.Text}</span>
+				}
+			}
+		</code></pre>
+		<Copy />
+	</div>
+}
+
+type CopyProps struct {
+	Label string
+}
+
+// Copy puts the code beside it on the clipboard.
+island component Copy(props CopyProps) {
+	state done = false
+	<script lang="ts">
+		let timer = 0
+		$onCleanup(() => clearTimeout(timer))
+		const copy = async () => {
+			await navigator.clipboard.writeText($root.parentElement!.querySelector("pre")!.textContent!)
+			done.set(true)
+			clearTimeout(timer)
+			timer = window.setTimeout(() => done.set(false), 1600)
+		}
+	</script>
+	<div class="copy">
+		<button type="button" on:click={copy}>
+			if done {
+				Copied
+			} else {
+				Copy
+			}
+		</button>
+	</div>
+}
+
+component Menu(Current string) {
+	for _, group := range guides.Groups {
+		<p class="menu-title">{group.Title}</p>
+		<ul>
+			for _, g := range group.Guides {
+				<li><a href={"/docs/" + g.Name} aria-current={current(g.Name == Current)}>{g.Title}</a></li>
+			}
+		</ul>
+	}
+}
+
+component Mark(Size int) {
+	<svg class="mark" viewBox="0 0 16 16" width={Size} height={Size} aria-hidden="true">
+		<path fill="currentColor" d="M0 0h8v4H0zM4 4h8v4H4zM8 8h8v4H8zM12 12h4v4h-4zM0 12h4v4H0zM12 0h4v4h-4z" />
+	</svg>
+}
+
+func current(yes bool) string {
+	if yes {
+		return "page"
+	}
+	return "false"
+}
+

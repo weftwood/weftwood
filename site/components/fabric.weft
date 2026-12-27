@@ -1,0 +1,26 @@
+package components
+
+type FabricProps struct {
+	Metres int
+	Price  int
+}
+
+island component Fabric(props FabricProps) {
+	state metres = props.Metres
+	computed total = metres * props.Price
+	<script lang="ts">
+		const add = (n: number) => metres.update((m) => Math.max(1, m + n))
+	</script>
+	<section class="fabric" aria-label="Order fabric">
+		<p>Indigo twill, {props.Price} € a metre</p>
+		<div class="fabric-amount">
+			<button type="button" aria-label="Less" on:click={() => add(-1)}>−</button>
+			<output>{metres} m</output>
+			<button type="button" aria-label="More" on:click={() => add(1)}>+</button>
+		</div>
+		<p class="fabric-total">Total {total} €</p>
+		if metres >= 10 {
+			<p>Shipping is free from 10 metres.</p>
+		}
+	</section>
+}
