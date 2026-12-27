@@ -165,7 +165,7 @@ func writeFormFieldSpec(b *strings.Builder, src *routeSource, a routeAction, f f
 		inputType = "checkbox"
 	case f.isFile():
 		inputType = "file"
-	case f.kind == "string" || f.kind == "text":
+	case f.text():
 		if f.secret && inputType == "" {
 			inputType = "password"
 		}
@@ -202,7 +202,9 @@ func writeFormFieldSpec(b *strings.Builder, src *routeSource, a routeAction, f f
 	if f.pattern != "" {
 		fmt.Fprintf(b, "var %sPattern = %sRegexp.MustCompile(%q)\n", base, prefix, f.pattern)
 	}
-	if f.hasNumberRule() {
+	if f.temporal() {
+		fmt.Fprintf(b, "var %sTime = %sRoute.NewFormTimeRule(%q, %q, %q, %q)\n", base, prefix, inputType, f.min, f.max, step)
+	} else if f.hasNumberRule() {
 		if step == "" {
 			step = "1"
 		}
@@ -256,6 +258,8 @@ func writeInitialFormField(b *strings.Builder, base string, f formField, prefix 
 			value = "&" + value
 		}
 		expr = fmt.Sprintf("%sRoute.InitialFormText(%s)", prefix, value)
+	case "time":
+		expr = fmt.Sprintf("%sRoute.InitialFormTime(%q, %s)", prefix, f.inputType, expr)
 	case "bool":
 		expr = `"on"`
 	}
@@ -292,7 +296,9 @@ func writeFormFieldParser(b *strings.Builder, base string, f formField, prefix s
 	fmt.Fprintf(b, "if %s, ok := %sRoute.ScalarFormValue(input[%q], %t, %t, &errs, fields.%s); ok {\n",
 		raw, prefix, f.key, f.required, f.kind == "bool", f.name)
 	checkText := func() {
-		if f.minLength >= 0 || f.maxLength >= 0 || f.pattern != "" || f.inputType == "email" || f.inputType == "url" {
+		if f.temporal() {
+			fmt.Fprintf(b, "_, problem := %s_%sTime.Parse(raw)\nerrs.SetField(fields.%s, problem)\n", base, f.name, f.name)
+		} else if f.minLength >= 0 || f.maxLength >= 0 || f.pattern != "" || f.inputType == "email" || f.inputType == "url" || f.inputType == "color" {
 			pattern := "nil"
 			if f.pattern != "" {
 				pattern = base + "_" + f.name + "Pattern"
@@ -323,6 +329,13 @@ func writeFormFieldParser(b *strings.Builder, base string, f formField, prefix s
 		}
 		checkText()
 		b.WriteString("}\n")
+	case f.kind == "time":
+		value := "parsed"
+		if f.optional {
+			value = "&parsed"
+		}
+		fmt.Fprintf(b, "parsed, problem := %s_%sTime.Parse(raw)\nif problem == \"\" {\n%s = %s\n}\nerrs.SetField(fields.%s, problem)\n",
+			base, f.name, dst, value, f.name)
 	case f.number():
 		writeFormNumberParser(b, base, dst, f, prefix)
 	}

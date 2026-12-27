@@ -22,6 +22,10 @@ change.
 - A row of a keyed list can have several elements, such as `<dt>` with `<dd>`, or a table
   row with a detail row that opens. See
   [lists](docs/compiler.md#branches-lists-and-sinks).
+- Page forms have date and time fields: tag a `time.Time`, `*time.Time` or string with
+  `type:"date"` or `type:"datetime-local"`, or a string with `type:"time"`. `min`, `max`
+  and `step` are checked in the browser and on the server. The types `tel`, `search` and
+  `color` are new too. See [forms and actions](docs/routing.md#forms-and-actions).
 
 **Faster**
 

@@ -341,7 +341,9 @@ when you build the page.
 | Fields | Tags |
 | --- | --- |
 | Any | `name`, `required:"true"`, `secret:"true"` |
-| String and text unmarshaler | `minlength`, `maxlength`, `pattern`, `type:"email"`, `type:"url"`, `type:"text"`, `type:"password"` |
+| String and text unmarshaler | `minlength`, `maxlength`, `pattern`, and `type` with `text`, `email`, `url`, `tel`, `search`, `password` or `color` |
+| String and text unmarshaler, as a date or time | `type:"date"`, `type:"time"` or `type:"datetime-local"`, with `min`, `max` and `step` |
+| `time.Time` and `*time.Time` | `type:"date"` or `type:"datetime-local"`, with `min`, `max` and `step` |
 | `int`, `int64`, `uint`, `float64` and their pointers | `min`, `max`, `step` with a positive number or `any` |
 | `route.File` and `[]route.File` | `accept:"image/png,image/jpeg"` (MIME types or wildcards such as `image/*`), `maxsize:"5MB"` (`B`, `KB`, `MB`, `GB`, `KiB`, `MiB`, `GiB`) |
 
@@ -357,6 +359,30 @@ value. URL checks use Go's URL parser and require an absolute URL. Float
 fields default to `step="any"`. A numeric step is measured from `min`, or
 zero when absent. Set `min` on a stepped control to keep the browser's
 step base consistent when the control displays an initial or submitted value.
+
+A date or time field shows the browser's picker, and the server checks the
+format and the limits again:
+
+```go
+type Form struct {
+    Due    time.Time  `required:"true" type:"date" min:"2026-01-01"`
+    Starts *time.Time `type:"datetime-local"`
+    Alarm  string     `type:"time" min:"08:00" max:"18:30" step:"900"`
+}
+```
+
+Write `min` and `max` the way the browser sends the value: `2026-12-31`, `18:30`
+or `2026-12-31T18:30`. A `step` counts days for a date and seconds for the others.
+Without one, the browser asks for whole days or minutes, and the server does not
+check it. For limits that depend on today, use the form's `Validate` method.
+
+Browsers send no time zone, so a decoded `time.Time` holds the submitted date and
+clock time in UTC. To read it in another zone, use
+`time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), 0, zone)`.
+An initial value shows the clock of its own location, so call `t.In(zone)` first.
+An empty optional field leaves a `time.Time` zero and a `*time.Time` nil. Without a
+`type` tag, a `time.Time` field expects RFC 3339 text such as
+`2026-12-31T18:30:00Z`, which no picker sends.
 
 The server compiler generates the decoder, validator, and control metadata.
 The `weft:field={...}` attribute on an input, select, or textarea supplies the

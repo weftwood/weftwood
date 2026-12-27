@@ -3,6 +3,7 @@ package route
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestFormErrorsFieldHandles(t *testing.T) {
@@ -72,5 +73,77 @@ func TestFormLengthMatchesHTML(t *testing.T) {
 	}
 	if msg := CheckFormText(strings.Repeat("😀", 1001), -1, 2001, nil, ""); msg != formTooLong {
 		t.Errorf("1001 emoji are 2002 code units, got %q", msg)
+	}
+}
+
+func TestFormTime(t *testing.T) {
+	for _, tc := range []struct{ inputType, raw, want string }{
+		{"date", "2026-02-28", "2026-02-28T00:00:00Z"},
+		{"date", "2026-02-29", ""},
+		{"date", "0000-01-01", ""},
+		{"date", "2026-2-8", ""},
+		{"date", "2026-02-28T10:00", ""},
+		{"date", "", ""},
+		{"time", "09:05", "0000-01-01T09:05:00Z"},
+		{"time", "09:05:07.5", "0000-01-01T09:05:07.5Z"},
+		{"time", "9:05", ""},
+		{"time", "9:05:07", ""},
+		{"time", "09:05:07,5", ""},
+		{"time", "24:00", ""},
+		{"time", "T09:05", ""},
+		{"datetime-local", "2026-12-06T18:30", "2026-12-06T18:30:00Z"},
+		{"datetime-local", "2026-12-06T18:30:59.123", "2026-12-06T18:30:59.123Z"},
+		{"datetime-local", "2026-12-06 18:30", ""},
+		{"datetime-local", "2026-12-06T18:30Z", ""},
+		{"datetime-local", "2026-12-06T", ""},
+	} {
+		got, ok := ParseFormTime(tc.inputType, tc.raw)
+		if ok != (tc.want != "") || ok && got.Format(time.RFC3339Nano) != tc.want {
+			t.Errorf("%s %q = %v, %t; want %q", tc.inputType, tc.raw, got, ok, tc.want)
+		}
+	}
+}
+
+func TestFormTimeRule(t *testing.T) {
+	for _, tc := range []struct{ inputType, min, max, step, raw, want string }{
+		{"date", "", "", "", "9999-12-31", ""},
+		{"date", "2026-01-05", "2026-01-19", "7", "2026-01-19", ""},
+		{"date", "2026-01-05", "2026-01-19", "7", "2026-01-18", formStep},
+		{"date", "2026-01-05", "", "", "2026-01-04", "Enter a later date."},
+		{"date", "", "2026-01-05", "", "2026-01-06", "Enter an earlier date."},
+		{"date", "", "", "2", "1970-01-03", ""},
+		{"date", "", "", "2", "1969-12-31", formStep},
+		{"date", "", "", "2", "9999-12-31", ""},
+		{"time", "00:00", "00:00", "", "00:01", "Enter an earlier time."},
+		{"time", "", "", "25000", "06:56:40", ""},
+		{"time", "", "", "25000", "06:56", formStep},
+		{"time", "08:10", "", "900", "08:25", ""},
+		{"datetime-local", "2026-01-05T10:00", "", "", "2026-01-05T09:59:59.999", "Enter a later date and time."},
+	} {
+		if _, got := NewFormTimeRule(tc.inputType, tc.min, tc.max, tc.step).Parse(tc.raw); got != tc.want {
+			t.Errorf("%+v: got %q", tc, got)
+		}
+	}
+}
+
+func TestInitialFormTime(t *testing.T) {
+	at := time.Date(2026, 7, 1, 23, 30, 0, 0, time.FixedZone("", -5*3600))
+	for _, tc := range []struct {
+		inputType, want string
+		time            time.Time
+	}{
+		{"date", "", time.Time{}},
+		{"date", "2026-07-01", at},
+		{"datetime-local", "2026-07-01T23:30", at},
+		{"datetime-local", "2026-07-01T23:30:05", at.Add(5 * time.Second)},
+		{"datetime-local", "2026-07-01T23:30:00.250", at.Add(250 * time.Millisecond)},
+	} {
+		got := InitialFormTime(tc.inputType, tc.time)
+		if got != tc.want {
+			t.Errorf("%s %v = %q, want %q", tc.inputType, tc.time, got, tc.want)
+		}
+		if _, ok := ParseFormTime(tc.inputType, got); got != "" && !ok {
+			t.Errorf("%q cannot be submitted again", got)
+		}
 	}
 }
