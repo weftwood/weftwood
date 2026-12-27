@@ -184,10 +184,9 @@ export function tpl(html) {
 
 // ---------- keyed lists ----------
 
-export const move =
-  typeof Element !== "undefined" && "moveBefore" in Element.prototype
-    ? (parent, node, ref) => (node.isConnected ? parent.moveBefore(node, ref) : parent.insertBefore(node, ref))
-    : (parent, node, ref) => parent.insertBefore(node, ref);
+// moveBefore keeps focus and playing media, but only takes nodes of the page.
+export const move = (parent, node, ref) =>
+  parent.moveBefore && node.isConnected ? parent.moveBefore(node, ref) : parent.insertBefore(node, ref);
 
 /**
  * Keep parent's children in sync with items(), keyed by key(item).

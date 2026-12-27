@@ -683,3 +683,19 @@ test("only a click on a button of the island itself waits for its module", async
   release();
   await eventually(() => [...document.querySelectorAll("[data-island]")].every(rt.isActive));
 });
+
+test("move keeps the state of a connected node where the browser can", () => {
+  const calls = [];
+  const parent = {
+    moveBefore: (node, ref) => calls.push(["moveBefore", node, ref]),
+    insertBefore: (node, ref) => calls.push(["insertBefore", node, ref]),
+  };
+  const shown = { isConnected: true }, created = { isConnected: false };
+  rt.move(parent, shown, null);
+  rt.move(parent, created, shown);
+  parent.moveBefore = undefined;
+  rt.move(parent, shown, null);
+  assert.deepEqual(calls, [
+    ["moveBefore", shown, null], ["insertBefore", created, shown], ["insertBefore", shown, null],
+  ]);
+});
