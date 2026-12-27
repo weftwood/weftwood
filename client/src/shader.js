@@ -25,15 +25,15 @@ export function shader(canvas, source, uniforms = [], file = "", baseLine = 1) {
   let px = 0.5, py = 0.5, tx = 0.5, ty = 0.5, mot = 0, tmot = 0;
   let compiling, dead, ptrOn, ready;
 
-  const mq = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
-  let reduced = !!mq?.matches;
+  const mq = matchMedia("(prefers-reduced-motion: reduce)");
+  let reduced = mq.matches;
   const inst = { v: false, t: 0, l: null, e: () => ((state = 1), clear(1)) };
   const raf = requestAnimationFrame;
   const lost = () => gl.isContextLost();
   const ext = (n) => gl.getExtension(n);
   const active = () => !dead && inst.v && !document.hidden && canvas.clientWidth && canvas.clientHeight;
-  const on = (t, e, f, o) => t?.addEventListener(e, f, o);
-  const off = (t, e, f) => t?.removeEventListener(e, f);
+  const on = (t, e, f, o) => t.addEventListener(e, f, o);
+  const off = (t, e, f) => t.removeEventListener(e, f);
   const listen = (t, e, f) => (on(t, e, f), onCleanup(() => off(t, e, f)));
 
   const stop = () => {
@@ -189,7 +189,7 @@ export function shader(canvas, source, uniforms = [], file = "", baseLine = 1) {
     ensure();
   });
 
-  listen(mq, "change", () => ((reduced = !!mq.matches), stop(), ensure()));
+  listen(mq, "change", () => ((reduced = mq.matches), stop(), ensure()));
   listen(document, "visibilitychange", sync);
 
   const obs = [
