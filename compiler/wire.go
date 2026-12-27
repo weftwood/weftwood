@@ -209,25 +209,49 @@ func (imp *wireImporter) dir(path string) (string, bool) {
 	return filepath.Join(imp.root, filepath.FromSlash(rel)), ok && imp.module != ""
 }
 
-// lookup finds the type that a file of this package names.
-func (imp *wireImporter) lookup(pkg *types.Package, name string) *types.TypeName {
-	if qualifier, member, ok := strings.Cut(name, "."); ok {
-		pkg = nil
-		for _, spec := range imp.specs {
-			path, err := strconv.Unquote(spec.Path.Value)
-			if err != nil || spec.Name != nil && spec.Name.Name != strings.TrimSpace(qualifier) {
-				continue
-			}
-			if found, err := imp.Import(path); err == nil && (spec.Name != nil || found.Name() == strings.TrimSpace(qualifier)) {
-				pkg = found
-			}
+// importedAs returns the package of this module that a file knows by name.
+func (imp *wireImporter) importedAs(specs []*ast.ImportSpec, name string) *types.Package {
+	for _, spec := range specs {
+		path, err := strconv.Unquote(spec.Path.Value)
+		if err != nil || spec.Name != nil && spec.Name.Name != name {
+			continue
 		}
-		if name = strings.TrimSpace(member); pkg == nil || !token.IsExported(name) {
-			return nil
+		if pkg, err := imp.Import(path); err == nil && (spec.Name != nil || pkg.Name() == name) {
+			return pkg
 		}
 	}
-	obj, _ := pkg.Scope().Lookup(name).(*types.TypeName)
-	return obj
+	return nil
+}
+
+// resolve returns the type that a file of pkg with these imports writes as text.
+func (imp *wireImporter) resolve(text string, pkg *types.Package, specs []*ast.ImportSpec) types.Type {
+	expr, err := goparser.ParseExpr(text)
+	if err != nil {
+		return types.Typ[types.Invalid]
+	}
+	return imp.resolveExpr(expr, pkg, specs)
+}
+
+func (imp *wireImporter) resolveExpr(expr ast.Expr, pkg *types.Package, specs []*ast.ImportSpec) types.Type {
+	var obj types.Object
+	switch expr := expr.(type) {
+	case *ast.Ident:
+		_, obj = pkg.Scope().LookupParent(expr.Name, token.NoPos)
+	case *ast.SelectorExpr:
+		if name, ok := expr.X.(*ast.Ident); ok && expr.Sel.IsExported() {
+			if from := imp.importedAs(specs, name.Name); from != nil {
+				obj = from.Scope().Lookup(expr.Sel.Name)
+			}
+		}
+	case *ast.ArrayType:
+		if expr.Len == nil {
+			return types.NewSlice(imp.resolveExpr(expr.Elt, pkg, specs))
+		}
+	}
+	if obj, ok := obj.(*types.TypeName); ok {
+		return obj.Type()
+	}
+	return types.Typ[types.Invalid]
 }
 
 type wireKind int
@@ -283,11 +307,9 @@ var (
 )
 
 func (p *parser) propsType(param parameter, pkg *types.Package, imp *wireImporter) *wireType {
-	if obj := imp.lookup(pkg, param.typ.text); obj != nil && !obj.IsAlias() {
-		if named, ok := obj.Type().(*types.Named); ok && named.TypeParams().Len() == 0 {
-			if _, ok := named.Underlying().(*types.Struct); ok {
-				return p.checkWire(named, imp.fs, param.typ, map[types.Type]*wireType{})
-			}
+	if named, ok := imp.resolve(param.typ.text, pkg, imp.specs).(*types.Named); ok && named.TypeParams().Len() == 0 {
+		if _, ok := named.Underlying().(*types.Struct); ok {
+			return p.checkWire(named, imp.fs, param.typ, map[types.Type]*wireType{})
 		}
 	}
 	p.span(param.typ, wireError, "island props must be a named, non-generic struct of this Go module; declare a public wire DTO")

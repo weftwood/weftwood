@@ -33,6 +33,7 @@ type exprCompiler struct {
 	prefix string
 	scope  exprScope
 	pkg    *types.Package
+	callAt *int // where a component is used, for the expressions in it
 }
 
 func (x exprCompiler) parse(f fragment) *islandExpr {
@@ -44,6 +45,9 @@ func (x exprCompiler) parse(f fragment) *islandExpr {
 	out := x.lower(f, n, 0)
 	if out != nil {
 		out.at = f.at
+		if x.callAt != nil {
+			out.at = *x.callAt
+		}
 	}
 	return out
 }

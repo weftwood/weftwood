@@ -28,6 +28,9 @@ func (g *generator) island(c component) {
 	} else {
 		g.emit("%[1]sWire := %[1]sRender.NoState\n", g.prefix)
 	}
+	for _, name := range plan.uses {
+		g.emit("_ = %s\n", name) // their markup is below, but their import must be used
+	}
 	g.islandStates(plan.states)
 	g.islandElement(plan.root, g.islandPrefix+c.name.text, "")
 	g.flush()

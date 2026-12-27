@@ -20,7 +20,7 @@ func TestGolden(t *testing.T) {
 	for _, path := range files {
 		t.Run(filepath.Base(path), func(t *testing.T) {
 			src := read(t, path)
-			got, diags := compile(path, src, nil)
+			got, diags := CompileAssets(path, src)
 			if len(diags) > 0 {
 				t.Fatalf("Compile: %v", diags)
 			}
@@ -45,7 +45,7 @@ func TestGolden(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			other, _ := compile(abs, src, nil)
+			other, _ := CompileAssets(abs, src)
 			if !bytes.Equal(other.Go, got.Go) || !bytes.Equal(other.Client, got.Client) {
 				t.Fatal("output depends on working directory or absolute path")
 			}

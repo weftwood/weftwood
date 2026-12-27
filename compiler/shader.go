@@ -35,15 +35,16 @@ type glslToken struct {
 // shaderCanvas returns the source offset of the island's only canvas. The
 // canvas must always exist, so it cannot be inside an if or for.
 func (p *parser) shaderCanvas(island fragment, root element) int {
+	const conditional = "the if or for"
 	at := -1
-	var walk func(n node, conditional bool)
-	walk = func(n node, conditional bool) {
+	var walk func(n node, inside string)
+	walk = func(n node, inside string) {
 		switch n := n.(type) {
 		case element:
 			if !n.call && n.name.text == "canvas" {
 				switch {
-				case conditional:
-					p.span(n.name, islandError, "move the shader's <canvas> out of the if or for, so that it is always there")
+				case inside != "":
+					p.span(n.name, islandError, "move the shader's <canvas> out of %s, so that it is always there", inside)
 				case at >= 0:
 					p.span(n.name, islandError, "an island with <script lang=\"glsl\"> can have only one <canvas>")
 				}
@@ -51,29 +52,32 @@ func (p *parser) shaderCanvas(island fragment, root element) int {
 					at = n.name.at
 				}
 			}
+			if n.call { // it may leave out its children
+				inside = "<" + n.name.text + ">"
+			}
 			for _, child := range n.body {
-				walk(child, conditional)
+				walk(child, inside)
 			}
 		case control:
 			for _, child := range n.body {
-				walk(child, true)
+				walk(child, conditional)
 			}
 			if n.other != nil {
-				walk(*n.other, true)
+				walk(*n.other, conditional)
 			}
 		case awaitNode:
 			for _, child := range n.body {
-				walk(child, true)
+				walk(child, conditional)
 			}
 			for _, child := range n.pending {
-				walk(child, true)
+				walk(child, conditional)
 			}
 			for _, child := range n.failed {
-				walk(child, true)
+				walk(child, conditional)
 			}
 		}
 	}
-	walk(root, false)
+	walk(root, "")
 	if at < 0 {
 		p.span(island, islandError, "an island with <script lang=\"glsl\"> needs a <canvas> to draw on")
 	}

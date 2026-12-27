@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/token"
 	"html"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -18,6 +19,7 @@ type islandPlan struct {
 	props      *wireType
 	wire       []string // sorted JSON keys of the props that the browser reads
 	wholeWire  bool     // it may read any
+	uses       []string // components of other packages in the markup
 }
 
 type islandState struct {
@@ -101,6 +103,11 @@ type islandPlanner struct {
 	hasScript bool
 	canvas    int // source offset of the canvas a shader draws on, or -1
 	canvasID  int // its binding ID, or 0 if it is the root
+
+	components *islandComponents
+	file       *weftFile // that declares the markup
+	uses       *[]string
+	inlined    *inlining // nil in the markup of the island itself
 }
 
 func (p *parser) planIslands(program *program, siblings packageReader) {
@@ -109,6 +116,11 @@ func (p *parser) planIslands(program *program, siblings packageReader) {
 	}
 	pkg, imp := p.wirePackage(siblings)
 	prefix := compilerPrefix(p.src)
+	components := &islandComponents{p, imp, make(map[string][]*weftFile)}
+	file := &weftFile{p: p, program: *program, pkg: pkg, specs: imp.specs}
+	if p.lineName == "" && imp.module != "" { // the components of a route file are its own
+		file.dir = filepath.Dir(p.file.Name())
+	}
 	for i := range program.components {
 		c := &program.components[i]
 		if c.island == nil {
@@ -137,16 +149,19 @@ func (p *parser) planIslands(program *program, siblings packageReader) {
 			continue
 		}
 		ctx := islandPlanner{
-			exprCompiler: exprCompiler{p, prefix, exprScope{param.name.text: {goCode: param.name.text, jsCode: param.name.text, typ: wire}}, pkg},
+			exprCompiler: exprCompiler{p, prefix, exprScope{param.name.text: {goCode: param.name.text, jsCode: param.name.text, typ: wire}}, pkg, nil},
 			mutable:      make(map[string]bool),
 			hasScript:    c.island.script != nil,
 			canvas:       -1,
+			components:   components,
+			file:         file,
 		}
 		plan := &islandPlan{props: wire, propsAlias: param.typ.text != c.name.text+"Props"}
 		if plan.propsAlias && pkg.Scope().Lookup(c.name.text+"Props") != nil {
 			p.span(param.typ, wireError, "use %sProps as the wire DTO or rename the conflicting declaration", c.name.text)
 			continue
 		}
+		ctx.uses = &plan.uses
 		plan.states = ctx.states(c.island.states, prefix+"State")
 		body := meaningful(c.body)
 		if len(body) != 1 {
@@ -197,6 +212,13 @@ func meaningful(body []node) []node {
 	})
 }
 
+func meaningfulNodes(body []islandNode) []islandNode {
+	return slices.DeleteFunc(body, func(n islandNode) bool {
+		lit, ok := n.(literal)
+		return ok && strings.Trim(string(lit), " \t\r\n\f") == ""
+	})
+}
+
 func (ctx *islandPlanner) id() int {
 	ctx.nextID++
 	return ctx.nextID
@@ -210,19 +232,25 @@ func (ctx *islandPlanner) nodes(body []node, parent string, recreate bool) []isl
 			ctx.checkLiteral(n, parent)
 			out = append(out, n)
 		case element:
-			if n.call {
+			if n.server {
 				out = append(out, ctx.opaque(n, n.name, parent, recreate))
+			} else if n.call {
+				out = append(out, ctx.inline(n, parent, recreate)...)
 			} else {
 				out = append(out, ctx.element(n, parent, recreate, false))
 			}
 		case interpolation:
+			if ctx.inlined != nil && n.text == "children" {
+				out = append(out, ctx.inlined.children(parent, recreate)...)
+				continue
+			}
 			if textContainer(parent) {
 				ctx.parser.span(n.fragment, islandError, "interpolate text inside an element instead of directly inside <%s>", parent)
 				continue
 			}
 			v := ctx.tryExpr(n.fragment)
 			fixed := ctx.fixed(n.fragment, recreate)
-			if v == nil && fixed {
+			if v == nil && fixed && ctx.inlined == nil {
 				ctx.checkOpaque(n, parent)
 				out = append(out, islandOpaque{0, n})
 				continue
@@ -246,7 +274,10 @@ func (ctx *islandPlanner) nodes(body []node, parent string, recreate bool) []isl
 			}
 			out = append(out, ctx.control(n, parent, recreate))
 		case awaitNode:
-			// Already diagnosed during parsing.
+			// In an island, already diagnosed during parsing.
+			if ctx.inlined != nil {
+				ctx.parser.span(n.keyword, islandError, "late sections need the server")
+			}
 		}
 	}
 	return out
@@ -267,12 +298,16 @@ func (ctx *islandPlanner) tryExpr(f fragment) *islandExpr {
 }
 
 func (ctx *islandPlanner) control(n control, parent string, recreate bool) islandNode {
+	if n.kind != "if" && ctx.inlined != nil {
+		ctx.parser.span(n.header, islandError, "a loop needs a key; write it in the island, around the component")
+		return literal("")
+	}
 	if n.kind != "if" {
 		return ctx.opaque(n, n.header, parent, recreate)
 	}
 	adoptOnly := !recreate && !nameIn(n.header, ctx.mutable)
 	cond := ctx.tryExpr(n.header)
-	if cond == nil && !adoptOnly {
+	if cond == nil && (!adoptOnly || ctx.inlined != nil) {
 		cond = ctx.parse(n.header)
 		if cond == nil {
 			return literal("")
@@ -390,7 +425,7 @@ func (ctx *islandPlanner) element(n element, parent string, recreate, root bool)
 			attr.mode = bindingMode(out.tag, a.name.text, inputType(n))
 			attr.value = ctx.tryExpr(a.value)
 			attr.fixed = ctx.fixed(a.value, recreate)
-			if attr.value == nil && !attr.fixed {
+			if attr.value == nil && (!attr.fixed || ctx.inlined != nil) {
 				attr.value = ctx.parse(a.value)
 			}
 			if attr.value != nil {
@@ -502,7 +537,7 @@ func (ctx *islandPlanner) list(c control, parent string) *islandList {
 	if len(body) > 0 {
 		row, ok = body[0].(element)
 	}
-	if len(body) == 0 || !ok || row.call {
+	if len(body) == 0 || !ok || row.server {
 		ctx.parser.span(c.header, islandError, "start each row of a keyed range with a real HTML element")
 		return nil
 	}
@@ -531,8 +566,21 @@ func (ctx *islandPlanner) list(c control, parent string) *islandList {
 		plan.script = c.prelude.script
 		ctx.hasScript = hasScript || plan.script != nil
 	}
-	plan.row = ctx.element(row, parent, true, false)
-	plan.rest = ctx.nodes(body[1:], parent, true)
+	if row.call {
+		nodes := meaningfulNodes(ctx.inline(row, parent, true))
+		first, ok := islandElement{}, false
+		if len(nodes) > 0 {
+			first, ok = nodes[0].(islandElement)
+		}
+		if ok {
+			plan.row, plan.rest = first, nodes[1:]
+		} else if !ctx.parser.failed() {
+			ctx.parser.span(row.name, islandError, "start each row of a keyed range with a real HTML element, also in <%s>", row.name.text)
+		}
+	} else {
+		plan.row = ctx.element(row, parent, true, false)
+	}
+	plan.rest = append(plan.rest, ctx.nodes(body[1:], parent, true)...)
 	ctx.hasScript = hasScript
 	for _, state := range plan.states {
 		delete(ctx.scope, state.name.text)

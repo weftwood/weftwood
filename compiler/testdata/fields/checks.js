@@ -1,6 +1,7 @@
 // Runs in a page of fields_test.go, in Chrome and in webtest's browser.
 import { activate, deactivate, flush } from "@weftwood/runtime";
 import "./fields_weft.client.ts";
+import "./parts_weft.client.ts";
 
 const options = (...ids) => ids.map((id) => ({ id, label: "Option " + id }));
 const base = {
@@ -219,10 +220,57 @@ async function checkGroups() {
   }
 }
 
+// Components inside an island: it must have the nodes of a fresh render.
+async function checkParts() {
+  const line = (id, amount) => ({ id, price: { amount, currency: "EUR" } });
+  // The order of attributes means nothing.
+  const html = (el) => [...el.childNodes].map((n) => n.localName
+    ? `<${[n.localName, ...[...n.attributes].map((a) => `${a.name}="${a.value}"`).sort()].join(" ")}>${html(n)}</>`
+    : n.nodeType === 8 ? `<!--${n.data}-->` : n.data).join("");
+  const props = { title: "<Title>", count: 0, lines: [line("a", 1), line("b", 25)], total: { amount: 35, currency: "USD" }, open: false };
+  for (const open of [false, true]) {
+    const from = { ...props, open }, root = await render(from, "parts");
+    const changes = [];
+    const observer = new MutationObserver((records) => changes.push(...records));
+    observer.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
+    activate(root);
+    same("activation writes nothing in components", changes.concat(observer.takeRecords()).length, 0);
+    observer.disconnect();
+    let step = 0;
+    const fresh = async () => {
+      const other = await render(from, "parts");
+      same(`components, open ${open}, step ${++step}`, html(root), html(other));
+      other.parentNode.remove();
+    };
+    const set = async (to) => {
+      root.dispatchEvent(new CustomEvent("weft-update", { detail: Object.assign(from, to) }));
+      flush();
+      await fresh();
+    };
+    await fresh();
+    await set({ count: 2, open: !open });
+    await set({ count: 3, lines: [line("c", -1), line("b", 2), line("a", 1)] });
+    await set({ open, lines: [] });
+    await set({ open: true, lines: [line("a", 4), line("d", 5)] });
+
+    // Both copies of the content work.
+    for (const button of root.querySelectorAll(".frame > button, .frame small > button")) button.click();
+    flush();
+    from.count += 2;
+    await fresh();
+    const row = root.querySelector("[data-k=d]");
+    row.querySelector("button").click();
+    flush();
+    same("a row's state reaches its component", [row.querySelector("strong")?.textContent, row.nextElementSibling?.textContent], ["EUR 10", "d is picked"]);
+    deactivate(root);
+    root.parentNode.remove();
+  }
+}
+
 // For fields_test.go to type in.
 globalThis.open = async () => activate(await render(base));
 
-checkAll().then(checkGroups).catch((error) => failures.push(String(error.stack))).then(() => {
+checkAll().then(checkGroups).then(checkParts).catch((error) => failures.push(String(error.stack))).then(() => {
   const answer = document.createElement("pre");
   answer.id = "answers";
   answer.textContent = failures.length ? failures.join("\n") : "all passed";

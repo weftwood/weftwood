@@ -1,0 +1,19 @@
+// Package labels has components that islands of another package use.
+package labels
+
+type Price struct {
+    Amount int64 `json:"amount"`
+    Currency string `json:"currency"`
+}
+
+component Amount(Of Price, Factor int64, Strong bool) {
+    if Strong {
+        <strong title={Of.Currency}>{Of.Currency} {Of.Amount * Factor}</strong>
+    } else {
+        <Plain Text={Of.Currency}>{Of.Amount * Factor}</Plain>
+    }
+}
+
+component Plain(Text string) {
+    <span class="plain">{Text} {children}</span>
+}
