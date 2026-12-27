@@ -35,7 +35,7 @@ func TestE2EChrome(t *testing.T) {
 	}
 	app := newHandler()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/search.json" {
+		if r.Header.Get("Weft-Call") != "" {
 			time.Sleep(150 * time.Millisecond) // Enter comes before the answer
 		}
 		app.ServeHTTP(w, r)

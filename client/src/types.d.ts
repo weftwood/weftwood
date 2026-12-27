@@ -80,6 +80,12 @@ declare module "@weftwood/runtime/shader" {
   export function shader(canvas: Element, source: string, uniforms: [string, number, () => unknown][], file: string, baseLine: number): void;
 }
 
+declare module "@weftwood/runtime/server" {
+  /** signal stops waiting for the answer, and cancels the request's context in Go. */
+  export interface CallOptions { signal?: AbortSignal }
+  export function call<T>(id: string, args: readonly unknown[], options?: CallOptions): Promise<T>;
+}
+
 // Files that scripts can import.
 declare module "*.css" {}
 declare module "*?worker&url" { const url: string; export default url; }

@@ -1,7 +1,6 @@
 package app
 
 import (
-	"encoding/json"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -60,17 +59,4 @@ func sentence(s string) string {
 	}
 	r, n := utf8.DecodeRuneInString(s)
 	return string(unicode.ToUpper(r)) + s[n:]
-}
-
-const maxHits = 8
-
-// SearchJSON answers the search box.
-func SearchJSON(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", route.Public(5*time.Minute, 0))
-	hits := guides.Search(r.URL.Query().Get("q"), maxHits)
-	if hits == nil {
-		hits = []guides.Hit{}
-	}
-	_ = json.NewEncoder(w).Encode(hits)
 }

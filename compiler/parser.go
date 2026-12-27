@@ -186,7 +186,7 @@ func (p *parser) parseComponent() component {
 func (p *parser) islandPrelude(allowGLSL bool) *islandDecl {
 	d := &islandDecl{}
 	p.goSpace()
-	for p.word("state") || p.word("computed") {
+	for p.word("state") || p.word("computed") || p.word("server") {
 		kind := p.name()
 		p.horizontalSpace()
 		name := p.name()
@@ -202,7 +202,14 @@ func (p *parser) islandPrelude(allowGLSL bool) *islandDecl {
 		raw := p.src[start:p.i]
 		text := strings.TrimSpace(raw)
 		init := fragment{text, start + strings.Index(raw, text)}
-		d.states = append(d.states, stateDecl{name, init, kind.text == "computed"})
+		switch {
+		case kind.text != "server":
+			d.states = append(d.states, stateDecl{name, init, kind.text == "computed"})
+		case allowGLSL:
+			d.servers = append(d.servers, serverDecl{name, init})
+		default:
+			p.span(kind, islandError, "declare server functions at the top of the island, not in a row")
+		}
 		p.goSpace()
 	}
 	for {

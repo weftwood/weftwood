@@ -104,6 +104,10 @@ island component Stepper(props StepperProps) {
 - A list in an island needs a key: `for _, task := range tasks key={task.ID} {`.
 - An island's expressions can call your Go functions that are marked `//weft:shared`.
   Do not write the same rule again in TypeScript.
+- To ask the server something from a script, do not write `fetch`. Mark a Go function
+  `//weft:server`, `func Find(r *http.Request, text string) ([]Note, error)`, put
+  `server find = Find` beside the island's state, and call `await find(text)`. Check in
+  the function what the person may do: anyone can call it.
 - Prefer links and forms to an island. They work without JavaScript and navigate fast.
 
 ## Tests

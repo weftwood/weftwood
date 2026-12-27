@@ -301,9 +301,10 @@ function pressKey(el, key, plainKey, init) {
   }
   if (!plainKey) return;
   if (key === "Enter" && (pressable(el) || (name === "a" && el.hasAttribute("href")))) return el.click();
-  if (key === "Enter" && name === "input" && el.form) {
+  if (key === "Enter" && name === "input") {
     if (editable(el) && !fire(el, "beforeinput", { bubbles: true, cancelable: true, composed: true, inputType: "insertLineBreak" }, InputEvent)) return;
     el._commit();
+    if (!el.form) return;
     const submit = el.form.elements.find((e) => /^(submit|image)$/.test(e.type));
     if (submit) { if (!isDisabled(submit)) submit.click(); } else submitForm(el.form, null);
     return;

@@ -28,6 +28,7 @@ const (
 	shaderError    = "WEFT0026"
 	awaitError     = "WEFT0027"
 	jsxAttrWarning = "WEFT0028"
+	serverError    = "WEFT0029"
 )
 
 // Diagnostic describes a compiler error or warning. Columns count UTF-8 bytes.
@@ -95,6 +96,7 @@ func compile(filename string, src []byte, siblings packageReader) (Output, []Dia
 		Client:       client,
 		islands:      islands,
 		hasAwait:     programHasAwait(program),
+		calls:        serverCalls(program),
 		mapped:       mapped,
 		FileID:       p.fileID,
 		Literals:     literals,
@@ -126,6 +128,7 @@ type Output struct {
 	SkeletonHash [32]byte
 	islands      []string
 	hasAwait     bool
+	calls        []serverCall
 	mapped       []clientMapping
 }
 
@@ -202,10 +205,11 @@ type awaitNode struct {
 }
 
 type islandDecl struct {
-	states []stateDecl
-	script *fragment
-	glsl   *fragment
-	plan   *islandPlan
+	states  []stateDecl
+	servers []serverDecl
+	script  *fragment
+	glsl    *fragment
+	plan    *islandPlan
 }
 
 type stateDecl struct {

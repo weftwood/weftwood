@@ -44,6 +44,7 @@ type islandFile struct {
 	client   string // generated module, if the file declares islands
 	islands  []string
 	hasAwait bool
+	calls    []serverCall
 	pkg      *islandPackage
 	syntax   *ast.File
 	uses     []*islandFile
@@ -69,7 +70,7 @@ func newIslandGraph(root string, compiled compileCache) (*islandGraph, error) {
 }
 
 func (g *islandGraph) addRoute(src *routeSource, out Output) error {
-	file := &islandFile{path: src.path, hasAwait: out.hasAwait}
+	file := &islandFile{path: src.path, hasAwait: out.hasAwait, calls: out.calls}
 	if out.Client != nil {
 		client, err := filepath.Abs(src.clientFile())
 		if err != nil {
@@ -176,7 +177,7 @@ func (g *islandGraph) load(dir string, pkg *islandPackage) error {
 				continue
 			}
 			src = out.Go
-			file.hasAwait = out.hasAwait
+			file.hasAwait, file.calls = out.hasAwait, out.calls
 			if out.Client != nil {
 				file.client = filepath.Join(dir, strings.TrimSuffix(name, ".weft")) + "_weft.client.ts"
 				file.islands = out.islands
@@ -275,6 +276,7 @@ func (g *islandGraph) modules(src *routeSource) ([]string, error) {
 		if file.hasAwait {
 			g.late, src.late = true, true
 		}
+		src.calls = append(src.calls, file.calls...)
 		if file != start && file.client != "" {
 			modules = append(modules, file.client)
 		}

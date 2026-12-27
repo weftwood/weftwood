@@ -131,6 +131,7 @@ func compileRoute(src *routeSource, root, pkg string, input []byte) (Output, []D
 		Go:           output,
 		Client:       client,
 		hasAwait:     programHasAwait(program),
+		calls:        serverCalls(program),
 		FileID:       p.fileID,
 		Literals:     literals,
 		SkeletonHash: computeSkeletonHash(output, prefix),

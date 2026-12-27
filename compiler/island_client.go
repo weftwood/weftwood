@@ -37,11 +37,13 @@ func (p *parser) generateClient(program program) ([]byte, []clientMapping) {
 	if p.islandPrefix != "" {
 		header = routeHeader
 	}
-	hasShader := false
+	hasShader, hasServer := false, false
 	for _, c := range program.components {
 		if c.island != nil && c.island.plan != nil && c.island.plan.shader != nil {
 			hasShader = true
-			break
+		}
+		if c.island != nil && c.island.plan != nil && len(c.island.plan.servers) > 0 {
+			hasServer = true
 		}
 	}
 	for _, c := range program.components {
@@ -53,6 +55,9 @@ func (p *parser) generateClient(program program) ([]byte, []clientMapping) {
 				header, g.prefix, client.ImportPath, g.prefix, client.DOMImportPath)
 			if hasShader {
 				fmt.Fprintf(&g.code, "import * as %sShader from %q;\n", g.prefix, client.ShaderImportPath)
+			}
+			if hasServer {
+				fmt.Fprintf(&g.code, "import * as %sServer from %q;\n", g.prefix, client.ServerImportPath)
 			}
 		}
 		g.name = c.name.text
@@ -119,6 +124,7 @@ func (g *clientGenerator) island(c component) {
 	g.copy(c.params[0].name)
 	g.emit(": %s) => {\n", c.island.plan.props.typeScript())
 	g.states(c.island.plan.states, "  ")
+	g.servers(c.island.plan.servers)
 	if c.island.script != nil {
 		g.emit("  const $root = %sRoot, $onCleanup = %sRuntime.onCleanup;\n", g.prefix, g.prefix)
 		g.script(*c.island.script)

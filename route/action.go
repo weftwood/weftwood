@@ -138,19 +138,28 @@ func (req *request) submit(w http.ResponseWriter, endpoint *Endpoint, formLimit,
 }
 
 func (req *request) runAction(action Action, values url.Values) (state any, err error) {
+	err = req.protect("action", func() (err error) {
+		state, err = action(req.r, values)
+		return err
+	})
+	return state, err
+}
+
+// protect runs app code as a stage of its own, and turns a panic into an error.
+func (req *request) protect(where string, run func() error) (err error) {
 	mark := req.state.beginStage()
 	defer func() {
 		if value := recover(); value != nil {
 			if value == http.ErrAbortHandler {
 				panic(value)
 			}
-			err = &PanicError{where: "action", Value: value, Stack: debug.Stack()}
+			err = &PanicError{where: where, Value: value, Stack: debug.Stack()}
 		}
 		if err != nil && !isControlError(err) {
 			req.state.rollbackTo(mark)
 		}
 	}()
-	return action(req.r, values)
+	return run()
 }
 
 // Strip only selector keys so repeated, encoded, and unordered application

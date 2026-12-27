@@ -14,6 +14,7 @@ import (
 type islandPlan struct {
 	root       islandElement
 	states     []islandState
+	servers    []serverFunc
 	shader     *islandShader
 	propsAlias bool
 	props      *wireType
@@ -163,6 +164,17 @@ func (p *parser) planIslands(program *program, siblings packageReader) {
 		}
 		ctx.uses = &plan.uses
 		plan.states = ctx.states(c.island.states, prefix+"State")
+		plan.servers = p.serverFuncs(c.island.servers, pkg, imp)
+		names := map[string]bool{param.name.text: true}
+		for _, state := range c.island.states {
+			names[state.name.text] = true
+		}
+		for _, server := range c.island.servers {
+			if names[server.name.text] || sharedNames[server.name.text] {
+				p.span(server.name, islandError, "the name %q is taken; choose another identifier", server.name.text)
+			}
+			names[server.name.text] = true
+		}
 		body := meaningful(c.body)
 		if len(body) != 1 {
 			p.span(c.name, islandError, "give the island exactly one real HTML root element")

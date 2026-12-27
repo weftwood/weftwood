@@ -18,11 +18,7 @@ import (
 
 const sharedDirective = "//weft:shared"
 
-func isShared(decl *ast.FuncDecl) bool {
-	return decl.Doc != nil && slices.ContainsFunc(decl.Doc.List, func(c *ast.Comment) bool {
-		return strings.TrimSpace(c.Text) == sharedDirective
-	})
-}
+func isShared(decl *ast.FuncDecl) bool { return hasDirective(decl, sharedDirective) }
 
 // references is what the generated files of a .weft file need from elsewhere.
 type references struct {

@@ -81,7 +81,7 @@ func readPackageDir(p *parser, pkg, dir string, weft bool) []goSource {
 // invalid type if a DTO refers to it.
 func (p *parser) wirePackage(siblings packageReader) (*types.Package, *wireImporter) {
 	sources := []goSource{{p.file.Name(), p.masked}}
-	imp := &wireImporter{p: p, fs: token.NewFileSet(), packages: make(map[string]*types.Package), funcs: make(map[*types.Func]*ast.FuncDecl)}
+	imp := &wireImporter{p: p, fs: token.NewFileSet(), packages: make(map[string]*types.Package), funcs: make(map[*types.Func]*ast.FuncDecl), servers: make(map[*types.Func]serverSource)}
 	if siblings != nil {
 		sources = append(sources, siblings(p, p.packageName)...)
 		if dir, err := filepath.Abs(filepath.Dir(p.file.Name())); err == nil {
@@ -102,6 +102,12 @@ type wireImporter struct {
 	specs        []*ast.ImportSpec
 	packages     map[string]*types.Package     // nil while loading, or if it failed
 	funcs        map[*types.Func]*ast.FuncDecl // shared ones
+	servers      map[*types.Func]serverSource
+}
+
+type serverSource struct {
+	decl    *ast.FuncDecl
+	imports map[string]string // of its file
 }
 
 func (imp *wireImporter) Import(path string) (*types.Package, error) {
@@ -133,9 +139,10 @@ func (imp *wireImporter) check(path, name string, sources []goSource) *types.Pac
 	own := name != ""
 	var files []*ast.File
 	var shared []*ast.FuncDecl
+	var servers []serverSource
 	for i, src := range sources {
 		mode := goparser.SkipObjectResolution
-		if bytes.Contains(src.src, []byte(sharedDirective)) {
+		if bytes.Contains(src.src, []byte(sharedDirective)) || bytes.Contains(src.src, []byte(serverDirective)) {
 			mode |= goparser.ParseComments
 		}
 		f, _ := goparser.ParseFile(imp.fs, src.name, src.src, mode)
@@ -152,6 +159,7 @@ func (imp *wireImporter) check(path, name string, sources []goSource) *types.Pac
 			imp.specs = f.Imports
 		}
 		used := make(map[string]bool)
+		imports := routeImports(f)
 		var decls []ast.Decl
 		for _, d := range f.Decls {
 			gen, ok := d.(*ast.GenDecl)
@@ -161,6 +169,10 @@ func (imp *wireImporter) check(path, name string, sources []goSource) *types.Pac
 				decls = append(decls, d)
 				shared = append(shared, fn)
 				usedInFunc(fn, used)
+			case fn != nil && fn.Recv == nil && hasDirective(fn, serverDirective):
+				decls = append(decls, d)
+				servers = append(servers, serverSource{fn, imports})
+				usedInFunc(&ast.FuncDecl{Name: fn.Name, Type: fn.Type}, used)
 			case ok && gen.Tok == token.IMPORT:
 				// Added below.
 			case ok && (gen.Tok == token.TYPE || gen.Tok == token.CONST):
@@ -191,6 +203,11 @@ func (imp *wireImporter) check(path, name string, sources []goSource) *types.Pac
 	for _, decl := range shared {
 		if fn, ok := pkg.Scope().Lookup(decl.Name.Name).(*types.Func); ok {
 			imp.funcs[fn] = decl
+		}
+	}
+	for _, server := range servers {
+		if fn, ok := pkg.Scope().Lookup(server.decl.Name.Name).(*types.Func); ok {
+			imp.servers[fn] = server
 		}
 	}
 	return pkg

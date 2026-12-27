@@ -55,7 +55,7 @@
       ]
     },
     "state": {
-      "begin": "^\\s*(state|computed)\\s+([A-Za-z_]\\w*)\\s*(=)", "end": "$",
+      "begin": "^\\s*(state|computed|server)\\s+([A-Za-z_]\\w*)\\s*(=)", "end": "$",
       "beginCaptures": {
         "1": { "name": "storage.type.state.weft" },
         "2": { "name": "variable.other.state.weft" },

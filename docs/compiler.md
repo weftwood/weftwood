@@ -318,6 +318,7 @@ diagnostic on stderr. Filesystem and staleness messages still use plain text.
 | WEFT0026 | Error | Invalid GLSL shader fence, directive, or uniform declaration |
 | WEFT0027 | Error | `await` block used inside an island component |
 | WEFT0028 | Warning | Attribute that browsers ignore, such as `className`, or `value` on a `<textarea>` |
+| WEFT0029 | Error | `server` declaration that does not name a function that islands can call |
 
 Island diagnostics can include `endLine` and `endColumn` in JSON. These fields
 mark the exclusive end of the offending source span. Syntax errors from esbuild
@@ -708,6 +709,72 @@ There are three differences. An integer beyond ±(2^53-1) is exact in Go and an 
 the browser, as is `items[:n]` with an `n` beyond the length but within the capacity.
 And `strings.ToLower` changes only the letters that the Unicode version of Go, or of the
 browser, knows.
+
+### Calling the server
+
+An island can also call a Go function that runs on the server, to search, load more or
+save something. Mark the function with `//weft:server`. Its first parameter is the
+request, and it returns an error, after a result if it has one:
+
+```go
+// Find searches the notes of the signed-in person.
+//
+//weft:server
+func Find(r *http.Request, query string, limit int) ([]Note, error) {
+    user, ok := auth.User.Get(r)
+    if !ok {
+        return nil, route.Status(http.StatusForbidden)
+    }
+    return notes.Search(r.Context(), user.ID, query, min(limit, 50))
+}
+```
+
+Declare it in the island with `server`, and call it in the script:
+
+```go
+island component Search(props SearchProps) {
+    state found = props.Notes
+    server find = Find
+    <script lang="ts">
+        const look = async (event: Event) => {
+            const field = event.currentTarget as HTMLInputElement
+            found.set(await find(field.value, 20))
+        }
+    </script>
+    <div>
+        <input type="search" aria-label="Search" on:change={look}>
+        <ul>
+            for _, note := range found key={note.ID} { <li>{note.Title}</li> }
+        </ul>
+    </div>
+}
+```
+
+There is no URL to choose, no JSON to write and no type to repeat. The function can be in
+a `.go` or `.weft` file of the island's package, or in another package of your Go module,
+such as `server find = notes.Find`. Arguments and results can be anything that can be
+[wire data](#wire-data), and [`weft check`](#type-checking) knows their types.
+
+**Anyone can send a request to a server function, with any arguments.** Arguments of the
+wrong type are refused with status 400, but the function must check what the person may
+see and do, as an action must.
+
+- The layouts of the page run first, as they do for [actions](routing.md#forms-and-actions).
+  A layout that sends people to the sign-in page also guards the functions of its pages,
+  and the function can read what the layout stored with a `route.Key`.
+- Only functions that an island of the page declares can be called through that page.
+- Errors work as in a loader: `route.NotFound()`, `route.Status(403)` and
+  `route.Redirect(...)`, which opens the other page. Any other error is reported with
+  status 500, and the browser does not see its text. The call then throws an `Error` with
+  the `status`. To show a message, return it as a part of the result.
+- `route.SetCookie` works. The arguments can have up to `route.Options.MaxFormBytes`.
+- Pass a signal to stop waiting, for example when the next key is pressed:
+  `find(text, 20, { signal: controller.signal })`. This also cancels `r.Context()`.
+- Requests of other websites cannot call it: browsers do not let them send its header.
+
+It needs [file-based routes](routing.md). Prefer a form with an action for what should
+also work without JavaScript. Pages without server functions do not load any code for
+them, and pages with them load about 0.3 kB.
 
 ### Opaque server calls
 

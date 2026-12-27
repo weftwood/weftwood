@@ -8,28 +8,40 @@ import (
 )
 
 //line search.weft:3:1
-type Hit struct {
-	Href, Guide, Title, Before, Match, After string
-}
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/site/guides"
+)
+
+const maxHits = 8
 
 type SearchProps struct {
-	Hits []Hit
+	Hits []guides.Hit
+}
+
+// Find answers the search box.
+//
+//weft:server
+func Find(_ *http.Request, query string) ([]guides.Hit, error) {
+	return guides.Search(query, maxHits), nil
 }
 
 // Search looks through the guides while you type. Without JavaScript its link
 // opens the search page.
 
-//line search.weft:13:13
-func Search(__weftW __weftIO.Writer /*line search.weft:13:24*/, props /*line search.weft:13:30*/ SearchProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
+//line search.weft:24:13
+func Search(__weftW __weftIO.Writer /*line search.weft:24:24*/, props /*line search.weft:24:30*/ SearchProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
 	__weftWire, __weftErr := __weftRender.WireState(props, "Hits")
 	if __weftErr != __weftOK {
 		return __weftErr
 	}
-	__weftState0 := /*line search.weft:14:14*/ props.Hits
+	_ = /*line search.weft:27:17*/ Find
+	__weftState0 := /*line search.weft:25:14*/ props.Hits
 	_ = __weftState0
-	__weftState1 := /*line search.weft:15:14*/ ""
+	__weftState1 := /*line search.weft:26:14*/ ""
 	_ = __weftState1
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/search.weft", 0, "<div"); __weftErr != __weftOK {
 		return __weftErr
@@ -41,7 +53,7 @@ func Search(__weftW __weftIO.Writer /*line search.weft:13:24*/, props /*line sea
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line search.weft:93:42*/ string(__weftState1)),
+		( /*line search.weft:103:42*/ string(__weftState1)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -49,9 +61,9 @@ func Search(__weftW __weftIO.Writer /*line search.weft:13:24*/, props /*line sea
 		return __weftErr
 	}
 	__weftSeen5 := make(map[string]struct{})
-	for _, __weftItem5 := range /*line search.weft:95:25*/ __weftState0 {
+	for _, __weftItem5 := range /*line search.weft:105:25*/ __weftState0 {
 		__weftKey5 := __weftRender.IslandKey(
-			( /*line search.weft:95:35*/ string(__weftItem5.Href)),
+			( /*line search.weft:105:35*/ string(__weftItem5.Href)),
 		)
 		if __weftErr := __weftRender.UniqueIslandKey(__weftSeen5, __weftKey5); __weftErr != __weftOK {
 			return __weftErr
@@ -68,7 +80,7 @@ func Search(__weftW __weftIO.Writer /*line search.weft:13:24*/, props /*line sea
 			return __weftErr
 		}
 		if __weftErr := __weftRender.URL(__weftW,
-			( /*line search.weft:97:16*/ string(__weftItem5.Href)),
+			( /*line search.weft:107:16*/ string(__weftItem5.Href)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -76,7 +88,7 @@ func Search(__weftW __weftIO.Writer /*line search.weft:13:24*/, props /*line sea
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line search.weft:97:35*/ string(__weftItem5.Title)),
+			( /*line search.weft:107:35*/ string(__weftItem5.Title)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -84,7 +96,7 @@ func Search(__weftW __weftIO.Writer /*line search.weft:13:24*/, props /*line sea
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line search.weft:97:63*/ string(__weftItem5.Guide)),
+			( /*line search.weft:107:63*/ string(__weftItem5.Guide)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -92,7 +104,7 @@ func Search(__weftW __weftIO.Writer /*line search.weft:13:24*/, props /*line sea
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line search.weft:97:88*/ string(__weftItem5.Before)),
+			( /*line search.weft:107:88*/ string(__weftItem5.Before)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -100,7 +112,7 @@ func Search(__weftW __weftIO.Writer /*line search.weft:13:24*/, props /*line sea
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line search.weft:97:106*/ string(__weftItem5.Match)),
+			( /*line search.weft:107:106*/ string(__weftItem5.Match)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -108,7 +120,7 @@ func Search(__weftW __weftIO.Writer /*line search.weft:13:24*/, props /*line sea
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line search.weft:97:124*/ string(__weftItem5.After)),
+			( /*line search.weft:107:124*/ string(__weftItem5.After)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}

@@ -4,6 +4,7 @@ package app
 
 import (
 	weftRouting "github.com/weftwood/weftwood/route"
+	weftCalls0 "github.com/weftwood/weftwood/site/components"
 	weftHTTP "net/http"
 )
 
@@ -17,6 +18,9 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 			},
 			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare, Entry: "weft-route-1fd417b47571bc71"}, Layouts: 1},
 			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare, Entry: "weft-route-005d89870ee6b110"}, Layouts: 1},
+			Calls: map[string]weftRouting.Call{
+				"Find-d2873bd2": weftRouting.ServerFunc(weftCalls0.Find),
+			},
 		},
 		{
 			Pattern: "/docs/{topic}", Page: weftRouting.Stage{Prepare: weftRoutee5eb22c7dd72fbc2Prepare, Entry: "weft-route-e5eb22c7dd72fbc2"},
@@ -26,6 +30,9 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 			},
 			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare, Entry: "weft-route-1fd417b47571bc71"}, Layouts: 1},
 			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare, Entry: "weft-route-005d89870ee6b110"}, Layouts: 1},
+			Calls: map[string]weftRouting.Call{
+				"Find-d2873bd2": weftRouting.ServerFunc(weftCalls0.Find),
+			},
 		},
 		{
 			Pattern: "/docs", Page: weftRouting.Stage{Prepare: weftRoute1c183c84b0692d6fPrepare, Entry: "weft-route-1c183c84b0692d6f"},
@@ -35,6 +42,9 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 			},
 			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare, Entry: "weft-route-1fd417b47571bc71"}, Layouts: 1},
 			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare, Entry: "weft-route-005d89870ee6b110"}, Layouts: 1},
+			Calls: map[string]weftRouting.Call{
+				"Find-d2873bd2": weftRouting.ServerFunc(weftCalls0.Find),
+			},
 		},
 		{
 			Pattern: "/{$}", Page: weftRouting.Stage{Prepare: weftRouteed57407ef0415afbPrepare, Entry: "weft-route-ed57407ef0415afb"},
@@ -43,6 +53,9 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 			},
 			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare, Entry: "weft-route-1fd417b47571bc71"}, Layouts: 1},
 			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare, Entry: "weft-route-005d89870ee6b110"}, Layouts: 1},
+			Calls: map[string]weftRouting.Call{
+				"Find-d2873bd2": weftRouting.ServerFunc(weftCalls0.Find),
+			},
 		},
 		{
 			Pattern: "/search", Page: weftRouting.Stage{Prepare: weftRoute869398a4a6d02811Prepare, Entry: "weft-route-869398a4a6d02811"},
@@ -51,6 +64,9 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 			},
 			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare, Entry: "weft-route-1fd417b47571bc71"}, Layouts: 1},
 			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare, Entry: "weft-route-005d89870ee6b110"}, Layouts: 1},
+			Calls: map[string]weftRouting.Call{
+				"Find-d2873bd2": weftRouting.ServerFunc(weftCalls0.Find),
+			},
 		},
 	}, weftRouting.Endpoint{
 		Layouts: []weftRouting.Stage{
@@ -58,6 +74,9 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 		},
 		NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare, Entry: "weft-route-1fd417b47571bc71"}, Layouts: 1},
 		Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare, Entry: "weft-route-005d89870ee6b110"}, Layouts: 1},
+		Calls: map[string]weftRouting.Call{
+			"Find-d2873bd2": weftRouting.ServerFunc(weftCalls0.Find),
+		},
 	})
 }
 

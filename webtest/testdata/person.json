@@ -259,10 +259,46 @@
   "toggle menu"
  ],
  [
-  "pointerdown pop",
-  "mousedown pop 1 0 1",
+  "keydown tabs Tab Tab 9",
   "blur tabs",
   "focusout tabs",
+  "focus loose",
+  "focusin loose",
+  "keyup loose Tab Tab 9"
+ ],
+ [
+  "keydown loose o KeyO 79",
+  "keypress loose o KeyO 111",
+  "beforeinput loose insertText o",
+  "input loose insertText o",
+  "keyup loose o KeyO 79"
+ ],
+ [
+  "keydown loose Enter Enter 13",
+  "keypress loose Enter Enter 13",
+  "beforeinput loose insertLineBreak null",
+  "change loose",
+  "keyup loose Enter Enter 13"
+ ],
+ [
+  "keydown loose Enter Enter 13",
+  "keypress loose Enter Enter 13",
+  "beforeinput loose insertLineBreak null",
+  "keyup loose Enter Enter 13"
+ ],
+ [
+  "keydown loose k KeyK 75",
+  "keypress loose k KeyK 107",
+  "beforeinput loose insertText k",
+  "input loose insertText k",
+  "keyup loose k KeyK 75"
+ ],
+ [
+  "pointerdown pop",
+  "mousedown pop 1 0 1",
+  "change loose",
+  "blur loose",
+  "focusout loose",
   "focus pop",
   "focusin pop",
   "pointerup pop",
