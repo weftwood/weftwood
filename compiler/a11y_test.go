@@ -137,6 +137,8 @@ var accessibilitySilent = []accessibilityCase{
 	{kind: "server", markup: `<div class="field"><input name={name}></div><section><select></select></section>`},
 	{kind: "server", markup: `<form><Field><input name="q"><div><textarea></textarea></div></Field></form>`},
 	{kind: "server", markup: `<form><label>Email <input name="email"></label><label><div><select></select></div> Size</label></form>`},
+	{kind: "server", markup: `<label>Size <ul><li><input type="radio" name="size"></li></ul></label><label>B <Card><fieldset><select></select></fieldset></Card></label>`},
+	{kind: "server", markup: `<label>Go <input type="image" src="/a.png"></label><label>Dark <form><button role="switch"></button></form></label>`},
 	{kind: "server", markup: `<form><label for="a">A</label><input id="a"><textarea id="b"></textarea><label for="b">B</label></form>`},
 	{kind: "server", markup: `<form><AuthLabel For="account-email"/><input id="account-email" type="email"></form>`},
 	{kind: "page", markup: `<form><AuthLabel For="account-email"/><input id="account-email" type="email"></form>`},
@@ -283,15 +285,18 @@ func TestAccessibilitySilent(t *testing.T) {
 	}
 }
 
-// A script can handle keys, or make a click that only helps the mouse.
+// A script can handle keys, fill a heading, or make a click that only helps the
+// mouse.
 func TestAccessibilityScript(t *testing.T) {
 	for script, want := range map[string]int{
-		`const save = () => on.set(true)`:                                1,
+		`const save = () => on.set(true)`:                                2,
+		`$root.addEventListener("click", () => {}); const save = 1`:      1,
+		`window.addEventListener("keydown", () => {}); const save = 1`:   1,
 		`document.addEventListener("keydown", () => {}); const save = 1`: 0,
-		`const save = (e: Event) => e.stopPropagation()`:                 0,
+		`const save = (e: Event) => e.stopPropagation()`:                 1,
 	} {
 		src := "package p\ntype PageProps struct{}\nisland component Page(props PageProps) {\nstate on = false\n<script lang=\"ts\">" +
-			script + "</script>\n<div><p on:click={save}>{on}</p></div>\n}\n"
+			script + "</script>\n<div><p on:click={save}>{on}</p><h2></h2></div>\n}\n"
 		if _, diags := Compile("file.weft", []byte(src)); len(diags) != want {
 			t.Errorf("%s: %v", script, diags)
 		}

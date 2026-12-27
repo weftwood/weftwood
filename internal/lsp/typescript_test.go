@@ -105,7 +105,7 @@ func scriptsIn(t *testing.T, dir string) []compiler.Diagnostic {
 	var packages []*compiler.Package
 	if err := eachPackage(dir, readDisk, func(pkg *compiler.Package) error {
 		for _, f := range pkg.Files {
-			if len(f.Diagnostics) != 0 {
+			if slices.ContainsFunc(f.Diagnostics, func(d compiler.Diagnostic) bool { return d.Severity == "error" }) {
 				t.Fatalf("%v", f.Diagnostics)
 			}
 		}

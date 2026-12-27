@@ -72,6 +72,7 @@ type a11y struct {
 	island bool
 	page   bool // the component of a route, which no other component calls
 	keys   bool // the script of the island may handle keys, or have clicks that need none
+	dom    bool // the script of the island may fill empty elements
 
 	open       bool // other markup can appear in the component
 	dynamicID  bool
@@ -109,9 +110,17 @@ type labelling int
 
 const (
 	byCaller labelling = iota // the caller may have put the component in a <label>
-	maybe                     // in a <label>, or in a component that may have one
+	maybe                     // in a component that may have one
 	never
+	labelled
 )
+
+func (l labelling) inside(next labelling) labelling {
+	if l == labelled {
+		return l
+	}
+	return next
+}
 
 // branch is markup that is not always on the page.
 type branch struct {
@@ -130,6 +139,8 @@ func (p *parser) checkAccessibility(program program, page string) {
 		if a.island && c.island.script != nil {
 			script := c.island.script.text
 			a.keys = strings.Contains(script, "keydown") || strings.Contains(script, "keyup") || strings.Contains(script, "keypress") || passesOn(script)
+			a.dom = strings.Contains(script, "$root") || strings.Contains(script, "document.")
+			a.open = a.dom
 		}
 		var at place
 		if a.page {
@@ -163,7 +174,7 @@ func (a *a11y) nodes(nodes []node, at place) {
 			if n.call {
 				a.open = true
 				inner := in("call")
-				inner.label = maybe
+				inner.label = at.label.inside(maybe)
 				a.nodes(n.body, inner)
 			} else {
 				a.element(n, at)
@@ -217,9 +228,9 @@ func (a *a11y) element(el element, at place) {
 	at.form = at.form || tag == "form"
 	switch {
 	case tag == "label":
-		at.label = maybe
+		at.label = labelled
 	case unlabelledTags[tag]:
-		at.label = never
+		at.label = at.label.inside(never)
 	}
 	if !opaqueTags[tag] {
 		a.nodes(el.body, at)
@@ -321,17 +332,18 @@ func (a *a11y) name(el element, at place) {
 	if !ok || role == "none" || role == "presentation" || has(el, "aria-label", "aria-labelledby", "title") {
 		return
 	}
+	filled := filledByScript(el) || a.dom && leaf(el)
 	switch {
 	case tag == "iframe":
 		if n, ok := tabindex(el); ok && n >= 0 {
 			a.warn(el.name, nameWarning, "<iframe> has no title; say what it shows, as in title=\"Map\"")
 		}
 	case headings[tag]:
-		if (role == "" || role == "heading") && !filledByScript(el) && !mayName(el.body) {
+		if (role == "" || role == "heading") && !filled && !mayName(el.body) {
 			a.warn(el.name, nameWarning, "<%s> has no text for a screen reader; put text in it, or use another element", tag)
 		}
 	case tag == "a" && el.attr("href") != nil, tag == "button":
-		if role != "" && !namedRoles[role] || filledByScript(el) || mayName(el.body) {
+		if role != "" && !namedRoles[role] || filled || mayName(el.body) {
 			return
 		}
 		message := "<" + tag + "> has no name for a screen reader; put text in it, or add an aria-label that says what it does"
@@ -358,7 +370,7 @@ func (a *a11y) control(el element, at place) {
 	case "hidden", "submit", "reset", "button":
 		return
 	case "image":
-		if at.label != maybe && !has(el, "alt") {
+		if at.label != maybe && at.label != labelled && !has(el, "alt") {
 			a.unnamed = append(a.unnamed, unnamed{el, "<input type=\"image\"> has no alt; say what the button does, as in alt=\"Search\"", true})
 		}
 		return
