@@ -43,6 +43,11 @@ change.
   `weft build` fails when a page loads more than 15 kB, and shows what takes the room.
   `weft build -pages` lists the size of every page. See
   [a budget for JavaScript](docs/build.md#a-budget-for-javascript).
+- The compiler warns about markup that some people cannot use: buttons, links, headings
+  and fields without a name, repeated ids, labels without a target, misspelled ARIA
+  attributes, and clicks that the keyboard cannot reach. It stays silent when a component
+  or a dynamic value could supply what is missing. See
+  [accessibility](docs/compiler.md#accessibility).
 
 **Faster**
 

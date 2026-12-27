@@ -1,6 +1,7 @@
 package compiler
 
 import (
+	"cmp"
 	"html"
 	"slices"
 	"strconv"
@@ -131,6 +132,7 @@ type branch struct {
 // checkAccessibility runs last, on a file without errors, so its warnings never
 // take the place of an error. page names the component of a route file.
 func (p *parser) checkAccessibility(program program, page string) {
+	first := len(p.diagnostics)
 	for _, c := range program.components {
 		a := a11y{
 			parser: p, head: c.head, island: c.island != nil, page: c.name.text == page,
@@ -149,6 +151,9 @@ func (p *parser) checkAccessibility(program program, page string) {
 		a.nodes(c.body, at)
 		a.finish()
 	}
+	slices.SortStableFunc(p.diagnostics[first:], func(a, b Diagnostic) int {
+		return cmp.Or(cmp.Compare(a.Line, b.Line), cmp.Compare(a.Column, b.Column))
+	})
 }
 
 func (p *parser) warn(f fragment, code, message string, args ...any) {

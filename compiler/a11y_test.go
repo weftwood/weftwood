@@ -357,3 +357,10 @@ func TestAccessibilityOutput(t *testing.T) {
 		}
 	}
 }
+
+func TestAccessibilityOrder(t *testing.T) {
+	_, diags := Compile("file.weft", []byte("package p\ncomponent Page() {\n<button></button>\n<p tabindex=\"1\">x</p>\n<h2></h2>\n}\n"))
+	if len(diags) != 3 || diags[0].Line != 3 || diags[1].Line != 4 || diags[2].Line != 5 {
+		t.Errorf("not in the order of the file: %v", diags)
+	}
+}
