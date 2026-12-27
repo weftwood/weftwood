@@ -25,18 +25,28 @@ function report(name, passed, detail = "") {
   console.log(passed ? "ok  " : "FAIL", name, detail);
 }
 
-async function until(probe, ms = 10_000) {
+async function until(probe, ms = 10_000, log = {}) {
+  log.probes = log.slowest = 0;
   for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) {
+    const start = Date.now();
     try {
       const value = await probe();
       if (value) return value;
-    } catch {
-      // The page is changing.
+    } catch (error) {
+      log.error = error.message; // the page may be changing
     }
+    log.probes++;
+    log.slowest = Math.max(log.slowest, Date.now() - start);
   }
 }
 
-const check = async (name, expression) => report(name, await until(() => read(expression)));
+async function check(name, expression) {
+  const log = {};
+  const passed = await until(() => read(expression), 10_000, log);
+  // Say what the page looks like, for failures that are hard to repeat.
+  const page = passed || await read(`[location.href, document.readyState, document.documentElement.outerHTML].join(" ")`).catch((e) => e.message);
+  report(name, passed, passed ? "" : `${JSON.stringify(log)}\n${page}`);
+}
 const click = (selector) => run(`document.querySelector(${JSON.stringify(selector)}).click()`);
 
 /** Fill fields by CSS selector, then press the form's submit button. */
