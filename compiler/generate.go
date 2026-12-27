@@ -23,6 +23,7 @@ type generator struct {
 	static   strings.Builder
 	literals []string
 	head     bool
+	choice   bool // inside a <select value={...}>
 }
 
 func generate(p parser, program program) ([]byte, []string, string, error) {
@@ -228,8 +229,38 @@ func (g *generator) call(el element) {
 	g.emit("); %[1]sErr != %[1]sOK { return %[1]sErr }\n", g.prefix)
 }
 
+// openChoice evaluates the value of a select for the options inside it.
+func (g *generator) openChoice(code string) {
+	g.flush()
+	g.emit("{\n%[1]sChoice := %[1]sRender.Choice(\n(%[2]s),\n)\n_ = %[1]sChoice\n", g.prefix, code)
+	g.choice = true
+}
+
+func (g *generator) closeChoice() {
+	g.flush()
+	g.emit("}\n")
+	g.choice = false
+}
+
+func (g *generator) option(code string) {
+	g.checked("%[1]sRender.Option(%[1]sW,\n(%[2]s),\n%[1]sChoice)", g.prefix, code)
+}
+
+func (g *generator) staticOption(value string) {
+	g.static.WriteString(` value="` + html.EscapeString(value) + `"`)
+	g.flush()
+	g.emit("if %sChoice == %q {\n", g.prefix, value)
+	g.static.WriteString(" selected")
+	g.flush()
+	g.emit("}\n")
+}
+
 func (g *generator) element(el element) {
 	tag := el.name.text
+	if choice := el.attr("value"); tag == "select" && choice != nil && choice.dynamic {
+		g.openChoice(g.mapped(choice.value))
+		defer g.closeChoice()
+	}
 	g.static.WriteString("<" + tag)
 	var field *attribute
 	for i, a := range el.attrs {
@@ -241,6 +272,14 @@ func (g *generator) element(el element) {
 		switch {
 		case a.bare:
 			g.static.WriteString(" " + name)
+		case g.choice && tag == "select" && name == "value":
+			// Its options have it.
+		case g.choice && tag == "option" && name == "value":
+			if a.dynamic {
+				g.option(g.mapped(a.value))
+			} else {
+				g.staticOption(a.value.text)
+			}
 		case a.dynamic && booleanAttrs[name]:
 			g.flush()
 			g.emit("if %s {\n", g.mapped(a.value))
@@ -276,6 +315,11 @@ func (g *generator) element(el element) {
 	}
 	g.static.WriteByte('>')
 	if !el.void {
+		if tag == "textarea" && len(el.body) > 0 {
+			if _, ok := el.body[0].(interpolation); ok {
+				g.static.WriteByte('\n') // HTML drops the first newline, which may be the value's
+			}
+		}
 		g.nodes(el.body)
 		g.static.WriteString("</" + tag + ">")
 	}

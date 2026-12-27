@@ -15,6 +15,11 @@ change.
   `"typescript": true` to `weft.json`. It needs no Node.js. See
   [type checking](docs/compiler.md#type-checking).
 
+- Islands can keep every kind of form field in sync with their state:
+  `<select value={size}>`, `<textarea>{note}</textarea>`, and inputs for numbers, dates,
+  times, colors, email addresses and URLs. `<select value={...}>` also works in
+  components that are not islands. See [form fields](docs/compiler.md#form-fields).
+
 **Faster**
 
 - Islands send the browser only the props that its code reads, and nothing for values
@@ -30,6 +35,8 @@ change.
 - Inline event handlers such as `onclick="..."` are now a compiler error. They never
   ran under the Content-Security-Policy that Weftwood recommends. Use an island with
   `on:click={...}`. `<base href={...}>` with a changing value is an error too.
+- `<select value={...}>` used to write an attribute that browsers ignore. It now selects
+  an option, and is an error if an option has no `value`, or has `selected` too.
 
 **Fixed**
 
@@ -38,6 +45,7 @@ change.
 - `route.Header(r)["ETag"] = ...` and other names that are not in canonical form now
   stop streaming, as `Header(r).Set` does. A page with `cache-control: public` could be
   streamed, and lost its own `ETag`.
+- `<textarea>{text}</textarea>` lost a line break at the start of its text.
 - A closing tag in capitals, such as `</TITLE>`, gives an error that says so.
 - `weft dev` no longer turns `Infinity` and `NaN` in an island's state into `null` when
   it reloads the page.

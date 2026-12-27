@@ -61,6 +61,16 @@ func staticIslandAttr(a islandAttr) string {
 }
 
 func (g *generator) islandElement(el islandElement, root, key string) {
+	for _, a := range el.attrs {
+		if a.mode == "select" {
+			code := g.mapped(a.attribute.value)
+			if a.value != nil {
+				code = g.shared(*a.value)
+			}
+			g.openChoice(code)
+			defer g.closeChoice()
+		}
+	}
 	g.static.WriteString(startElement(el))
 	if root != "" {
 		g.checked("%[1]sRender.GeneratedIslandAttrs(%[1]sW, %[2]q, %[1]sWire, %[1]sChildren, %[1]sConfig)", g.prefix, root)
@@ -71,11 +81,20 @@ func (g *generator) islandElement(el islandElement, root, key string) {
 		g.static.WriteByte('"')
 	}
 	for _, a := range el.attrs {
-		if a.event != "" {
+		if a.event != "" || a.mode == "select" {
 			continue
 		}
 		name := a.name.text
 		switch {
+		case g.choice && el.tag == "option" && name == "value":
+			switch {
+			case a.value != nil:
+				g.option(g.shared(*a.value))
+			case a.dynamic:
+				g.option(g.mapped(a.attribute.value))
+			default:
+				g.staticOption(a.attribute.value.text)
+			}
 		case a.value == nil && !a.dynamic:
 			g.static.WriteString(staticIslandAttr(a))
 		case a.value == nil:
@@ -121,7 +140,14 @@ func (g *generator) islandElement(el islandElement, root, key string) {
 	g.static.WriteByte('>')
 	if el.list != nil {
 		g.islandList(*el.list)
+	} else if text, ok := el.text(); ok {
+		g.islandValue("IslandTextarea", g.shared(text.value))
 	} else {
+		if el.tag == "textarea" && len(el.body) > 0 {
+			if _, ok := el.body[0].(islandOpaque); ok {
+				g.static.WriteByte('\n')
+			}
+		}
 		g.islandNodes(el.body)
 	}
 	if !el.void {

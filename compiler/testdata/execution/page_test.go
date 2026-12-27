@@ -30,7 +30,7 @@ func TestPage(t *testing.T) {
 				`<a href="#ZgotmplZ" data-title="` + escaped + `">Go &amp; see</a>` +
 				`<a href="` + tt.safe + `" title="` + escaped + `">link</a>` +
 				`<button` + tt.disabled + ` hidden>OK</button><input type="text" value="` + escaped + `">` +
-				`<span data-label="self closing"></span><style>p { color: red; }</style><textarea>` + escaped + `</textarea>` +
+				`<span data-label="self closing"></span><style>p { color: red; }</style><textarea>` + "\n" + escaped + `</textarea>` +
 				tt.middle + suffix
 			if b.String() != want {
 				t.Fatalf("got  %s\nwant %s", b.String(), want)

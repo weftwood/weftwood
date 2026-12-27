@@ -123,6 +123,11 @@ func (p *parser) parseElement() (element, bool) {
 				p.report(a.name.at, jsxAttrWarning, "warning", "%q is not an HTML attribute; %s", p.src[a.name.at:a.name.at+len(a.name.text)], instead)
 			}
 		}
+		if a := el.attr("value"); a != nil && !a.dynamic && el.name.text == "select" {
+			p.report(a.name.at, jsxAttrWarning, "warning", "browsers ignore a fixed value on <select>; use selected on an <option>, or value={...}")
+		} else if a != nil && el.name.text == "textarea" && !p.island {
+			p.report(a.name.at, jsxAttrWarning, "warning", "browsers ignore value on <textarea>; put the text between the tags: <textarea>{text}</textarea>")
+		}
 		if el.name.text == "img" && !seen["alt"] {
 			p.report(start, imgAltWarning, "warning", "<img> is missing an alt attribute")
 		}
@@ -158,6 +163,12 @@ func (p *parser) parseElement() (element, bool) {
 				break
 			}
 		}
+	}
+	if a := el.attr("value"); a != nil && a.dynamic && !el.call && !el.svg && el.name.text == "select" && !seen[formFieldAttr] {
+		if multiple := el.attr("multiple"); multiple != nil {
+			p.span(multiple.name, formControlError, "value={...} on a <select> chooses one option; with multiple, use selected on the options of a server-rendered component")
+		}
+		p.validateOptions(el.body)
 	}
 	if !el.call {
 		p.ancestors = p.ancestors[:len(p.ancestors)-1]
@@ -387,6 +398,45 @@ func (p *parser) validateElement(el element, attrs map[string]bool) {
 	}
 }
 
+// validateOptions checks the markup in a <select value={...}>, whose options the
+// compiler marks as selected.
+func (p *parser) validateOptions(body []node) {
+	const elsewhere = "a <select value={...}> needs its options in the same component, to select one of them"
+	for _, n := range body {
+		switch n := n.(type) {
+		case interpolation:
+			if n.text == "children" {
+				p.span(n.fragment, formControlError, elsewhere)
+			}
+		case element:
+			if n.call {
+				if !p.island { // the island planner has its own error
+					p.span(n.name, formControlError, elsewhere)
+				}
+				continue
+			}
+			if n.name.text == "option" {
+				if a := n.attr("value"); a == nil {
+					p.span(n.name, formControlError, "give each <option> of a <select value={...}> a value to compare with")
+				}
+				if a := n.attr("selected"); a != nil {
+					p.span(a.name, formControlError, "the value={...} of the <select> decides which option is selected; remove selected")
+				}
+				continue
+			}
+			p.validateOptions(n.body)
+		case control:
+			for c := &n; c != nil; c = c.other {
+				p.validateOptions(c.body)
+			}
+		case awaitNode:
+			p.validateOptions(n.body)
+			p.validateOptions(n.pending)
+			p.validateOptions(n.failed)
+		}
+	}
+}
+
 var formControlAttrs = words("name id type value checked multiple required minlength maxlength min max step pattern aria-invalid aria-describedby")
 
 func (p *parser) validateFormControl(el element) {
@@ -398,7 +448,9 @@ func (p *parser) validateFormControl(el element) {
 		if attr.name.text == formFieldAttr && !attr.dynamic {
 			p.span(attr.name, formControlError, "use weft:field={Go expression}")
 		}
-		if formControlAttrs[attr.name.text] {
+		if attr.name.text == "value" && el.name.text == "select" {
+			p.span(attr.name, formControlError, "with weft:field={...}, use selected={field.HasValue(option)} on each <option>")
+		} else if formControlAttrs[attr.name.text] {
 			p.span(attr.name, formControlError, "weft:field={...} supplies the %s attribute", attr.name.text)
 		}
 	}

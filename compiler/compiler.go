@@ -166,6 +166,17 @@ type element struct {
 	call             bool
 	server           bool
 }
+
+// attr returns the attribute with a name, or nil.
+func (el element) attr(name string) *attribute {
+	for i := range el.attrs {
+		if el.attrs[i].name.text == name {
+			return &el.attrs[i]
+		}
+	}
+	return nil
+}
+
 type attribute struct {
 	name    fragment
 	value   fragment

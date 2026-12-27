@@ -186,6 +186,83 @@ export function attribute(el, name, read, mode) {
   });
 }
 
+/** The value of a number field or a slider. */
+export function number(el, read) {
+  let previous;
+  let initial = true;
+  effect(() => {
+    const value = domString(read());
+    const current = el.getAttribute("value");
+    if (current !== value) el.setAttribute("value", value);
+    // As in attribute(), and someone who types 1.50 for 1.5 is not done yet.
+    if ((initial ? current !== value : previous !== value) && !(value && el.value && +el.value === +value)) {
+      el.value = value;
+      // A slider cuts it to a max that this flush may be about to raise.
+      if (el.type === "range") queueMicrotask(() => { el.value = previous; });
+    }
+    previous = value;
+    initial = false;
+  });
+}
+
+export function textarea(el, read) {
+  let previous;
+  let initial = true;
+  effect(() => {
+    const value = domString(read()).replace(/\r\n?/g, "\n");
+    const current = el.defaultValue;
+    if (current !== value) el.defaultValue = value;
+    // As in attribute().
+    if ((initial ? current !== value : previous !== value) && el.value !== value) el.value = value;
+    previous = value;
+    initial = false;
+  });
+}
+
+export function select(el, read) {
+  let value, chosen;
+  // An option other than chosen that the person picked.
+  let picked;
+  // Mark the options as a server render would. Reports whether that changed any.
+  const mark = () => {
+    let changed = false;
+    chosen = undefined;
+    for (const option of el.options) {
+      const on = option.value === value;
+      if (on) chosen = option;
+      if (option.defaultSelected !== on) {
+        option.defaultSelected = on;
+        changed = true;
+      }
+    }
+    return changed;
+  };
+  const choose = () => {
+    picked = undefined;
+    chosen ??= el.size > 1 ? undefined : [...el.options].find((option) => !option.matches(":disabled"));
+    if (chosen) chosen.selected = true;
+    else el.selectedIndex = -1;
+  };
+  let initial = true;
+  effect(() => {
+    const previous = value;
+    value = domString(read());
+    const changed = mark();
+    if (initial ? changed : previous !== value) choose();
+    else if (initial && chosen && !chosen.selected) picked = el.selectedOptions[0];
+    initial = false;
+  });
+  listen(el, "change", () => { picked = el.value === value ? undefined : el.selectedOptions[0]; });
+  // Options can come and go after the value was set.
+  const observer = new MutationObserver(() => {
+    mark();
+    if (picked?.isConnected) picked.selected = true;
+    else choose();
+  });
+  observer.observe(el, { childList: true, subtree: true, attributeFilter: ["value"] });
+  onCleanup(() => observer.disconnect());
+}
+
 export function listen(el, name, handler) {
   if (typeof handler !== "function") throw new TypeError(`weftwood: on:${name} requires an event handler`);
   el.addEventListener(name, handler);

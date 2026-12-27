@@ -1,0 +1,144 @@
+// Package fields has the form fields that fields_test.go tries in browsers.
+package fields
+
+type FieldsProps struct {
+    Choice string `json:"choice"`
+    Level int64 `json:"level"`
+    Options []Option `json:"options"`
+    More bool `json:"more"`
+    Plan string `json:"plan"`
+    Note string `json:"note"`
+    Amount float64 `json:"amount"`
+    Volume int64 `json:"volume"`
+    Quantity string `json:"quantity"`
+    Max int64 `json:"max"`
+    Day string `json:"day"`
+    Mail string `json:"mail"`
+    Rows []Option `json:"rows"`
+}
+
+type Option struct {
+    ID string `json:"id"`
+    Label string `json:"label"`
+}
+
+type size int
+
+func sizes() []size { return []size{1, 2, 3} }
+func pick(size) size { return 2 }
+
+island component Fields(props FieldsProps) {
+    state choice = props.Choice
+    state level = props.Level
+    state options = props.Options
+    state more = props.More
+    state note = props.Note
+    state amount = props.Amount
+    state volume = props.Volume
+    state max = props.Max
+    state quantity = props.Quantity
+    state day = props.Day
+    state mail = props.Mail
+    state rows = props.Rows
+    <script lang="ts">
+        const refresh = (event: CustomEvent) => {
+            const to = event.detail
+            if ("volume" in to) volume.set(to.volume)
+            if ("choice" in to) choice.set(to.choice)
+            if ("level" in to) level.set(to.level)
+            if ("options" in to) options.set(to.options)
+            if ("more" in to) more.set(to.more)
+            if ("note" in to) note.set(to.note)
+            if ("amount" in to) amount.set(to.amount)
+            if ("quantity" in to) quantity.set(to.quantity)
+            if ("max" in to) max.set(to.max)
+            if ("day" in to) day.set(to.day)
+            if ("mail" in to) mail.set(to.mail)
+            if ("rows" in to) rows.set(to.rows)
+        }
+        const readAmount = (event: Event) => {
+            const value = (event.currentTarget as HTMLInputElement).valueAsNumber
+            if (!Number.isNaN(value)) amount.set(value)
+        }
+    </script>
+    <form on:weft-update={refresh}>
+        <select id="simple" value={choice}>
+            <option value="" disabled>Choose</option>
+            <option value="a">A</option>
+            <option value="b">B</option>
+        </select>
+        <select id="bound" value={choice} on:change={(event) => choice.set(event.currentTarget.value)}>
+            <option value="a">A</option>
+            <option value="b">B</option>
+        </select>
+        <select id="level" value={level}>
+            <option value="1">Low</option>
+            <option value={2}>Middle</option>
+            <option value="3">High</option>
+        </select>
+        <select id="listed" value={choice}>
+            for _, option := range options key={option.ID} {
+                <option value={option.ID}>{option.Label}</option>
+            }
+        </select>
+        <select id="grouped" value={choice}>
+            <option value="-">None</option>
+            if more {
+                <optgroup label="More">
+                    <option value="b">B</option>
+                    <option value="z">Z</option>
+                </optgroup>
+            } else {
+                <option value="a">A</option>
+            }
+        </select>
+        <select id="tall" size="3" value={choice}>
+            <option value="a">A</option>
+            <option value="b">B</option>
+        </select>
+        <select id="plan" value={props.Plan}>
+            for _, option := range options key={option.ID} {
+                <option value={option.ID}>{option.Label}</option>
+            }
+        </select>
+        <select id="server" value={pick(1)}>
+            for _, size := range sizes() {
+                <option value={size}>{size}</option>
+            }
+        </select>
+        <textarea id="note">{note}</textarea>
+        <textarea id="words" minlength="5" on:input={(event) => note.set(event.currentTarget.value)}>{note}</textarea>
+        <textarea id="kept">{props.Plan}</textarea>
+        <input id="amount" type="number" step="any" value={amount} on:input={readAmount}>
+        <input id="quantity" type="number" value={quantity}>
+        <input id="volume" type="range" value={volume} max={max}>
+        <input id="day" type="date" value={day}>
+        <input id="mail" type="email" value={mail}>
+        <ul>
+            for _, row := range rows key={row.ID} {
+                <li>
+                    <select value={row.Label}>
+                        <option value="a">A</option>
+                        <option value="b">B</option>
+                    </select>
+                    <textarea>{row.Label}</textarea>
+                </li>
+            }
+        </ul>
+    </form>
+}
+
+component Plain(Choice string, Level size, Text string) {
+    <select value={Choice}>
+        <option value="a">A</option>
+        for _, name := range ([]string{"b", "c&d"}) {
+            <option value={name} class="more">{name}</option>
+        }
+    </select>
+    <select name="level" value={Level}>
+        for _, size := range sizes() {
+            <option value={size}>{size}</option>
+        }
+    </select>
+    <textarea>{Text}</textarea>
+}

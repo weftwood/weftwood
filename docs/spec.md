@@ -62,7 +62,12 @@ bound value update both the attribute and the corresponding live property.
 A retained row keeps its form values and focus when its bound values stay
 equal. A property write is skipped when the live input value already
 matches the new model, preserving selection when input handlers reflect
-native edits back into state. Replacing a branch disposes its listeners and effects, then creates
+native edits back into state. A number field also keeps an equal number that is
+written differently, such as `1.50`. A textarea follows the same rules with its text,
+whose line breaks are LF on both sides. For `<select value={...}>` the server writes
+`selected` on the options whose value is the model. The browser marks options the same
+way, and again when options or their values change; a different option that the person
+picked stays while it exists and the model is unchanged. Replacing a branch disposes its listeners and effects, then creates
 the newly selected branch. Deactivation leaves the DOM in place. A
 subsequent activation initializes signals again from `data-state` and
 reconciles the current DOM with those initial values.
@@ -220,8 +225,8 @@ SSR and client-created branches and rows keep the same compiler markers.
 ## Open
 
 - Client-renderable nested components and child slots inside compiled
-  islands, TypeScript completion in editors, lists with multiple nodes per
-  row, and two-way bindings for selects and textareas remain open.
+  islands, TypeScript completion in editors, and lists with multiple nodes per
+  row remain open.
 - The compiler validates common parser repairs and context-sensitive parents.
   Full HTML content-model validation and cross-component parent validation
   remain open.
