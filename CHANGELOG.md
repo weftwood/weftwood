@@ -71,6 +71,9 @@ change.
   15% less time and is 10% smaller. See [wire data](docs/compiler.md#wire-data).
 - A `computed` whose result stays equal no longer updates what depends on it. Marking
   one selected row of 200 runs 2 updates instead of 200.
+- Pages load less script: the browser runtime is 2.49 KB gzipped instead of 2.60 KB, and
+  the modules for navigation and shaders shrank too. Updating a compiled keyed list of
+  1,000 rows takes about 25% less time, and swapping two of its rows about 40% less.
 
 **Change**
 
