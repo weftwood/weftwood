@@ -170,6 +170,16 @@ func TestE2EChromeDevKeepsState(t *testing.T) {
 		b.WaitJS(notes(edit.after))
 	}
 
+	// An edit of a shared function changes what both sides show.
+	label := "package notes\n\nimport \"strconv\"\n\n//weft:shared\nfunc Label(n int) string { return \"First \" + strconv.Itoa(n) }\n"
+	write("notes/label.go", label)
+	write("notes/notes.weft", replace(note, "Note {N}", "{Label(N)}"))
+	b.WaitJS(notes("First 21,First 21,First 1"))
+	write("notes/label.go", replace(label, "First ", "Second "))
+	b.WaitJS(notes("Second 21,Second 21,Second 1"))
+	click(1, 1)
+	b.WaitJS(notes("Second 21,Second 21,Second 11,Second 11"))
+
 	if problems := b.Problems(); len(problems) != 0 {
 		t.Errorf("browser problems: %v", problems)
 	}

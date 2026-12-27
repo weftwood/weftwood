@@ -42,7 +42,8 @@ func (l *islandComponents) find(from *weftFile, name string) (component, *weftFi
 			return component{}, nil, fmt.Errorf("%s is not a package of this Go module", qualifier)
 		}
 		name = member
-		files = l.weftFiles(l.display(pkg.Path()), pkg)
+		dir, _ := l.imp.dir(pkg.Path())
+		files = l.weftFiles(l.p.display(dir), pkg)
 	} else if from.dir != "" {
 		files = append(files, l.weftFiles(from.dir, from.pkg)...)
 	}
@@ -60,16 +61,15 @@ func (l *islandComponents) find(from *weftFile, name string) (component, *weftFi
 	return component{}, nil, errors.New("it is not declared in a .weft file of its package")
 }
 
-// display returns the directory of a package the way the island's file is named.
-func (l *islandComponents) display(path string) string {
-	dir, _ := l.imp.dir(path)
-	own := filepath.Dir(l.p.file.Name())
-	if absolute, err := filepath.Abs(own); err == nil {
-		if rel, err := filepath.Rel(absolute, dir); err == nil {
+// display names a path the way the file of p is named.
+func (p *parser) display(path string) string {
+	own := filepath.Dir(p.file.Name())
+	if absolute, err := filepath.Abs(own); err == nil && filepath.IsAbs(path) {
+		if rel, err := filepath.Rel(absolute, path); err == nil {
 			return filepath.Join(own, rel)
 		}
 	}
-	return dir
+	return path
 }
 
 func (l *islandComponents) weftFiles(dir string, pkg *types.Package) []*weftFile {
@@ -138,9 +138,10 @@ func (ctx *islandPlanner) inline(n element, parent string, recreate bool) []isla
 	// mean nothing here, so its first error is shown at the call.
 	own := *file.p
 	own.diagnostics = nil
+	own.refs = ctx.parser.refs
 	sub := *ctx
 	sub.parser = &own
-	sub.pkg = file.pkg
+	sub.pkg, sub.specs = file.pkg, file.specs
 	sub.file = file
 	sub.scope = make(exprScope)
 	sub.mutable = make(map[string]bool)

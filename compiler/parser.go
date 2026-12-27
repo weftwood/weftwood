@@ -26,7 +26,7 @@ type parser struct {
 	islandPrefix string
 	diagnostics  []Diagnostic
 	readWeft     func(path string) ([]byte, error) // sibling .weft files; nil reads the disk
-	typeImports  []string                          // packages whose types generated Go names
+	refs         *references
 }
 
 func (p *parser) position(at int) token.Position {

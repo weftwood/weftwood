@@ -64,6 +64,7 @@ func (p *parser) generateClient(program program) ([]byte, []clientMapping) {
 	if g.code.Len() == 0 {
 		return nil, nil
 	}
+	g.code.WriteString(p.refs.sharedCode(g.code.String()))
 	text := g.code.String()
 	result := api.Transform(text, api.TransformOptions{Loader: api.LoaderTS, Format: api.FormatESModule, LogLevel: api.LogLevelSilent})
 	for _, e := range result.Errors {

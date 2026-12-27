@@ -105,7 +105,7 @@ func compile(filename string, src []byte, siblings packageReader) (Output, []Dia
 func newParser(filename string, src []byte) *parser {
 	file := token.NewFileSet().AddFile(filename, -1, len(src))
 	file.SetLinesForContent(src)
-	return &parser{src: string(src), bytes: src, file: file}
+	return &parser{src: string(src), bytes: src, file: file, refs: &references{}}
 }
 
 func (p *parser) failed() bool {

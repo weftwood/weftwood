@@ -102,6 +102,8 @@ island component Stepper(props StepperProps) {
 - In the script, read state with `count()` and write it with `count.set(value)` or
   `count.update(fn)`. In markup, write `{count}`.
 - A list in an island needs a key: `for _, task := range tasks key={task.ID} {`.
+- An island's expressions can call your Go functions that are marked `//weft:shared`.
+  Do not write the same rule again in TypeScript.
 - Prefer links and forms to an island. They work without JavaScript and navigate fast.
 
 ## Tests

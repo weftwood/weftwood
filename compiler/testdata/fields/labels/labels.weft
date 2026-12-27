@@ -17,3 +17,7 @@ component Amount(Of Price, Factor int64, Strong bool) {
 component Plain(Text string) {
     <span class="plain">{Text} {children}</span>
 }
+
+component Fee(Cents int64) {
+    <small>{Format(Cents, "fee")}</small>
+}

@@ -31,6 +31,9 @@ change.
 - Islands can use ordinary components, such as `<Badge Count={count} />`, also with
   content and in rows and branches that the browser creates. See
   [components in islands](docs/compiler.md#components-in-islands).
+- Mark a Go function with `//weft:shared` to use it in islands too. The compiler
+  translates it to TypeScript with the same results, so a price or a search is written
+  once. See [Go functions in islands](docs/compiler.md#go-functions-in-islands).
 
 **Faster**
 
