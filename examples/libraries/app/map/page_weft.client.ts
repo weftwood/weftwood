@@ -8,7 +8,7 @@ import iconUrl from "leaflet/dist/images/marker-icon.png"
 import shadowUrl from "leaflet/dist/images/marker-shadow.png"
 import "leaflet/dist/leaflet.css"
 
-__weftRuntime.island("weftRouteb6dea3f0e3569c54_Map", (__weftRoot, props) => {
+__weftRuntime.island("weftRouteb6dea3f0e3569c54_Map", (__weftRoot: __weftRuntime.ElementOf<"div">, props: { readonly "Label": string; readonly "Lat": number; readonly "Lng": number }) => {
   const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
 
@@ -20,4 +20,4 @@ __weftRuntime.island("weftRouteb6dea3f0e3569c54_Map", (__weftRoot, props) => {
 		$onCleanup(() => map.remove())
   const __weftSites = __weftDOM.sites(__weftRoot);
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbInBhZ2Uud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7O0FBZUU7QUFDQTtBQUNBO0FBQ0E7QUFDQTs7bUVBTm1COztBQU1jO0FBQ25DO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBIn0=
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbInBhZ2Uud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7O0FBZUU7QUFDQTtBQUNBO0FBQ0E7QUFDQTs7bUdBTm1COztBQU1jO0FBQ25DO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBIn0=

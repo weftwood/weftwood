@@ -193,6 +193,9 @@ jobs:
       - name: Build with npm packages
         run: go run ./cmd/weft build ./examples/libraries
         working-directory: .
+      - name: Check types, with those of npm packages
+        run: go run ./cmd/weft check ./examples/libraries
+        working-directory: .
       - run: go vet ./...
       - name: Test charts, an editor and maps in Chrome
         run: go test -v ./...

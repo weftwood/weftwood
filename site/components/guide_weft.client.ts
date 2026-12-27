@@ -4,8 +4,8 @@ import * as __weftDOM from "@weftwood/runtime/dom";
 const __weftTemplateCopy_2_0 = __weftDOM.template("Copy");
 const __weftTemplateCopy_2_1 = __weftDOM.template("Copied");
 
-__weftRuntime.island("Copy", (__weftRoot, props) => {
-  const done = __weftRuntime.signal(false);
+__weftRuntime.island("Copy", (__weftRoot: __weftRuntime.ElementOf<"div">, props: { readonly "Label": string }) => {
+  const done = __weftRuntime.signal<boolean>(false);
   const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
 		let timer = 0
@@ -17,7 +17,7 @@ __weftRuntime.island("Copy", (__weftRoot, props) => {
 			timer = window.setTimeout(() => done.set(false), 1600)
 		}
   const __weftSites = __weftDOM.sites(__weftRoot);
-  __weftDOM.listen(__weftSites.element(1), "click", (copy));
+  __weftDOM.listen(__weftSites.element<"button">(1), "click", (copy));
   __weftDOM.branch(__weftSites.range("b2"), () => __weftDOM.wireBool(done()), [
     [__weftTemplateCopy_2_0, (__weftSites2) => {
     }],
@@ -25,4 +25,4 @@ __weftRuntime.island("Copy", (__weftRoot, props) => {
     }],
   ]);
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImd1aWRlLndlZnQiXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6Ijs7Ozs7OzBDQTZHc0I7UUFDZjs7QUFDWTtBQUNuQjtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBOztxREFHa0MifQ==
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImd1aWRlLndlZnQiXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6Ijs7Ozs7OzBFQTZHc0I7UUFDZjs7QUFDWTtBQUNuQjtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBOzsrREFHa0MifQ==

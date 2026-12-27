@@ -25,9 +25,24 @@ type File struct {
 	Path        string
 	GoPath      string
 	Go          []byte
+	Client      []byte // the TypeScript of its islands, if it has any
+	ClientPath  string
 	Scope       string // prefix of the names that a route file keeps to itself
 	Diagnostics []Diagnostic
 	Components  []Component
+
+	mapped []clientMapping
+}
+
+// Source returns the offset in the .weft file of code that Client copied from
+// it. It reports false for code that the compiler wrote.
+func (f *File) Source(client int) (int, bool) {
+	for _, m := range f.mapped {
+		if at := client - m.generated; at >= 0 && at <= len(m.source.text) {
+			return m.source.at + at, true
+		}
+	}
+	return 0, false
 }
 
 // Component is a declaration in a .weft file. Offsets count bytes.
@@ -87,6 +102,7 @@ func AnalyzePackage(dir string, read func(path string) ([]byte, error)) (*Packag
 		result.Files = append(result.Files, File{
 			Path: path, GoPath: strings.TrimSuffix(path, ".weft") + "_weft.go",
 			Go: out.Go, Diagnostics: diags, Components: Components(path, src),
+			Client: out.Client, ClientPath: strings.TrimSuffix(path, ".weft") + "_weft.client.ts", mapped: out.mapped,
 		})
 	}
 	return result, nil
@@ -114,6 +130,7 @@ func analyzeRoutes(root string, read func(string) ([]byte, error)) (*Package, er
 		result.Files = append(result.Files, File{
 			Path: src.path, GoPath: src.goFile(root), Go: out.Go, Scope: src.prefix(),
 			Diagnostics: diags, Components: Components(src.path, data),
+			Client: out.Client, ClientPath: src.clientFile(), mapped: out.mapped,
 		})
 	}
 	if len(result.Diagnostics) == 0 {

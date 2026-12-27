@@ -3,9 +3,9 @@ import * as __weftRuntime from "@weftwood/runtime";
 import * as __weftDOM from "@weftwood/runtime/dom";
 const __weftTemplateSearch_5_ = __weftDOM.template("\u003cli\u003e\u003ca data-w-b=\"6\"\u003e\u003cstrong\u003e\u003c!--w:t7--\u003e\u003c!--/w:t7--\u003e\u003c/strong\u003e \u003csmall\u003e\u003c!--w:t8--\u003e\u003c!--/w:t8--\u003e\u003c/small\u003e\u003cspan\u003e\u003c!--w:t9--\u003e\u003c!--/w:t9--\u003e\u003cmark\u003e\u003c!--w:t10--\u003e\u003c!--/w:t10--\u003e\u003c/mark\u003e\u003c!--w:t11--\u003e\u003c!--/w:t11--\u003e\u003c/span\u003e\u003c/a\u003e\u003c/li\u003e");
 
-__weftRuntime.island("Search", (__weftRoot, props) => {
-  const hits = __weftRuntime.signal(props["Hits"]);
-  const note = __weftRuntime.signal("");
+__weftRuntime.island("Search", (__weftRoot: __weftRuntime.ElementOf<"div">, props: { readonly "Hits": readonly ({ readonly "After": string; readonly "Before": string; readonly "Guide": string; readonly "Href": string; readonly "Match": string; readonly "Title": string })[] }) => {
+  const hits = __weftRuntime.signal<readonly ({ readonly "After": string; readonly "Before": string; readonly "Guide": string; readonly "Href": string; readonly "Match": string; readonly "Title": string })[]>(props["Hits"]);
+  const note = __weftRuntime.signal<string>("");
   const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
 		const dialog = $root.querySelector("dialog")!
@@ -77,14 +77,14 @@ __weftRuntime.island("Search", (__weftRoot, props) => {
 		document.addEventListener("keydown", shortcut)
 		$onCleanup(() => document.removeEventListener("keydown", shortcut))
   const __weftSites = __weftDOM.sites(__weftRoot);
-  __weftDOM.listen(__weftSites.element(1), "click", (open));
-  __weftDOM.listen(__weftSites.element(2), "click", (follow));
-  __weftDOM.listen(__weftSites.element(2), "keydown", (keys));
-  __weftDOM.listen(__weftSites.element(3), "input", (find));
+  __weftDOM.listen(__weftSites.element<"a">(1), "click", (open));
+  __weftDOM.listen(__weftSites.element<"dialog">(2), "click", (follow));
+  __weftDOM.listen(__weftSites.element<"dialog">(2), "keydown", (keys));
+  __weftDOM.listen(__weftSites.element<"input">(3), "input", (find));
   __weftDOM.text(__weftSites.range("t4"), () => __weftDOM.wireString(note()));
-  __weftDOM.rows(__weftSites.element(12), () => hits(), (hit) => __weftDOM.wireString(hit["Href"]), __weftTemplateSearch_5_, (__weftSites5, __weftRowSignal5) => {
+  __weftDOM.rows(__weftSites.element<"ul">(12), () => hits(), (hit) => __weftDOM.wireString(hit["Href"]), __weftTemplateSearch_5_, (__weftSites5, __weftRowSignal5) => {
     const hit = () => __weftRowSignal5();
-    __weftDOM.attribute(__weftSites5.element(6), "href", () => __weftDOM.wireString(hit()["Href"]), "url");
+    __weftDOM.attribute(__weftSites5.element<"a">(6), "href", () => __weftDOM.wireString(hit()["Href"]), "url");
     __weftDOM.text(__weftSites5.range("t7"), () => __weftDOM.wireString(hit()["Title"]));
     __weftDOM.text(__weftSites5.range("t8"), () => __weftDOM.wireString(hit()["Guide"]));
     __weftDOM.text(__weftSites5.range("t9"), () => __weftDOM.wireString(hit()["Before"]));
@@ -92,4 +92,4 @@ __weftRuntime.island("Search", (__weftRoot, props) => {
     __weftDOM.text(__weftSites5.range("t11"), () => __weftDOM.wireString(hit()["After"]));
   });
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbInNlYXJjaC53ZWZ0Il0sIm5hbWVzIjpbXSwibWFwcGluZ3MiOiI7Ozs7OzRDQVl3QjtRQUNqQjtRQUNBOztBQUNZO0FBQ25CO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7O3FEQUd3RTtxREFDRjt1REFBb0I7cURBR3FDIn0=
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbInNlYXJjaC53ZWZ0Il0sIm5hbWVzIjpbXSwibWFwcGluZ3MiOiI7Ozs7OzRFQVl3QjtRQUNqQjtRQUNBOztBQUNZO0FBQ25CO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7OzBEQUd3RTsrREFDRjtpRUFBb0I7OERBR3FDIn0=

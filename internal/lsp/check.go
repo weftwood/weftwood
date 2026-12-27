@@ -31,7 +31,9 @@ type checked struct {
 	types  *types.Package
 	info   *types.Info
 	errors []types.Error
-	broken map[string]bool // .weft files whose Go comes from an earlier version
+	// scripts are the TypeScript errors.
+	scripts []compiler.Diagnostic
+	broken  map[string]bool // .weft files whose Go comes from an earlier version
 
 	idents map[string]map[int]*ast.Ident // .weft path → offset → identifier
 	places map[token.Pos]int             // identifier → offset in its .weft file
@@ -313,6 +315,8 @@ func (c *checked) diagnostics() map[string][]diagnostic {
 		code, source := d.Code, "weft"
 		if code == goError {
 			code, source = "", "go"
+		} else if strings.HasPrefix(code, "TS") {
+			source = "typescript"
 		}
 		add(d.File, diagnostic{t.span(start, end), severity, code, source, d.Message})
 	}
@@ -327,6 +331,11 @@ func (c *checked) diagnostics() map[string][]diagnostic {
 	}
 	for _, d := range c.goErrors() {
 		convert(d)
+	}
+	for _, d := range c.scripts {
+		if c.texts[d.File] != nil {
+			convert(d)
+		}
 	}
 	return result
 }

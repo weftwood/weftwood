@@ -76,7 +76,8 @@ go test ./internal/lsp -run TestEditIsFast -v
 
 ## Limits
 
-- TypeScript in an island's script is not checked, and has no completion.
+- TypeScript in islands has no completion or hover. Its errors show if `weft.json` has
+  [`"typescript": true`](compiler.md#type-checking).
 - Renaming, finding references and formatting are not there yet.
 - While a file does not compile, hover and definitions in it pause. Other files keep
   using its last good version.

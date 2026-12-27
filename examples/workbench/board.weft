@@ -18,8 +18,8 @@ island component Workbench(props boardWire) {
         return controller.signal;
       }
 
-      async function post(form, signal) {
-        const fields = Object.fromEntries(new FormData(form));
+      async function post(form: HTMLFormElement, signal: AbortSignal) {
+        const fields: Record<string, unknown> = Object.fromEntries(new FormData(form));
         if (form.dataset.action === "toggle") fields.done = fields.done === "true";
         const response = await fetch(form.action, {
           method: "POST",
@@ -32,20 +32,21 @@ island component Workbench(props boardWire) {
         return response.json();
       }
 
-      function fieldError(input, message) {
+      function fieldError(input: Element, message?: string) {
         if (message) input.setAttribute("aria-invalid", "true");
         else input.removeAttribute("aria-invalid");
-        document.getElementById(input.getAttribute("aria-describedby")).textContent = message || "";
+        document.getElementById(input.getAttribute("aria-describedby")!)!.textContent = message || "";
       }
 
-      function mountCreate(form, add) {
+      function mountCreate(form: HTMLFormElement, add: (task: any) => void) {
         const signal = lifetime();
-        const assignee = form.elements.assignee;
-        const button = form.querySelector("button");
+        const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+        const assignee = field("assignee");
+        const button = form.querySelector("button")!;
         $onCleanup(() => (button.disabled = false));
-        const error = form.querySelector("[data-create-error]");
-        function showErrors(errors = {}) {
-          for (const field of ["title", "priority", "assignee"]) fieldError(form.elements[field], errors[field]);
+        const error = form.querySelector("[data-create-error]")!;
+        function showErrors(errors: Record<string, string> = {}) {
+          for (const name of ["title", "priority", "assignee"]) fieldError(field(name), errors[name]);
         }
 
         form.addEventListener("submit", async (event) => {
@@ -59,12 +60,12 @@ island component Workbench(props boardWire) {
             if (signal.aborted) return;
             if (result.errors) {
               showErrors(result.errors);
-              form.elements[Object.keys(result.errors)[0]].focus();
+              field(Object.keys(result.errors)[0]).focus();
               return;
             }
             add(result);
-            form.elements.title.value = "";
-            form.elements.priority.value = "low";
+            field("title").value = "";
+            field("priority").value = "low";
             assignee.value = "";
             assignee.dispatchEvent(new Event("change", { bubbles: true }));
           } catch {
@@ -75,14 +76,14 @@ island component Workbench(props boardWire) {
         }, { signal });
       }
 
-      const updateTask = (id, task) => tasks.update((all) =>
+      const updateTask = (id: string, task?: any) => tasks.update((all) =>
         task ? all.map((row) => row.task.id === id ? { ...row, task } : row)
           : all.filter((row) => row.task.id !== id));
 
-      mountCreate($root.querySelector("#create-task"), (task) =>
+      mountCreate($root.querySelector<HTMLFormElement>("#create-task")!, (task) =>
         tasks.update((all) => [{ task, draft: task.title, error: "" }, ...all]));
 
-      const sort = $root.querySelector('[data-island="Sort"] button');
+      const sort = $root.querySelector<HTMLButtonElement>('[data-island="Sort"] button')!;
       const sortClick = (event: MouseEvent) => {
         if ((event.target as Element).closest("button") !== sort) return;
         sorted.update((value) => !value);
@@ -160,7 +161,7 @@ island component Workbench(props boardWire) {
                         </div>
                         <div class="actions">
                             <form method="post" data-action="toggle" action={"/tasks/" + row.Task.ID + "/toggle"} on:submit={submit}>
-                                <label><input type="checkbox" name="done" value="true" checked={row.Task.Done} disabled={pending} on:change={(event) => event.currentTarget.form.requestSubmit()}> Done</label>
+                                <label><input type="checkbox" name="done" value="true" checked={row.Task.Done} disabled={pending} on:change={(event) => event.currentTarget.form!.requestSubmit()}> Done</label>
                                 <button type="submit" disabled={pending}>Save status</button>
                             </form>
                             <form method="post" data-action="rename" action={"/tasks/" + row.Task.ID + "/rename"} on:submit={submit}>

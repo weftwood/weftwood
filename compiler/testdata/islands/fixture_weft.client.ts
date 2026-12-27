@@ -11,12 +11,12 @@ const __weftTemplateFixture_28_ = __weftDOM.template("\u003ctr\u003e\u003ctd\u00
 const __weftTemplateFixture_32_0 = __weftDOM.template("");
 const __weftTemplateFixture_32_1 = __weftDOM.template("\u003cspan\u003eChecked\u003c/span\u003e");
 
-__weftRuntime.island("Fixture", (__weftRoot, props) => {
-  const n = __weftRuntime.signal(__weftDOM.safeInteger(props["start"]));
-  const rows = __weftRuntime.signal(props["rows"]);
-  const url = __weftRuntime.signal(__weftDOM.wireString(props["url"]));
-  const text = __weftRuntime.signal(__weftDOM.wireString(props["text"]));
-  const enabled = __weftRuntime.signal(__weftDOM.wireBool(props["Enabled"]));
+__weftRuntime.island("Fixture", (__weftRoot: __weftRuntime.ElementOf<"section">, props: { readonly "Enabled": boolean; readonly "bytes": readonly (number)[]; readonly "divisor": number; readonly "rows": readonly ({ readonly "checked": boolean; readonly "id": string; readonly "title": string })[]; readonly "start": number; readonly "text": string; readonly "url": string }) => {
+  const n = __weftRuntime.signal<number>(__weftDOM.safeInteger(props["start"]));
+  const rows = __weftRuntime.signal<readonly ({ readonly "checked": boolean; readonly "id": string; readonly "title": string })[]>(props["rows"]);
+  const url = __weftRuntime.signal<string>(__weftDOM.wireString(props["url"]));
+  const text = __weftRuntime.signal<string>(__weftDOM.wireString(props["text"]));
+  const enabled = __weftRuntime.signal<boolean>(__weftDOM.wireBool(props["Enabled"]));
   const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
       const refresh = (event: CustomEvent) => {
@@ -28,7 +28,7 @@ __weftRuntime.island("Fixture", (__weftRoot, props) => {
         enabled.set(input.Enabled)
       }
   const __weftSites = __weftDOM.sites(__weftRoot);
-  __weftDOM.listen(__weftSites.element(1), "weft-update", (refresh));
+  __weftDOM.listen(__weftSites.element<"section">(1), "weft-update", (refresh));
   __weftDOM.text(__weftSites.range("t2"), () => __weftDOM.integerOp("/",__weftDOM.safeInteger(n()),__weftDOM.safeInteger(props["divisor"])));
   __weftDOM.text(__weftSites.range("t3"), () => __weftDOM.integerOp("%",__weftDOM.safeInteger(n()),__weftDOM.safeInteger(props["divisor"])));
   __weftDOM.text(__weftSites.range("t4"), () => __weftDOM.integerOp("*",__weftDOM.integerOp("-",__weftDOM.integerOp("+",__weftDOM.integerOp('-',0,__weftDOM.safeInteger(n())),7),3),2));
@@ -37,12 +37,12 @@ __weftRuntime.island("Fixture", (__weftRoot, props) => {
   __weftDOM.text(__weftSites.range("t7"), () => (__weftDOM.compareString(__weftDOM.wireString(text()),"😀")>0));
   __weftDOM.text(__weftSites.range("t8"), () => (((__weftDOM.safeInteger(n()) > 1) && (!__weftDOM.wireBool(enabled()))) || (__weftDOM.safeInteger(n()) === __weftDOM.integerOp('-',0,9))));
   __weftDOM.text(__weftSites.range("t9"), () => ("prefix:" + __weftDOM.wireString(text())));
-  __weftDOM.attribute(__weftSites.element(10), "href", () => __weftDOM.wireString(url()), "url");
-  __weftDOM.attribute(__weftSites.element(10), "title", () => __weftDOM.wireString(text()), "attribute");
+  __weftDOM.attribute(__weftSites.element<"a">(10), "href", () => __weftDOM.wireString(url()), "url");
+  __weftDOM.attribute(__weftSites.element<"a">(10), "title", () => __weftDOM.wireString(text()), "attribute");
   __weftDOM.text(__weftSites.range("t11"), () => __weftDOM.wireString(text()));
-  __weftDOM.attribute(__weftSites.element(12), "value", () => __weftDOM.wireString(text()), "input-text");
-  __weftDOM.attribute(__weftSites.element(12), "disabled", () => (!__weftDOM.wireBool(enabled())), "boolean");
-  __weftDOM.attribute(__weftSites.element(13), "checked", () => __weftDOM.wireBool(enabled()), "checked");
+  __weftDOM.attribute(__weftSites.element<"input">(12), "value", () => __weftDOM.wireString(text()), "input-text");
+  __weftDOM.attribute(__weftSites.element<"input">(12), "disabled", () => (!__weftDOM.wireBool(enabled())), "boolean");
+  __weftDOM.attribute(__weftSites.element<"input">(13), "checked", () => __weftDOM.wireBool(enabled()), "checked");
   __weftDOM.text(__weftSites.range("t14"), () => __weftDOM.wireString(text()));
   __weftDOM.text(__weftSites.range("t15"), () => __weftDOM.safeInteger(n()));
   __weftDOM.adoptBranch(__weftSites.range("b17"), [
@@ -62,9 +62,9 @@ __weftRuntime.island("Fixture", (__weftRoot, props) => {
         }],
         [__weftTemplateFixture_20_1, (__weftSites20) => {
           __weftDOM.text(__weftSites20.range("t21"), () => __weftDOM.wireString(text()));
-          __weftDOM.attribute(__weftSites20.element(22), "width", () => __weftDOM.safeInteger(n()), "attribute");
-          __weftDOM.attribute(__weftSites20.element(22), "aria-label", () => __weftDOM.wireString(text()), "attribute");
-          __weftDOM.attribute(__weftSites20.element(23), "stroke-width", () => __weftDOM.safeInteger(n()), "attribute");
+          __weftDOM.attribute(__weftSites20.element<"svg">(22), "width", () => __weftDOM.safeInteger(n()), "attribute");
+          __weftDOM.attribute(__weftSites20.element<"svg">(22), "aria-label", () => __weftDOM.wireString(text()), "attribute");
+          __weftDOM.attribute(__weftSites20.element<"path">(23), "stroke-width", () => __weftDOM.safeInteger(n()), "attribute");
         }],
       ]);
     }],
@@ -73,14 +73,14 @@ __weftRuntime.island("Fixture", (__weftRoot, props) => {
     [__weftTemplateFixture_25_0, (__weftSites25) => {
     }],
     [__weftTemplateFixture_25_1, (__weftSites25) => {
-      __weftDOM.attribute(__weftSites25.element(26), "value", () => __weftDOM.wireString(text()), "attribute");
+      __weftDOM.attribute(__weftSites25.element<"option">(26), "value", () => __weftDOM.wireString(text()), "attribute");
       __weftDOM.text(__weftSites25.range("t27"), () => __weftDOM.wireString(text()));
     }],
   ]);
-  __weftDOM.rows(__weftSites.element(33), () => rows(), (row) => __weftDOM.wireString(row["id"]), __weftTemplateFixture_28_, (__weftSites28, __weftRowSignal28) => {
+  __weftDOM.rows(__weftSites.element<"tbody">(33), () => rows(), (row) => __weftDOM.wireString(row["id"]), __weftTemplateFixture_28_, (__weftSites28, __weftRowSignal28) => {
     const row = () => __weftRowSignal28();
-    __weftDOM.attribute(__weftSites28.element(29), "checked", () => __weftDOM.wireBool(row()["checked"]), "checked");
-    __weftDOM.attribute(__weftSites28.element(30), "value", () => __weftDOM.wireString(row()["title"]), "input-text");
+    __weftDOM.attribute(__weftSites28.element<"input">(29), "checked", () => __weftDOM.wireBool(row()["checked"]), "checked");
+    __weftDOM.attribute(__weftSites28.element<"input">(30), "value", () => __weftDOM.wireString(row()["title"]), "input-text");
     __weftDOM.text(__weftSites28.range("t31"), () => __weftDOM.wireString(row()["title"]));
     __weftDOM.branch(__weftSites28.range("b32"), () => __weftDOM.wireBool(row()["checked"]), [
       [__weftTemplateFixture_32_0, (__weftSites32) => {
@@ -92,23 +92,23 @@ __weftRuntime.island("Fixture", (__weftRoot, props) => {
 });
 const __weftTemplateRowState_3_ = __weftDOM.template("\u003cli data-w-b=\"4\"\u003e\u003cstrong\u003e\u003c!--w:t5--\u003e\u003c!--/w:t5--\u003e\u003c/strong\u003e\u003cinput data-w-b=\"6\"\u003e\u003cbutton data-w-b=\"7\" type=\"button\"\u003eSave\u003c/button\u003e\u003coutput\u003e\u003c!--w:t8--\u003e\u003c!--/w:t8--\u003e\u003c/output\u003e\u003c/li\u003e");
 
-__weftRuntime.island("RowState", (__weftRoot, props) => {
-  const items = __weftRuntime.signal(props["Rows"]);
-  const sorted = __weftRuntime.signal(__weftDOM.wireBool(props["Sorted"]));
-  const rows = __weftRuntime.computed(() => __weftDOM.sortBy(items(), __weftDOM.wireBool(sorted()), (__weftSortItem1) => __weftDOM.wireString(__weftSortItem1["title"]), ["first", "second"]));
+__weftRuntime.island("RowState", (__weftRoot: __weftRuntime.ElementOf<"section">, props: { readonly "Rows": readonly ({ readonly "checked": boolean; readonly "id": string; readonly "title": string })[]; readonly "Sorted": boolean }) => {
+  const items = __weftRuntime.signal<readonly ({ readonly "checked": boolean; readonly "id": string; readonly "title": string })[]>(props["Rows"]);
+  const sorted = __weftRuntime.signal<boolean>(__weftDOM.wireBool(props["Sorted"]));
+  const rows = __weftRuntime.computed<readonly ({ readonly "checked": boolean; readonly "id": string; readonly "title": string })[]>(() => __weftDOM.sortBy(items(), __weftDOM.wireBool(sorted()), (__weftSortItem1) => __weftDOM.wireString(__weftSortItem1["title"]), ["first", "second"]));
   const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
       const update = (event: CustomEvent) => items.set(event.detail)
       const unsort = () => sorted.set(false)
   const __weftSites = __weftDOM.sites(__weftRoot);
-  __weftDOM.listen(__weftSites.element(1), "weft-update", (update));
-  __weftDOM.listen(__weftSites.element(1), "weft-unsort", (unsort));
-  __weftDOM.rows(__weftSites.element(9), () => rows(), (row) => __weftDOM.wireString(row["id"]), __weftTemplateRowState_3_, (__weftSites3, __weftRowSignal3) => {
+  __weftDOM.listen(__weftSites.element<"section">(1), "weft-update", (update));
+  __weftDOM.listen(__weftSites.element<"section">(1), "weft-unsort", (unsort));
+  __weftDOM.rows(__weftSites.element<"ul">(9), () => rows(), (row) => __weftDOM.wireString(row["id"]), __weftTemplateRowState_3_, (__weftSites3, __weftRowSignal3) => {
     const row = () => __weftRowSignal3();
-    const draft = __weftRuntime.signal(__weftDOM.wireString(row()["title"]));
-    const errorMessage = __weftRuntime.signal("");
-    const pending = __weftRuntime.signal(false);
-    const invalid = __weftRuntime.computed(() => (__weftDOM.wireString(errorMessage()) !== ""));
+    const draft = __weftRuntime.signal<string>(__weftDOM.wireString(row()["title"]));
+    const errorMessage = __weftRuntime.signal<string>("");
+    const pending = __weftRuntime.signal<boolean>(false);
+    const invalid = __weftRuntime.computed<boolean>(() => (__weftDOM.wireString(errorMessage()) !== ""));
     const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
                   const showError = (event: CustomEvent) => errorMessage.set(event.detail)
@@ -122,15 +122,15 @@ __weftRuntime.island("RowState", (__weftRoot, props) => {
                     items.update(all => all.map(item => item.id === row().id ? event.detail : item))
                   }
                   $onCleanup(() => $root.dispatchEvent(new CustomEvent("weft-remove", { detail: row().id })))
-    __weftDOM.listen(__weftSites3.element(4), "weft-error", (showError));
-    __weftDOM.listen(__weftSites3.element(4), "weft-pending", (() => pending.set(true)));
-    __weftDOM.listen(__weftSites3.element(4), "weft-accept", (accept));
+    __weftDOM.listen(__weftSites3.element<"li">(4), "weft-error", (showError));
+    __weftDOM.listen(__weftSites3.element<"li">(4), "weft-pending", (() => pending.set(true)));
+    __weftDOM.listen(__weftSites3.element<"li">(4), "weft-accept", (accept));
     __weftDOM.text(__weftSites3.range("t5"), () => __weftDOM.wireString(row()["title"]));
-    __weftDOM.attribute(__weftSites3.element(6), "value", () => __weftDOM.wireString(draft()), "input-text");
-    __weftDOM.attribute(__weftSites3.element(6), "aria-invalid", () => __weftDOM.wireBool(invalid()), "attribute");
-    __weftDOM.listen(__weftSites3.element(6), "input", (readDraft));
-    __weftDOM.attribute(__weftSites3.element(7), "disabled", () => __weftDOM.wireBool(pending()), "boolean");
+    __weftDOM.attribute(__weftSites3.element<"input">(6), "value", () => __weftDOM.wireString(draft()), "input-text");
+    __weftDOM.attribute(__weftSites3.element<"input">(6), "aria-invalid", () => __weftDOM.wireBool(invalid()), "attribute");
+    __weftDOM.listen(__weftSites3.element<"input">(6), "input", (readDraft));
+    __weftDOM.attribute(__weftSites3.element<"button">(7), "disabled", () => __weftDOM.wireBool(pending()), "boolean");
     __weftDOM.text(__weftSites3.range("t8"), () => __weftDOM.wireString(errorMessage()));
   });
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImZpeHR1cmUud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7Ozs7Ozs7Ozs7OzZDQTJCeUI7UUFDZjtRQUNBO1FBQ0E7UUFDQTtRQUNBOztBQUNZO0FBQ3RCO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7OzJEQUU2Qjs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs4Q0E2REg7UUFDaEI7UUFDQTtRQUNHOztBQUNTO0FBQ3RCO0FBQ0E7OzJEQUU2QjsyREFBd0I7OztVQUkvQjtVQUNBO1VBQ0E7VUFDRzs7QUFDUztBQUNsQztBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBOzZEQUVtQzsrREFBNEI7OERBQXlDOzs7O3dEQUU5QiJ9
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImZpeHR1cmUud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7Ozs7Ozs7Ozs7O2lGQTJCeUI7UUFDZjtRQUNBO1FBQ0E7UUFDQTtRQUNBOztBQUNZO0FBQ3RCO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7O3NFQUU2Qjs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7OztrRkE2REg7UUFDaEI7UUFDQTtRQUNHOztBQUNTO0FBQ3RCO0FBQ0E7O3NFQUU2QjtzRUFBd0I7OztVQUkvQjtVQUNBO1VBQ0E7VUFDRzs7QUFDUztBQUNsQztBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO21FQUVtQztxRUFBNEI7b0VBQXlDOzs7O2lFQUU5QiJ9

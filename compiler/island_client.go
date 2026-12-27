@@ -31,7 +31,7 @@ type clientMapping struct {
 	source    fragment
 }
 
-func (p *parser) generateClient(program program) []byte {
+func (p *parser) generateClient(program program) ([]byte, []clientMapping) {
 	g := clientGenerator{parser: p, prefix: compilerPrefix(p.src), imported: make(map[string]string)}
 	header := generatedHeader
 	if p.islandPrefix != "" {
@@ -62,7 +62,7 @@ func (p *parser) generateClient(program program) []byte {
 		g.island(c)
 	}
 	if g.code.Len() == 0 {
-		return nil
+		return nil, nil
 	}
 	text := g.code.String()
 	result := api.Transform(text, api.TransformOptions{Loader: api.LoaderTS, Format: api.FormatESModule, LogLevel: api.LogLevelSilent})
@@ -85,9 +85,9 @@ func (p *parser) generateClient(program program) []byte {
 		p.error(at, scriptError, "invalid island TypeScript: %s", e.Text)
 	}
 	if p.failed() {
-		return nil
+		return nil, nil
 	}
-	return []byte(text + g.sourceMap(text))
+	return []byte(text + g.sourceMap(text)), g.mapped
 }
 
 func lineOffset(text string, line, column int) int {
@@ -113,9 +113,10 @@ func (g *clientGenerator) copy(f fragment) {
 
 func (g *clientGenerator) island(c component) {
 	startMappings := len(g.mapped)
-	g.emit("\n%sRuntime.island(%q, (%sRoot, ", g.prefix, g.parser.islandPrefix+c.name.text, g.prefix)
+	g.emit("\n%sRuntime.island(%q, (%sRoot: %sRuntime.ElementOf<%q>, ",
+		g.prefix, g.parser.islandPrefix+c.name.text, g.prefix, g.prefix, c.island.plan.root.tag)
 	g.copy(c.params[0].name)
-	g.emit(") => {\n")
+	g.emit(": %s) => {\n", c.island.plan.props.typeScript())
 	g.states(c.island.plan.states, "  ")
 	if c.island.script != nil {
 		g.emit("  const $root = %sRoot, $onCleanup = %sRuntime.onCleanup;\n", g.prefix, g.prefix)
@@ -127,7 +128,7 @@ func (g *clientGenerator) island(c component) {
 	if sh := c.island.plan.shader; sh != nil {
 		canvas := g.prefix + "Root"
 		if sh.canvas != 0 {
-			canvas = fmt.Sprintf("%s.element(%d)", sites, sh.canvas)
+			canvas = fmt.Sprintf("%s.element<\"canvas\">(%d)", sites, sh.canvas)
 		}
 		g.shader(sh, canvas)
 	}
@@ -163,6 +164,9 @@ func (g *clientGenerator) reads(props string, wire *wireType) (keys []string, al
 		if word(at-1) || word(at+len(props)) {
 			continue
 		}
+		if at > 0 && strings.HasPrefix(setup[at-1:], `"`+props+`"`) {
+			continue // a string, such as the tag in element<"p">
+		}
 		m := propsKey.FindStringSubmatch(setup[at+len(props):])
 		if m == nil || !known[m[1]+m[2]] {
 			return nil, true
@@ -183,9 +187,9 @@ func (g *clientGenerator) states(states []islandState, indent string) {
 		g.emit("%sconst ", indent)
 		g.copy(state.name)
 		if state.computed {
-			g.emit(" = %sRuntime.computed(() => %s);\n", g.prefix, state.init.jsCode)
+			g.emit(" = %sRuntime.computed<%s>(() => %s);\n", g.prefix, state.init.typ.typeScript(), state.init.jsCode)
 		} else {
-			g.emit(" = %sRuntime.signal(%s);\n", g.prefix, state.init.jsCode)
+			g.emit(" = %sRuntime.signal<%s>(%s);\n", g.prefix, state.init.typ.typeScript(), state.init.jsCode)
 		}
 	}
 }
@@ -335,7 +339,7 @@ func (g *clientGenerator) shader(sh *islandShader, canvas string) {
 }
 
 func (g *clientGenerator) element(el islandElement, sites, indent string) {
-	ref := sites + ".element(" + strconv.Itoa(el.id) + ")"
+	ref := fmt.Sprintf("%s.element<%q>(%d)", sites, el.tag, el.id)
 	for _, a := range el.attrs {
 		name := a.name.text
 		switch {

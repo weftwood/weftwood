@@ -8,6 +8,7 @@ import (
 	"go/types"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/weftwood/weftwood/render"
@@ -122,6 +123,27 @@ type wireType struct {
 	elem   *wireType
 	elemGo string
 	fields map[string]wireField
+}
+
+// typeScript returns the type of a wire value in the browser. It is read-only:
+// changing it in place would not update anything.
+func (w *wireType) typeScript() string {
+	switch w.kind {
+	case wireString:
+		return "string"
+	case wireBool:
+		return "boolean"
+	case wireSlice:
+		return "readonly (" + w.elem.typeScript() + ")[]"
+	case wireStruct:
+		var fields []string
+		for _, f := range w.fields {
+			fields = append(fields, "readonly "+jsQuote(f.json)+": "+f.typ.typeScript())
+		}
+		slices.Sort(fields)
+		return "{ " + strings.Join(fields, "; ") + " }"
+	}
+	return "number"
 }
 
 type wireField struct {

@@ -5,8 +5,8 @@ import * as __weftDOM from "@weftwood/runtime/dom";
 import { javascript } from "@codemirror/lang-javascript"
 import { basicSetup, EditorView } from "codemirror"
 
-__weftRuntime.island("weftRoute286ec65ced354373_Editor", (__weftRoot, props) => {
-  const lines = __weftRuntime.signal(1);
+__weftRuntime.island("weftRoute286ec65ced354373_Editor", (__weftRoot: __weftRuntime.ElementOf<"form">, props: { readonly "Code": string }) => {
+  const lines = __weftRuntime.signal<number>(1);
   const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
 
@@ -33,4 +33,4 @@ __weftRuntime.island("weftRoute286ec65ced354373_Editor", (__weftRoot, props) => 
   const __weftSites = __weftDOM.sites(__weftRoot);
   __weftDOM.text(__weftSites.range("t2"), () => __weftDOM.safeInteger(lines()));
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbInBhZ2Uud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7O0FBYUU7QUFDQTs7c0VBSnNCO1FBQ2pCOztBQUc4QztBQUNyRDtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0EifQ==
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbInBhZ2Uud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7O0FBYUU7QUFDQTs7dUdBSnNCO1FBQ2pCOztBQUc4QztBQUNyRDtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0EifQ==

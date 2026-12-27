@@ -33,6 +33,8 @@ Go package.
   scripts a page uses, and routed pages link it by themselves.
 - `css` names stylesheets. The build copies a plain CSS input as-is. Set
   `tailwind` to compile a stylesheet with the standalone CLI.
+- `typescript` lets `weft check` and the editor find
+  [type errors in islands](compiler.md#type-checking). It does not change the build.
 - `output` names a direct child directory and Go package. Keep the directory
   dedicated to generated files. Use distinct logical names across JS and CSS,
   with ASCII letters, digits, hyphens, and underscores.

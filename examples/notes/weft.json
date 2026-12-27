@@ -2,5 +2,6 @@
   "output": "webassets",
   "routes": "app",
   "navigation": true,
-  "css": { "style": { "path": "app.css" } }
+  "css": { "style": { "path": "app.css" } },
+  "typescript": true
 }

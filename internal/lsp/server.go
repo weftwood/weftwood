@@ -3,6 +3,7 @@ package lsp
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -20,6 +21,7 @@ import (
 	"time"
 
 	"github.com/weftwood/weftwood/compiler"
+	"github.com/weftwood/weftwood/internal/tsc"
 )
 
 var crash func(any) // for tests
@@ -58,11 +60,24 @@ type server struct {
 
 	loaded   chan loadResult
 	shutdown bool
+
+	installing bool       // or tried to
+	installed  chan error // TypeScript
+	// The package directories in which TypeScript runs, each with the package to
+	// check next if it changed in the meantime.
+	scripts  map[string]*compiler.Package
+	scripted chan scriptResult
 }
 
 type loadResult struct {
 	dir     string
 	exports *exports
+}
+
+type scriptResult struct {
+	dir  string
+	list []compiler.Diagnostic
+	err  error
 }
 
 func newServer(version string, out, stderr io.Writer) *server {
@@ -71,7 +86,8 @@ func newServer(version string, out, stderr io.Writer) *server {
 		docs: make(map[string][]byte), good: make(map[string][]byte), packages: make(map[string]*checked),
 		owner: make(map[string]string), exports: make(map[string]*exports), loading: make(map[string]bool),
 		stale: make(map[string]bool), dirty: make(map[string]bool), published: make(map[string][]diagnostic),
-		loaded: make(chan loadResult, 16),
+		loaded: make(chan loadResult, 16), installed: make(chan error, 1),
+		scripts: make(map[string]*compiler.Package), scripted: make(chan scriptResult, 16),
 	}
 }
 
@@ -114,6 +130,29 @@ func (s *server) serve(in io.Reader) int {
 				}
 			}
 			s.refresh()
+		case err := <-s.installed:
+			if err != nil {
+				fmt.Fprintln(s.log, "weft lsp:", err)
+				continue
+			}
+			for path := range s.owner {
+				s.dirty[path] = true
+			}
+			s.refresh()
+		case r := <-s.scripted:
+			next := s.scripts[r.dir]
+			delete(s.scripts, r.dir)
+			if next != nil {
+				s.checkScripts(next)
+				continue
+			}
+			if r.err != nil {
+				fmt.Fprintln(s.log, "weft lsp:", r.err)
+				continue
+			}
+			c := s.packages[r.dir]
+			c.scripts = r.list
+			s.publish(c)
 		case err := <-failed:
 			if !errors.Is(err, io.EOF) {
 				fmt.Fprintln(s.log, "weft lsp:", err)
@@ -148,11 +187,56 @@ func (s *server) refresh() {
 		}
 		s.owner[path] = pkg.Dir
 		c := check(pkg, s.read, s.good, s.exports[pkg.Dir])
+		if last := s.packages[pkg.Dir]; last != nil {
+			c.scripts = last.scripts // until the new ones are known
+		}
 		s.packages[pkg.Dir] = c
+		s.checkScripts(pkg)
 		s.publish(c)
 		s.load(c)
 	}
 	clear(s.dirty)
+}
+
+// checkScripts looks for the TypeScript errors of a package in the background,
+// one run at a time. The first time, it downloads TypeScript.
+func (s *server) checkScripts(pkg *compiler.Package) {
+	if !hasScripts(pkg) || !wantsTypeScript(pkg.Dir) {
+		s.packages[pkg.Dir].scripts = nil
+		return
+	}
+	if waiting, running := s.scripts[pkg.Dir]; running {
+		if waiting != pkg {
+			s.scripts[pkg.Dir] = pkg
+		}
+		return
+	}
+	binary, err := tsc.Installed()
+	if err != nil {
+		fmt.Fprintln(s.log, "weft lsp:", err)
+		return
+	}
+	if binary == "" {
+		if !s.installing {
+			s.installing = true
+			go func() {
+				_, err := tsc.Install(context.Background())
+				s.installed <- err
+			}()
+		}
+		return
+	}
+	s.scripts[pkg.Dir] = nil
+	docs := maps.Clone(s.docs)
+	go func() {
+		list, err := scriptErrors(binary, []*compiler.Package{pkg}, func(path string) ([]byte, error) {
+			if src, ok := docs[path]; ok {
+				return src, nil
+			}
+			return readDisk(path)
+		})
+		s.scripted <- scriptResult{pkg.Dir, list, err}
+	}()
 }
 
 func (s *server) publish(c *checked) {

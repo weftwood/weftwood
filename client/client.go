@@ -44,6 +44,12 @@ const LateImportPath = ImportPath + "/late"
 //go:embed src/late.js
 var LateSource string
 
+// Types declares the modules above, and the files that scripts can import, for
+// TypeScript.
+//
+//go:embed src/types.d.ts
+var Types string
+
 // DevImportPath is the module specifier that weft dev adds to island modules.
 const DevImportPath = ImportPath + "/dev"
 

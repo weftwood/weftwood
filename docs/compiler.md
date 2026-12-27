@@ -274,7 +274,8 @@ components for their contents. This is a subset of the HTML content model.
 `weft check` reports these together with Go's type errors and `go vet` problems, for
 the whole app and without writing files. Go errors have the code `GO`. With `-json` it
 prints one object per line in the format below. It ends with status 1 if there are
-errors.
+errors. With `"typescript": true` in `weft.json` it also checks the
+[types in islands](#type-checking), with codes such as `TS2322`.
 
 Text diagnostics use `file:line:col: WEFTnnnn: message`, with one-based lines
 and UTF-8 byte columns. Warnings append ` (warning)`. The compiler recovers
@@ -414,6 +415,36 @@ the top of the fence, before other code, and move to the top level of the
 generated module. See [npm packages](packages.md). Fences in keyed rows cannot
 have them, and export declarations are unsupported. Code in the fence is
 trusted application code.
+
+### Type checking
+
+Put `"typescript": true` in `weft.json`, as `weft new` does, and `weft check` and the
+editor report type errors in scripts and event handlers at their place in the `.weft`
+file. The types come from your Go code:
+
+```weft
+island component Stepper(props StepperProps) {
+	state count = props.Start
+	<script lang="ts">
+		count.set("two")      // TS2345: a string is not a number
+		props.Begin           // TS2339: StepperProps has no such field
+	</script>
+	<input on:input={(event) => count.set(event.currentTarget.valueAsNumber)}>
+}
+```
+
+- States are signals of their Go type, `$root` and `event.currentTarget` have the type
+  of their HTML element, and `props` has the fields of the Go struct.
+- Values from Go are read-only in TypeScript, because changing a list or an object in
+  place updates nothing. Set a new one: `items.update((all) => [...all, item])`.
+- The rules are TypeScript's `strict` ones. A `tsconfig.json` is not read.
+- Files that scripts import are checked too, and npm packages bring their own types.
+  Everything from a package without types is `any`, often until you install its
+  `@types/` package.
+
+It needs no Node.js. The first check downloads TypeScript 7.1.2 (11 MB) from the npm
+registry to your cache directory and verifies its checksum. Set `WEFT_TSC_BIN` to use
+another copy of the native `tsc`. `weft build` and `weft dev` do not check types.
 
 Shared markup and state can use these expressions.
 
