@@ -428,7 +428,6 @@ class HTMLInputElement extends HTMLElement {
   _reset() { this._value = this._checked = this._files = undefined; this._edited = this._typed = false; }
   _activates() { return /^(checkbox|radio|submit|image|reset)$/.test(this.type) || !!buttonAction(this); }
   _before() {
-    if (isDisabled(this)) return null;
     const { type } = this;
     if (type === "checkbox") {
       const was = this.checked, mixed = this.indeterminate;
@@ -445,13 +444,12 @@ class HTMLInputElement extends HTMLElement {
     return null;
   }
   _activate() {
-    if (isDisabled(this)) return;
     if (this.type === "checkbox" || this.type === "radio") {
       if (this._same) { this._same = false; return; }
       if (!this.isConnected) return;
       fire(this, "input", { bubbles: true, composed: true });
       fire(this, "change", { bubbles: true });
-    } else pressButton(this);
+    } else if (!isDisabled(this)) pressButton(this);
   }
 }
 define(HTMLInputElement, "input");

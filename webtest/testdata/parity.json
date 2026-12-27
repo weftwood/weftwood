@@ -157,6 +157,15 @@
    "c"
   ]
  ],
+ "dispatchOnDisabled": [
+  "click:checkbox",
+  "input:checkbox",
+  "change:checkbox",
+  "click:submit",
+  "click:submit",
+  "click:reset",
+  true
+ ],
  "errors": [
   "HierarchyRequestError",
   "NotFoundError",
