@@ -217,7 +217,6 @@ func pruneRouteOutput(path string, check bool) (bool, error) {
 
 func routeTable(pkg string, tree routeTree) ([]byte, error) {
 	var out strings.Builder
-	fmt.Fprintf(&out, "%spackage %s\nimport (\nweftHTTP \"net/http\"\nweftRouting \"%s\"\n)\n", routeHeader, pkg, routeImport)
 	out.WriteString("// Routes returns the handler for this app's pages.\n")
 	out.WriteString("func Routes(opts weftRouting.Options) weftHTTP.Handler {\nreturn weftRouting.New(opts, []weftRouting.Endpoint{\n")
 	for _, page := range tree.pages {
@@ -241,11 +240,11 @@ func routeTable(pkg string, tree routeTree) ([]byte, error) {
 				out.WriteString("},\n")
 			}
 		}
-		writeRouteContext(&out, page.node)
+		tree.writeRouteContext(&out, page.node, page)
 		out.WriteString("},\n")
 	}
 	out.WriteString("}, weftRouting.Endpoint{\n")
-	writeRouteContext(&out, tree.root)
+	tree.writeRouteContext(&out, tree.root, nil)
 	out.WriteString("})\n}\n")
 	out.WriteString("type weftPaths struct{}\n\n// Path builds URLs for the app's pages.\nvar Path weftPaths\n")
 	for _, page := range tree.pages {
@@ -259,7 +258,15 @@ func routeTable(pkg string, tree routeTree) ([]byte, error) {
 			}
 		}
 	}
-	return format.Source([]byte(out.String()))
+	var header strings.Builder
+	fmt.Fprintf(&header, "%spackage %s\nimport (\nweftHTTP \"net/http\"\nweftRouting \"%s\"\n", routeHeader, pkg, routeImport)
+	for i, path := range tree.callImports() {
+		// A layout without pages has no endpoint that needs its functions.
+		if strings.Contains(out.String(), fmt.Sprintf("(weftCalls%d.", i)) {
+			fmt.Fprintf(&header, "weftCalls%d %q\n", i, path)
+		}
+	}
+	return format.Source([]byte(header.String() + ")\n" + out.String()))
 }
 
 func writeRouteStage(out *strings.Builder, src *routeSource, withID bool) {
@@ -281,7 +288,7 @@ func writeRouteStage(out *strings.Builder, src *routeSource, withID bool) {
 	out.WriteString("}")
 }
 
-func writeRouteContext(out *strings.Builder, node *routeNode) {
+func (t routeTree) writeRouteContext(out *strings.Builder, node *routeNode, page *routeSource) {
 	var ancestors []*routeNode
 	for n := node; n != nil; n = n.parent {
 		ancestors = append(ancestors, n)
@@ -321,6 +328,7 @@ func writeRouteContext(out *strings.Builder, node *routeNode) {
 			fmt.Fprintf(out, ", Layouts: %d},\n", status.layouts)
 		}
 	}
+	t.writeCalls(out, append(layouts, page, missing.src, failure.src))
 }
 
 // pathMethod names a typed link after its URL: /sign-in becomes SignIn and

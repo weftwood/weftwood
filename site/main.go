@@ -25,7 +25,6 @@ func newHandler() http.Handler {
 		Styles:     []string{"style"},
 		Navigation: true,
 	}))
-	mux.HandleFunc("GET /search.json", app.SearchJSON)
 	mux.HandleFunc("GET /sitemap.xml", sitemap)
 	handler := route.SecureHeaders(webassets.Build.Mount(mux), route.SecureHeadersOptions{
 		ContentSecurityPolicy: contentSecurityPolicy,

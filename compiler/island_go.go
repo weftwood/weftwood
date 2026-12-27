@@ -31,6 +31,9 @@ func (g *generator) island(c component) {
 	for _, name := range plan.uses {
 		g.emit("_ = %s\n", name) // their markup is below, but their import must be used
 	}
+	for _, server := range plan.servers {
+		g.emit("_ = %s\n", g.mapped(server.expr))
+	}
 	g.islandStates(plan.states)
 	g.islandElement(plan.root, g.islandPrefix+c.name.text, "")
 	g.flush()

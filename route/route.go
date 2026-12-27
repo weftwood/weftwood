@@ -85,6 +85,9 @@ type Endpoint struct {
 	// Uploads lists the route.File fields of each action that accepts files,
 	// keyed like Actions. File parts for any other field are rejected.
 	Uploads map[string][]UploadField
+	// Calls are the server functions of the islands on the page, by their name
+	// in the browser.
+	Calls map[string]Call
 }
 
 var notFound = errors.New("route not found")
@@ -264,6 +267,10 @@ func canonical(path string) bool {
 }
 
 func (rt *router) serve(w http.ResponseWriter, r *http.Request, endpoint *Endpoint, unmatched bool) {
+	if r.Method == http.MethodPost && r.Header.Get(callHeader) != "" {
+		rt.serveCall(w, r, endpoint)
+		return
+	}
 	if !unmatched && r.Method != http.MethodGet && r.Method != http.MethodHead {
 		allow := "GET, HEAD"
 		if len(endpoint.Actions) != 0 {

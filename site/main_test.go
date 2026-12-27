@@ -85,17 +85,6 @@ func TestSearchPage(t *testing.T) {
 	page.DontSee("No guide mentions")
 }
 
-func TestSearchJSON(t *testing.T) {
-	h := newHandler()
-	for query, want := range map[string]string{"": "[]\n", "?q=": "[]\n", "?q=zzzz": "[]\n"} {
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, httptest.NewRequest("GET", "/search.json"+query, nil))
-		if w.Code != 200 || w.Body.String() != want {
-			t.Errorf("%q: %d %q", query, w.Code, w.Body)
-		}
-	}
-}
-
 func TestGuides(t *testing.T) {
 	page := webtest.Open(t, newHandler(), "/docs")
 	for i, g := range guides.All {

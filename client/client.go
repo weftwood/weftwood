@@ -44,6 +44,14 @@ const LateImportPath = ImportPath + "/late"
 //go:embed src/late.js
 var LateSource string
 
+// ServerImportPath is the module specifier for calls of Go functions.
+const ServerImportPath = ImportPath + "/server"
+
+// ServerSource is the module for calls of Go functions (client/src/server.js).
+//
+//go:embed src/server.js
+var ServerSource string
+
 // Types declares the modules above, and the files that scripts can import, for
 // TypeScript.
 //

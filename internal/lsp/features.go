@@ -64,6 +64,8 @@ func (c *checked) hover(path string, offset int) string {
 		kind := "state"
 		if s.Computed {
 			kind = "computed"
+		} else if s.Server {
+			kind = "server"
 		}
 		return kind + " " + s.Name.Text + " = " + s.Init.Text
 	}

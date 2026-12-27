@@ -48,6 +48,11 @@ var personSteps = []struct{ click, selector, key, chrome string }{
 	{click: "Menu", selector: "#pop"},
 	{click: "Item", selector: "#item"},
 	{click: "Tab one", selector: "#tabs"},
+	{key: "Tab", chrome: kb.Tab},
+	{key: "o", chrome: "o"},
+	{key: "Enter", chrome: kb.Enter},
+	{key: "Enter", chrome: kb.Enter},
+	{key: "k", chrome: "k"},
 	{click: "Menu", selector: "#pop"},
 	{key: "Escape", chrome: kb.Escape},
 }

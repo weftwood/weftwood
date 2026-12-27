@@ -1,11 +1,22 @@
 package components
 
-type Hit struct {
-	Href, Guide, Title, Before, Match, After string
-}
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/site/guides"
+)
+
+const maxHits = 8
 
 type SearchProps struct {
-	Hits []Hit
+	Hits []guides.Hit
+}
+
+// Find answers the search box.
+//
+//weft:server
+func Find(_ *http.Request, query string) ([]guides.Hit, error) {
+	return guides.Search(query, maxHits), nil
 }
 
 // Search looks through the guides while you type. Without JavaScript its link
@@ -13,6 +24,7 @@ type SearchProps struct {
 island component Search(props SearchProps) {
 	state hits = props.Hits
 	state note = ""
+	server search = Find
 	<script lang="ts">
 		const dialog = $root.querySelector("dialog")!
 		const input = $root.querySelector("input")!
@@ -37,9 +49,7 @@ island component Search(props SearchProps) {
 				return
 			}
 			try {
-				const response = await fetch("/search.json?" + new URLSearchParams({ q }), { signal: mine.signal })
-				if (!response.ok) throw new Error(`HTTP ${response.status}`)
-				const found = await response.json()
+				const found = await search(q, { signal: mine.signal })
 				if (mine.signal.aborted) return
 				hits.set(found)
 				note.set(found.length ? "" : `No guide mentions “${q}”.`)

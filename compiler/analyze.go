@@ -64,6 +64,7 @@ type Param struct{ Name, Type Name }
 type State struct {
 	Name, Init Name
 	Computed   bool
+	Server     bool // a Go function to call
 }
 
 // AnalyzePackage compiles the .weft files of the package that dir belongs to.
@@ -163,7 +164,10 @@ func Components(path string, src []byte) []Component {
 
 func (c *Component) addStates(decl *islandDecl) {
 	for _, s := range decl.states {
-		c.States = append(c.States, State{Name{s.name.text, s.name.at}, Name{s.init.text, s.init.at}, s.computed})
+		c.States = append(c.States, State{Name{s.name.text, s.name.at}, Name{s.init.text, s.init.at}, s.computed, false})
+	}
+	for _, s := range decl.servers {
+		c.States = append(c.States, State{Name{s.name.text, s.name.at}, Name{s.fn.text, s.fn.at}, false, true})
 	}
 }
 

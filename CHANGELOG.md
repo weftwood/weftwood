@@ -34,6 +34,11 @@ change.
 - Mark a Go function with `//weft:shared` to use it in islands too. The compiler
   translates it to TypeScript with the same results, so a price or a search is written
   once. See [Go functions in islands](docs/compiler.md#go-functions-in-islands).
+- Islands can call Go functions on the server. Mark a function with `//weft:server`,
+  declare it in the island with `server find = notes.Find`, and `await find(text)` in the
+  script. There is no URL, `fetch` or JSON to write, the types are checked, and the
+  page's layouts guard it. See
+  [calling the server](docs/compiler.md#calling-the-server).
 - A limit for the JavaScript of each page: with `"budget": {"js": 15}` in `weft.json`,
   `weft build` fails when a page loads more than 15 kB, and shows what takes the room.
   `weft build -pages` lists the size of every page. See
@@ -72,6 +77,7 @@ change.
 - `<textarea>{text}</textarea>` lost a line break at the start of its text.
 - `webtest` no longer hangs when a script moves an element before itself with
   `moveBefore`.
+- `webtest` sends the `change` event when Enter is pressed in a field without a form.
 - A closing tag in capitals, such as `</TITLE>`, gives an error that says so.
 - `weft dev` no longer turns `Infinity` and `NaN` in an island's state into `null` when
   it reloads the page.
