@@ -106,11 +106,7 @@ function initialize(node, observer, fn) {
 }
 
 /** Run untracked setup in a child scope, passing its idempotent disposer. */
-export function root(fn) {
-  return openRoot(owner, fn);
-}
-
-function openRoot(parent, fn) {
+export function root(fn, parent = owner) {
   const node = own({}, parent);
   return initialize(node, null, () => fn(node.dispose));
 }
@@ -223,7 +219,7 @@ export function list(parent, items, key, row, place = reorder) {
         } else {
           const existing = r?.node ?? null;
           const s = signal(item);
-          r = openRoot(scope, (dispose) => ({ node: row(s, existing), s, dispose }));
+          r = root((dispose) => ({ node: row(s, existing), s, dispose }), scope);
           if (!existing) r.node.setAttribute("data-k", k);
         }
         next.set(k, r);
