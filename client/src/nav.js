@@ -229,14 +229,14 @@ function onNavigate(ev) {
               const l = ad(e);
               H0.append(l);
               addCSS.push(l);
-              waits.push(new Promise((r) => { const t = setTimeout(r, 5e3); l.onload = l.onerror = () => (clearTimeout(t), r()); }));
+              waits.push(new Promise((r) => { l.onload = l.onerror = r; setTimeout(r, 5e3); }));
             }
           } else if (e.type === "module" && ga(e, "src") && !lazy(e)) {
             const u = U(ga(e, "src"), url);
             if (same(u) && !loaded.has(u.href)) waits.push(import(u.href).then(() => loaded.add(u.href)));
           }
         }
-        const ok = await Promise.all(waits).then(() => 1, () => 0);
+        const ok = await Promise.all(waits).catch(() => 0);
         if (sig.aborted || !ok) { addCSS.forEach((l) => l.remove()); return !sig.aborted && fail(url, go); }
 
         const swap = () => {
@@ -253,10 +253,9 @@ function onNavigate(ev) {
           const out = k ? range(live[k - 1][2], live[k - 1][3]) : [...B.childNodes].filter((n) => n !== ann);
           const is = [];
           for (const n of out) if (n.nodeType === 1) {
-            if (n.hasAttribute("data-island")) is.push(n);
-            is.push(...qa(n, "[data-island]"));
+            is.push(n, ...qa(n, "[data-island]")); // nothing happens to a node that is no island
           }
-          for (let i = is.length; i--; ) try { deactivate(is[i]); } catch (e) { globalThis.reportError?.(e); }
+          for (const n of is.reverse()) try { deactivate(n); } catch (e) { reportError(e); }
 
           let box;
           if (!k) {
@@ -299,7 +298,7 @@ function onNavigate(ev) {
           queueMicrotask(() => (ann.textContent = d.title));
         };
         // A swipe back may have been animated by the browser already.
-        const vt = go && !ev.hasUAVisualTransition && d.startViewTransition && rule(d.styleSheets);
+        const vt = go && !ev.hasUAVisualTransition && rule(d.styleSheets);
         if (vt?.navigation === "auto") {
           const t = d.startViewTransition({ update: swap, types: [...vt.types, dir] });
           // This rejects when the browser skips the animation, as in a hidden tab.
@@ -327,10 +326,14 @@ export function startNav() {
   const d = document;
   bid = q(d, "meta[name=weft-build]")?.content || "";
   qa(d, "script[type=module][src]").forEach((s) => loaded.add(s.src));
-  try { const s = new CSSStyleSheet(); s.replaceSync(CSS); d.adoptedStyleSheets.push(s); } catch {}
-  const t = d.createElement("template");
-  t.innerHTML = '<div data-weft-announcer role=status aria-live=polite></div>';
-  d.body?.append((ann = t.content.firstChild));
+  const s = new CSSStyleSheet();
+  s.replaceSync(CSS);
+  d.adoptedStyleSheets.push(s);
+  ann = d.createElement("div");
+  ann.setAttribute("data-weft-announcer", "");
+  ann.role = "status";
+  ann.ariaLive = "polite";
+  d.body?.append(ann);
   addEventListener("pageshow", (e) => e.persisted && (clear(), drop()));
   for (const t of ["pointerover", "pointerdown", "pointercancel"]) d.addEventListener(t, onPointer);
   navigation.addEventListener("navigate", onNavigate);

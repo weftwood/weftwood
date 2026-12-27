@@ -46,7 +46,7 @@ export function floatOp(op, a, b) {
   return wireFloat(op === "+" ? a + b : op === "-" ? a - b : op === "*" ? a * b : a / b);
 }
 
-const encoder = new TextEncoder();
+const encoder = /* @__PURE__ */ new TextEncoder(); // left out of apps that do not use it
 export const byteLength = (s) => encoder.encode(s).length;
 
 export function compareString(a, b) {
@@ -306,17 +306,7 @@ export function branch([first, last], read, alternatives) {
 }
 
 export function rows(parent, read, key, clone, attach) {
-  return list(parent, () => {
-    const items = read();
-    // Validate keys before reconciliation changes any row.
-    const seen = new Set();
-    for (const item of items) {
-      const id = domString(key(item));
-      if (seen.has(id)) throw new Error(`weftwood: duplicate list key "${id}"`);
-      seen.add(id);
-    }
-    return items;
-  }, (item) => domString(key(item)), (item, existing) => {
+  return list(parent, read, (item) => domString(key(item)), (item, existing) => {
     const el = existing ?? clone(parent.ownerDocument).firstElementChild;
     attach(sites(el), item);
     return el;
@@ -325,7 +315,6 @@ export function rows(parent, read, key, clone, attach) {
 
 /** rows() whose rows have more nodes after their element, up to the next row. */
 export function groups(parent, read, key, clone, attach) {
-  const id = (item) => domString(key(item));
   const isRow = (node) => node.nodeType === 1 && node.hasAttribute("data-k");
   const rest = new Map();
   const find = (el) => {
@@ -334,18 +323,11 @@ export function groups(parent, read, key, clone, attach) {
     rest.set(el, nodes);
   };
   return list(parent, () => {
-    const items = read();
-    // As in rows().
-    const seen = new Set();
-    for (const item of items) {
-      if (seen.has(id(item))) throw new Error(`weftwood: duplicate list key "${id(item)}"`);
-      seen.add(id(item));
-    }
     // Branches change these nodes, so look before every update.
     rest.clear();
     for (const el of parent.children) if (isRow(el)) find(el);
-    return items;
-  }, id, (item, existing) => {
+    return read();
+  }, (item) => domString(key(item)), (item, existing) => {
     const el = existing ?? clone(parent.ownerDocument).firstElementChild;
     attach(sites(el, null, true), item);
     find(el);

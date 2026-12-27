@@ -123,6 +123,32 @@ func TestE2EChromeNavOldAPI(t *testing.T) {
 	noProblems(t, b, "old Navigation API")
 }
 
+// Without the script of an island, the new page would look ready but do nothing.
+func TestE2EChromeNavBrokenModule(t *testing.T) {
+	b := navtest.New(t, 30*time.Second)
+	next := newHandler()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != app.Path.About() {
+			next.ServeHTTP(w, r)
+			return
+		}
+		r.Header.Del("Accept-Encoding")
+		rec := httptest.NewRecorder()
+		next.ServeHTTP(rec, r)
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		io.WriteString(w, strings.Replace(rec.Body.String(), "</head>", `<script type="module" src="/missing.js"></script></head>`, 1))
+	}))
+	t.Cleanup(server.Close)
+	b.Load(server.URL + app.Path.Root())
+	b.Mark()
+	b.Run(chromedp.Click(`nav a[href="`+app.Path.About()+`"]`, chromedp.ByQuery))
+	b.WaitURL(server.URL + app.Path.About())
+	b.WaitJS(`!document.documentElement.hasAttribute("data-weft-pending")`)
+	if b.Marked() {
+		t.Fatal("a page whose module failed was shown without a full load")
+	}
+}
+
 // A server-rendered shadow root survives enhanced navigation, and scripts in
 // the new page's body still do not run.
 func TestE2EChromeNavShadowRoot(t *testing.T) {
@@ -192,7 +218,7 @@ func TestE2EChromeNavPreserve(t *testing.T) {
 	if state.Title != "Welcome" || state.Focus != "h1:Welcome" || state.Y != 0 {
 		t.Fatalf("title/focus/scroll after push: %+v", state)
 	}
-	b.Run(chromedp.Poll(`document.querySelector("[data-weft-announcer]").textContent === "Welcome"`, nil))
+	b.Run(chromedp.Poll(`document.querySelector("[data-weft-announcer][role=status][aria-live=polite]").textContent === "Welcome"`, nil))
 	b.Run(chromedp.Click("article button", chromedp.ByQuery),
 		chromedp.Poll(`document.querySelector("article output").textContent === "1"`, nil))
 
@@ -229,6 +255,22 @@ func TestE2EChromeNavPreserve(t *testing.T) {
 	b.Run(chromedp.Click("#hash", chromedp.ByQuery))
 	if loc := b.Location(); !strings.HasSuffix(loc, "/notes/welcome#weft-x") || !b.Marked() {
 		t.Fatalf("hash link: %s", loc)
+	}
+	// The islands of the page stop from the last to the first.
+	var stopped string
+	b.Eval(`{
+		globalThis.stopped = new Set();
+		const remove = EventTarget.prototype.removeEventListener;
+		EventTarget.prototype.removeEventListener = function (...args) {
+			const el = this.closest?.("[data-island]");
+			if (el) stopped.add([...document.querySelectorAll("[data-island]")].indexOf(el));
+			return remove.apply(this, args);
+		};
+	}`, nil)
+	b.Do(chromedp.Click(`nav a[href="/about"]`, chromedp.ByQuery))
+	b.Eval(`[...stopped].join()`, &stopped)
+	if stopped != "1,0" {
+		t.Fatalf("islands stopped in the order %q", stopped)
 	}
 	noProblems(t, b, "preserve")
 }
@@ -527,6 +569,8 @@ func TestE2EChromeNavTransitions(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/extra.css":
+			time.Sleep(100 * time.Millisecond)
+			w.Header().Set("Cache-Control", "no-store")
 			w.Header().Set("Content-Type", "text/css")
 			io.WriteString(w, "h1{color:teal}")
 		case app.Path.About():
@@ -645,6 +689,18 @@ func TestE2EChromeNavTransitions(t *testing.T) {
 	setMotion(b, "reduce")
 	b.Do(click(app.Path.Root()))
 	seen("reduced motion")
+
+	// The new page appears together with its stylesheet.
+	b.Eval(`new MutationObserver((_, o) => {
+		o.disconnect();
+		globalThis.color = getComputedStyle(document.querySelector("h1")).color;
+	}).observe(document.querySelector("main"), { childList: true }); true`, nil)
+	b.Do(click(app.Path.About()))
+	var color string
+	b.Eval(`color`, &color)
+	if color != "rgb(0, 128, 128)" {
+		t.Fatalf("the heading of the new page is %s", color)
+	}
 }
 
 // TestE2EChromeNavLeaks navigates 50 round trips between pages that mount and

@@ -13,7 +13,6 @@
 let current = null;
 let owner = null;
 const queue = new Set();
-let scheduled = false;
 
 function track(subs) {
   if (current) {
@@ -35,11 +34,8 @@ function notify(subs, state) {
     if (!(old > state)) node.state = state;
     if (node.subs) old || notify(node.subs, 1);
     else {
+      if (!queue.size) queueMicrotask(flush);
       queue.add(node);
-      if (!scheduled) {
-        scheduled = true;
-        queueMicrotask(flush);
-      }
     }
   }
 }
@@ -60,7 +56,6 @@ function outdated(node) {
 
 /** Run all pending effects now. Normally effects flush in a microtask. */
 export function flush() {
-  scheduled = false;
   const q = [...queue];
   queue.clear();
   for (const e of q) if (!e.dead && outdated(e)) run(e);
@@ -86,7 +81,6 @@ function own(node, parent = owner) {
   node.dispose = () => {
     if (node.dead) return;
     node.dead = true;
-    queue.delete(node);
     parent?.children.delete(node);
     reset(node);
   };
@@ -112,11 +106,7 @@ function initialize(node, observer, fn) {
 }
 
 /** Run untracked setup in a child scope, passing its idempotent disposer. */
-export function root(fn) {
-  return openRoot(owner, fn);
-}
-
-function openRoot(parent, fn) {
+export function root(fn, parent = owner) {
   const node = own({}, parent);
   return initialize(node, null, () => fn(node.dispose));
 }
@@ -194,10 +184,9 @@ export function tpl(html) {
 
 // ---------- keyed lists ----------
 
-export const move =
-  typeof Element !== "undefined" && "moveBefore" in Element.prototype
-    ? (parent, node, ref) => (node.isConnected ? parent.moveBefore(node, ref) : parent.insertBefore(node, ref))
-    : (parent, node, ref) => parent.insertBefore(node, ref);
+// moveBefore keeps focus and playing media, but only takes nodes of the page.
+export const move = (parent, node, ref) =>
+  parent.moveBefore && node.isConnected ? parent.moveBefore(node, ref) : parent.insertBefore(node, ref);
 
 /**
  * Keep parent's children in sync with items(), keyed by key(item).
@@ -216,24 +205,26 @@ export function list(parent, items, key, row, place = reorder) {
       rows.set(k, { node: n });
     }
     effect(() => {
-      const arr = items();
+      // Look at all keys before any row changes.
       const next = new Map();
-      const nodes = new Array(arr.length);
-      for (let i = 0; i < arr.length; i++) {
-        const item = arr[i];
+      for (const item of items()) {
         const k = String(key(item));
         if (next.has(k)) throw new Error(`weftwood: duplicate list key "${k}"`);
+        next.set(k, item);
+      }
+      const nodes = [];
+      for (const [k, item] of next) {
         let r = rows.get(k);
         if (r?.s) {
           r.s.set(item);
         } else {
           const existing = r?.node ?? null;
           const s = signal(item);
-          r = openRoot(scope, (dispose) => ({ node: row(s, existing), s, dispose }));
+          r = root((dispose) => ({ node: row(s, existing), s, dispose }), scope);
           if (!existing) r.node.setAttribute("data-k", k);
         }
         next.set(k, r);
-        nodes[i] = r.node;
+        nodes.push(r.node);
       }
       for (const [k, r] of rows) {
         if (!next.has(k)) {
@@ -249,18 +240,11 @@ export function list(parent, items, key, row, place = reorder) {
 }
 
 // Move only the nodes outside the longest increasing subsequence of current positions.
+// tails[n] is the index of the smallest position that ends a run of n + 1 nodes, and
+// prev links each index to the one before it in its run.
 export function reorder(parent, nodes) {
   const pos = new Map([...parent.children].map((n, i) => [n, i]));
-  const keep = lis(nodes.map((n) => pos.get(n) ?? -1));
-  let anchor = null;
-  for (let i = nodes.length - 1; i >= 0; i--) {
-    const n = nodes[i];
-    if (!keep.has(i)) move(parent, n, anchor);
-    anchor = n;
-  }
-}
-
-function lis(a) {
+  const a = nodes.map((n) => pos.get(n) ?? -1);
   const prev = [];
   const tails = [];
   for (let i = 0; i < a.length; i++) {
@@ -275,9 +259,13 @@ function lis(a) {
     prev[i] = tails[lo - 1];
     tails[lo] = i;
   }
-  const out = new Set();
-  for (let i = tails[tails.length - 1]; i >= 0; i = prev[i]) out.add(i);
-  return out;
+  let keep = tails[tails.length - 1];
+  let anchor = null;
+  for (let i = a.length - 1; i >= 0; i--) {
+    if (i === keep) keep = prev[i];
+    else move(parent, nodes[i], anchor);
+    anchor = nodes[i];
+  }
 }
 
 // ---------- islands ----------
@@ -333,19 +321,15 @@ function mount(el, setup) {
 }
 
 function load(url) {
-  let record = modules.get(url.href);
-  if (!record) modules.set(url.href, record = { retries: 0 });
-  if (!record.promise) {
-    // Browsers can remember a failed URL in the document's module map.
-    const source = new URL(url);
-    if (record.retries) source.searchParams.set("_weft_retry", record.retries);
-    record.promise = import(source.href).catch((error) => {
-      record.promise = null;
-      record.retries++;
-      throw error;
-    });
-  }
-  return record.promise;
+  const record = modules.get(url.href) ?? { retries: 0 };
+  modules.set(url.href, record);
+  // Browsers can remember a failed URL in the document's module map.
+  if (record.retries) url.searchParams.set("_weft_retry", record.retries);
+  return record.promise ??= import(url.href).catch((error) => {
+    record.promise = null;
+    record.retries++;
+    throw error;
+  });
 }
 
 const stop = (el) => {
@@ -363,7 +347,7 @@ export function activate(el) {
     let url;
     try {
       url = new URL(module, el.ownerDocument.URL);
-      if (!/^https?:$/.test(url.protocol) || url.origin !== el.ownerDocument.location.origin) {
+      if (!url.href.startsWith(el.ownerDocument.location.origin + "/")) {
         throw new Error("weftwood: expected a same-origin module URL");
       }
     } catch (error) {
@@ -402,7 +386,7 @@ function capture(ev) {
   // Focus and editing events keep their native behavior. Before a module is
   // available, only explicit type=button clicks can safely wait for replay.
   const replay = lazy
-    ? ev.type === "click" && ev.target.closest('button[type="button"]')?.closest("[data-island]") === el
+    ? ev.type === "click" && el.contains(ev.target.closest('button[type="button"]'))
     : defs[el.dataset.island] && (ev.type === "click" || ev.type === "submit");
   if (replay) {
     ev.stopImmediatePropagation();

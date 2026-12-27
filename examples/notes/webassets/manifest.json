@@ -2,25 +2,25 @@
   "generator": "weft build",
   "entries": {
     "style": "/assets/style-b48384c61a8c267a.css",
-    "weft-route-29aaae428393a9fa": "/assets/weft-route-29aaae428393a9fa-ALZ7HMSS.js",
-    "weft-route-e0b31a2770191233": "/assets/weft-route-e0b31a2770191233-L4Y6PFFC.js",
-    "weft-route-nav": "/assets/weft-route-nav-4RWOU23X.js",
-    "weft-route-start": "/assets/weft-route-start-5V2U3MCN.js"
+    "weft-route-29aaae428393a9fa": "/assets/weft-route-29aaae428393a9fa-CVMRIRKH.js",
+    "weft-route-e0b31a2770191233": "/assets/weft-route-e0b31a2770191233-JOGWPFOG.js",
+    "weft-route-nav": "/assets/weft-route-nav-75MPT3ZF.js",
+    "weft-route-start": "/assets/weft-route-start-UYD7ETUS.js"
   },
   "preloads": {
     "weft-route-29aaae428393a9fa": [
-      "/assets/chunks/chunk-7VRMIUQD.js",
-      "/assets/chunks/chunk-UHTJ77HS.js"
+      "/assets/chunks/chunk-OAAL45DD.js",
+      "/assets/chunks/chunk-P5ANKAI6.js"
     ],
     "weft-route-e0b31a2770191233": [
-      "/assets/chunks/chunk-7VRMIUQD.js",
-      "/assets/chunks/chunk-UHTJ77HS.js"
+      "/assets/chunks/chunk-OAAL45DD.js",
+      "/assets/chunks/chunk-P5ANKAI6.js"
     ],
     "weft-route-nav": [
-      "/assets/chunks/chunk-UHTJ77HS.js"
+      "/assets/chunks/chunk-OAAL45DD.js"
     ],
     "weft-route-start": [
-      "/assets/chunks/chunk-UHTJ77HS.js"
+      "/assets/chunks/chunk-OAAL45DD.js"
     ]
   }
 }

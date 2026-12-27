@@ -29,6 +29,26 @@ const s = signal(1); effect(() => { globalThis.out = s() * 2; });`
 	}
 }
 
+// Every page with an island loads what is left.
+func TestBuildLeavesOutUnusedRuntime(t *testing.T) {
+	entry := filepath.Join(t.TempDir(), "entry.js")
+	src := `import { island, start } from "@weftwood/runtime";
+import { sites, text } from "@weftwood/runtime/dom";
+island("A", (el) => text(sites(el).range("t1"), () => "a")); start();`
+	if err := os.WriteFile(entry, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := Build(entry, Options{Minify: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, unused := range []string{"TextEncoder", "moveBefore", "selectedOptions"} {
+		if strings.Contains(string(out), unused) {
+			t.Errorf("the bundle has %s, which this entry does not use:\n%s", unused, out)
+		}
+	}
+}
+
 func TestBuildReportsErrors(t *testing.T) {
 	dir := t.TempDir()
 	entry := filepath.Join(dir, "bad.js")
