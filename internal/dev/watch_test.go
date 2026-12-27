@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/weftwood/weftwood/internal/appbuild"
 )
 
 func TestClassifyAndIgnore(t *testing.T) {
@@ -29,6 +31,26 @@ func TestClassifyAndIgnore(t *testing.T) {
 	} {
 		if got := ignored(filepath.FromSlash(path), "webassets"); got != want {
 			t.Errorf("ignored(%q) = %t, want %t", path, got, want)
+		}
+	}
+}
+
+func TestTouchesOthers(t *testing.T) {
+	for _, tc := range []struct {
+		dirs []string
+		want bool
+	}{
+		{nil, false},
+		{[]string{"."}, false},
+		{[]string{"app"}, true},
+		{[]string{".", "models"}, true}, // an island can use its types
+	} {
+		packages := make(map[string]bool)
+		for _, dir := range tc.dirs {
+			packages[dir] = true
+		}
+		if got := touchesOthers(appbuild.Config{}, packages); got != tc.want {
+			t.Errorf("%v: got %t", tc.dirs, got)
 		}
 	}
 }

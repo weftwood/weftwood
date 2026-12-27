@@ -7,7 +7,9 @@ import (
 	"go/constant"
 	goparser "go/parser"
 	"go/token"
+	"go/types"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -30,6 +32,7 @@ type exprCompiler struct {
 	parser *parser
 	prefix string
 	scope  exprScope
+	pkg    *types.Package
 }
 
 func (x exprCompiler) parse(f fragment) *islandExpr {
@@ -200,8 +203,12 @@ func (x exprCompiler) sortBy(f fragment, n *ast.CallExpr, depth int) *islandExpr
 	if !ok || item.Name == "_" || sharedNames[item.Name] {
 		return x.bad(f, n.Args[2], "sortBy needs an item identifier")
 	}
+	elem, ok := x.goType(items.typ.elemType)
+	if !ok {
+		return x.bad(f, n.Args[0], "sortBy needs elements of an exported type")
+	}
 	for name, ref := range x.scope {
-		if ref.goCode == name && nameIn(fragment{text: items.typ.elemGo}, map[string]bool{name: true}) {
+		if ref.goCode == name && nameIn(fragment{text: elem}, map[string]bool{name: true}) {
 			return x.bad(f, n.Args[0], "rename the island props parameter so it does not shadow the sortBy element type")
 		}
 	}
@@ -235,12 +242,35 @@ func (x exprCompiler) sortBy(f fragment, n *ast.CallExpr, depth int) *islandExpr
 	}
 	return &islandExpr{
 		goCode: fmt.Sprintf("%sRender.SortIslandBy(%s, %s, func(%s %s) string { return %s }, %s)",
-			x.prefix, items.goCode, enabled.goCode, goItem, items.typ.elemGo, key.goCode, strings.Join(goOrder, ", ")),
+			x.prefix, items.goCode, enabled.goCode, goItem, elem, key.goCode, strings.Join(goOrder, ", ")),
 		jsCode: fmt.Sprintf("%s(%s, %s, (%s) => %s, [%s])",
 			x.jsHelper("sortBy"), items.jsCode, enabled.jsCode, goItem, key.jsCode, strings.Join(jsOrder, ", ")),
 		typ: items.typ,
 	}
 }
+
+// goType spells a type in generated Go. It fails for an unexported type of
+// another package.
+func (x exprCompiler) goType(t types.Type) (string, bool) {
+	p := x.parser
+	code := types.TypeString(t, func(pkg *types.Package) string {
+		if pkg == x.pkg {
+			return ""
+		}
+		if !slices.Contains(p.typeImports, pkg.Path()) {
+			p.typeImports = append(p.typeImports, pkg.Path())
+		}
+		return typeImport(x.prefix, slices.Index(p.typeImports, pkg.Path()))
+	})
+	for _, name := range strings.Split(code, x.prefix+"Type")[1:] {
+		if _, name, _ = strings.Cut(name, "."); !token.IsExported(name) {
+			return "", false
+		}
+	}
+	return code, true
+}
+
+func typeImport(prefix string, i int) string { return prefix + "Type" + strconv.Itoa(i) }
 
 func (x exprCompiler) asFloat(e *islandExpr) *islandExpr {
 	if e.typ.kind == wireFloat {

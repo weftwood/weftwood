@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/weftwood/weftwood/bundle"
-	"github.com/weftwood/weftwood/compiler"
 	"github.com/weftwood/weftwood/internal/appbuild"
 )
 
@@ -273,17 +272,16 @@ func (c *changes) add(batch edits) {
 	}
 }
 
-// touchesRoutes reports whether an edit can change the generated route files,
-// including through a package that they import. They cannot import main.
-func touchesRoutes(app string, cfg appbuild.Config, packages map[string]bool) bool {
+// touchesOthers reports whether an edit can change the files generated for other
+// packages: those of the routes, or of an island that uses types of the edited
+// package. No package can import main.
+func touchesOthers(cfg appbuild.Config, packages map[string]bool) bool {
 	root := cfg.Routes
 	if root == "" {
 		root = "app"
 	}
-	routes, err := compiler.ResolveRoutes(app, cfg.Routes, cfg.Output)
-	routed := err == nil && routes != ""
 	for dir := range packages {
-		if routed && dir != "." || dir == root || strings.HasPrefix(dir, root+string(filepath.Separator)) {
+		if dir != "." || dir == root {
 			return true
 		}
 	}

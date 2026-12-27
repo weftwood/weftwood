@@ -50,6 +50,9 @@ func generateWith(p parser, program program, imports, extra string) ([]byte, []s
 		g.emit(")\n")
 	}
 	g.emit("%s", imports)
+	for i, path := range p.typeImports {
+		g.emit("import %s %q\n", typeImport(prefix, i), path)
+	}
 	for _, f := range program.goCode {
 		text := strings.TrimLeft(f.text, " \t\r\n")
 		if text == "" {

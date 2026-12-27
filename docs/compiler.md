@@ -353,12 +353,27 @@ island component Counter(props CounterProps) {
 ```
 
 The explicit `island` modifier keeps ordinary components server-only. The
-island takes one named struct declared by its Go package and has one real HTML
+island takes one named struct and has one real HTML
 root. The caller supplies any external HTML parent required by that root. A
 wire DTO can be declared in the same `.weft` file, a sibling `.weft` file, or
 an ordinary package Go file selected by the generation host's Go build context.
-`compiler.CompileAssets` reads sibling declarations and returns both targets.
+`compiler.CompileAssets` reads these declarations and returns both targets.
 `compiler.Compile` generates Go with wire declarations from its input.
+
+The props, and the types of their fields, can also come from another package of
+your Go module, so islands and the rest of the app can share them:
+
+```go
+import "example.com/shop/models"
+
+type CartProps struct {
+    Lines []models.Line `json:"lines"`
+}
+```
+
+The rules below apply to every field of such a type, used or not: a struct with a
+`time.Time` or an unexported field needs a DTO of its own. Types of other modules
+and of the standard library cannot be used.
 
 The generated function accepts the writer, the explicit DTO, the usual
 children argument, and an optional `render.IslandOptions`. Pass `nil` for

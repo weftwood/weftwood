@@ -46,6 +46,7 @@ async function check(name, expression) {
   // Say what the page looks like, for failures that are hard to repeat.
   const page = passed || await read(`[location.href, document.readyState, document.documentElement.outerHTML].join(" ")`).catch((e) => e.message);
   report(name, passed, passed ? "" : `${JSON.stringify(log)}\n${page}`);
+  return passed;
 }
 const click = (selector) => run(`document.querySelector(${JSON.stringify(selector)}).click()`);
 
@@ -83,7 +84,17 @@ const tests = {
     // the browser starts. Measure the second page.
     await open(origin + "/about");
     await open(origin);
-    await check("late sections after a load", filled);
+    if (!await check("late sections after a load", filled)) {
+      // Safari 27.2 has lost a part of this page twice. If it received all of the
+      // bytes, it lost them while parsing.
+      const sent = Buffer.byteLength(await (await fetch(origin)).text());
+      for (let i = 0; i < 5; i++) {
+        const got = await read(`performance.getEntriesByType("navigation")[0].decodedBodySize`);
+        console.log(`load ${i}: ${got} of ${sent} bytes,`, await read(filled) ? "complete" : "damaged");
+        await open(origin);
+        await until(() => read(filled), 5000);
+      }
+    }
     // Safari holds a short page back until it ends, unless the router adds text.
     // The load event comes after the last section, at 3 s or later.
     const load = await until(() => read(`performance.getEntriesByType("navigation")[0].loadEventStart`));
