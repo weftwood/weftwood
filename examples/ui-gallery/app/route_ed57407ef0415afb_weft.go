@@ -67,11 +67,11 @@ type ThemePreviewProps = components.ThemePreviewProps
 
 // PageProps holds the props for Page.
 type weftRouteed57407ef0415afbPageProps struct {
-	/*line page.weft:49:15*/ data/*line page.weft:49:20*/ weftRouteed57407ef0415afbData
-	/*line page.weft:49:26*/ form/*line page.weft:49:31*/ weftRouteed57407ef0415afbFormState
+	/*line page.weft:52:15*/ data/*line page.weft:52:20*/ weftRouteed57407ef0415afbData
+	/*line page.weft:52:26*/ form/*line page.weft:52:31*/ weftRouteed57407ef0415afbFormState
 }
 
-//line page.weft:49:6
+//line page.weft:52:6
 func weftRouteed57407ef0415afbPage(__weftW __weftIO.Writer, __weftProps weftRouteed57407ef0415afbPageProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -79,9 +79,9 @@ func weftRouteed57407ef0415afbPage(__weftW __weftIO.Writer, __weftProps weftRout
 	_ = data
 	form := __weftProps.form
 	_ = form
-	if __weftErr := /*line page.weft:50:5*/ GalleryPage(__weftW, GalleryPageProps{
-		/*line page.weft:50:17*/ Data:/*line page.weft:50:23*/ data,
-		/*line page.weft:50:29*/ Form:/*line page.weft:50:35*/ form.WithInitial(weftRouteed57407ef0415afbForm{Digest: data.Digest, Updates: data.Updates}),
+	if __weftErr := /*line page.weft:53:2*/ GalleryPage(__weftW, GalleryPageProps{
+		/*line page.weft:53:14*/ Data:/*line page.weft:53:20*/ data,
+		/*line page.weft:53:26*/ Form:/*line page.weft:53:32*/ form.WithInitial(weftRouteed57407ef0415afbForm{Digest: data.Digest, Updates: data.Updates}),
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -90,11 +90,11 @@ func weftRouteed57407ef0415afbPage(__weftW __weftIO.Writer, __weftProps weftRout
 
 // GalleryPageProps holds the props for GalleryPage.
 type GalleryPageProps struct {
-	/*line page.weft:53:22*/ Data/*line page.weft:53:27*/ weftRouteed57407ef0415afbData
-	/*line page.weft:53:33*/ Form/*line page.weft:53:38*/ weftRouteed57407ef0415afbFormState
+	/*line page.weft:56:22*/ Data/*line page.weft:56:27*/ weftRouteed57407ef0415afbData
+	/*line page.weft:56:33*/ Form/*line page.weft:56:38*/ weftRouteed57407ef0415afbFormState
 }
 
-//line page.weft:53:6
+//line page.weft:56:6
 func GalleryPage(__weftW __weftIO.Writer, __weftProps GalleryPageProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -105,30 +105,30 @@ func GalleryPage(__weftW __weftIO.Writer, __weftProps GalleryPageProps, __weftCh
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/app/page.weft", 0, "<header class=\"gallery-intro\"><h1>Component gallery</h1><p>Native controls and copy-in components from the Weftwood UI kit.</p></header>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line page.weft:58:5*/ Preferences(__weftW, PreferencesProps{
-		/*line page.weft:58:17*/ Action:/*line page.weft:58:25*/ Form.URL,
-		/*line page.weft:58:35*/ DisplayName:/*line page.weft:58:48*/ Form.Fields.DisplayName,
-		/*line page.weft:58:73*/ Notes:/*line page.weft:58:80*/ Form.Fields.Notes,
-		/*line page.weft:59:8*/ Digest:/*line page.weft:59:16*/ Form.Values.Digest,
-		/*line page.weft:59:36*/ Updates:/*line page.weft:59:45*/ Form.Values.Updates,
-		/*line page.weft:59:66*/ Saved:/*line page.weft:59:73*/ Data.Saved && Form.Fields.DisplayName.Error() == "" && Form.Fields.Notes.Error() == "",
-		/*line page.weft:60:8*/ SavedDigest:/*line page.weft:60:21*/ Data.Digest,
-		/*line page.weft:60:34*/ SavedUpdates:/*line page.weft:60:48*/ Data.Updates,
+	if __weftErr := /*line page.weft:61:2*/ Preferences(__weftW, PreferencesProps{
+		/*line page.weft:61:14*/ Action:/*line page.weft:61:22*/ Form.URL,
+		/*line page.weft:61:32*/ DisplayName:/*line page.weft:61:45*/ Form.Fields.DisplayName,
+		/*line page.weft:61:70*/ Notes:/*line page.weft:61:77*/ Form.Fields.Notes,
+		/*line page.weft:62:2*/ Digest:/*line page.weft:62:10*/ Form.Values.Digest,
+		/*line page.weft:62:30*/ Updates:/*line page.weft:62:39*/ Form.Values.Updates,
+		/*line page.weft:62:60*/ Saved:/*line page.weft:62:67*/ Data.Saved && Form.Fields.DisplayName.Error() == "" && Form.Fields.Notes.Error() == "",
+		/*line page.weft:63:2*/ SavedDigest:/*line page.weft:63:15*/ Data.Digest,
+		/*line page.weft:63:28*/ SavedUpdates:/*line page.weft:63:42*/ Data.Updates,
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/app/page.weft", 1, "<section aria-labelledby=\"appearance-heading\" class=\"gallery-comparison\"><h2 id=\"appearance-heading\">Appearance</h2><div class=\"gallery-grid\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line page.weft:64:13*/ ThemePreview(__weftW, ThemePreviewProps{
-		/*line page.weft:64:26*/ ID:/*line page.weft:64:30*/ "light",
-		/*line page.weft:64:37*/ Title:/*line page.weft:64:44*/ "Light",
+	if __weftErr := /*line page.weft:67:4*/ ThemePreview(__weftW, ThemePreviewProps{
+		/*line page.weft:67:17*/ ID:/*line page.weft:67:21*/ "light",
+		/*line page.weft:67:28*/ Title:/*line page.weft:67:35*/ "Light",
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line page.weft:65:13*/ ThemePreview(__weftW, ThemePreviewProps{
-		/*line page.weft:65:26*/ ID:/*line page.weft:65:30*/ "dark",
-		/*line page.weft:65:36*/ Title:/*line page.weft:65:43*/ "Dark",
+	if __weftErr := /*line page.weft:68:4*/ ThemePreview(__weftW, ThemePreviewProps{
+		/*line page.weft:68:17*/ ID:/*line page.weft:68:21*/ "dark",
+		/*line page.weft:68:27*/ Title:/*line page.weft:68:34*/ "Dark",
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}

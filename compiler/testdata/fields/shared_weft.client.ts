@@ -13,11 +13,11 @@ __weftRuntime.island("Shared", (__weftRoot: __weftRuntime.ElementOf<"section">, 
   const cents = __weftRuntime.computed<number>(() => __weftDOM.safeInteger(__weftShared3_total(shown(), __weftDOM.wireFloat(rate()))));
   const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
-        const refresh = (event: CustomEvent) => {
-            query.set(event.detail.query)
-            lines.set(event.detail.lines)
-            rate.set(event.detail.rate)
-        }
+		const refresh = (event: CustomEvent) => {
+		    query.set(event.detail.query)
+		    lines.set(event.detail.lines)
+		    rate.set(event.detail.rate)
+		}
   const __weftSites = __weftDOM.sites(__weftRoot);
   __weftDOM.listen(__weftSites.element<"section">(1), "weft-update", (refresh));
   __weftDOM.attribute(__weftSites.element<"h2">(2), "title", () => __weftShared5_Format(__weftDOM.safeInteger(cents()), "EUR"), "attribute");
@@ -88,4 +88,4 @@ function __weftShared5_Format(cents: number, unit: string): string {
   }
   return (((((sign + String(__weftDOM.integerOp("/", rest, 100))) + ".") + digits) + " ") + unit);
 }
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbInNoYXJlZC53ZWZ0Il0sIm5hbWVzIjpbXSwibWFwcGluZ3MiOiI7Ozs7Ozs7Z0ZBb0N3QjtRQUNkO1FBQ0E7UUFDQTtRQUNHO1FBQ0E7O0FBQ1M7QUFDdEI7QUFDQTtBQUNBO0FBQ0E7QUFDQTs7c0VBRTZCIn0=
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbInNoYXJlZC53ZWZ0Il0sIm5hbWVzIjpbXSwibWFwcGluZ3MiOiI7Ozs7Ozs7Z0ZBcUN3QjtRQUNqQjtRQUNBO1FBQ0E7UUFDRztRQUNBOztBQUNTO0FBQ25CO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7O3NFQUUwQiJ9

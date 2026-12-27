@@ -1,7 +1,7 @@
 {
   "name": "weftwood",
   "displayName": "Weftwood",
-  "description": "Errors, completion, go to definition and colours for .weft files",
+  "description": "Errors, completion, go to definition, formatting and colours for .weft files",
   "version": "0.1.0",
   "publisher": "weftwood",
   "license": "MIT",
@@ -69,6 +69,8 @@
     ],
     "configurationDefaults": {
       "[weft]": {
+        "editor.defaultFormatter": "weftwood.weftwood",
+        "editor.insertSpaces": false,
         "editor.wordBasedSuggestions": "off"
       }
     }

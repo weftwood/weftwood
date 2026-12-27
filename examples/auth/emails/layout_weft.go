@@ -28,17 +28,17 @@ func Layout(__weftW __weftIO.Writer, __weftProps LayoutProps, __weftChildren __w
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/emails/layout.weft", 0, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"color-scheme\" content=\"light dark\"><meta name=\"supported-color-schemes\" content=\"light dark\"><title>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line layout.weft:13:20*/ (__weftW, ( /*line layout.weft:13:20*/ Title)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line layout.weft:13:11*/ (__weftW, ( /*line layout.weft:13:11*/ Title)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/emails/layout.weft", 1, "</title><style>\n                @media (prefers-color-scheme: dark) {\n                    .email-page { background-color: #09090b !important; }\n                    .email-card { background-color: #18181b !important; border-color: #3f3f46 !important; color: #fafafa !important; }\n                    .email-button { background-color: #fafafa !important; }\n                    .email-button a { color: #18181b !important; }\n                }\n            </style></head><body class=\"email-page\" style=\"margin: 0; padding: 0; background-color: #f4f4f5;\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line layout.weft:24:15*/ Preview != "" {
+	if /*line layout.weft:24:6*/ Preview != "" {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/emails/layout.weft", 2, "<div style=\"display: none; max-height: 0; overflow: hidden;\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line layout.weft:25:78*/ (__weftW, ( /*line layout.weft:25:78*/ Preview)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line layout.weft:25:66*/ (__weftW, ( /*line layout.weft:25:66*/ Preview)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/emails/layout.weft", 3, "</div>"); __weftErr != __weftOK {

@@ -25,4 +25,4 @@ __weftRuntime.island("Copy", (__weftRoot: __weftRuntime.ElementOf<"div">, props:
     }],
   ]);
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImd1aWRlLndlZnQiXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6Ijs7Ozs7OzBFQTZHc0I7UUFDZjs7QUFDWTtBQUNuQjtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBOzsrREFHa0MifQ==
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImd1aWRlLndlZnQiXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6Ijs7Ozs7OzBFQTRHc0I7UUFDZjs7QUFDWTtBQUNuQjtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBOzsrREFHa0MifQ==

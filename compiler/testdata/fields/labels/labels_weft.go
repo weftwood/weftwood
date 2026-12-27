@@ -31,33 +31,33 @@ func Amount(__weftW __weftIO.Writer, __weftProps AmountProps, __weftChildren __w
 	_ = Factor
 	Strong := __weftProps.Strong
 	_ = Strong
-	if /*line labels.weft:10:7*/ Strong {
+	if /*line labels.weft:10:4*/ Strong {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/labels/labels.weft", 0, "<strong title=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line labels.weft:11:23*/ (__weftW, ( /*line labels.weft:11:23*/ Of.Currency)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line labels.weft:11:17*/ (__weftW, ( /*line labels.weft:11:17*/ Of.Currency)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/labels/labels.weft", 1, "\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line labels.weft:11:37*/ (__weftW, ( /*line labels.weft:11:37*/ Of.Currency)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line labels.weft:11:31*/ (__weftW, ( /*line labels.weft:11:31*/ Of.Currency)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/labels/labels.weft", 2, " "); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line labels.weft:11:51*/ (__weftW, ( /*line labels.weft:11:51*/ Of.Amount * Factor)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line labels.weft:11:45*/ (__weftW, ( /*line labels.weft:11:45*/ Of.Amount * Factor)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/labels/labels.weft", 3, "</strong>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	} else {
-		if __weftErr := /*line labels.weft:13:9*/ Plain(__weftW, PlainProps{
-			/*line labels.weft:13:15*/ Text: /*line labels.weft:13:21*/ Of.Currency,
+		if __weftErr := /*line labels.weft:13:3*/ Plain(__weftW, PlainProps{
+			/*line labels.weft:13:9*/ Text: /*line labels.weft:13:15*/ Of.Currency,
 		}, func(__weftW __weftIO.Writer) __weftError {
-			if __weftErr := __weftRender.Value /*line labels.weft:13:35*/ (__weftW, ( /*line labels.weft:13:35*/ Of.Amount * Factor)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line labels.weft:13:29*/ (__weftW, ( /*line labels.weft:13:29*/ Of.Amount * Factor)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			return __weftOK
@@ -82,7 +82,7 @@ func Plain(__weftW __weftIO.Writer, __weftProps PlainProps, __weftChildren __wef
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/labels/labels.weft", 4, "<span class=\"plain\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line labels.weft:18:25*/ (__weftW, ( /*line labels.weft:18:25*/ Text)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line labels.weft:18:22*/ (__weftW, ( /*line labels.weft:18:22*/ Text)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/labels/labels.weft", 5, " "); __weftErr != __weftOK {
@@ -111,7 +111,7 @@ func Fee(__weftW __weftIO.Writer, __weftProps FeeProps, __weftChildren __weftRen
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/labels/labels.weft", 7, "<small>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line labels.weft:22:12*/ (__weftW, ( /*line labels.weft:22:12*/ Format(Cents, "fee"))); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line labels.weft:22:9*/ (__weftW, ( /*line labels.weft:22:9*/ Format(Cents, "fee"))); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/labels/labels.weft", 8, "</small>"); __weftErr != __weftOK {

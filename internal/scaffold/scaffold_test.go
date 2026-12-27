@@ -17,6 +17,7 @@ import (
 
 	"github.com/chromedp/chromedp"
 
+	"github.com/weftwood/weftwood/compiler"
 	"github.com/weftwood/weftwood/internal/navtest"
 	"github.com/weftwood/weftwood/internal/tsc"
 )
@@ -52,6 +53,11 @@ func TestWrite(t *testing.T) {
 		if strings.HasSuffix(name, ".go") {
 			if out, err := format.Source([]byte(content)); err != nil || string(out) != content {
 				t.Errorf("%s is not formatted: %v", name, err)
+			}
+		}
+		if strings.HasSuffix(name, ".weft") {
+			if out, diags := compiler.Format(name, []byte(content), nil); string(out) != content {
+				t.Errorf("%s is not formatted: %v", name, diags)
 			}
 		}
 	}

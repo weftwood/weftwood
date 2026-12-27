@@ -25,11 +25,11 @@ __weftRuntime.island("Parts", (__weftRoot: __weftRuntime.ElementOf<"section">, p
   const open = __weftRuntime.signal<boolean>(__weftDOM.wireBool(props["open"]));
   const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
-        const refresh = (event: CustomEvent) => {
-            count.set(event.detail.count)
-            lines.set(event.detail.lines)
-            open.set(event.detail.open)
-        }
+		const refresh = (event: CustomEvent) => {
+		    count.set(event.detail.count)
+		    lines.set(event.detail.lines)
+		    open.set(event.detail.open)
+		}
   const __weftSites = __weftDOM.sites(__weftRoot);
   __weftDOM.listen(__weftSites.element<"section">(1), "weft-update", (refresh));
   __weftDOM.listen(__weftSites.element<"button">(3), "click", (() => count.update(n => n + 1)));
@@ -113,4 +113,4 @@ __weftRuntime.island("Parts", (__weftRoot: __weftRuntime.ElementOf<"section">, p
     }],
   ]);
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbInBhcnRzLndlZnQiXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6Ijs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7OytFQWlCdUI7UUFDYjtRQUNBO1FBQ0E7O0FBQ1k7QUFDdEI7QUFDQTtBQUNBO0FBQ0E7QUFDQTs7c0VBRTZCOytEQUVlOzs7OytEQUFBOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7VUFVdEI7Ozs7Ozs7Ozs7Ozs7O29FQUVvRCJ9
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbInBhcnRzLndlZnQiXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6Ijs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7OytFQWlCdUI7UUFDaEI7UUFDQTtRQUNBOztBQUNZO0FBQ25CO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7O3NFQUUwQjsrREFFUzs7OzsrREFBQTs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7O1VBVXpCOzs7Ozs7Ozs7Ozs7OztvRUFFaUQifQ==

@@ -19,14 +19,14 @@ __weftRuntime.island("Fixture", (__weftRoot: __weftRuntime.ElementOf<"section">,
   const enabled = __weftRuntime.signal<boolean>(__weftDOM.wireBool(props["Enabled"]));
   const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
-      const refresh = (event: CustomEvent) => {
-        const input = event.detail
-        n.set(input.start)
-        rows.set(input.rows)
-        url.set(input.url)
-        text.set(input.text)
-        enabled.set(input.Enabled)
-      }
+		const refresh = (event: CustomEvent) => {
+		  const input = event.detail
+		  n.set(input.start)
+		  rows.set(input.rows)
+		  url.set(input.url)
+		  text.set(input.text)
+		  enabled.set(input.Enabled)
+		}
   const __weftSites = __weftDOM.sites(__weftRoot);
   __weftDOM.listen(__weftSites.element<"section">(1), "weft-update", (refresh));
   __weftDOM.text(__weftSites.range("t2"), () => __weftDOM.integerOp("/",__weftDOM.safeInteger(n()),__weftDOM.safeInteger(props["divisor"])));
@@ -98,8 +98,8 @@ __weftRuntime.island("RowState", (__weftRoot: __weftRuntime.ElementOf<"section">
   const rows = __weftRuntime.computed<readonly ({ readonly "checked": boolean; readonly "id": string; readonly "title": string })[]>(() => __weftDOM.sortBy(items(), __weftDOM.wireBool(sorted()), (__weftSortItem1) => __weftDOM.wireString(__weftSortItem1["title"]), ["first", "second"]));
   const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
-      const update = (event: CustomEvent) => items.set(event.detail)
-      const unsort = () => sorted.set(false)
+		const update = (event: CustomEvent) => items.set(event.detail)
+		const unsort = () => sorted.set(false)
   const __weftSites = __weftDOM.sites(__weftRoot);
   __weftDOM.listen(__weftSites.element<"section">(1), "weft-update", (update));
   __weftDOM.listen(__weftSites.element<"section">(1), "weft-unsort", (unsort));
@@ -111,17 +111,17 @@ __weftRuntime.island("RowState", (__weftRoot: __weftRuntime.ElementOf<"section">
     const invalid = __weftRuntime.computed<boolean>(() => (__weftDOM.wireString(errorMessage()) !== ""));
     const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
-                  const showError = (event: CustomEvent) => errorMessage.set(event.detail)
-                  const readDraft = (event: Event) => draft.set((event.currentTarget as HTMLInputElement).value)
-                  const accept = (event: CustomEvent) => {
-                    const input = (event.currentTarget as Element).querySelector("input")!
-                    const editing = input.matches(":focus") || input.value !== row().title
-                    draft.set(editing ? input.value : event.detail.title)
-                    errorMessage.set("")
-                    pending.set(false)
-                    items.update(all => all.map(item => item.id === row().id ? event.detail : item))
-                  }
-                  $onCleanup(() => $root.dispatchEvent(new CustomEvent("weft-remove", { detail: row().id })))
+					const showError = (event: CustomEvent) => errorMessage.set(event.detail)
+					const readDraft = (event: Event) => draft.set((event.currentTarget as HTMLInputElement).value)
+					const accept = (event: CustomEvent) => {
+					  const input = (event.currentTarget as Element).querySelector("input")!
+					  const editing = input.matches(":focus") || input.value !== row().title
+					  draft.set(editing ? input.value : event.detail.title)
+					  errorMessage.set("")
+					  pending.set(false)
+					  items.update(all => all.map(item => item.id === row().id ? event.detail : item))
+					}
+					$onCleanup(() => $root.dispatchEvent(new CustomEvent("weft-remove", { detail: row().id })))
     __weftDOM.listen(__weftSites3.element<"li">(4), "weft-error", (showError));
     __weftDOM.listen(__weftSites3.element<"li">(4), "weft-pending", (() => pending.set(true)));
     __weftDOM.listen(__weftSites3.element<"li">(4), "weft-accept", (accept));
@@ -133,4 +133,4 @@ __weftRuntime.island("RowState", (__weftRoot: __weftRuntime.ElementOf<"section">
     __weftDOM.text(__weftSites3.range("t8"), () => __weftDOM.wireString(errorMessage()));
   });
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImZpeHR1cmUud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7Ozs7Ozs7Ozs7O2lGQTJCeUI7UUFDZjtRQUNBO1FBQ0E7UUFDQTtRQUNBOztBQUNZO0FBQ3RCO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7O3NFQUU2Qjs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7OztrRkE2REg7UUFDaEI7UUFDQTtRQUNHOztBQUNTO0FBQ3RCO0FBQ0E7O3NFQUU2QjtzRUFBd0I7OztVQUkvQjtVQUNBO1VBQ0E7VUFDRzs7QUFDUztBQUNsQztBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO21FQUVtQztxRUFBNEI7b0VBQXlDOzs7O2lFQUVYIn0=
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImZpeHR1cmUud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7Ozs7Ozs7Ozs7O2lGQTJCeUI7UUFDbEI7UUFDQTtRQUNBO1FBQ0E7UUFDQTs7QUFDWTtBQUNuQjtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBOztzRUFFMEI7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7a0ZBNkRBO1FBQ25CO1FBQ0E7UUFDRzs7QUFDUztBQUNuQjtBQUNBOztzRUFFMEI7c0VBQXdCOzs7VUFJeEM7VUFDQTtVQUNBO1VBQ0c7O0FBQ1M7QUFDdEI7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTttRUFFdUI7cUVBQTRCO29FQUF5Qzs7OztpRUFFZCJ9

@@ -3,7 +3,7 @@ package components
 import "github.com/weftwood/weftwood/render"
 
 component FieldError(Field render.FormField) {
-    if Field.Error() != "" {
-        <p class="ui-error" id={Field.ErrorID()} role="alert">{Field.Error()}</p>
-    }
+	if Field.Error() != "" {
+		<p class="ui-error" id={Field.ErrorID()} role="alert">{Field.Error()}</p>
+	}
 }

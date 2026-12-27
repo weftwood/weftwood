@@ -39,6 +39,11 @@ exports.run = async () => {
 
   await vscode.commands.executeCommand("undo");
   await until("the error to go away", () => vscode.languages.getDiagnostics(file).length === 0);
+
+  const formatted = document.getText();
+  await editor.edit((edit) => edit.insert(at("{data.Heading}"), "  "));
+  await vscode.commands.executeCommand("editor.action.formatDocument");
+  assert.equal(document.getText(), formatted);
   await vscode.commands.executeCommand("weft.restart");
   await until("a hover after a restart", async () => (await ask("vscode.executeHoverProvider", at("{data.Heading}", 7)))[0]);
 };

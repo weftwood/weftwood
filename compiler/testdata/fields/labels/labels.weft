@@ -2,22 +2,22 @@
 package labels
 
 type Price struct {
-    Amount int64 `json:"amount"`
-    Currency string `json:"currency"`
+	Amount   int64  `json:"amount"`
+	Currency string `json:"currency"`
 }
 
 component Amount(Of Price, Factor int64, Strong bool) {
-    if Strong {
-        <strong title={Of.Currency}>{Of.Currency} {Of.Amount * Factor}</strong>
-    } else {
-        <Plain Text={Of.Currency}>{Of.Amount * Factor}</Plain>
-    }
+	if Strong {
+		<strong title={Of.Currency}>{Of.Currency} {Of.Amount * Factor}</strong>
+	} else {
+		<Plain Text={Of.Currency}>{Of.Amount * Factor}</Plain>
+	}
 }
 
 component Plain(Text string) {
-    <span class="plain">{Text} {children}</span>
+	<span class="plain">{Text} {children}</span>
 }
 
 component Fee(Cents int64) {
-    <small>{Format(Cents, "fee")}</small>
+	<small>{Format(Cents, "fee")}</small>
 }

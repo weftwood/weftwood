@@ -30,22 +30,22 @@ func Textarea(__weftW __weftIO.Writer, __weftProps TextareaProps, __weftChildren
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/textarea.weft", 0, "<textarea class=\"ui-control ui-textarea\" placeholder=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line textarea.weft:6:77*/ (__weftW, ( /*line textarea.weft:6:77*/ Placeholder)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line textarea.weft:6:74*/ (__weftW, ( /*line textarea.weft:6:74*/ Placeholder)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/textarea.weft", 1, "\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line textarea.weft:6:100*/ Disabled {
+	if /*line textarea.weft:6:97*/ Disabled {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/textarea.weft", 2, " disabled"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if __weftErr := __weftRender.FormTextarea /*line textarea.weft:6:57*/ (__weftW, ( /*line textarea.weft:6:57*/ Field)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.FormTextarea /*line textarea.weft:6:54*/ (__weftW, ( /*line textarea.weft:6:54*/ Field)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line textarea.weft:7:5*/ FieldError(__weftW, FieldErrorProps{
-		/*line textarea.weft:7:16*/ Field: /*line textarea.weft:7:23*/ Field,
+	if __weftErr := /*line textarea.weft:7:2*/ FieldError(__weftW, FieldErrorProps{
+		/*line textarea.weft:7:13*/ Field: /*line textarea.weft:7:20*/ Field,
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}

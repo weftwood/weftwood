@@ -12,88 +12,88 @@ __weftRuntime.island("Workbench", (__weftRoot: __weftRuntime.ElementOf<"div">, p
   const requestError = __weftRuntime.signal<string>("");
   const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
-      function lifetime() {
-        const controller = new AbortController();
-        $onCleanup(() => controller.abort());
-        return controller.signal;
-      }
+		function lifetime() {
+		  const controller = new AbortController();
+		  $onCleanup(() => controller.abort());
+		  return controller.signal;
+		}
 
-      async function post(form: HTMLFormElement, signal: AbortSignal) {
-        const fields: Record<string, unknown> = Object.fromEntries(new FormData(form));
-        if (form.dataset.action === "toggle") fields.done = fields.done === "true";
-        const response = await fetch(form.action, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify(fields),
-          signal,
-        });
-        if (response.status === 204) return {};
-        if (!response.ok && response.status !== 422) throw new Error(`HTTP ${response.status}`);
-        return response.json();
-      }
+		async function post(form: HTMLFormElement, signal: AbortSignal) {
+		  const fields: Record<string, unknown> = Object.fromEntries(new FormData(form));
+		  if (form.dataset.action === "toggle") fields.done = fields.done === "true";
+		  const response = await fetch(form.action, {
+		    method: "POST",
+		    headers: { "Content-Type": "application/json", Accept: "application/json" },
+		    body: JSON.stringify(fields),
+		    signal,
+		  });
+		  if (response.status === 204) return {};
+		  if (!response.ok && response.status !== 422) throw new Error(`HTTP ${response.status}`);
+		  return response.json();
+		}
 
-      function fieldError(input: Element, message?: string) {
-        if (message) input.setAttribute("aria-invalid", "true");
-        else input.removeAttribute("aria-invalid");
-        document.getElementById(input.getAttribute("aria-describedby")!)!.textContent = message || "";
-      }
+		function fieldError(input: Element, message?: string) {
+		  if (message) input.setAttribute("aria-invalid", "true");
+		  else input.removeAttribute("aria-invalid");
+		  document.getElementById(input.getAttribute("aria-describedby")!)!.textContent = message || "";
+		}
 
-      function mountCreate(form: HTMLFormElement, add: (task: any) => void) {
-        const signal = lifetime();
-        const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
-        const assignee = field("assignee");
-        const button = form.querySelector("button")!;
-        $onCleanup(() => (button.disabled = false));
-        const error = form.querySelector("[data-create-error]")!;
-        function showErrors(errors: Record<string, string> = {}) {
-          for (const name of ["title", "priority", "assignee"]) fieldError(field(name), errors[name]);
-        }
+		function mountCreate(form: HTMLFormElement, add: (task: any) => void) {
+		  const signal = lifetime();
+		  const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+		  const assignee = field("assignee");
+		  const button = form.querySelector("button")!;
+		  $onCleanup(() => (button.disabled = false));
+		  const error = form.querySelector("[data-create-error]")!;
+		  function showErrors(errors: Record<string, string> = {}) {
+		    for (const name of ["title", "priority", "assignee"]) fieldError(field(name), errors[name]);
+		  }
 
-        form.addEventListener("submit", async (event) => {
-          event.preventDefault();
-          if (button.disabled) return;
-          error.textContent = "";
-          showErrors();
-          button.disabled = true;
-          try {
-            const result = await post(form, signal);
-            if (signal.aborted) return;
-            if (result.errors) {
-              showErrors(result.errors);
-              field(Object.keys(result.errors)[0]).focus();
-              return;
-            }
-            add(result);
-            field("title").value = "";
-            field("priority").value = "low";
-            assignee.value = "";
-            assignee.dispatchEvent(new Event("change", { bubbles: true }));
-          } catch {
-            if (!signal.aborted) error.textContent = "Could not create the task. Try again.";
-          } finally {
-            if (!signal.aborted) button.disabled = false;
-          }
-        }, { signal });
-      }
+		  form.addEventListener("submit", async (event) => {
+		    event.preventDefault();
+		    if (button.disabled) return;
+		    error.textContent = "";
+		    showErrors();
+		    button.disabled = true;
+		    try {
+		      const result = await post(form, signal);
+		      if (signal.aborted) return;
+		      if (result.errors) {
+		        showErrors(result.errors);
+		        field(Object.keys(result.errors)[0]).focus();
+		        return;
+		      }
+		      add(result);
+		      field("title").value = "";
+		      field("priority").value = "low";
+		      assignee.value = "";
+		      assignee.dispatchEvent(new Event("change", { bubbles: true }));
+		    } catch {
+		      if (!signal.aborted) error.textContent = "Could not create the task. Try again.";
+		    } finally {
+		      if (!signal.aborted) button.disabled = false;
+		    }
+		  }, { signal });
+		}
 
-      const updateTask = (id: string, task?: any) => tasks.update((all) =>
-        task ? all.map((row) => row.task.id === id ? { ...row, task } : row)
-          : all.filter((row) => row.task.id !== id));
+		const updateTask = (id: string, task?: any) => tasks.update((all) =>
+		  task ? all.map((row) => row.task.id === id ? { ...row, task } : row)
+		    : all.filter((row) => row.task.id !== id));
 
-      mountCreate($root.querySelector<HTMLFormElement>("#create-task")!, (task) =>
-        tasks.update((all) => [{ task, draft: task.title, error: "" }, ...all]));
+		mountCreate($root.querySelector<HTMLFormElement>("#create-task")!, (task) =>
+		  tasks.update((all) => [{ task, draft: task.title, error: "" }, ...all]));
 
-      const sort = $root.querySelector<HTMLButtonElement>('[data-island="Sort"] button')!;
-      const sortClick = (event: MouseEvent) => {
-        if ((event.target as Element).closest("button") !== sort) return;
-        sorted.update((value) => !value);
-        sort.setAttribute("aria-pressed", String(sorted()));
-      };
-      const keepEditorFocus = (event: MouseEvent) => {
-        if (event.button === 0 && (event.target as Element).closest("button") === sort) event.preventDefault();
-      };
-      sort.hidden = false;
-      $onCleanup(() => (sort.hidden = true));
+		const sort = $root.querySelector<HTMLButtonElement>('[data-island="Sort"] button')!;
+		const sortClick = (event: MouseEvent) => {
+		  if ((event.target as Element).closest("button") !== sort) return;
+		  sorted.update((value) => !value);
+		  sort.setAttribute("aria-pressed", String(sorted()));
+		};
+		const keepEditorFocus = (event: MouseEvent) => {
+		  if (event.button === 0 && (event.target as Element).closest("button") === sort) event.preventDefault();
+		};
+		sort.hidden = false;
+		$onCleanup(() => (sort.hidden = true));
   const __weftSites = __weftDOM.sites(__weftRoot);
   __weftDOM.listen(__weftSites.element<"header">(2), "click", (sortClick));
   __weftDOM.listen(__weftSites.element<"header">(2), "mousedown", (keepEditorFocus));
@@ -105,43 +105,43 @@ __weftRuntime.island("Workbench", (__weftRoot: __weftRuntime.ElementOf<"div">, p
     const pending = __weftRuntime.signal<boolean>(false);
     const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
-                      const requestSignal = lifetime();
-                      const readDraft = (event: Event) => draft.set((event.currentTarget as HTMLInputElement).value);
-                      const submit = async (event: SubmitEvent) => {
-                        event.preventDefault();
-                        if (pending()) return;
-                        const form = event.currentTarget as HTMLFormElement;
-                        const element = form.closest("li")!;
-                        const rename = element.querySelector<HTMLInputElement>('[name="title"]')!;
-                        const checkbox = element.querySelector<HTMLInputElement>('[name="done"]')!;
-                        const action = form.dataset.action;
-                        pending.set(true);
-                        requestError.set("");
-                        try {
-                          const result = await post(form, requestSignal);
-                          if (requestSignal.aborted) return;
-                          if (result.errors) {
-                            errorMessage.set(result.errors.title);
-                            return;
-                          }
-                          errorMessage.set("");
-                          if (action === "delete") {
-                            updateTask(row().task.id, null);
-                            return;
-                          }
-                          const lastTitle = row().task.title.replace(/[\r\n]/g, "");
-                          const editing = rename.matches(":focus") || rename.value !== lastTitle;
-                          draft.set(editing ? rename.value : result.title);
-                          updateTask(row().task.id, result);
-                        } catch {
-                          if (!requestSignal.aborted) {
-                            checkbox.checked = row().task.done;
-                            requestError.set("Could not update the task. Try again.");
-                          }
-                        } finally {
-                          if (!requestSignal.aborted) pending.set(false);
-                        }
-                      };
+						const requestSignal = lifetime();
+						const readDraft = (event: Event) => draft.set((event.currentTarget as HTMLInputElement).value);
+						const submit = async (event: SubmitEvent) => {
+						  event.preventDefault();
+						  if (pending()) return;
+						  const form = event.currentTarget as HTMLFormElement;
+						  const element = form.closest("li")!;
+						  const rename = element.querySelector<HTMLInputElement>('[name="title"]')!;
+						  const checkbox = element.querySelector<HTMLInputElement>('[name="done"]')!;
+						  const action = form.dataset.action;
+						  pending.set(true);
+						  requestError.set("");
+						  try {
+						    const result = await post(form, requestSignal);
+						    if (requestSignal.aborted) return;
+						    if (result.errors) {
+						      errorMessage.set(result.errors.title);
+						      return;
+						    }
+						    errorMessage.set("");
+						    if (action === "delete") {
+						      updateTask(row().task.id, null);
+						      return;
+						    }
+						    const lastTitle = row().task.title.replace(/[\r\n]/g, "");
+						    const editing = rename.matches(":focus") || rename.value !== lastTitle;
+						    draft.set(editing ? rename.value : result.title);
+						    updateTask(row().task.id, result);
+						  } catch {
+						    if (!requestSignal.aborted) {
+						      checkbox.checked = row().task.done;
+						      requestError.set("Could not update the task. Try again.");
+						    }
+						  } finally {
+						    if (!requestSignal.aborted) pending.set(false);
+						  }
+						};
     __weftDOM.text(__weftSites5.range("t6"), () => __weftDOM.wireString(row()["task"]["title"]));
     __weftDOM.text(__weftSites5.range("t7"), () => __weftDOM.wireString(row()["task"]["priority"]));
     __weftDOM.branch(__weftSites5.range("b8"), () => (__weftDOM.wireString(row()["task"]["assignee"]) === ""), [
@@ -171,4 +171,4 @@ __weftRuntime.island("Workbench", (__weftRoot: __weftRuntime.ElementOf<"div">, p
     __weftDOM.text(__weftSites5.range("t19"), () => __weftDOM.wireString(errorMessage()));
   });
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImJvYXJkLndlZnQiXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6Ijs7Ozs7OzsrRUFRMkI7UUFDakI7UUFDQTtRQUNHO1FBQ0g7O0FBQ1k7QUFDdEI7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7OytEQUs4QjttRUFBeUI7Ozs7VUFPN0I7VUFDQTtVQUNBOztBQUNZO0FBQ3RDO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBOzs7Ozs7Ozs7OztrRUFlNkg7OzttRUFDZ0I7OztrRUFHaEI7Ozs7a0VBQzJGOzs7a0VBRzNGIn0=
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImJvYXJkLndlZnQiXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6Ijs7Ozs7OzsrRUFRMkI7UUFDcEI7UUFDQTtRQUNHO1FBQ0g7O0FBQ1k7QUFDbkI7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7OytEQUtxQjttRUFBeUI7Ozs7VUFPbkM7VUFDQTtVQUNBOztBQUNZO0FBQ3ZCO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBOzs7Ozs7Ozs7OztrRUFld0c7OzttRUFDYTs7O2tFQUdiOzs7O2tFQUN3Rjs7O2tFQUd4RiJ9

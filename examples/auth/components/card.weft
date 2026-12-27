@@ -1,5 +1,5 @@
 package components
 
 component Card() {
-    <div class="ui-card">{children}</div>
+	<div class="ui-card">{children}</div>
 }

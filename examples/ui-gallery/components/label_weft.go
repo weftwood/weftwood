@@ -21,7 +21,7 @@ func Label(__weftW __weftIO.Writer, __weftProps LabelProps, __weftChildren __wef
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/label.weft", 0, "<label class=\"ui-label\" for=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line label.weft:4:33*/ (__weftW, ( /*line label.weft:4:33*/ For)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line label.weft:4:30*/ (__weftW, ( /*line label.weft:4:30*/ For)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/label.weft", 1, "\">"); __weftErr != __weftOK {

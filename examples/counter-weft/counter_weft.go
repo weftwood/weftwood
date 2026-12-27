@@ -15,7 +15,7 @@ func Counter(__weftW __weftIO.Writer /*line counter.weft:3:25*/, props /*line co
 	if __weftErr != __weftOK {
 		return __weftErr
 	}
-	__weftState0 := /*line counter.weft:4:18*/ int64(props.Start)
+	__weftState0 := /*line counter.weft:4:15*/ int64(props.Start)
 	_ = __weftState0
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/counter-weft/counter.weft", 0, "<section"); __weftErr != __weftOK {
 		return __weftErr
@@ -27,7 +27,7 @@ func Counter(__weftW __weftIO.Writer /*line counter.weft:3:25*/, props /*line co
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line counter.weft:21:91*/ int64(__weftState0)),
+		( /*line counter.weft:21:82*/ int64(__weftState0)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -35,7 +35,7 @@ func Counter(__weftW __weftIO.Writer /*line counter.weft:3:25*/, props /*line co
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line counter.weft:21:99*/ int64(__weftState0)),
+		( /*line counter.weft:21:90*/ int64(__weftState0)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -43,14 +43,14 @@ func Counter(__weftW __weftIO.Writer /*line counter.weft:3:25*/, props /*line co
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandInputValue(__weftW,
-		( /*line counter.weft:23:183*/ int64(__weftState0)),
+		( /*line counter.weft:23:177*/ int64(__weftState0)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/counter-weft/counter.weft", 4, "\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line counter.weft:23:200*/ int64(__weftState0) > int64(9) {
+	if /*line counter.weft:23:194*/ int64(__weftState0) > int64(9) {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/counter-weft/counter.weft", 5, " disabled"); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -58,12 +58,12 @@ func Counter(__weftW __weftIO.Writer /*line counter.weft:3:25*/, props /*line co
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/counter-weft/counter.weft", 6, "></label>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line counter.weft:24:11*/ int64(__weftState0) > int64(9) {
+	if /*line counter.weft:24:5*/ int64(__weftState0) > int64(9) {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/counter-weft/counter.weft", 7, "<!--w:b6:1--><p class=\"text-sm text-slate-600\" id=\"threshold\">Above 9: <!--w:t7-->"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line counter.weft:25:71*/ int64(__weftState0)),
+			( /*line counter.weft:25:62*/ int64(__weftState0)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}

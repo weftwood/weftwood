@@ -73,6 +73,36 @@ outputs are collected in the routes root, with deterministic names based on
 source paths. Route TypeScript stays beside its source. Route generation also
 writes the route table and typed links and removes orphaned route outputs.
 
+## Format
+
+```sh
+weft fmt [-check] [paths...]
+```
+
+`weft fmt` formats `.weft` files in one style, without options, as gofmt does for Go.
+It formats the given files, and those in the given directories, by default the working
+directory. Like `weft gen`, it skips hidden, `vendor` and `node_modules` directories.
+It prints the names of the files it changed. `-check` writes nothing, prints the names
+and fails if there are any. Use gofmt for `.go` files. [Editors](editor.md) can format
+on save.
+
+- Lines are indented with tabs, one more for each line with an open tag or block.
+- Your line breaks stay, whatever the length of the lines. Several blank lines become
+  one. A `}` and its `else`, `pending` or `failed` go on one line.
+- Go code, expressions and headers of `if`, `for` and `await` look as gofmt writes
+  them. Expressions and headers with comments stay as they are.
+- Tags have one space between attributes and before `/>`, and none around `=`.
+- An island's `<script>` moves as a whole to one tab below its tag. Its own style
+  stays. A script does not move if it has a comment on several lines, and neither do
+  lines in template literals.
+
+Formatting never changes what a file does. Space that reaches the page stays: between
+tags and words on a line, and in attribute values, `<textarea>`, `<title>`, `<style>`,
+other `<script>` elements and HTML comments, with their line endings. Lines of text in
+`<pre>` stay too, although the compiler [joins them](#whitespace-and-entities). `weft fmt` compiles a
+file that it changed before and after, and reports an error instead of writing it if
+the results differ. It also leaves files with errors alone.
+
 ## Go and markup
 
 - Start with a Go package clause. Go imports follow the package clause, and
@@ -361,6 +391,7 @@ diagnostic on stderr. Filesystem and staleness messages still use plain text.
 | WEFT0031 | Warning | `id` that is on the page more than once, or `<label for>` without its element |
 | WEFT0032 | Warning | Unknown ARIA attribute or role, or invalid value |
 | WEFT0033 | Warning | Problem for keyboard users, such as `on:click` on a `<div>` |
+| WEFT0034 | Error | `weft fmt` would change what the file does; this is a bug in it |
 
 Island diagnostics and accessibility warnings can include `endLine` and `endColumn` in JSON. These fields
 mark the exclusive end of the offending source span. Syntax errors from esbuild

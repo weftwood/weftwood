@@ -30,24 +30,24 @@ func Checkbox(__weftW __weftIO.Writer, __weftProps CheckboxProps, __weftChildren
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/checkbox.weft", 0, "<label class=\"ui-choice\"><input class=\"ui-checkbox\" id=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line checkbox.weft:5:39*/ (__weftW, ( /*line checkbox.weft:5:39*/ ID)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line checkbox.weft:5:33*/ (__weftW, ( /*line checkbox.weft:5:33*/ ID)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/checkbox.weft", 1, "\" name=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line checkbox.weft:5:49*/ (__weftW, ( /*line checkbox.weft:5:49*/ Name)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line checkbox.weft:5:43*/ (__weftW, ( /*line checkbox.weft:5:43*/ Name)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/checkbox.weft", 2, "\" type=\"checkbox\" value=\"on\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line checkbox.weft:5:91*/ Checked {
+	if /*line checkbox.weft:5:85*/ Checked {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/checkbox.weft", 3, " checked"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if /*line checkbox.weft:5:110*/ Disabled {
+	if /*line checkbox.weft:5:104*/ Disabled {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/checkbox.weft", 4, " disabled"); __weftErr != __weftOK {
 			return __weftErr
 		}
