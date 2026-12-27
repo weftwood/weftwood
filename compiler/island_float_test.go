@@ -420,6 +420,7 @@ class Element extends Node {
     el.checked = this.checked;
     return el;
   }
+  closest() { return null; }
   get dataset() {
     const obj = {};
     for (const [k, v] of this.attrs) {

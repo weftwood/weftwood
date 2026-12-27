@@ -493,6 +493,60 @@ func TestE2EChromeStreamIslandArrivesInParts(t *testing.T) {
 	}
 }
 
+// A visitor who leaves while half of a section is here must not take its waiting
+// islands to the next page.
+func TestE2EChromeStreamLeaveInsideSection(t *testing.T) {
+	b := navtest.New(t, 60*time.Second)
+	var loads atomic.Int32
+	again := make(chan struct{})
+	later := func(ctx context.Context) error {
+		if loads.Load() > 1 {
+			return waitGate(again)(ctx)
+		}
+		select {
+		case <-time.After(60 * time.Millisecond):
+		case <-ctx.Done():
+		}
+		return ctx.Err()
+	}
+	t.Cleanup(app.SetControls(app.Controls{WaitSlow: later, WaitFast: later, WaitRows: later, WaitBroken: later}))
+	pages := newHandler(func(*http.Request, int, error) {})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" && loads.Add(1) == 1 {
+			r.Header.Del("Accept-Encoding")
+			out := w
+			w = editWriter{w, func(p []byte) []byte {
+				if island, _, ok := strings.Cut(string(p), "<output>"); ok && strings.Contains(island, "late-counter") {
+					_, _ = io.WriteString(out, island)
+					_ = http.NewResponseController(out).Flush()
+					<-r.Context().Done()
+				}
+				return p
+			}}
+		}
+		pages.ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(srv.CloseClientConnections)
+
+	go func() { _ = chromedp.Run(b.Ctx, chromedp.Navigate(srv.URL+"/")) }()
+	b.WaitJS(`document.documentElement.hasAttribute("data-weft-hold") && !!document.querySelector("#late-counter button")`)
+	b.Mark()
+	b.Run(chromedp.Click("#about-link", chromedp.ByQuery))
+	b.WaitJS(`!!document.querySelector("#about-copy")`)
+	b.Run(chromedp.Click("#stream-link", chromedp.ByQuery))
+	b.WaitJS(`(() => {
+		const output = document.querySelector("#shell-counter output");
+		if (output?.textContent === "0") document.querySelector("#shell-counter button").click();
+		return output?.textContent === "1";
+	})()`)
+	if !b.Marked() {
+		t.Fatal("the page was reloaded")
+	}
+	close(again)
+	b.WaitJS(`!!document.querySelector("#slow-section .ready")`)
+}
+
 func TestE2EChromeStreamJavaScriptDisabled(t *testing.T) {
 	b := navtest.New(t, 60*time.Second)
 
