@@ -1,0 +1,28 @@
+// Package docs holds Weftwood's guides for weft docs.
+package docs
+
+import "embed"
+
+//go:embed *.md
+var Files embed.FS
+
+// Topics lists the guides for people who build apps, most needed first.
+var Topics = []struct{ Name, About string }{
+	{"routing", "pages, layouts, loaders, forms, uploads, errors, typed links"},
+	{"compiler", ".weft syntax, components, islands, error codes"},
+	{"ui", "the UI kit: weft add, diff and update, themes"},
+	{"build", "weft.json, assets, Tailwind CSS, public files"},
+	{"dev", "weft dev: live reload and the error overlay"},
+	{"editor", "weft lsp and editor setup"},
+	{"streaming", "send slow parts of a page later with await"},
+	{"navigation", "navigation without full page loads, prefetching"},
+	{"packages", "npm packages and web workers in islands"},
+	{"shaders", "WebGL shaders in islands"},
+	{"auth", "sessions, signup, login, password reset"},
+	{"mail", "email templates and sending"},
+	{"jobs", "background and scheduled jobs"},
+	{"ratelimit", "limits for logins, emails and the like"},
+	{"caching", "HTTP caching"},
+	{"security", "security headers, CSRF, HTTPS behind a proxy"},
+	{"deploy", "running in production"},
+}

@@ -27,6 +27,7 @@ const (
 	svgError       = "WEFT0016"
 	shaderError    = "WEFT0026"
 	awaitError     = "WEFT0027"
+	jsxAttrWarning = "WEFT0028"
 )
 
 // Diagnostic describes a compiler error or warning. Columns count UTF-8 bytes.

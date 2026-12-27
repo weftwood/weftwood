@@ -19,6 +19,13 @@ var booleanAttrs = words("allowfullscreen async autofocus autoplay checked contr
 var urlAttrs = words("action background cite classid codebase data dynsrc formaction href icon itemid longdesc lowsrc manifest poster profile src usemap")
 var specializedAttrs = words("archive attributionsrc imagesrcset itemtype ping srcdoc srcset style")
 
+// jsxAttrs are names from React that browsers ignore.
+var jsxAttrs = map[string]string{
+	"classname": "use class",
+	"htmlfor":   "use for",
+	"key":       "lists in an island take it in the loop: for _, item := range items key={item.ID} {",
+}
+
 func words(s string) map[string]bool {
 	set := make(map[string]bool)
 	for word := range strings.FieldsSeq(s) {
@@ -110,6 +117,11 @@ func (p *parser) parseElement() (element, bool) {
 		p.validateElement(el, seen)
 		if seen[formFieldAttr] {
 			p.validateFormControl(el)
+		}
+		for _, a := range el.attrs {
+			if instead := jsxAttrs[a.name.text]; instead != "" {
+				p.report(a.name.at, jsxAttrWarning, "warning", "%q is not an HTML attribute; %s", p.src[a.name.at:a.name.at+len(a.name.text)], instead)
+			}
 		}
 		if el.name.text == "img" && !seen["alt"] {
 			p.report(start, imgAltWarning, "warning", "<img> is missing an alt attribute")
@@ -223,7 +235,13 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 		}
 		a.value = p.expression()
 		if !el.call && !el.svg && unsafeDynamic(el.name.text, name.text) {
-			p.error(name.at, unsafeContext, "dynamic %q on <%s> is not supported", name.text, el.name.text)
+			hint := ""
+			if event, ok := strings.CutPrefix(name.text, "on"); ok {
+				hint = "; handle events in an island component with on:" + event + "={...}"
+			} else if name.text == "style" {
+				hint = "; choose between classes instead"
+			}
+			p.error(name.at, unsafeContext, "dynamic %q on <%s> is not supported%s", name.text, el.name.text, hint)
 		}
 		return a, true
 	}

@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -309,7 +310,11 @@ func (c *checked) diagnostics() map[string][]diagnostic {
 		if d.Severity == "warning" {
 			severity = 2
 		}
-		add(d.File, diagnostic{t.span(start, end), severity, d.Code, "weft", d.Message})
+		code, source := d.Code, "weft"
+		if code == goError {
+			code, source = "", "go"
+		}
+		add(d.File, diagnostic{t.span(start, end), severity, code, source, d.Message})
 	}
 	for _, f := range c.Files {
 		result[f.Path] = []diagnostic{}
@@ -320,16 +325,84 @@ func (c *checked) diagnostics() map[string][]diagnostic {
 	for _, d := range c.Diagnostics {
 		convert(d)
 	}
+	for _, d := range c.goErrors() {
+		convert(d)
+	}
+	return result
+}
+
+const goError = "GO"
+
+// goErrors returns the errors of the type checker in .weft files.
+func (c *checked) goErrors() []compiler.Diagnostic {
+	var result []compiler.Diagnostic
 	for _, e := range c.errors {
-		path, start, _ := c.place(e.Pos)
+		path, start, exact := c.place(e.Pos)
+		if !exact {
+			if arg := c.rendered(e.Pos); arg.IsValid() {
+				path, start, _ = c.place(arg)
+			}
+		}
 		if path == "" {
 			continue
 		}
 		t := c.texts[path]
 		start, end := t.name(start)
-		add(path, diagnostic{t.span(start, end), 1, "", "go", c.clean(e.Msg)})
+		d := compiler.Diagnostic{File: path, Code: goError, Severity: "error", Message: explain(c.clean(e.Msg))}
+		d.Line, d.Column = t.lineColumn(start)
+		d.EndLine, d.EndColumn = t.lineColumn(end)
+		if !slices.Contains(result, d) {
+			result = append(result, d)
+		}
 	}
 	return result
+}
+
+// rendered finds the expression of the .weft file in the generated call that
+// contains pos, such as __weftRender.Value(__weftW, (expr)).
+func (c *checked) rendered(pos token.Pos) token.Pos {
+	arg := token.NoPos
+	for _, f := range c.files {
+		if pos < f.FileStart || pos > f.FileEnd {
+			continue
+		}
+		ast.Inspect(f, func(n ast.Node) bool {
+			if n == nil || pos < n.Pos() || pos > n.End() {
+				return n == nil || n == f
+			}
+			call, ok := n.(*ast.CallExpr)
+			if !ok || len(call.Args) != 2 {
+				return true
+			}
+			if fn, ok := call.Fun.(*ast.SelectorExpr); ok {
+				if pkg, ok := fn.X.(*ast.Ident); ok && strings.HasPrefix(pkg.Name, "__weftRender") {
+					if value, ok := call.Args[1].(*ast.ParenExpr); ok {
+						arg = value.X.Pos()
+					}
+				}
+			}
+			return true
+		})
+	}
+	return arg
+}
+
+const brokenImport = "it has errors"
+
+var (
+	importError = regexp.MustCompile(`(?s)^could not import (\S+) \((?:# |the package has errors).*$`)
+	textValue   = regexp.MustCompile(`^(.+?) does not satisfy (?:\w+\.)?textValue\b.*$`)
+)
+
+// explain rewrites errors that are about the generated code.
+func explain(msg string) string {
+	if m := textValue.FindStringSubmatch(msg); m != nil {
+		return m[1] + " cannot be shown as text; convert it to a string or an integer, for example with strconv or fmt.Sprint"
+	}
+	if m := importError.FindStringSubmatch(msg); m != nil {
+		return "could not import " + m[1] + ": " + brokenImport
+	}
+	return msg
 }
 
 // clean removes the names that only generated code uses.

@@ -5,6 +5,7 @@ import (
 	goparser "go/parser"
 	"go/scanner"
 	"go/token"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -181,10 +182,44 @@ func (p *parser) expression() fragment {
 	_, err := goparser.ParseExprFrom(token.NewFileSet(), "", raw.text,
 		goparser.AllErrors|goparser.SkipObjectResolution)
 	if err != nil {
-		p.goErrors(raw.at, err)
+		if hint := expressionHint(raw.text); hint != "" {
+			p.span(trimmed(raw), goSyntaxError, "%s", hint)
+		} else {
+			p.goErrors(raw.at, err)
+		}
 		return raw
 	}
 	return p.goFragment(raw)
+}
+
+func trimmed(f fragment) fragment {
+	text := strings.TrimSpace(f.text)
+	return fragment{text, f.at + strings.Index(f.text, text)}
+}
+
+var (
+	jsxCondition = regexp.MustCompile(`(?s)^[^<]*(?:&&|\|\|)\s*\(?\s*</?[A-Za-z>]`)
+	jsxMap       = regexp.MustCompile(`\.(?:map|forEach)\s*\(`)
+	ternary      = regexp.MustCompile(`(?s)\s\?\s.*\s:\s`)
+)
+
+// expressionHint says how to write what JSX and other template languages put
+// in an expression that is not valid Go.
+func expressionHint(expr string) string {
+	expr = strings.TrimSpace(expr)
+	switch {
+	case jsxMap.MatchString(expr):
+		return "repeat markup with a block that starts on its own line: for _, item := range items { <li>{item.Name}</li> }"
+	case jsxCondition.MatchString(expr):
+		return "show markup conditionally with a block that starts on its own line: if ok { <p>...</p> }"
+	case ternary.MatchString(expr):
+		return "Go has no ?: operator; use an if block for markup, or a function that returns the value"
+	case strings.HasPrefix(expr, "{"):
+		return "write a Go expression in one pair of braces: {expr}"
+	case strings.HasPrefix(expr, "%"):
+		return "template tags are not supported; start a line with if ok { or for _, item := range items {"
+	}
+	return ""
 }
 
 func (p *parser) awaitExpr(keywordAt int) (fragment, bool) {

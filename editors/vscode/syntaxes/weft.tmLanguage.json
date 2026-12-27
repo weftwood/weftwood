@@ -117,7 +117,7 @@
       "begin": "^\\s*(if|for|await)\\b(?=(?:(?!</?[A-Za-z]).)*\\{\\s*$)", "end": "(?=\\{\\s*$)",
       "beginCaptures": { "1": { "name": "keyword.control.weft" } },
       "contentName": "meta.embedded.line.go",
-      "patterns": [{ "match": "\\bkey\\b(?=\\s*\\()", "name": "keyword.control.weft" }, { "include": "#go" }]
+      "patterns": [{ "match": "\\bkey(?=\\s*=\\s*\\{)", "name": "keyword.control.weft" }, { "include": "#go" }]
     },
     "clause": {
       "patterns": [

@@ -8,6 +8,7 @@ Node.js.
 
 ```sh
 go tool weft dev      # http://127.0.0.1:3000, reloads when you save
+go tool weft check    # all errors in .weft and Go files
 go test ./...
 ```
 
@@ -27,7 +28,11 @@ on the app uses the same one.
 `go tool weft add auth` adds signup, login and password reset, and
 `go tool weft add email` adds email templates. The
 [guides](https://github.com/weftwood/weftwood/tree/main/docs) cover routing,
-forms, authentication, email and background jobs.
+forms, authentication, email and background jobs. `go tool weft docs` prints the ones
+for your version.
+
+`AGENTS.md` tells coding agents how Weftwood differs from what they know. Add your
+app's own rules to it. `CLAUDE.md` points to it.
 
 ## Build and deploy
 
