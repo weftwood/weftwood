@@ -5,6 +5,7 @@ package render
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"html"
@@ -100,16 +101,13 @@ func IslandAttrs(w io.Writer, name string, on Activation, state any, module stri
 }
 
 type islandAttrs struct {
-	before, after string
-	state         []byte
+	name, on, module string
+	state            wireJSON // empty to write none
 }
 
 func newIslandAttrs(name string, on Activation, state any, module string) (islandAttrs, error) {
 	if !validName(name) {
 		return islandAttrs{}, fmt.Errorf("render: invalid island name %q", name)
-	}
-	if on == "" {
-		on = OnLoad
 	}
 	b, encoded := state.(wireJSON)
 	if !encoded {
@@ -118,26 +116,42 @@ func newIslandAttrs(name string, on Activation, state any, module string) (islan
 			return islandAttrs{}, fmt.Errorf("render: island %s state: %w", name, err)
 		}
 	}
-	a := islandAttrs{
-		before: ` data-island="` + name + `" data-on="` + html.EscapeString(string(on)) + `" data-state='`,
-		after:  `' data-weft="` + ABIVersion + `"`,
-		state:  b,
-	}
-	if module != "" {
-		a.after += ` data-module="` + html.EscapeString(module) + `"`
-	}
-	return a, nil
+	return islandAttrs{name, string(cmp.Or(on, OnLoad)), module, b}, nil
 }
 
 func (a islandAttrs) write(w io.Writer) error {
-	if _, err := io.WriteString(w, a.before); err != nil {
-		return err
+	out := errWriter{w: w}
+	out.text(` data-island="`)
+	out.text(a.name)
+	out.text(`" data-on="`)
+	out.text(html.EscapeString(a.on))
+	if len(a.state) > 0 {
+		out.text(`" data-state='`)
+		if out.err == nil {
+			out.err = writeState(w, a.state)
+		}
+		out.text(`' data-weft="` + ABIVersion + `"`)
+	} else {
+		out.text(`" data-weft="` + ABIVersion + `"`)
 	}
-	if err := writeState(w, a.state); err != nil {
-		return err
+	if a.module != "" {
+		out.text(` data-module="`)
+		out.text(html.EscapeString(a.module))
+		out.text(`"`)
 	}
-	_, err := io.WriteString(w, a.after)
-	return err
+	return out.err
+}
+
+// errWriter writes until the first error.
+type errWriter struct {
+	w   io.Writer
+	err error
+}
+
+func (e *errWriter) text(s string) {
+	if e.err == nil {
+		_, e.err = io.WriteString(e.w, s)
+	}
 }
 
 // writeState writes encoded state for an attribute in single quotes. It has no

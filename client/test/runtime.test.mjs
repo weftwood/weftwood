@@ -398,6 +398,71 @@ test("writes batch effects, use Object.is and retrack dynamic computed dependenc
   dispose();
 });
 
+test("a computed with an equal value updates nothing", () => {
+  const { signal, computed, effect, flush } = rt;
+  const n = signal(0), other = signal(0), log = [];
+  const small = computed(() => (log.push("small"), n() < 3));
+  const text = computed(() => (log.push("text"), small() ? "few" : "many"));
+  effect(() => log.push(text()));
+  effect(() => log.push(`${other()} ${small()}`));
+  log.length = 0;
+  n.set(1);
+  flush();
+  assert.deepEqual(log, ["small"]);
+  log.length = 0;
+  n.set(2);
+  other.set(1);
+  flush();
+  assert.deepEqual(log.sort(), ["1 true", "small"]);
+  log.length = 0;
+  n.set(3);
+  assert.equal(text(), "many"); // a read before the flush is current
+  flush();
+  assert.deepEqual(log, ["small", "text", "many", "1 false"]);
+});
+
+test("a computed that throws gives its error to the effect that reads it", () => {
+  const n = rt.signal(1);
+  const inverse = rt.computed(() => {
+    if (!n()) throw new Error("zero");
+    return 1 / n();
+  });
+  let cleaned = false;
+  rt.effect(() => (inverse(), rt.onCleanup(() => { cleaned = true; })));
+  n.set(0);
+  assert.throws(rt.flush, /zero/);
+  assert.equal(cleaned, true);
+});
+
+test("random graphs settle on the values of a plain recalculation, without needless runs", () => {
+  let seed = 7;
+  const random = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  for (let graph = 0; graph < 300; graph++) {
+    const signals = Array.from({ length: 4 }, () => rt.signal(random(4)));
+    const nodes = [...signals], plain = signals.map((s) => () => s.peek());
+    for (let i = 0; i < 8; i++) {
+      const [a, b, c] = [random(nodes.length), random(nodes.length), random(nodes.length)];
+      const mod = 2 + random(3);
+      // The first value decides which of the others is read.
+      nodes.push(rt.computed(() => (nodes[a]() % 2 ? nodes[b]() : nodes[c]() + 1) % mod));
+      plain.push(() => (plain[a]() % 2 ? plain[b]() : plain[c]() + 1) % mod);
+    }
+    const seen = new Map();
+    const disposers = [4, 7, 9, 11].map((i) => rt.effect(() => {
+      const value = nodes[i]();
+      assert.ok(!seen.has(i) || !Object.is(seen.get(i), value), "ran without a change");
+      seen.set(i, value);
+    }));
+    for (let step = 0; step < 20; step++) {
+      for (let writes = 1 + random(3); writes--;) signals[random(4)].set(random(4));
+      if (random(3) === 0) nodes[4 + random(8)]();
+      rt.flush();
+      for (const [i, value] of seen) assert.equal(value, plain[i]());
+    }
+    for (const dispose of disposers) dispose();
+  }
+});
+
 test("throwing setup disposes children before callbacks and clears active state", () => {
   const el = document.createElement("div");
   el.dataset.island = "FailingSetup";

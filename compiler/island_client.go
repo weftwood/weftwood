@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf16"
@@ -130,6 +131,7 @@ func (g *clientGenerator) island(c component) {
 		}
 		g.shader(sh, canvas)
 	}
+	c.island.plan.wire, c.island.plan.wholeWire = g.reads(c.params[0].name.text, c.island.plan.props)
 	g.emit("});\n")
 	// Clone factories are hoisted while generating setup. The mapping offsets
 	// for copied TypeScript start after this island's last hoisted factory.
@@ -139,6 +141,42 @@ func (g *clientGenerator) island(c component) {
 	g.code.WriteString(g.setup.String())
 	g.setup.Reset()
 }
+
+// reads returns the keys of the props that the island's setup reads. Unless every
+// use of the props names a key, it reports that the setup may read any of them.
+func (g *clientGenerator) reads(props string, wire *wireType) (keys []string, all bool) {
+	known := make(map[string]bool)
+	for _, field := range wire.fields {
+		known[field.json] = true
+	}
+	_, setup, _ := strings.Cut(g.setup.String(), ") => {\n")
+	if strings.Contains(setup, `\u`) {
+		return nil, true // perhaps the name, escaped
+	}
+	word := func(at int) bool { return at >= 0 && at < len(setup) && wordByte.MatchString(setup[at:at+1]) }
+	for at := 0; ; at += len(props) {
+		next := strings.Index(setup[at:], props)
+		if next < 0 {
+			break
+		}
+		at += next
+		if word(at-1) || word(at+len(props)) {
+			continue
+		}
+		m := propsKey.FindStringSubmatch(setup[at+len(props):])
+		if m == nil || !known[m[1]+m[2]] {
+			return nil, true
+		}
+		keys = append(keys, m[1]+m[2])
+	}
+	slices.Sort(keys)
+	return slices.Compact(keys), false
+}
+
+var wordByte = regexp.MustCompile(`[\w$]`)
+
+// propsKey matches .Key, ?.Key and ["Key"] after the name of the props.
+var propsKey = regexp.MustCompile(`^(?:\s*\??\.\s*([\w$]+)|\["(\w+)"\])`)
 
 func (g *clientGenerator) states(states []islandState, indent string) {
 	for _, state := range states {
@@ -305,7 +343,7 @@ func (g *clientGenerator) element(el islandElement, sites, indent string) {
 			g.emit("%s%sDOM.listen(%s, %q, (", indent, g.prefix, ref, a.event)
 			g.copy(a.attribute.value)
 			g.emit("));\n")
-		case a.value != nil:
+		case a.value != nil && !a.fixed:
 			g.emit("%s%sDOM.attribute(%s, %q, () => %s, %q);\n", indent, g.prefix, ref, name, a.value.jsCode, a.mode)
 		}
 	}
@@ -321,9 +359,14 @@ func (g *clientGenerator) nodes(nodes []islandNode, sites, indent string) {
 		case islandElement:
 			g.element(n, sites, indent)
 		case islandText:
+			if n.id == 0 {
+				continue
+			}
 			g.emit("%s%sDOM.text(%s.range(\"t%d\"), () => %s);\n", indent, g.prefix, sites, n.id, n.value.jsCode)
 		case islandBranch:
-			g.branch(n, sites, indent)
+			if n.id != 0 {
+				g.branch(n, sites, indent)
+			}
 		}
 	}
 }

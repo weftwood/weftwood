@@ -16,10 +16,7 @@ type AddProps struct {
 func Add(__weftW __weftIO.Writer /*line add.weft:7:21*/, props /*line add.weft:7:27*/ AddProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
-	__weftWire, __weftErr := __weftRender.WireState(props)
-	if __weftErr != __weftOK {
-		return __weftErr
-	}
+	__weftWire := __weftRender.NoState
 	__weftState0 := /*line add.weft:8:15*/ int64(0)
 	_ = __weftState0
 	if __weftErr := __weftRender.WriteStatic(__weftW, "weft/components/add.weft", 0, "<div"); __weftErr != __weftOK {

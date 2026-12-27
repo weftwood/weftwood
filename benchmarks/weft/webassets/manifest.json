@@ -1,15 +1,15 @@
 {
   "generator": "weft build",
   "entries": {
-    "weft-route-ed57407ef0415afb": "/assets/weft-route-ed57407ef0415afb-TN6NZQLI.js",
-    "weft-route-start": "/assets/weft-route-start-N4FO7YYU.js"
+    "weft-route-ed57407ef0415afb": "/assets/weft-route-ed57407ef0415afb-IYVBKQZ3.js",
+    "weft-route-start": "/assets/weft-route-start-OTVNC6B7.js"
   },
   "preloads": {
     "weft-route-ed57407ef0415afb": [
-      "/assets/chunks/chunk-XFYTEAKV.js"
+      "/assets/chunks/chunk-KSVDIF23.js"
     ],
     "weft-route-start": [
-      "/assets/chunks/chunk-XFYTEAKV.js"
+      "/assets/chunks/chunk-KSVDIF23.js"
     ]
   }
 }

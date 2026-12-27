@@ -41,10 +41,7 @@ type BrokenCanvasProps = /*line broken/page.weft:12:36*/ BrokenProps
 func BrokenCanvas(__weftW __weftIO.Writer /*line broken/page.weft:12:30*/, props /*line broken/page.weft:12:36*/ BrokenProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
-	__weftWire, __weftErr := __weftRender.WireState(props)
-	if __weftErr != __weftOK {
-		return __weftErr
-	}
+	__weftWire := __weftRender.NoState
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/shader/app/broken/page.weft", 2, "<canvas"); __weftErr != __weftOK {
 		return __weftErr
 	}

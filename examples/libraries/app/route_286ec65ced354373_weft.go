@@ -38,10 +38,7 @@ func weftRoute286ec65ced354373Page(__weftW __weftIO.Writer, __weftProps weftRout
 func Editor(__weftW __weftIO.Writer /*line editor/page.weft:11:24*/, props /*line editor/page.weft:11:30*/ EditorProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
-	__weftWire, __weftErr := __weftRender.WireState(props)
-	if __weftErr != __weftOK {
-		return __weftErr
-	}
+	__weftWire := __weftRender.NoState
 	__weftState0 := /*line editor/page.weft:12:15*/ int64(1)
 	_ = __weftState0
 	if __weftErr := __weftRender.WriteStatic(__weftW, "app/editor/page.weft", 1, "<form"); __weftErr != __weftOK {

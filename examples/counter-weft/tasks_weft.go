@@ -11,7 +11,7 @@ import (
 func Tasks(__weftW __weftIO.Writer /*line tasks.weft:3:23*/, props /*line tasks.weft:3:29*/ TasksProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
-	__weftWire, __weftErr := __weftRender.WireState(props)
+	__weftWire, __weftErr := __weftRender.WireState(props, "message", "tasks")
 	if __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -25,7 +25,7 @@ func Tasks(__weftW __weftIO.Writer /*line tasks.weft:3:23*/, props /*line tasks.
 	if __weftErr := __weftRender.GeneratedIslandAttrs(__weftW, "Tasks", __weftWire, __weftChildren, __weftConfig); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/counter-weft/tasks.weft", 1, " class=\"grid gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm\" aria-labelledby=\"tasks-heading\"><h2 class=\"text-xl font-semibold\" id=\"tasks-heading\">Tasks</h2><form data-w-b=\"1\" class=\"flex flex-wrap items-end gap-2\" id=\"add-task\" method=\"post\" action=\"/tasks\" novalidate><label class=\"grid grow gap-1 text-sm font-medium\">Title <input data-w-b=\"2\" class=\"rounded-md border border-slate-300 px-3 py-2\" name=\"title\" required aria-describedby=\"task-message\" value=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/counter-weft/tasks.weft", 1, " class=\"grid gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm\" aria-labelledby=\"tasks-heading\"><h2 class=\"text-xl font-semibold\" id=\"tasks-heading\">Tasks</h2><form data-w-b=\"1\" class=\"flex flex-wrap items-end gap-2\" id=\"add-task\" method=\"post\" action=\"/tasks\" novalidate><label class=\"grid grow gap-1 text-sm font-medium\">Title <input class=\"rounded-md border border-slate-300 px-3 py-2\" name=\"title\" required aria-describedby=\"task-message\" value=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandInputValue(__weftW,
@@ -33,7 +33,7 @@ func Tasks(__weftW __weftIO.Writer /*line tasks.weft:3:23*/, props /*line tasks.
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/counter-weft/tasks.weft", 2, "\"></label><button class=\"inline-flex items-center gap-2 rounded-md bg-indigo-700 px-3 py-2 font-medium text-white hover:bg-indigo-800\" type=\"submit\"><!-- @license lucide-static v1.88.0 (see LUCIDE-LICENSE.txt) --><svg class=\"lucide lucide-list-plus size-5\" xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M16 5H3\"/><path d=\"M11 12H3\"/><path d=\"M16 19H3\"/><path d=\"M18 9v6\"/><path d=\"M21 12h-6\"/></svg>Add</button></form><p class=\"text-sm text-red-700 empty:hidden\" id=\"task-message\" role=\"status\"><!--w:t3-->"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/counter-weft/tasks.weft", 2, "\"></label><button class=\"inline-flex items-center gap-2 rounded-md bg-indigo-700 px-3 py-2 font-medium text-white hover:bg-indigo-800\" type=\"submit\"><!-- @license lucide-static v1.88.0 (see LUCIDE-LICENSE.txt) --><svg class=\"lucide lucide-list-plus size-5\" xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M16 5H3\"/><path d=\"M11 12H3\"/><path d=\"M16 19H3\"/><path d=\"M18 9v6\"/><path d=\"M21 12h-6\"/></svg>Add</button></form><p class=\"text-sm text-red-700 empty:hidden\" id=\"task-message\" role=\"status\"><!--w:t2-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
@@ -41,46 +41,46 @@ func Tasks(__weftW __weftIO.Writer /*line tasks.weft:3:23*/, props /*line tasks.
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/counter-weft/tasks.weft", 3, "<!--/w:t3--></p><form data-w-b=\"4\" id=\"reverse-tasks\" method=\"post\" action=\"/tasks/reverse\"><button data-w-b=\"5\" class=\"rounded-md border border-slate-300 px-3 py-2 text-sm hover:bg-slate-100\" type=\"submit\">Reverse order</button></form><ul data-w-b=\"10\" class=\"divide-y divide-slate-200\" id=\"task-list\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/counter-weft/tasks.weft", 3, "<!--/w:t2--></p><form data-w-b=\"3\" id=\"reverse-tasks\" method=\"post\" action=\"/tasks/reverse\"><button data-w-b=\"4\" class=\"rounded-md border border-slate-300 px-3 py-2 text-sm hover:bg-slate-100\" type=\"submit\">Reverse order</button></form><ul data-w-b=\"9\" class=\"divide-y divide-slate-200\" id=\"task-list\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	__weftSeen6 := make(map[string]struct{})
-	for _, __weftItem6 := range /*line tasks.weft:57:33*/ __weftState0 {
-		__weftKey6 := __weftRender.IslandKey(
-			( /*line tasks.weft:57:44*/ string(__weftItem6.ID)),
+	__weftSeen5 := make(map[string]struct{})
+	for _, __weftItem5 := range /*line tasks.weft:57:33*/ __weftState0 {
+		__weftKey5 := __weftRender.IslandKey(
+			( /*line tasks.weft:57:44*/ string(__weftItem5.ID)),
 		)
-		if __weftErr := __weftRender.UniqueIslandKey(__weftSeen6, __weftKey6); __weftErr != __weftOK {
+		if __weftErr := __weftRender.UniqueIslandKey(__weftSeen5, __weftKey5); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/counter-weft/tasks.weft", 4, "<li data-k=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			(__weftKey6),
+			(__weftKey5),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/counter-weft/tasks.weft", 5, "\" class=\"flex flex-wrap items-center gap-2 py-3\"><strong class=\"w-full\"><!--w:t7-->"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/counter-weft/tasks.weft", 5, "\" class=\"flex flex-wrap items-center gap-2 py-3\"><strong class=\"w-full\"><!--w:t6-->"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line tasks.weft:59:44*/ string(__weftItem6.Title)),
+			( /*line tasks.weft:59:44*/ string(__weftItem5.Title)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/counter-weft/tasks.weft", 6, "<!--/w:t7--></strong><label class=\"flex flex-wrap items-center gap-2 text-sm\">Task title <input data-w-b=\"8\" class=\"row-title rounded-md border border-slate-300 px-3 py-2\" value=\""); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/counter-weft/tasks.weft", 6, "<!--/w:t6--></strong><label class=\"flex flex-wrap items-center gap-2 text-sm\">Task title <input data-w-b=\"7\" class=\"row-title rounded-md border border-slate-300 px-3 py-2\" value=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandInputValue(__weftW,
-			( /*line tasks.weft:60:165*/ string(__weftItem6.Title)),
+			( /*line tasks.weft:60:165*/ string(__weftItem5.Title)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/counter-weft/tasks.weft", 7, "\" readonly></label><form data-w-b=\"9\" method=\"post\" action=\""); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/counter-weft/tasks.weft", 7, "\" readonly></label><form data-w-b=\"8\" method=\"post\" action=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.URL(__weftW,
-			/*line tasks.weft:61:48*/ (("/tasks/" + string(__weftItem6.ID)) + "/remove"),
+			/*line tasks.weft:61:48*/ (("/tasks/" + string(__weftItem5.ID)) + "/remove"),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}

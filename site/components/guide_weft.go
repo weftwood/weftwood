@@ -402,10 +402,7 @@ func Code(__weftW __weftIO.Writer, __weftProps CodeProps, __weftChildren __weftR
 func Copy(__weftW __weftIO.Writer /*line guide.weft:110:22*/, props /*line guide.weft:110:28*/ CopyProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
-	__weftWire, __weftErr := __weftRender.WireState(props)
-	if __weftErr != __weftOK {
-		return __weftErr
-	}
+	__weftWire := __weftRender.NoState
 	__weftState0 := /*line guide.weft:111:14*/ false
 	_ = __weftState0
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 46, "<div"); __weftErr != __weftOK {

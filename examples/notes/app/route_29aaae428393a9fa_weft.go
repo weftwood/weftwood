@@ -85,7 +85,7 @@ func weftRoute29aaae428393a9faLayout(__weftW __weftIO.Writer, __weftProps weftRo
 func Tally(__weftW __weftIO.Writer /*line notes/layout.weft:31:23*/, props /*line notes/layout.weft:31:29*/ TallyProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
-	__weftWire, __weftErr := __weftRender.WireState(props)
+	__weftWire, __weftErr := __weftRender.WireState(props, "Start")
 	if __weftErr != __weftOK {
 		return __weftErr
 	}

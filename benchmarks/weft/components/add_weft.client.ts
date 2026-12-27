@@ -5,8 +5,7 @@ import * as __weftDOM from "@weftwood/runtime/dom";
 __weftRuntime.island("Add", (__weftRoot, props) => {
   const count = __weftRuntime.signal(0);
   const __weftSites = __weftDOM.sites(__weftRoot);
-  __weftDOM.attribute(__weftSites.element(1), "aria-label", () => ("Add " + __weftDOM.wireString(props["Name"])), "attribute");
   __weftDOM.listen(__weftSites.element(1), "click", (() => count.update((n) => n + 1)));
   __weftDOM.text(__weftSites.range("t2"), () => __weftDOM.safeInteger(count()));
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImFkZC53ZWZ0Il0sIm5hbWVzIjpbXSwibWFwcGluZ3MiOiI7Ozs7eUNBTXFCO1FBQ2Q7OztxREFDZ0UifQ==
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImFkZC53ZWZ0Il0sIm5hbWVzIjpbXSwibWFwcGluZ3MiOiI7Ozs7eUNBTXFCO1FBQ2Q7O3FEQUNnRSJ9

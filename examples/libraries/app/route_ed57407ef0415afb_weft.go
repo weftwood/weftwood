@@ -53,7 +53,7 @@ func weftRouteed57407ef0415afbPage(__weftW __weftIO.Writer, __weftProps weftRout
 func Chart(__weftW __weftIO.Writer /*line page.weft:26:23*/, props /*line page.weft:26:29*/ ChartProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
-	__weftWire, __weftErr := __weftRender.WireState(props)
+	__weftWire, __weftErr := __weftRender.WireState(props, "Points")
 	if __weftErr != __weftOK {
 		return __weftErr
 	}

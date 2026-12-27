@@ -23,7 +23,7 @@ type SearchProps struct {
 func Search(__weftW __weftIO.Writer /*line search.weft:13:24*/, props /*line search.weft:13:30*/ SearchProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
-	__weftWire, __weftErr := __weftRender.WireState(props)
+	__weftWire, __weftErr := __weftRender.WireState(props, "Hits")
 	if __weftErr != __weftOK {
 		return __weftErr
 	}

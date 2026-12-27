@@ -5,8 +5,18 @@ change.
 
 ## Unreleased
 
+**Faster**
+
+- Islands send the browser only the props that its code reads, and nothing for values
+  that no state can change. A page with an island in each of 50 rows renders in about
+  15% less time and is 10% smaller. See [wire data](docs/compiler.md#wire-data).
+- A `computed` whose result stays equal no longer updates what depends on it. Marking
+  one selected row of 200 runs 2 updates instead of 200.
+
 **Change**
 
+- `data-state` can lack fields that the island's own code does not read, or be absent.
+  Tests and scripts outside the island should not read it.
 - Inline event handlers such as `onclick="..."` are now a compiler error. They never
   ran under the Content-Security-Policy that Weftwood recommends. Use an island with
   `on:click={...}`. `<base href={...}>` with a changing value is an error too.

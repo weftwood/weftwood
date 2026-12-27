@@ -56,7 +56,7 @@ type RingsShaderProps = /*line page.weft:21:35*/ RingsProps
 func RingsShader(__weftW __weftIO.Writer /*line page.weft:21:29*/, props /*line page.weft:21:35*/ RingsProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
-	__weftWire, __weftErr := __weftRender.WireState(props)
+	__weftWire, __weftErr := __weftRender.WireState(props, "Rings", "Warm")
 	if __weftErr != __weftOK {
 		return __weftErr
 	}

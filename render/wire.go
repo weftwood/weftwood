@@ -22,20 +22,24 @@ func (w wireJSON) MarshalJSON() ([]byte, error) { return w, nil }
 // WireState encodes a compiler-validated DTO as plain JSON. This keeps byte
 // slices as arrays, nil slices as empty arrays, and user methods out of
 // serialization. It also enforces the value limits of the browser wire format.
-func WireState(value any) (any, error) {
+// With keys, sorted, it encodes only those fields.
+func WireState(value any, keys ...string) (any, error) {
 	v := reflect.ValueOf(value)
 	if v.Kind() != reflect.Struct {
 		return appendWire(nil, v)
 	}
 	// Start with the size that the last state of this type had.
 	s := wireStructOf(v.Type())
-	out, err := appendWire(make(wireJSON, 0, max(64, s.size.Load())), v)
+	out, err := appendWireStruct(make(wireJSON, 0, max(64, s.size.Load())), v, s, keys)
 	if err != nil {
 		return nil, err
 	}
 	s.size.Store(int64(min(len(out)+len(out)/8, 1<<20)))
 	return out, nil
 }
+
+// NoState is the state of an island whose browser code reads none of its props.
+var NoState any = wireJSON(nil)
 
 const maxWireInteger = 1<<53 - 1
 
@@ -114,21 +118,7 @@ func appendWire(b wireJSON, v reflect.Value) (wireJSON, error) {
 		}
 		return b, nil
 	case reflect.Struct:
-		s := wireStructOf(v.Type())
-		if s.err != nil {
-			return nil, s.err
-		}
-		b = append(b, '{')
-		for i, field := range s.fields {
-			if i > 0 {
-				b = append(b, ',')
-			}
-			var err error
-			if b, err = appendWire(append(b, field.key...), v.Field(field.index)); err != nil {
-				return nil, fmt.Errorf("%s: %w", field.name, err)
-			}
-		}
-		return append(b, '}'), nil
+		return appendWireStruct(b, v, wireStructOf(v.Type()), nil)
 	case reflect.Slice:
 		b = append(b, '[')
 		for i := range v.Len() {
@@ -145,6 +135,33 @@ func appendWire(b wireJSON, v reflect.Value) (wireJSON, error) {
 		return nil, fmt.Errorf("weftwood: unsupported wire value %s", v.Kind())
 	}
 	return nil, fmt.Errorf("weftwood: wire integer exceeds ±(2^53-1)")
+}
+
+func appendWireStruct(b wireJSON, v reflect.Value, s *wireStruct, keys []string) (wireJSON, error) {
+	if s.err != nil {
+		return nil, s.err
+	}
+	b = append(b, '{')
+	start, used := len(b), 0
+	for _, field := range s.fields {
+		if len(keys) > 0 {
+			if used == len(keys) || field.key[1:len(field.key)-2] != keys[used] {
+				continue
+			}
+			used++
+		}
+		if len(b) > start {
+			b = append(b, ',')
+		}
+		var err error
+		if b, err = appendWire(append(b, field.key...), v.Field(field.index)); err != nil {
+			return nil, fmt.Errorf("%s: %w", field.name, err)
+		}
+	}
+	if used < len(keys) {
+		return nil, fmt.Errorf("weftwood: no wire field %s", keys[used])
+	}
+	return append(b, '}'), nil
 }
 
 const hexDigits = "0123456789abcdef"
