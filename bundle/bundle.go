@@ -23,6 +23,7 @@ import (
 type Options struct {
 	Minify     bool   // minify syntax, whitespace and identifiers
 	WorkingDir string // absolute base for relative inputs; defaults to the current directory
+	KeepState  bool   // for weft dev: island state survives its reloads
 }
 
 // Build bundles entry (a file path) into a single ES module.
@@ -248,6 +249,10 @@ func (app *App) readMetafile(metafile string, options api.BuildOptions) error {
 }
 
 func buildOptions(opt Options) api.BuildOptions {
+	plugins := []api.Plugin{runtimePlugin}
+	if opt.KeepState {
+		plugins = append(plugins, keepStatePlugin)
+	}
 	return api.BuildOptions{
 		Bundle:            true,
 		AbsWorkingDir:     opt.WorkingDir,
@@ -258,7 +263,7 @@ func buildOptions(opt Options) api.BuildOptions {
 		MinifyWhitespace:  opt.Minify,
 		MinifyIdentifiers: opt.Minify,
 		LogLevel:          api.LogLevelSilent,
-		Plugins:           []api.Plugin{runtimePlugin},
+		Plugins:           plugins,
 	}
 }
 
@@ -293,13 +298,15 @@ func installHint(text string) string {
 var runtimePlugin = api.Plugin{
 	Name: "weftwood-runtime",
 	Setup: func(b api.PluginBuild) {
-		b.OnResolve(api.OnResolveOptions{Filter: `^(@weftwood/runtime(/(dom|nav|shader|late))?|\./(index|late)\.js)$`},
+		b.OnResolve(api.OnResolveOptions{Filter: `^(@weftwood/runtime(/(dom|nav|shader|late|dev))?|\./(index|late)\.js)$`},
 			func(args api.OnResolveArgs) (api.OnResolveResult, error) {
 				switch {
 				case args.Path == client.DOMImportPath:
 					return api.OnResolveResult{Path: "dom.js", Namespace: "weftwood"}, nil
 				case args.Path == client.NavImportPath:
 					return api.OnResolveResult{Path: "nav.js", Namespace: "weftwood"}, nil
+				case args.Path == client.DevImportPath:
+					return api.OnResolveResult{Path: "dev.js", Namespace: "weftwood"}, nil
 				case args.Path == client.ShaderImportPath:
 					return api.OnResolveResult{Path: "shader.js", Namespace: "weftwood"}, nil
 				case args.Path == client.LateImportPath || (args.Path == "./late.js" && args.Namespace == "weftwood"):
@@ -317,6 +324,8 @@ var runtimePlugin = api.Plugin{
 					src = client.DOMSource
 				case "nav.js":
 					src = client.NavSource
+				case "dev.js":
+					src = client.DevSource
 				case "shader.js":
 					src = client.ShaderSource
 				case "late.js":

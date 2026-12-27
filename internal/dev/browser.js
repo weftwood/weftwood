@@ -71,7 +71,11 @@ function connect() {
     if (event.lastEventId) revision = event.lastEventId;
     apply(JSON.parse(event.data));
   });
-  listen("reload", () => { source.close(); location.reload(); });
+  listen("reload", () => {
+    source.close();
+    dispatchEvent(new Event("weft-dev:reload")); // client/src/dev.js saves island state
+    location.reload();
+  });
   listen("css", swapCSS);
   listen("error", showError);
   listen("ok", () => { overlay?.remove(); overlay = undefined; });

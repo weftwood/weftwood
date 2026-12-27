@@ -1,0 +1,136 @@
+package dev
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/weftwood/weftwood/internal/navtest"
+)
+
+// Islands keep their state when an edit reloads the page.
+func TestE2EChromeDevKeepsState(t *testing.T) {
+	b := navtest.New(t, 60*time.Second)
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	work := t.TempDir()
+	for _, name := range []string{"assets", "render", "serve", "internal/negotiate", "examples/counter-weft"} {
+		if err := os.CopyFS(filepath.Join(work, name), os.DirFS(filepath.Join(root, name))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	app := filepath.Join(work, "examples/counter-weft")
+	read := func(name string) string {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join(app, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	write := func(name, data string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(app, name), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	replace := func(text, old, new string) string {
+		t.Helper()
+		if !strings.Contains(text, old) {
+			t.Fatalf("the example does not contain %q", old)
+		}
+		return strings.Replace(text, old, new, 1)
+	}
+	for _, name := range []string{"go.mod", "go.sum"} {
+		data, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(work, name), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Two copies of the island, which only their position tells apart.
+	main := replace(read("main.go"), "	if err := Tasks(", "	_ = Counter(&b, CounterProps{Start: start}, nil, counterConfig)\n	if err := Tasks(")
+	write("main.go", main)
+	view := read("counter.weft")
+
+	binary := filepath.Join(work, "weft")
+	build := exec.CommandContext(t.Context(), "go", "build", "-o", binary, "./cmd/weft")
+	build.Dir = root
+	if output, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build weft: %v\n%s", err, output)
+	}
+	address, _, _ := startDevCLI(t, binary, "127.0.0.1:0", app)
+
+	counts := func(first, second int) string {
+		return fmt.Sprintf(`[...document.querySelectorAll("#count")].map((el) => el.textContent).join() === "%d,%d"`, first, second)
+	}
+	click := func(island, times int) {
+		t.Helper()
+		b.Eval(fmt.Sprintf(`for (let i = 0; i < %d; i++) document.querySelectorAll("#increment")[%d].click()`, times, island), nil)
+	}
+	heading := func(text string) string {
+		return fmt.Sprintf(`document.querySelector("#counter-heading")?.textContent === %q && document.readyState === "complete"`, text)
+	}
+
+	b.Load("http://" + address + "/")
+	b.WaitJS(counts(9, 9))
+	click(1, 3)
+	b.WaitJS(counts(9, 12))
+
+	// Markup, script and Go edits. The restored state also updates the markup
+	// that depends on it.
+	write("counter.weft", replace(view, ">Counter</h2>", ">Markup</h2>"))
+	b.WaitJS(heading("Markup"))
+	b.WaitJS(counts(9, 12))
+	b.WaitJS(`document.querySelectorAll("#threshold")[1].textContent === "Above 9: 12" && document.querySelectorAll("#count-input")[1].disabled`)
+	script := replace(replace(view, ">Counter</h2>", ">Script</h2>"), "n => n + 1", "n => n + 10")
+	write("counter.weft", script)
+	b.WaitJS(heading("Script"))
+	b.WaitJS(counts(9, 12))
+	click(1, 1)
+	b.WaitJS(counts(9, 22))
+	write("main.go", strings.ReplaceAll(main, "Counter and tasks", "Go edit"))
+	b.WaitJS(`document.title === "Go edit" && document.readyState === "complete"`)
+	b.WaitJS(counts(9, 22))
+
+	// A manual reload starts again, also right after a reload that kept state.
+	b.Load("http://" + address + "/")
+	b.WaitJS(counts(9, 9))
+	click(0, 1)
+	b.WaitJS(counts(19, 9))
+
+	// An initial value that the edit changes wins over the state.
+	write("main.go", strings.ReplaceAll(main, "start := 9", "start := 4"))
+	b.WaitJS(`document.title === "Counter and tasks" && document.readyState === "complete"`)
+	b.WaitJS(counts(4, 4))
+
+	// An island that is not active yet gets its state when it activates, also
+	// after several edits.
+	b.Load("http://" + address + "/?lazy=1&start=1")
+	click(0, 1)
+	b.WaitJS(counts(11, 1))
+	for _, text := range []string{"Lazy 1", "Lazy 2", "Lazy 3"} {
+		write("counter.weft", replace(script, ">Script</h2>", ">"+text+"</h2>"))
+		b.WaitJS(heading(text))
+	}
+	b.WaitJS(counts(1, 1))
+	click(0, 1)
+	b.WaitJS(counts(21, 1))
+
+	if problems := b.Problems(); len(problems) != 0 {
+		t.Errorf("browser problems: %v", problems)
+	}
+	check := exec.CommandContext(t.Context(), binary, "build", "-check", app)
+	check.Dir = work
+	if output, err := check.CombinedOutput(); err != nil {
+		t.Fatalf("weft build -check after the dev session: %v\n%s", err, output)
+	}
+}

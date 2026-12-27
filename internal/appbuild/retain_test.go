@@ -223,7 +223,7 @@ func TestDevKeepsRetained(t *testing.T) {
 	}
 	dev := NewDevAssets(t.TempDir())
 	defer dev.Close()
-	tree, err := dev.Prepare(t.Context(), a.dir, cfg, true, true, io.Discard)
+	tree, _, err := dev.Prepare(t.Context(), a.dir, cfg, true, true, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}

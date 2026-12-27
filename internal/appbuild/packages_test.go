@@ -20,7 +20,7 @@ func TestImportedStyles(t *testing.T) {
 	t.Cleanup(dev.Close)
 	prepare := func(want string) string {
 		t.Helper()
-		tree, err := dev.Prepare(t.Context(), dir, cfg, false, false, &log)
+		tree, _, err := dev.Prepare(t.Context(), dir, cfg, false, false, &log)
 		if err != nil {
 			t.Fatal(err, log.String())
 		}

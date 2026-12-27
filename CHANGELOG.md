@@ -3,6 +3,13 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
+## Unreleased
+
+**New**
+
+- `weft dev` keeps the state of islands when an edit reloads the page. See
+  [development](docs/dev.md#island-state).
+
 ## v0.2.0
 
 To upgrade: run `go get github.com/weftwood/weftwood@v0.2.0`, `weft update` and
