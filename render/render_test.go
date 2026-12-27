@@ -19,11 +19,12 @@ func TestIslandStateIsEscaped(t *testing.T) {
 		Title string `json:"title"`
 	}
 	var b strings.Builder
-	if err := IslandOpen(&b, "div", "Card", "", wire{Title: `"><img src=x onerror=alert(1)>`}); err != nil {
+	if err := IslandOpen(&b, "div", "Card", "", wire{Title: `' onclick='"><img src=x onerror=alert(1)>`}); err != nil {
 		t.Fatal(err)
 	}
 	got := b.String()
-	if strings.Count(got, `"`) != 8 || strings.Contains(got, "<img") {
+	attrs := attributes(t, got)
+	if len(attrs) != 4 || attrs["data-state"] != `{"title":"' onclick='\"\u003e\u003cimg src=x onerror=alert(1)\u003e"}` || strings.Contains(got, "<img") {
 		t.Fatalf("state broke out of its attribute: %s", got)
 	}
 	if !strings.Contains(got, `data-on="load"`) || !strings.Contains(got, `data-weft="`+ABIVersion+`"`) {
@@ -43,7 +44,7 @@ func TestIslandModuleAttrsEscape(t *testing.T) {
 	if err := IslandAttrs(&b, "Card", OnInteraction, nil, `/assets/card-XYZ.js?q="x"&y=2`); err != nil {
 		t.Fatal(err)
 	}
-	want := ` data-island="Card" data-on="interaction" data-state="null" data-weft="0" data-module="/assets/card-XYZ.js?q=&#34;x&#34;&amp;y=2"`
+	want := ` data-island="Card" data-on="interaction" data-state='null' data-weft="0" data-module="/assets/card-XYZ.js?q=&#34;x&#34;&amp;y=2"`
 	if b.String() != want {
 		t.Fatalf("got %s, want %s", &b, want)
 	}

@@ -3,7 +3,9 @@ package route
 import (
 	"bytes"
 	"compress/gzip"
+	"crypto/sha256"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -146,20 +148,25 @@ func gunzip(t *testing.T, r io.Reader) string {
 }
 
 func BenchmarkPage(b *testing.B) {
+	// "gzip" is one page over and over, "gzip/changing" another one each time.
 	for _, size := range []int{8 << 10, 200 << 10} {
 		var body bytes.Buffer
 		for i := 0; body.Len() < size; i++ {
 			body.WriteString(`<tr class="border-b"><td class="p-2">Customer ` + strconv.Itoa(i*7919) + `</td></tr>`)
 		}
-		row := body.String()
+		row, n := body.String(), 0
 		page := Stage{Prepare: func(*http.Request, *Document) (View, error) { return markup(row).Prepare(nil, nil) }}
 		h := New(Options{}, []Endpoint{{Pattern: "/{$}", Page: page}}, Endpoint{})
-		for _, accept := range []string{"identity", "gzip"} {
+		for _, accept := range []string{"identity", "gzip", "gzip/changing"} {
 			b.Run(strconv.Itoa(size>>10)+"KB/"+accept, func(b *testing.B) {
 				b.ReportAllocs()
 				r := httptest.NewRequest(http.MethodGet, "/", nil)
-				r.Header.Set("Accept-Encoding", accept)
+				encoding, changing := strings.CutSuffix(accept, "/changing")
+				r.Header.Set("Accept-Encoding", encoding)
 				for b.Loop() {
+					if n++; changing {
+						row = body.String() + strconv.Itoa(n)
+					}
 					h.ServeHTTP(discardWriter{http.Header{}}, r)
 				}
 			})
@@ -172,3 +179,108 @@ type discardWriter struct{ h http.Header }
 func (d discardWriter) Header() http.Header         { return d.h }
 func (d discardWriter) Write(p []byte) (int, error) { return len(p), nil }
 func (d discardWriter) WriteHeader(int)             {}
+
+// A page that comes up again is sent from the cache; one for a single request
+// is not kept.
+func TestGzipCache(t *testing.T) {
+	filler := strings.Repeat("<li>row</li>", 500)
+	h := New(Options{}, []Endpoint{{Pattern: "/{$}", Page: Stage{Prepare: func(r *http.Request, d *Document) (View, error) {
+		if r.URL.Query().Has("private") {
+			CacheControl(r, NoStore)
+		}
+		return markup(filler+r.URL.RawQuery).Prepare(r, d)
+	}}}}, Endpoint{})
+	get := func(query string) string {
+		t.Helper()
+		r := httptest.NewRequest(http.MethodGet, "/?"+query, nil)
+		r.Header.Set("Accept-Encoding", "gzip")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != http.StatusOK || w.Header().Get("Content-Encoding") != "gzip" || w.Header().Get("Content-Length") != strconv.Itoa(w.Body.Len()) {
+			t.Fatalf("%d %v", w.Code, w.Header())
+		}
+		etag := w.Header().Get("Etag")
+		if body := gunzip(t, w.Body); !strings.Contains(body, filler+query) {
+			t.Fatalf("%s got another page: %.100s", query, body)
+		}
+		return etag
+	}
+	first := get("a")
+	for range 3 {
+		if etag := get("a"); etag != first {
+			t.Fatalf("the ETag changed from %s to %s", first, etag)
+		}
+		get("b")
+	}
+	get("private")
+	get("private")
+}
+
+func TestGzipCacheLimits(t *testing.T) {
+	c := new(gzipCache)
+	key := func(n int) *[sha256.Size]byte {
+		sum := sha256.Sum256([]byte(strconv.Itoa(n)))
+		return &sum
+	}
+	if c.again(key(1)) || !c.again(key(1)) || c.get(key(1)) != nil {
+		t.Error("the second time a page comes by, again should say so")
+	}
+	c.put(key(0), []byte("popular"))
+	for i := 1; i < 5000; i++ {
+		c.put(key(i), make([]byte, 4<<10))
+		if string(c.get(key(0))) != "popular" {
+			t.Fatalf("dropped a page in use after %d others", i)
+		}
+		size := 0
+		for _, m := range []map[[sha256.Size]byte][]byte{c.recent, c.older} {
+			for _, page := range m {
+				size += len(page)
+			}
+		}
+		if size > maxGzipCache {
+			t.Fatalf("%d bytes in the cache", size)
+		}
+	}
+	if c.get(key(1)) != nil {
+		t.Error("the oldest page is still there")
+	}
+}
+
+// A page with no-store has no digest and must not stay in memory, nor must a
+// huge one.
+func TestGzipCacheSkips(t *testing.T) {
+	row := strings.Repeat("<li>row</li>", 500)
+	rt := &router{opts: Options{Logger: slog.New(slog.DiscardHandler)}}
+	page := func(control string) *Endpoint {
+		return &Endpoint{Page: Stage{Prepare: func(r *http.Request, d *Document) (View, error) {
+			CacheControl(r, control)
+			return markup(control+row).Prepare(r, d)
+		}}}
+	}
+	visit := func(control string) {
+		for range 3 {
+			r := httptest.NewRequest(http.MethodGet, "/", nil)
+			r.Header.Set("Accept-Encoding", "gzip")
+			w := httptest.NewRecorder()
+			rt.serve(w, r, page(control), false)
+			if body := gunzip(t, w.Body); !strings.Contains(body, "<li>row</li>") {
+				t.Fatalf("%.100s", body)
+			}
+		}
+	}
+	visit(NoStore)
+	visit("private, no-store, max-age=0")
+	if n := len(rt.gzipped.recent); n != 0 {
+		t.Errorf("kept %d pages with no-store", n)
+	}
+	row = strings.Repeat("<li>row</li>", maxCachedPage/12)
+	visit(PrivateNoCache)
+	if n := len(rt.gzipped.recent); n != 0 {
+		t.Error("kept a page that is too large")
+	}
+	row = strings.Repeat("<li>row</li>", 500)
+	visit(PrivateNoCache)
+	if n := len(rt.gzipped.recent); n != 1 {
+		t.Errorf("%d pages in the cache, want 1", n)
+	}
+}

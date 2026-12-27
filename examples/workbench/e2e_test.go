@@ -88,7 +88,7 @@ func TestE2ENoJS(t *testing.T) {
 	body = request("GET", "/", nil, false, 200)
 	contains(body, `data-title="">&lt;img src=x onerror=alert(1)&gt; &amp; &#34;notes&#34;</strong>`,
 		`<span data-assignee="">Maya</span>`, `action="/tasks/4/toggle"`, `action="/tasks/4/rename"`,
-		`action="/tasks/4/delete"`, `list="assignee-suggestions"`, `&#34;id&#34;:&#34;4&#34;`)
+		`action="/tasks/4/delete"`, `list="assignee-suggestions"`, `"id":"4"`)
 	if strings.Contains(body, xssTitle) || strings.Contains(body, "internal-team") || strings.Contains(body, `data-k="5"`) {
 		t.Fatal("HTML contains executable markup, private state, or an extra task")
 	}

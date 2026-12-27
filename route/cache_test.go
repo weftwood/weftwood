@@ -2,6 +2,7 @@ package route
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"io"
@@ -1026,7 +1027,7 @@ func BenchmarkETag(b *testing.B) {
 			b.SetBytes(int64(size))
 			b.ReportAllocs()
 			for b.Loop() {
-				_ = computeETag(payload)
+				_ = pageETag(sha256.Sum256(payload))
 			}
 		})
 	}
