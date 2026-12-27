@@ -452,6 +452,7 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 	cmd := exec.Command(binary, p.config.DevArgs(addr)...)
 	cmd.Dir = p.dir
 	cmd.Env = append(cmd.Environ(),
+		"WEFT_DEV=1",
 		"WEFT_DEV_ASSETS="+p.assetDir,
 		"WEFT_DEV_MANIFEST="+manifest,
 		"WEFT_DEV_LITERALS="+literalsPath,
