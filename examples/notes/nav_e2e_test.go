@@ -230,6 +230,22 @@ func TestE2EChromeNavPreserve(t *testing.T) {
 	if loc := b.Location(); !strings.HasSuffix(loc, "/notes/welcome#weft-x") || !b.Marked() {
 		t.Fatalf("hash link: %s", loc)
 	}
+	// The islands of the page stop from the last to the first.
+	var stopped string
+	b.Eval(`{
+		globalThis.stopped = new Set();
+		const remove = EventTarget.prototype.removeEventListener;
+		EventTarget.prototype.removeEventListener = function (...args) {
+			const el = this.closest?.("[data-island]");
+			if (el) stopped.add([...document.querySelectorAll("[data-island]")].indexOf(el));
+			return remove.apply(this, args);
+		};
+	}`, nil)
+	b.Do(chromedp.Click(`nav a[href="/about"]`, chromedp.ByQuery))
+	b.Eval(`[...stopped].join()`, &stopped)
+	if stopped != "1,0" {
+		t.Fatalf("islands stopped in the order %q", stopped)
+	}
 	noProblems(t, b, "preserve")
 }
 

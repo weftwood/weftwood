@@ -253,10 +253,9 @@ function onNavigate(ev) {
           const out = k ? range(live[k - 1][2], live[k - 1][3]) : [...B.childNodes].filter((n) => n !== ann);
           const is = [];
           for (const n of out) if (n.nodeType === 1) {
-            if (n.hasAttribute("data-island")) is.push(n);
-            is.push(...qa(n, "[data-island]"));
+            is.push(n, ...qa(n, "[data-island]")); // nothing happens to a node that is no island
           }
-          for (let i = is.length; i--; ) try { deactivate(is[i]); } catch (e) { reportError(e); }
+          for (const n of is.reverse()) try { deactivate(n); } catch (e) { reportError(e); }
 
           let box;
           if (!k) {
