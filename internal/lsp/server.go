@@ -459,11 +459,12 @@ func (s *server) handle(m message) {
 		_ = s.out.reply(m.ID, map[string]any{
 			"serverInfo": map[string]string{"name": "weft", "version": s.version},
 			"capabilities": map[string]any{
-				"textDocumentSync":       map[string]any{"openClose": true, "change": 1, "save": true},
-				"hoverProvider":          true,
-				"definitionProvider":     true,
-				"documentSymbolProvider": true,
-				"completionProvider":     map[string]any{"triggerCharacters": []string{".", "<"}},
+				"textDocumentSync":           map[string]any{"openClose": true, "change": 1, "save": true},
+				"hoverProvider":              true,
+				"definitionProvider":         true,
+				"documentSymbolProvider":     true,
+				"documentFormattingProvider": true,
+				"completionProvider":         map[string]any{"triggerCharacters": []string{".", "<"}},
 			},
 		})
 		return
@@ -505,7 +506,7 @@ func (s *server) handle(m message) {
 	case "textDocument/didClose":
 		delete(s.docs, path)
 		s.dirty[path] = true
-	case "textDocument/hover", "textDocument/definition", "textDocument/documentSymbol", "textDocument/completion":
+	case "textDocument/hover", "textDocument/definition", "textDocument/documentSymbol", "textDocument/completion", "textDocument/formatting":
 		_ = s.out.reply(m.ID, s.answer(m.Method, path, p.Position))
 	default:
 		fail(methodNotFound, "unsupported method "+m.Method)
@@ -533,6 +534,9 @@ func (s *server) answer(method, path string, at position) (result any) {
 			}
 		}
 	}()
+	if method == "textDocument/formatting" {
+		return s.format(path)
+	}
 	if len(s.dirty) != 0 {
 		s.refresh()
 	}
