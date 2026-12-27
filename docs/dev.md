@@ -50,7 +50,7 @@ directory, and generated `_weft.go` and `_weft.client.ts` files are excluded.
 
 | Edit | Dev action |
 | --- | --- |
-| `.weft` | Regenerate the affected packages. If the structural skeleton matches the running child, publish a new literal snapshot, update assets if needed, and reload without rebuilding Go. Otherwise rebundle JS if needed, build and swap Go, then reload. |
+| `.weft` | Regenerate the affected packages. If only markup around the same Go code changed, publish a new literal snapshot, update assets if needed, and reload without rebuilding Go. Otherwise rebundle JS if needed, build and swap Go, then reload. |
 | Go source or module files | Refresh generated components in the affected packages, since they can refer to package Go types. Build and swap Go, then reload. |
 | HTML and SQL | Build and swap Go to cover templates and [migrations](database.md) embedded into the app, then reload. |
 | JavaScript or TypeScript, files that scripts import, and npm lock files | Rebuild the JS bundle incrementally and reload the page. |
@@ -91,27 +91,26 @@ reads live literal overrides from a per-build snapshot file (`WEFT_DEV_LITERALS`
 and `WEFT_DEV_LITERALS_BUILD`) stored in an `atomic.Pointer` and falls back to
 the compiled literal.
 
-After each successful Go build, `weft dev` records a structural skeleton hash
-for every compiled `.weft` file (hashing the post-`scopeRoute` Go tokens with
-`WriteStatic` string literals blanked and `//line` numbers normalized, plus the
-markup tags, attribute names, `<input type>`, and island binding plan/markers).
-On a batch containing only in-place edits to existing `.weft` files, `weft dev`
-still writes the updated `*_weft.go` files (keeping `weft gen -check` clean) and
-checks every skeleton hash:
+After each successful Go build, `weft dev` records a skeleton hash for every
+compiled `.weft` file: its generated Go tokens, without the strings of the
+`WriteStatic` calls and the line numbers. If the hash stays the same, the running
+program renders the new version once it gets the new strings, however much of the
+markup changed. On a batch containing only in-place edits to existing `.weft` files,
+`weft dev` still writes the updated `*_weft.go` files (keeping `weft gen -check`
+clean) and checks every skeleton hash:
 
-- **Fast path (no Go build or child restart):** pure text edits (including
-  multiline text), whitespace text that keeps existing chunk boundaries, HTML
-  comments, and static attribute values such as `class`, `id`, `aria-*`,
-  `data-*`, or literal URLs (captured after `render.SafeURL` and HTML escaping).
-  Fixed island markup skips both `go build` and JS rebundling; static edits
-  inside reactive island branches or keyed rows rebundle JS while still
-  skipping `go build`. Tailwind watch continues scanning `.weft` files and
-  publishes CSS updates when classes change.
-- **Full Go rebuild fallback:** any Go code, import, prop, or type change;
-  dynamic `{expr}` or control-flow edits; tag renames; adding, removing, or
-  renaming attributes; `<input type=...>` changes; component or prop changes;
-  island marker or binding-plan changes; adding, removing, or renaming `.weft`
-  or route files; or any error publishing the literal snapshot.
+- **Fast path (no Go build or child restart):** text, attributes, and structure
+  around the same Go code: new elements, wrappers, other tags, elements without
+  `{expr}` that move or go away. Literal URLs are captured after `render.SafeURL`
+  and HTML escaping. In islands, handlers can change too. The JS bundle is rebuilt
+  only if the browser code changes. Tailwind watch continues scanning `.weft` files
+  and publishes CSS updates when classes change.
+- **Full Go rebuild fallback:** any Go code, import, prop, or type change; a new,
+  removed, or moved `{expr}`, `if`, `for`, or component call; markup where there was
+  none between two of them; island state; adding, removing, or renaming `.weft` or
+  route files; or any error publishing the literal snapshot.
+
+Until the next Go build, line numbers in Go errors are those of the last one.
 
 Before sending the SSE `reload` event, the proxy briefly pauses new requests and
 lets in-flight requests on the active child drain while atomically replacing the

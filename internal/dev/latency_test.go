@@ -134,6 +134,12 @@ func TestDevEditLatency(t *testing.T) {
 		return strings.Replace(originalView, ">"+original+"<", ">"+value+"<", 1),
 			fmt.Sprintf("document.querySelector(%q)?.textContent === %q && !window.weftLatencyPage", selector, value)
 	}}
+	// Every other edit adds an element and the next one removes it.
+	structureEdit := edit{"structure", view, func(i int) (string, string) {
+		value := fmt.Sprintf("%s %d", original, i)
+		return strings.Replace(originalView, ">"+original+"<", ">"+value+strings.Repeat("<b></b>", i&1)+"<", 1),
+			fmt.Sprintf("document.querySelector(%q)?.textContent === %q && !window.weftLatencyPage", selector, value)
+	}}
 	const samples = 30
 	measure := func(probe edit, warmups, count int, cadence bool) {
 		t.Helper()
@@ -167,6 +173,7 @@ func TestDevEditLatency(t *testing.T) {
 
 	measure(goEdit, 3, samples, true)
 	measure(weftEdit, 3, samples, true)
+	measure(structureEdit, 3, samples, true)
 	if os.Getenv("WEFT_DEV_LATENCY_HOT_PATHS") != "" {
 		measure(edit{"CSS", css, func(i int) (string, string) {
 			value := fmt.Sprintf("rgb(%d, 44, 95)", i+100)

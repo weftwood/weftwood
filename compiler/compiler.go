@@ -98,7 +98,7 @@ func compile(filename string, src []byte, siblings packageReader) (Output, []Dia
 		mapped:       mapped,
 		FileID:       p.fileID,
 		Literals:     literals,
-		SkeletonHash: computeSkeletonHash(out, prefix, program),
+		SkeletonHash: computeSkeletonHash(out, prefix),
 	}, p.diagnostics
 }
 

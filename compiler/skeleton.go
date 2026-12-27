@@ -44,17 +44,13 @@ type skeletonToken struct {
 	lit  string
 }
 
-// computeSkeletonHash hashes the structural skeleton of a compiled .weft file:
-//  1. The generated Go token stream (post-scopeRoute for routes) with
-//     WriteStatic string literals blanked and line-directive numbers normalized.
-//  2. The parsed markup structure and (for islands) binding plan, marker IDs,
-//     attribute names, and static input types, excluding pure text and
-//     ordinary static attribute values.
-func computeSkeletonHash(goSrc []byte, prefix string, prog program) [32]byte {
+// computeSkeletonHash hashes the generated Go of a .weft file without the strings
+// of its WriteStatic calls and its line numbers. If two versions of a file have
+// the same hash, a program built from one renders the other once it gets those
+// strings, however much of the markup they change. Browser code is separate.
+func computeSkeletonHash(goSrc []byte, prefix string) [32]byte {
 	h := sha256.New()
 	hashBlankedGo(h, goSrc, prefix)
-	hashSep(h, "markup")
-	hashProgramStructure(h, prog)
 	return [32]byte(h.Sum(nil))
 }
 
@@ -144,170 +140,6 @@ func stripLineNumbers(s string) string {
 	return s
 }
 
-func hashProgramStructure(h hash.Hash, prog program) {
-	hashInt(h, len(prog.components))
-	for _, c := range prog.components {
-		hashStr(h, c.name.text)
-		hashBool(h, c.head)
-		hashBool(h, c.island != nil)
-		if c.island != nil && c.island.plan != nil {
-			hashIslandPlan(h, c.island.plan)
-		} else {
-			hashNodes(h, c.body)
-		}
-	}
-}
-
-func hashNodes(h hash.Hash, nodes []node) {
-	for _, n := range nodes {
-		switch n := n.(type) {
-		case literal:
-			// Pure text, HTML comments, and whitespace are excluded from the
-			// structural fingerprint. Any change that alters WriteStatic slot
-			// boundaries is caught by the blanked Go token stream.
-		case interpolation:
-			hashSep(h, "interp")
-			hashStr(h, n.text)
-		case element:
-			hashSep(h, "el")
-			hashBool(h, n.call)
-			hashBool(h, n.server)
-			hashStr(h, n.name.text)
-			hashBool(h, n.void)
-			hashBool(h, n.svg)
-			hashBool(h, n.selfClosing)
-			hashInt(h, len(n.attrs))
-			for _, a := range n.attrs {
-				hashStr(h, a.name.text)
-				hashBool(h, a.bare)
-				hashBool(h, a.dynamic)
-				if n.call && !a.bare && !a.dynamic {
-					hashStr(h, a.value.text)
-				}
-				if !n.call && n.name.text == "input" && a.name.text == "type" && !a.dynamic {
-					hashStr(h, strings.ToLower(a.value.text))
-				}
-			}
-			hashNodes(h, n.body)
-		case control:
-			hashSep(h, "ctrl")
-			hashStr(h, n.kind)
-			hashStr(h, n.header.text)
-			hashNodes(h, n.body)
-			hashBool(h, n.other != nil)
-			if n.other != nil {
-				hashNodes(h, []node{*n.other})
-			}
-		case awaitNode:
-			hashSep(h, "await")
-			hashStr(h, n.name.text)
-			hashStr(h, n.expr.text)
-			hashSep(h, "body")
-			hashNodes(h, n.body)
-			hashSep(h, "pending")
-			hashNodes(h, n.pending)
-			hashSep(h, "failed")
-			hashNodes(h, n.failed)
-		}
-	}
-}
-
-func hashIslandPlan(h hash.Hash, plan *islandPlan) {
-	hashSep(h, "island")
-	hashBool(h, plan.propsAlias)
-	hashIslandStates(h, plan.states)
-	hashIslandElement(h, plan.root)
-}
-
-func hashIslandStates(h hash.Hash, states []islandState) {
-	hashInt(h, len(states))
-	for _, st := range states {
-		hashStr(h, st.name.text)
-		hashStr(h, st.goID)
-		hashBool(h, st.computed)
-		hashStr(h, st.init.goCode)
-		hashStr(h, st.init.jsCode)
-	}
-}
-
-func hashIslandElement(h hash.Hash, el islandElement) {
-	hashSep(h, "iel")
-	hashStr(h, el.tag)
-	hashInt(h, el.id)
-	hashBool(h, el.void)
-	hashBool(h, el.selfClosing)
-	hashInt(h, len(el.attrs))
-	for _, a := range el.attrs {
-		hashStr(h, a.name.text)
-		hashBool(h, a.bare)
-		hashBool(h, a.dynamic)
-		hashStr(h, a.event)
-		hashStr(h, a.mode)
-		if el.tag == "input" && a.name.text == "type" && !a.dynamic {
-			hashStr(h, strings.ToLower(a.attribute.value.text))
-		}
-		hashBool(h, a.value != nil)
-		if a.value != nil {
-			hashStr(h, a.value.goCode)
-			hashStr(h, a.value.jsCode)
-		}
-	}
-	hashBool(h, el.list != nil)
-	if el.list != nil {
-		hashSep(h, "ilist")
-		hashInt(h, el.list.id)
-		hashStr(h, el.list.item)
-		hashStr(h, el.list.goID)
-		hashStr(h, el.list.items.goCode)
-		hashStr(h, el.list.items.jsCode)
-		hashStr(h, el.list.key.goCode)
-		hashStr(h, el.list.key.jsCode)
-		hashIslandStates(h, el.list.states)
-		hashIslandElement(h, el.list.row)
-		hashIslandNodes(h, el.list.rest)
-	}
-	hashIslandNodes(h, el.body)
-}
-
-func hashIslandNodes(h hash.Hash, nodes []islandNode) {
-	for _, n := range nodes {
-		switch n := n.(type) {
-		case literal:
-			// Static text/comments excluded; slot boundaries covered by blanked Go.
-		case islandElement:
-			hashIslandElement(h, n)
-		case islandText:
-			hashSep(h, "itext")
-			hashInt(h, n.id)
-			hashStr(h, n.value.goCode)
-			hashStr(h, n.value.jsCode)
-		case islandBranch:
-			hashSep(h, "ibranch")
-			hashInt(h, n.id)
-			hashBool(h, n.adoptOnly)
-			hashStr(h, n.header.text)
-			hashBool(h, n.condition != nil)
-			if n.condition != nil {
-				hashStr(h, n.condition.goCode)
-				hashStr(h, n.condition.jsCode)
-			}
-			hashSep(h, "yes")
-			hashIslandNodes(h, n.yes)
-			hashSep(h, "no")
-			hashIslandNodes(h, n.no)
-		case islandOpaque:
-			hashSep(h, "iopaque")
-			hashInt(h, n.id)
-			hashNodes(h, []node{n.node})
-		}
-	}
-}
-
-func hashSep(h hash.Hash, tag string) {
-	h.Write([]byte{0xff})
-	hashStr(h, tag)
-}
-
 func hashStr(h hash.Hash, s string) {
 	var buf [4]byte
 	binary.BigEndian.PutUint32(buf[:], uint32(len(s)))
@@ -319,12 +151,4 @@ func hashInt(h hash.Hash, v int) {
 	var buf [8]byte
 	binary.BigEndian.PutUint64(buf[:], uint64(v))
 	h.Write(buf[:])
-}
-
-func hashBool(h hash.Hash, v bool) {
-	if v {
-		h.Write([]byte{1})
-	} else {
-		h.Write([]byte{0})
-	}
 }

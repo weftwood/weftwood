@@ -203,10 +203,10 @@ func TestE2EChromeDev(t *testing.T) {
 	waitFor("fixed template reload", `document.querySelector("#counter-heading")?.textContent === "Counter" && !document.querySelector("weft-dev-overlay")`)
 
 	beforeDynamic := goBuilds()
-	write("counter.weft", strings.Replace(view, `id="counter-heading">Counter</h2>`, `id="counter-heading" data-weft-dyn="yes">Dynamic counter</h2>`, 1))
-	waitFor("structural .weft edit triggers rebuild", `document.querySelector("#counter-heading")?.textContent === "Dynamic counter" && document.querySelector("#counter-heading")?.dataset.weftDyn === "yes"`)
+	write("counter.weft", strings.Replace(view, `id="counter-heading">Counter</h2>`, `id="counter-heading" data-weft-dyn={"yes"}>Dynamic counter</h2>`, 1))
+	waitFor("new expression triggers rebuild", `document.querySelector("#counter-heading")?.textContent === "Dynamic counter" && document.querySelector("#counter-heading")?.dataset.weftDyn === "yes"`)
 	if got := goBuilds(); got != beforeDynamic+1 {
-		t.Fatalf("structural .weft edit Go build count: %d → %d", beforeDynamic, got)
+		t.Fatalf("new expression Go build count: %d → %d", beforeDynamic, got)
 	}
 	write("counter.weft", view)
 	waitFor("restored template rebuilds", `document.querySelector("#counter-heading")?.textContent === "Counter" && !document.querySelector("#counter-heading")?.dataset.weftDyn`)

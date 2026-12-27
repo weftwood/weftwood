@@ -133,7 +133,7 @@ func compileRoute(src *routeSource, root, pkg string, input []byte) (Output, []D
 		hasAwait:     programHasAwait(program),
 		FileID:       p.fileID,
 		Literals:     literals,
-		SkeletonHash: computeSkeletonHash(output, prefix, program),
+		SkeletonHash: computeSkeletonHash(output, prefix),
 	}, p.diagnostics
 }
 
