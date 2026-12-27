@@ -123,6 +123,8 @@ const tests = {
     await check("a protected page asks to sign in", `location.pathname === "/login"`);
     await open(app.origin + "/signup");
     await submit("form.auth-form", { "[name=email]": "safari@example.com" });
+    // Safari reports a new page as loaded too early if this answer arrives during the load.
+    await check("asking for the email", `location.search === "?sent=1" && !document.querySelector("form.auth-form")`);
     // The app logs its emails.
     const link = await until(() => app.log.match(/\((http:\S+\/signup\/confirm\S+)\)/)?.[1]);
     await open(link);
