@@ -12,7 +12,7 @@ func TestClassifyAndIgnore(t *testing.T) {
 	for path, want := range map[string]change{
 		"weft.json": configSource, "sub/weft.json": 0, "main.go": goSource, "go.mod": goSource,
 		"counter.weft": templateSource, "entry.js": scriptSource, "src/entry.ts": scriptSource,
-		"app.css": styleSource, "page.html": htmlSource, "counter_weft.go": 0,
+		"app.css": styleSource, "page.html": htmlSource, "migrations/0001_a.sql": htmlSource, "counter_weft.go": 0,
 		"counter_weft.client.ts": 0, "image.png": scriptSource, "notes.txt": 0,
 		"public/logo.png": publicSource, "public/app.css": publicSource, "public/.well-known/security.txt": publicSource,
 		"public2/a.css": styleSource, "app/public/logo.png": scriptSource, "package-lock.json": scriptSource, "tools/package-lock.json": 0,

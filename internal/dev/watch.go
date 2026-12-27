@@ -71,7 +71,7 @@ func classify(path string) change {
 		return scriptSource
 	case ".css":
 		return styleSource
-	case ".html", ".htm":
+	case ".html", ".htm", ".sql": // go:embed
 		return htmlSource
 	}
 	return 0
