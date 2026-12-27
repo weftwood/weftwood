@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chromedp/cdproto/animation"
 	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/heapprofiler"
 	"github.com/chromedp/cdproto/memory"
@@ -38,12 +39,16 @@ var navRoutes = []string{
 	"/absent",
 }
 
+// startNav serves the app and opens two tabs, the second without enhanced
+// navigation. Page changes are not animated until setMotion says so, because an
+// animation ignores clicks.
 func startNav(t *testing.T) (*navtest.Server, *httptest.Server, *navtest.Browser, *navtest.Browser) {
 	t.Helper()
 	b := navtest.New(t, 120*time.Second)
 	wrapped := navtest.NewServer(newHandler())
 	server := httptest.NewServer(wrapped)
 	t.Cleanup(server.Close)
+	setMotion(b, "reduce")
 	return wrapped, server, b, b.Tab(true)
 }
 
@@ -56,9 +61,24 @@ func noProblems(t *testing.T, b *navtest.Browser, step string) {
 
 // TestE2EChromeNavParity proves the core invariant: for every ordered pair of
 // pages (A, B), the document after an enhanced navigation from A to B equals
-// a fresh load of B, and no full load happened.
+// a fresh load of B, and no full load happened. It holds with and without
+// animated page changes.
 func TestE2EChromeNavParity(t *testing.T) {
+	for _, motion := range []string{"no-preference", "reduce"} {
+		t.Run(motion, func(t *testing.T) { t.Parallel(); navParity(t, motion) })
+	}
+}
+
+// setMotion sets the visitor's choice about animations. app.css asks for
+// animated page changes unless it is "reduce". They run ten times faster here.
+func setMotion(b *navtest.Browser, motion string) {
+	b.Run(emulation.SetEmulatedMedia().WithFeatures([]*emulation.MediaFeature{{Name: "prefers-reduced-motion", Value: motion}}),
+		animation.Enable(), animation.SetPlaybackRate(10))
+}
+
+func navParity(t *testing.T, motion string) {
 	_, server, b, fresh := startNav(t)
+	setMotion(b, motion)
 	want := map[string]string{}
 	for _, path := range navRoutes {
 		fresh.Load(server.URL + path)
@@ -395,9 +415,11 @@ func TestE2EChromeNavRandomWalk(t *testing.T) {
 	if s := os.Getenv("WEFT_NAV_SEED"); s != "" {
 		seed, _ = strconv.ParseUint(s, 10, 64)
 	}
-	t.Logf("seed %d (rerun with WEFT_NAV_SEED=%d)", seed, seed)
 	rng := rand.New(rand.NewPCG(seed, seed))
+	motion := []string{"no-preference", "reduce"}[rng.IntN(2)]
+	t.Logf("seed %d, motion %s (rerun with WEFT_NAV_SEED=%d)", seed, motion, seed)
 	srv, server, b, fresh := startNav(t)
+	setMotion(b, motion)
 	b.Load(server.URL + app.Path.Root())
 	b.Mark()
 	steps := 80
@@ -497,10 +519,139 @@ func TestE2EChromeNavRandomWalk(t *testing.T) {
 	t.Logf("%d steps, %d POSTs", steps, srv.Posts())
 }
 
+// TestE2EChromeNavTransitions checks when page changes are animated, that the
+// page works during an animation, and that a cancelled one changes nothing.
+func TestE2EChromeNavTransitions(t *testing.T) {
+	b := navtest.New(t, 60*time.Second)
+	next := newHandler()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/extra.css":
+			w.Header().Set("Content-Type", "text/css")
+			io.WriteString(w, "h1{color:teal}")
+		case app.Path.About():
+			r.Header.Del("Accept-Encoding")
+			rec := httptest.NewRecorder()
+			next.ServeHTTP(rec, r)
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			io.WriteString(w, strings.Replace(rec.Body.String(), "</head>", `<link rel="stylesheet" href="/extra.css"></head>`, 1))
+		default:
+			next.ServeHTTP(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+	// Record each animation: its types, and the page before and after it.
+	b.Run(chromedp.ActionFunc(func(ctx context.Context) error {
+		_, err := page.AddScriptToEvaluateOnNewDocument(`{
+			globalThis.seen = [];
+			const start = document.startViewTransition;
+			document.startViewTransition = function (o) {
+				const from = document.title;
+				globalThis.before?.();
+				const t = start.call(document, o);
+				globalThis.ready = t.ready.then(() => "animated", (e) => e.name);
+				globalThis.ended = t.finished;
+				t.updateCallbackDone.then(() => seen.push(o.types.join() + ": " + from + " > " + document.title));
+				return t;
+			};
+		}`).Do(ctx)
+		return err
+	}))
+	seen := func(step string, want ...string) {
+		t.Helper()
+		var got []string
+		b.Eval(`seen.splice(0)`, &got)
+		if !slices.Equal(got, want) {
+			t.Fatalf("%s: animations %q, want %q", step, got, want)
+		}
+		if !b.Marked() {
+			t.Fatalf("%s: full load", step)
+		}
+		noProblems(t, b, step)
+	}
+	click := func(path string) chromedp.Action {
+		return chromedp.Click(`nav a[href="`+path+`"]`, chromedp.ByQuery)
+	}
+
+	setMotion(b, "no-preference")
+	b.Load(server.URL + app.Path.Root())
+	b.Mark()
+	b.Do(click(app.Path.Notes()))
+	var ready string
+	b.Eval(`ready`, &ready)
+	if ready != "animated" {
+		t.Fatalf("the first animation did not run: %s", ready)
+	}
+	seen("link", "forward: Notes > Notebook index")
+	b.Eval(`navigation.back().finished.then(() => true)`, nil)
+	b.Settle()
+	seen("back", "back: Notebook index > Notes")
+	b.Eval(`navigation.forward().finished.then(() => true)`, nil)
+	b.Settle()
+	seen("forward", "forward: Notes > Notebook index")
+
+	// A form shown again with its errors is not a page change; its result is.
+	submit := func(title string) {
+		b.Do(chromedp.SetValue(`#new-note input[name=title]`, title, chromedp.ByQuery),
+			chromedp.SetValue(`#new-note textarea`, "text", chromedp.ByQuery),
+			chromedp.Click(`#new-note button[type=submit]`, chromedp.ByQuery))
+	}
+	submit("Welcome")
+	seen("422")
+	submit("Animated")
+	var title string
+	b.Run(chromedp.Title(&title))
+	seen("form result", "forward: Notebook index > "+title)
+
+	// Links work while an animation is running.
+	b.Eval(`document.styleSheets[0].insertRule("::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 60s }"); true`, nil)
+	b.Run(click(app.Path.About()))
+	b.WaitJS(`seen.length === 1`)
+	b.Eval(`ready`, &ready)
+	var running bool
+	b.Eval(`document.getAnimations().some((a) => a.effect.pseudoElement?.startsWith("::view-transition") && a.playState === "running")`, &running)
+	b.Run(click(app.Path.Root()))
+	b.WaitJS(`location.pathname === "/" && seen.length === 2`)
+	b.Eval(`document.styleSheets[0].deleteRule(0); true`, nil)
+	b.Settle()
+	if !running || b.Location() != server.URL+app.Path.Root() {
+		t.Fatalf("click during an animation: running %v, at %s", running, b.Location())
+	}
+	b.Run(chromedp.Title(&title))
+	if title != "Notes" {
+		t.Fatalf("title after the second click = %q", title)
+	}
+	b.Eval(`seen.length = 0; true`, nil)
+
+	// Another navigation before the page is swapped leaves the page as it was,
+	// without the stylesheet that the new page needed.
+	want := b.Canon()
+	b.Eval(`globalThis.before = () => { before = null; location.hash = "stay"; }; true`, nil)
+	if got := b.Navigate(server.URL + app.Path.About()); !strings.Contains(got, "AbortError") {
+		t.Fatalf("cancelled navigation finished with %q", got)
+	}
+	b.WaitJS(`seen.length === 1`)
+	seen("cancelled", "forward: Notes > Notes")
+	if d := navtest.Diff(b.Canon(), want); d != "" {
+		t.Fatalf("a cancelled navigation changed the page: %s", d)
+	}
+
+	// The browser animated a swipe back itself.
+	b.Eval(`Object.defineProperty(NavigateEvent.prototype, "hasUAVisualTransition", { get: () => true, configurable: true }); true`, nil)
+	b.Do(click(app.Path.Notes()))
+	seen("browser's own animation")
+	b.Eval(`delete NavigateEvent.prototype.hasUAVisualTransition; true`, nil)
+
+	setMotion(b, "reduce")
+	b.Do(click(app.Path.Root()))
+	seen("reduced motion")
+}
+
 // TestE2EChromeNavLeaks navigates 50 round trips between pages that mount and
 // unmount islands and checks that listeners, documents, and nodes do not grow.
 func TestE2EChromeNavLeaks(t *testing.T) {
 	_, server, b, _ := startNav(t)
+	setMotion(b, "no-preference")
 	b.Load(server.URL + app.Path.Notes())
 	b.Mark()
 	counters := func() (docs, nodes, listeners int64) {

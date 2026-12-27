@@ -4,7 +4,7 @@ import { start, activateTree, deactivate } from "./index.js";
 const P = "data-weft-pending", S = "data-weft-slow";
 const A = "link[rel=stylesheet],link[rel=modulepreload],script[type=module][src]";
 const M = "meta[name],link[rel=modulepreload],script[type=module][src]";
-const CSS = "[data-weft-announcer]{position:fixed;clip-path:inset(50%)}[tabindex='-1']:focus:not(:focus-visible){outline:none}";
+const CSS = "[data-weft-announcer]{position:fixed;clip-path:inset(50%)}[tabindex='-1']:focus:not(:focus-visible){outline:none}::view-transition{pointer-events:none}";
 
 let on, lock, reload, nid = 0, st = 0, ann, bid = "", la;
 // The link under the pointer, its hover timer, and the one prefetched page.
@@ -51,6 +51,16 @@ const range = (o, c) => {
   const out = [];
   for (let n = o.nextSibling; n && n !== c; n = n.nextSibling) out.push(n);
   return out;
+};
+
+// The @view-transition rule that applies, as for page loads by the browser: the
+// last one outside media queries that do not match.
+const rule = (rules, last) => {
+  for (const r of rules) try {
+    if (r.navigation) last = r;
+    else if (r.cssRules && !r.selectorText && matchMedia(r.media?.mediaText || "").matches) last = rule(r.cssRules, last);
+  } catch {} // a stylesheet from another origin
+  return last;
 };
 
 const clear = (id, f) => {
@@ -148,6 +158,7 @@ function onNavigate(ev) {
   if (hit) { pf = null; sig.addEventListener("abort", () => hit.c.abort()); }
   drop();
 
+  const dir = nt === "traverse" && dst.index < navigation.currentEntry.index ? "back" : "forward";
   const saved = nt === "traverse" ? dst.getState()?.s : 0, prev = location.href, fid = form?.id;
   const mp = (ga(form && el !== form ? el : 0, "formenctype") || form?.enctype) === "multipart/form-data";
   const setURL = (u) => { if (u !== location.href) { lock = 1; try { history.replaceState(history.state, "", u); } finally { lock = 0; } } };
@@ -162,7 +173,8 @@ function onNavigate(ev) {
       la?.abort();
       la = null;
       const ac = new AbortController();
-      sig.addEventListener("abort", () => ac.abort());
+      // setURL ends this navigation too, but the page may still be streaming.
+      sig.addEventListener("abort", () => lock || ac.abort());
       let streaming;
       clearTimeout(st);
       H.toggleAttribute(P, true);
@@ -227,62 +239,73 @@ function onNavigate(ev) {
         const ok = await Promise.all(waits).then(() => 1, () => 0);
         if (sig.aborted || !ok) { addCSS.forEach((l) => l.remove()); return !sig.aborted && fail(url, go); }
 
-        d.title = doc.title;
-        const mg = (e) => !(lazy(e) || (e.name ? /^(viewport|weft-build|weft-dev-)/.test(e.name) : ga(e, "src")?.startsWith("/__weft/")));
-        const wb = q(H0, "meta[name=weft-build]");
-        qa(H0, M).forEach((e) => mg(e) && e.remove());
-        qa(H1, M).forEach((e) => mg(e) && (e.name && wb ? wb.before(ad(e)) : H0.append(ad(e))));
+        const swap = () => {
+          if (sig.aborted) return addCSS.forEach((l) => l.remove());
+          d.title = doc.title;
+          const mg = (e) => !(lazy(e) || (e.name ? /^(viewport|weft-build|weft-dev-)/.test(e.name) : ga(e, "src")?.startsWith("/__weft/")));
+          const wb = q(H0, "meta[name=weft-build]");
+          qa(H0, M).forEach((e) => mg(e) && e.remove());
+          qa(H1, M).forEach((e) => mg(e) && (e.name && wb ? wb.before(ad(e)) : H0.append(ad(e))));
 
-        const live = chain(B), next = chain(doc.body);
-        let k = 0;
-        if (live && next) while (k < live.length && k < next.length && live[k][0] === next[k][0] && live[k][1] === next[k][1]) k++;
-        const out = k ? range(live[k - 1][2], live[k - 1][3]) : [...B.childNodes].filter((n) => n !== ann);
-        const is = [];
-        for (const n of out) if (n.nodeType === 1) {
-          if (n.hasAttribute("data-island")) is.push(n);
-          is.push(...qa(n, "[data-island]"));
-        }
-        for (let i = is.length; i--; ) try { deactivate(is[i]); } catch (e) { globalThis.reportError?.(e); }
-
-        let box;
-        if (!k) {
-          ann.remove();
-          for (const [a, b] of [[H, doc.documentElement], [B, doc.body]]) {
-            for (const { name: ak } of [...a.attributes]) if (ak !== P && ak !== S && !b.hasAttribute(ak)) a.removeAttribute(ak);
-            for (const { name: ak, value: av } of b.attributes) if (ga(a, ak) !== av) a.setAttribute(ak, av);
+          const live = chain(B), next = chain(doc.body);
+          let k = 0;
+          if (live && next) while (k < live.length && k < next.length && live[k][0] === next[k][0] && live[k][1] === next[k][1]) k++;
+          const out = k ? range(live[k - 1][2], live[k - 1][3]) : [...B.childNodes].filter((n) => n !== ann);
+          const is = [];
+          for (const n of out) if (n.nodeType === 1) {
+            if (n.hasAttribute("data-island")) is.push(n);
+            is.push(...qa(n, "[data-island]"));
           }
-          B.replaceChildren(...[...doc.body.childNodes].map(ad), ann);
-          box = q(B, "main") || B;
-        } else {
-          out.forEach((n) => n.remove());
-          live[k - 1][3].before(...range(next[k - 1][2], next[k - 1][3]).map(ad));
-          box = live[k - 1][2].parentElement || B;
-        }
-        activateTree(k ? box : B);
-        H.removeAttribute("data-weft-late");
-        css.forEach((l) => l.remove());
-        setURL(url);
-        if (pump) { streaming = 1; la = ac; pump(ac.signal); }
+          for (let i = is.length; i--; ) try { deactivate(is[i]); } catch (e) { globalThis.reportError?.(e); }
 
-        let tgt;
-        if (res.status === 422) {
-          const f = (fid && d.getElementById(fid)) || q(box, "form") || box;
-          tgt = q(f, "[aria-invalid=true]") || q(f, "[role=alert]");
-        } else {
-          if (saved) scrollTo(...saved);
-          else if (fu.hash[1]) try { tgt = d.getElementById(decodeURIComponent(fu.hash.slice(1))); } catch {}
-          tgt ? tgt.scrollIntoView() : !saved && scrollTo(0, 0);
-          tgt = tgt || (!saved && q(box, "[autofocus]")) || q(box, "h1") || box;
-        }
-        if (tgt) {
-          if (tgt.tabIndex < 0 && !tgt.hasAttribute("tabindex")) {
-            tgt.tabIndex = -1;
-            tgt.addEventListener("blur", () => tgt.removeAttribute("tabindex"), { once: true });
+          let box;
+          if (!k) {
+            ann.remove();
+            for (const [a, b] of [[H, doc.documentElement], [B, doc.body]]) {
+              for (const { name: ak } of [...a.attributes]) if (ak !== P && ak !== S && !b.hasAttribute(ak)) a.removeAttribute(ak);
+              for (const { name: ak, value: av } of b.attributes) if (ga(a, ak) !== av) a.setAttribute(ak, av);
+            }
+            B.replaceChildren(...[...doc.body.childNodes].map(ad), ann);
+            box = q(B, "main") || B;
+          } else {
+            out.forEach((n) => n.remove());
+            live[k - 1][3].before(...range(next[k - 1][2], next[k - 1][3]).map(ad));
+            box = live[k - 1][2].parentElement || B;
           }
-          tgt.focus({ preventScroll: res.status !== 422 });
-        }
-        ann.textContent = "";
-        queueMicrotask(() => (ann.textContent = d.title));
+          activateTree(k ? box : B);
+          H.removeAttribute("data-weft-late");
+          css.forEach((l) => l.remove());
+          setURL(url);
+
+          let tgt;
+          if (res.status === 422) {
+            const f = (fid && d.getElementById(fid)) || q(box, "form") || box;
+            tgt = q(f, "[aria-invalid=true]") || q(f, "[role=alert]");
+          } else {
+            if (saved) scrollTo(...saved);
+            else if (fu.hash[1]) try { tgt = d.getElementById(decodeURIComponent(fu.hash.slice(1))); } catch {}
+            tgt ? tgt.scrollIntoView() : !saved && scrollTo(0, 0);
+            tgt = tgt || (!saved && q(box, "[autofocus]")) || q(box, "h1") || box;
+          }
+          if (tgt) {
+            if (tgt.tabIndex < 0 && !tgt.hasAttribute("tabindex")) {
+              tgt.tabIndex = -1;
+              tgt.addEventListener("blur", () => tgt.removeAttribute("tabindex"), { once: true });
+            }
+            tgt.focus({ preventScroll: res.status !== 422 });
+          }
+          ann.textContent = "";
+          queueMicrotask(() => (ann.textContent = d.title));
+        };
+        // A swipe back may have been animated by the browser already.
+        const vt = go && !ev.hasUAVisualTransition && d.startViewTransition && rule(d.styleSheets);
+        if (vt?.navigation === "auto") {
+          const t = d.startViewTransition({ update: swap, types: [...vt.types, dir] });
+          // This rejects when the browser skips the animation, as in a hidden tab.
+          t.ready.catch(() => {});
+          await t.updateCallbackDone;
+        } else swap();
+        if (pump && id === nid && !ac.signal.aborted) { streaming = 1; la = ac; pump(ac.signal); }
       } finally {
         if (!streaming) ac.abort();
         clear(id, form);

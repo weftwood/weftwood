@@ -176,10 +176,10 @@ func (b *Browser) Load(url string) {
 }
 
 // Settle waits for the document to finish loading and for any enhanced
-// navigation to finish.
+// navigation and its animation to finish. What is being animated ignores clicks.
 func (b *Browser) Settle() {
 	b.T.Helper()
-	b.WaitJS(`document.readyState === "complete" && !document.documentElement.hasAttribute("data-weft-pending") && !globalThis.navigation?.transition`)
+	b.WaitJS(`document.readyState === "complete" && !document.documentElement.hasAttribute("data-weft-pending") && !globalThis.navigation?.transition && !document.activeViewTransition`)
 }
 
 // Do runs actions that start one navigation (a click or a form submit) and
@@ -189,6 +189,7 @@ func (b *Browser) Do(actions ...chromedp.Action) {
 	b.Eval(`globalThis.__weftDo = 1; globalThis.__weftNav = globalThis.navigation && new Promise((done) => {
 		navigation.addEventListener("navigatesuccess", () => done(), { once: true });
 		navigation.addEventListener("navigateerror", () => done(), { once: true });
+		setTimeout(done, 1e4); // a click that hit nothing
 	}); true`, nil)
 	b.Run(actions...)
 	if b.plain {
