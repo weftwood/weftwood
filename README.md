@@ -54,6 +54,9 @@ and a CI workflow. Its README explains the rest. From there:
   [background jobs](docs/jobs.md), [rate limits](docs/ratelimit.md)
 - [Running in production](docs/deploy.md), [security](docs/security.md)
 
+`weft check` reports all errors in an app, and `weft docs` prints these guides for the
+installed version. New apps have an `AGENTS.md` for coding agents.
+
 ## Why
 
 - **Go-speed rendering.** Server HTML comes from plain Go functions (~12 µs for a 200-item page in

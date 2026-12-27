@@ -59,6 +59,13 @@ func TestDiagnostics(t *testing.T) {
 		line, col                           int
 	}{
 		{"bad_attribute", `<div {key}="value"></div>`, "WEFT0001", "error", "static attribute name", 3, 6},
+		{"jsx_condition", `<p>{ok && <b>yes</b>}</p>`, "WEFT0002", "error", "if ok {", 3, 5},
+		{"jsx_map", `<ul>{items.map(t => <li>{t.Name}</li>)}</ul>`, "WEFT0002", "error", "for _, item := range items {", 3, 6},
+		{"ternary", `<p>{ok ? "a" : "b"}</p>`, "WEFT0002", "error", "no ?: operator", 3, 5},
+		{"two_braces", `{{.Name}}`, "WEFT0002", "error", "one pair of braces", 3, 2},
+		{"react_event", `<button onClick={save}>a</button>`, "WEFT0008", "error", "with on:click={...}", 3, 9},
+		{"react_attribute", `<p className="a">b</p>`, "WEFT0028", "warning", `"className" is not an HTML attribute; use class`, 3, 4},
+		{"react_key", `<p key="a">b</p>`, "WEFT0028", "warning", "range items key={item.ID} {", 3, 4},
 		{"bad_expression", `<p>{1+}</p>`, "WEFT0002", "error", "expected operand", 3, 7},
 		{"mismatched_tag", `<div><b></div>`, "WEFT0003", "error", "expected </b>", 3, 11},
 		{"unclosed_tag", `<div>`, "WEFT0003", "error", "unclosed <div>", 3, 1},

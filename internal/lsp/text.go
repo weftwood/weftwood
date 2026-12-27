@@ -93,6 +93,12 @@ func (t *text) byteColumn(line, column int) int {
 	return min(start+max(column-1, 0), end)
 }
 
+// lineColumn is the opposite of byteColumn.
+func (t *text) lineColumn(at int) (line, column int) {
+	line = sort.SearchInts(t.lines, at+1)
+	return line, at - t.lines[line-1] + 1
+}
+
 func wordByte(c byte) bool {
 	return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= utf8.RuneSelf
 }

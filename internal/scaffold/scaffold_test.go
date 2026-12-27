@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -37,7 +38,7 @@ func TestWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{".gitignore", ".dockerignore", ".github/workflows/ci.yml", "Dockerfile", "README.md",
+	for _, want := range []string{".gitignore", ".dockerignore", ".github/workflows/ci.yml", "Dockerfile", "README.md", "AGENTS.md", "CLAUDE.md",
 		"app/layout.weft", "app/page.weft", "app/messages/page.weft", "public/icon.svg", "main.go", "main_test.go", "weft.json"} {
 		if files[want] == "" {
 			t.Errorf("%s is missing", want)
@@ -142,6 +143,7 @@ func TestNew(t *testing.T) {
 			t.Errorf("the binary contains %s", pkg)
 		}
 	}
+	t.Run("agent guide", func(t *testing.T) { checkAgentGuide(t, dir, run) })
 	t.Run("chrome", func(t *testing.T) { inChrome(t, filepath.Join(dir, "bin", "server")) })
 }
 
@@ -185,5 +187,41 @@ func inChrome(t *testing.T, binary string) {
 	}
 	if p := b.Problems(); len(p) != 0 {
 		t.Errorf("browser problems: %v", p)
+	}
+}
+
+// The code in AGENTS.md has to compile, and weft check has to say so.
+func checkAgentGuide(t *testing.T, dir string, run func(...string) string) {
+	t.Helper()
+	guide, err := os.ReadFile(filepath.Join(dir, "AGENTS.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	samples := regexp.MustCompile("(?ms)^```weft (\\S+)\n(.*?)^```$").FindAllStringSubmatch(string(guide), -1)
+	if len(samples) != 2 {
+		t.Fatalf("found %d samples", len(samples))
+	}
+	for _, sample := range samples {
+		path := filepath.Join(dir, filepath.FromSlash(sample[1]))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(sample[2]), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if out := run("go", "tool", "weft", "check"); out != "" {
+		t.Errorf("weft check: %s", out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "components", "stepper_weft.go")); err == nil {
+		t.Error("weft check wrote a file")
+	}
+	run("go", "tool", "weft", "build")
+	run("go", "vet", "./...")
+	for _, command := range []string{"docs", "docs routing forms", "docs file uploads"} {
+		if !strings.Contains(string(guide), "go tool weft "+command) {
+			t.Errorf("AGENTS.md does not mention weft %s", command)
+		}
+		run(append([]string{"go", "tool", "weft"}, strings.Fields(command)...)...)
 	}
 }

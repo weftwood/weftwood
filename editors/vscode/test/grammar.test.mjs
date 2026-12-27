@@ -66,7 +66,7 @@ island component Counter(props CounterProps) {
         } else {
             text
         }
-        for _, t := range props.Tasks key(t.ID) {
+        for _, t := range props.Tasks key={t.ID} {
             <li>{t.Title}</li>
         }
     </section>

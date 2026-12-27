@@ -271,6 +271,11 @@ components for their contents. This is a subset of the HTML content model.
 
 ## Diagnostics
 
+`weft check` reports these together with Go's type errors and `go vet` problems, for
+the whole app and without writing files. Go errors have the code `GO`. With `-json` it
+prints one object per line in the format below. It ends with status 1 if there are
+errors.
+
 Text diagnostics use `file:line:col: WEFTnnnn: message`, with one-based lines
 and UTF-8 byte columns. Warnings append ` (warning)`. The compiler recovers
 at delimiters and reports multiple errors when possible, with up to 50
@@ -311,6 +316,7 @@ diagnostic on stderr. Filesystem and staleness messages still use plain text.
 | WEFT0025 | Error | Invalid use of a generated form control in markup |
 | WEFT0026 | Error | Invalid GLSL shader fence, directive, or uniform declaration |
 | WEFT0027 | Error | `await` block used inside an island component |
+| WEFT0028 | Warning | React attribute that HTML does not have, such as `className` |
 
 Island diagnostics can include `endLine` and `endColumn` in JSON. These fields
 mark the exclusive end of the offending source span. Syntax errors from esbuild

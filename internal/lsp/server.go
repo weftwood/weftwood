@@ -168,18 +168,11 @@ func (s *server) publish(c *checked) {
 // load looks up the imports of a package in the background when it has new ones
 // or when another package changed.
 func (s *server) load(c *checked) {
-	wanted := make(map[string]bool)
 	have := s.exports[c.Dir]
 	missing := have == nil || s.stale[c.Dir]
-	for _, f := range c.files {
-		for _, spec := range f.Imports {
-			path, err := strconv.Unquote(spec.Path.Value)
-			if err != nil || path == "" || path == "unsafe" || path == "C" {
-				continue
-			}
-			wanted[path] = true
-			missing = missing || have.files[path] == "" && have.failed[path] == ""
-		}
+	wanted := c.imports()
+	for _, path := range wanted {
+		missing = missing || have.files[path] == "" && have.failed[path] == ""
 	}
 	if !missing || s.loading[c.Dir] {
 		return
@@ -187,8 +180,20 @@ func (s *server) load(c *checked) {
 	s.loading[c.Dir], s.stale[c.Dir] = true, false
 	docs := maps.Clone(s.docs)
 	go func() {
-		s.loaded <- loadResult{c.Dir, loadExports(c.Dir, slices.Sorted(maps.Keys(wanted)), docs)}
+		s.loaded <- loadResult{c.Dir, loadExports(c.Dir, wanted, docs)}
 	}()
+}
+
+func (c *checked) imports() []string {
+	paths := make(map[string]bool)
+	for _, f := range c.files {
+		for _, spec := range f.Imports {
+			if path, err := strconv.Unquote(spec.Path.Value); err == nil && path != "" && path != "unsafe" && path != "C" {
+				paths[path] = true
+			}
+		}
+	}
+	return slices.Sorted(maps.Keys(paths))
 }
 
 func goCommand(dir string, args ...string) *exec.Cmd {
@@ -215,16 +220,18 @@ func loadExports(dir string, imports []string, docs map[string][]byte) *exports 
 	}
 	defer os.RemoveAll(temp)
 	args := []string{"list", "-e", "-export", "-deps", "-json=ImportPath,Dir,Export,Error"}
-	if replace := generatedOverlay(dir, temp, docs); len(replace) != 0 {
-		data, err := json.Marshal(map[string]any{"Replace": replace})
-		file := filepath.Join(temp, "overlay.json")
-		if err == nil {
-			err = os.WriteFile(file, data, 0o600)
+	read := func(path string) ([]byte, error) {
+		if src, ok := docs[path]; ok {
+			return src, nil
 		}
-		if err != nil {
-			return fail(err.Error())
-		}
-		args = append(args, "-overlay", file)
+		return readDisk(path)
+	}
+	overlay, err := writeOverlay(dir, temp, dir, read)
+	if err != nil {
+		return fail(err.Error())
+	}
+	if overlay != "" {
+		args = append(args, "-overlay", overlay)
 	}
 	cmd := goCommand(dir, append(append(args, "--"), imports...)...)
 	var stderr bytes.Buffer
@@ -255,28 +262,64 @@ func loadExports(dir string, imports []string, docs map[string][]byte) *exports 
 	return fail("the package has errors")
 }
 
-func generatedOverlay(dir, temp string, docs map[string][]byte) map[string]string {
-	root := dir
+// writeOverlay passes the generated code of the module's .weft packages to the go
+// command, except for the package in the directory skip. It returns the file for
+// the -overlay flag, or "" if the code on disk is right.
+func writeOverlay(dir, temp, skip string, read func(string) ([]byte, error)) (string, error) {
+	root := moduleRoot(dir)
+	if root == "" {
+		return "", nil
+	}
+	replace := make(map[string]string)
+	add := func(path string, code []byte) error {
+		if old, err := os.ReadFile(path); code == nil || err == nil && bytes.Equal(old, code) {
+			return nil
+		}
+		file := filepath.Join(temp, strconv.Itoa(len(replace))+".go")
+		replace[path] = file
+		return os.WriteFile(file, code, 0o600)
+	}
+	err := eachPackage(root, read, func(pkg *compiler.Package) error {
+		if pkg.Dir == skip {
+			return nil
+		}
+		for _, f := range pkg.Files {
+			if err := add(f.GoPath, f.Go); err != nil {
+				return err
+			}
+		}
+		return add(pkg.TablePath, pkg.Table)
+	})
+	if err != nil || len(replace) == 0 {
+		return "", err
+	}
+	data, err := json.Marshal(map[string]any{"Replace": replace})
+	if err != nil {
+		return "", err
+	}
+	file := filepath.Join(temp, "overlay.json")
+	return file, os.WriteFile(file, data, 0o600)
+}
+
+func moduleRoot(dir string) string {
 	for {
-		if _, err := os.Stat(filepath.Join(root, "go.mod")); err == nil {
-			break
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
+			return dir
 		}
-		parent := filepath.Dir(root)
-		if parent == root {
-			return nil
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return ""
 		}
-		root = parent
+		dir = parent
 	}
-	read := func(path string) ([]byte, error) {
-		if src, ok := docs[path]; ok {
-			return src, nil
-		}
-		return readDisk(path)
-	}
-	replace, seen := make(map[string]string), map[string]bool{dir: true}
-	_ = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+}
+
+// eachPackage analyzes the packages with .weft files under root.
+func eachPackage(root string, read func(string) ([]byte, error), do func(*compiler.Package) error) error {
+	seen := make(map[string]bool)
+	return filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
-			return nil
+			return err
 		}
 		name := entry.Name()
 		if entry.IsDir() {
@@ -285,31 +328,21 @@ func generatedOverlay(dir, temp string, docs map[string][]byte) map[string]strin
 			}
 			return nil
 		}
-		if !strings.HasSuffix(name, ".weft") || seen[filepath.Dir(path)] {
+		dir := filepath.Dir(path)
+		if !strings.HasSuffix(name, ".weft") || seen[dir] {
 			return nil
 		}
-		seen[filepath.Dir(path)] = true
-		pkg, err := compiler.AnalyzePackage(filepath.Dir(path), read)
-		if err != nil || pkg.Dir != filepath.Dir(path) && seen[pkg.Dir] {
-			return nil
+		seen[dir] = true
+		pkg, err := compiler.AnalyzePackage(dir, read)
+		if err != nil {
+			return err
+		}
+		if pkg.Dir != dir && seen[pkg.Dir] {
+			return nil // another file of the same routes
 		}
 		seen[pkg.Dir] = true
-		add := func(path string, code []byte) {
-			if old, err := os.ReadFile(path); code == nil || err == nil && bytes.Equal(old, code) {
-				return
-			}
-			file := filepath.Join(temp, strconv.Itoa(len(replace))+".go")
-			if os.WriteFile(file, code, 0o600) == nil {
-				replace[path] = file
-			}
-		}
-		for _, f := range pkg.Files {
-			add(f.GoPath, f.Go)
-		}
-		add(pkg.TablePath, pkg.Table)
-		return nil
+		return do(pkg)
 	})
-	return replace
 }
 
 type documentParams struct {

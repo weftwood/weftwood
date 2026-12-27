@@ -1,0 +1,112 @@
+# Working on APP_NAME
+
+This is a [Weftwood](https://github.com/weftwood/weftwood) app: Go on the server, with
+`.weft` files for pages and components. `.weft` looks like JSX but is not. Expressions
+are Go, and there is no React.
+
+## Commands
+
+```sh
+go tool weft check                 # after every edit: all errors, by file and line
+go tool weft build && go test ./...  # before you finish: writes generated files, runs tests
+go tool weft docs                  # guides for this version
+go tool weft docs routing forms    # one section
+go tool weft docs file uploads     # search
+```
+
+Do not edit `*_weft.go`, `*_weft.client.ts` or `webassets/`. `weft build` writes them.
+Commit them with your change.
+
+## Pages
+
+`app/notes/[id]/page.weft` is `/notes/{id}`. The same directory can have `layout.weft`,
+`error.weft` and `not-found.weft`. No other `.weft` files go in `app/`: components
+belong in `components/`.
+
+```weft app/notes/[id]/page.weft
+package app
+
+import (
+	"net/http"
+	"strconv"
+
+	"github.com/weftwood/weftwood/route"
+
+	"MODULE_PATH/components"
+)
+
+type Data struct {
+	Title string
+	Tags  []string
+	Score float64
+}
+
+func load(r *http.Request, p Params) (Data, error) {
+	if p.ID == "missing" {
+		return Data{}, route.NotFound()
+	}
+	return Data{Title: "Note " + p.ID, Tags: []string{"go"}, Score: 0.5}, nil
+}
+
+component Page(data Data) {
+	<h1>{data.Title}</h1>
+	<p>{strconv.FormatFloat(data.Score, 'f', 1, 64)}</p>
+	if len(data.Tags) == 0 {
+		<p>No tags</p>
+	} else {
+		<ul>
+			for _, tag := range data.Tags {
+				<li>{tag}</li>
+			}
+		</ul>
+	}
+	<components.Stepper Start={1} Label="Copies" />
+}
+```
+
+- `if` and `for` start on their own line. There is no `&&`, `?:` or `.map()` in markup.
+- `{x}` shows strings and integers. Convert other types first.
+- HTML attribute names: `class`, `for`. `style` cannot be dynamic.
+- Components start with an uppercase letter. Their body is `{children}`.
+- Forms: a `Form` struct with tags, a `func action`, and a `form FormState` prop. See
+  `app/messages/page.weft` and `go tool weft docs routing forms`.
+
+## Interactive parts
+
+Only an `island component` runs in the browser. It takes one struct with `json` tags,
+which is sent to the browser, so never put secrets in it.
+
+```weft components/stepper.weft
+package components
+
+type StepperProps struct {
+	Start int    `json:"start"`
+	Label string `json:"label"`
+}
+
+island component Stepper(props StepperProps) {
+	state count = props.Start
+	computed many = count > 9
+	<script lang="ts">
+		const add = () => count.update((n) => n + 1)
+	</script>
+	<div>
+		<button type="button" on:click={add}>{props.Label}: {count}</button>
+		if many {
+			<p>That is a lot.</p>
+		}
+	</div>
+}
+```
+
+- In the script, read state with `count()` and write it with `count.set(value)` or
+  `count.update(fn)`. In markup, write `{count}`.
+- A list in an island needs a key: `for _, task := range tasks key={task.ID} {`.
+- Prefer links and forms to an island. They work without JavaScript and navigate fast.
+
+## Rules
+
+- Pages run under a strict Content-Security-Policy: no inline scripts, inline styles or
+  event attributes.
+- Before you add a Go module or an npm package, check if `go tool weft docs` covers the
+  need: login, email, jobs, rate limits and streaming are built in.
