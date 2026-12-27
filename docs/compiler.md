@@ -269,6 +269,44 @@ validate the HTML a callee or a child callback ultimately emits in a different
 context. For example, declare a list's `li` elements within the list and use
 components for their contents. This is a subset of the HTML content model.
 
+### Accessibility
+
+The compiler warns about markup that some people cannot use. The rules apply to server
+components, islands, and emails.
+
+- **Names** (`WEFT0030`). A `<button>`, a link, or a heading with nothing that a screen
+  reader can say: only space, `alt=""`, an `<svg>` without text, or `aria-hidden`
+  content. An `<input>`, `<select>`, or `<textarea>` without a label, `aria-label`,
+  `title`, or placeholder. `<input type="image">` without `alt`, `<iframe>` without
+  `title`, and `<html>` without `lang`.
+- **IDs** (`WEFT0031`). A fixed `id` in a loop, the same `id` twice where both can be on
+  the page at once, and a `<label for>` that matches nothing.
+- **ARIA** (`WEFT0032`). An `aria-*` attribute or a `role` that does not exist, and a
+  fixed value that the attribute does not take. The names are those of WAI-ARIA 1.3, with
+  the roles for publishing and graphics.
+- **Keyboard** (`WEFT0033`). `aria-hidden="true"` on an element that takes the focus, a
+  positive `tabindex`, and `on:click` on an element such as a `<div>` that the keyboard
+  cannot reach.
+
+A warning means that there is a problem, so the compiler stays silent when something it
+does not see could prevent it: a component call, `{children}`, a dynamic value, a
+condition, a custom element, or a `<template>`. For example:
+
+- A field without an `id` is reported in a page, or inside a `<form>`, `<table>`, or list.
+  Elsewhere, the caller may have put the component in a `<label>`.
+- A field with an `id` is reported only in the page component of a route that calls no
+  component. Otherwise its label can be anywhere.
+- An empty element is left to the script that fills it if it has an `id` or a `data-*`
+  attribute, or if the script of its island uses `$root` or `document`. Hidden elements
+  are left to the script that shows them.
+- An `on:click` is not reported if the element is empty, if it contains or is in
+  something interactive, if the island may handle keys for it, or if a button in the
+  island has the same handler.
+
+The compiler does not read CSS, so text from a `content` property is not a name. No
+warning does not mean that a page is accessible: test it with a keyboard and a checker
+such as axe.
+
 ## Diagnostics
 
 `weft check` reports these together with Go's type errors and `go vet` problems, for
@@ -319,8 +357,12 @@ diagnostic on stderr. Filesystem and staleness messages still use plain text.
 | WEFT0027 | Error | `await` block used inside an island component |
 | WEFT0028 | Warning | Attribute that browsers ignore, such as `className`, or `value` on a `<textarea>` |
 | WEFT0029 | Error | `server` declaration that does not name a function that islands can call |
+| WEFT0030 | Warning | Button, link, heading, field, or `<iframe>` without a name, or `<html>` without `lang` |
+| WEFT0031 | Warning | `id` that is on the page more than once, or `<label for>` without its element |
+| WEFT0032 | Warning | Unknown ARIA attribute or role, or invalid value |
+| WEFT0033 | Warning | Problem for keyboard users, such as `on:click` on a `<div>` |
 
-Island diagnostics can include `endLine` and `endColumn` in JSON. These fields
+Island diagnostics and accessibility warnings can include `endLine` and `endColumn` in JSON. These fields
 mark the exclusive end of the offending source span. Syntax errors from esbuild
 are reported at the copied TypeScript or handler's position in the `.weft` file.
 The client artifact includes a source map for copied TypeScript with no source
