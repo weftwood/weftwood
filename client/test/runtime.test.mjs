@@ -699,3 +699,21 @@ test("move keeps the state of a connected node where the browser can", () => {
     ["moveBefore", shown, null], ["insertBefore", created, shown], ["insertBefore", shown, null],
   ]);
 });
+
+test("lists: a duplicate key is found before any row changes", async () => {
+  const { signal, list, flush } = rt;
+  document.body.innerHTML = '<ul><li data-k="1"></li><li data-k="2"></li></ul>';
+  const ul = document.querySelector("ul");
+  const items = signal([{ id: 1, n: "a" }, { id: 2, n: "b" }]);
+  const rows = [];
+  const dispose = list(ul, items, (t) => t.id, (item, existing) => {
+    rows.push(item);
+    return existing ?? document.createElement("li");
+  });
+  const before = ul.innerHTML;
+  items.set([{ id: 3, n: "c" }, { id: 1, n: "changed" }, { id: 1, n: "again" }]);
+  assert.throws(flush, /duplicate list key "1"/);
+  assert.equal(ul.innerHTML, before);
+  assert.deepEqual(rows.map((item) => item.peek().n), ["a", "b"]);
+  dispose();
+});

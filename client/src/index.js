@@ -205,13 +205,15 @@ export function list(parent, items, key, row, place = reorder) {
       rows.set(k, { node: n });
     }
     effect(() => {
-      const arr = items();
+      // Look at all keys before any row changes.
       const next = new Map();
-      const nodes = new Array(arr.length);
-      for (let i = 0; i < arr.length; i++) {
-        const item = arr[i];
+      for (const item of items()) {
         const k = String(key(item));
         if (next.has(k)) throw new Error(`weftwood: duplicate list key "${k}"`);
+        next.set(k, item);
+      }
+      const nodes = [];
+      for (const [k, item] of next) {
         let r = rows.get(k);
         if (r?.s) {
           r.s.set(item);
@@ -222,7 +224,7 @@ export function list(parent, items, key, row, place = reorder) {
           if (!existing) r.node.setAttribute("data-k", k);
         }
         next.set(k, r);
-        nodes[i] = r.node;
+        nodes.push(r.node);
       }
       for (const [k, r] of rows) {
         if (!next.has(k)) {
