@@ -22,25 +22,25 @@ __weftRuntime.island("Fields", (__weftRoot: __weftRuntime.ElementOf<"form">, pro
   const rows = __weftRuntime.signal<readonly ({ readonly "id": string; readonly "label": string })[]>(props["rows"]);
   const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
-        const refresh = (event: CustomEvent) => {
-            const to = event.detail
-            if ("volume" in to) volume.set(to.volume)
-            if ("choice" in to) choice.set(to.choice)
-            if ("level" in to) level.set(to.level)
-            if ("options" in to) options.set(to.options)
-            if ("more" in to) more.set(to.more)
-            if ("note" in to) note.set(to.note)
-            if ("amount" in to) amount.set(to.amount)
-            if ("quantity" in to) quantity.set(to.quantity)
-            if ("max" in to) max.set(to.max)
-            if ("day" in to) day.set(to.day)
-            if ("mail" in to) mail.set(to.mail)
-            if ("rows" in to) rows.set(to.rows)
-        }
-        const readAmount = (event: Event) => {
-            const value = (event.currentTarget as HTMLInputElement).valueAsNumber
-            if (!Number.isNaN(value)) amount.set(value)
-        }
+		const refresh = (event: CustomEvent) => {
+		    const to = event.detail
+		    if ("volume" in to) volume.set(to.volume)
+		    if ("choice" in to) choice.set(to.choice)
+		    if ("level" in to) level.set(to.level)
+		    if ("options" in to) options.set(to.options)
+		    if ("more" in to) more.set(to.more)
+		    if ("note" in to) note.set(to.note)
+		    if ("amount" in to) amount.set(to.amount)
+		    if ("quantity" in to) quantity.set(to.quantity)
+		    if ("max" in to) max.set(to.max)
+		    if ("day" in to) day.set(to.day)
+		    if ("mail" in to) mail.set(to.mail)
+		    if ("rows" in to) rows.set(to.rows)
+		}
+		const readAmount = (event: Event) => {
+		    const value = (event.currentTarget as HTMLInputElement).valueAsNumber
+		    if (!Number.isNaN(value)) amount.set(value)
+		}
   const __weftSites = __weftDOM.sites(__weftRoot);
   __weftDOM.listen(__weftSites.element<"form">(1), "weft-update", (refresh));
   __weftDOM.select(__weftSites.element<"select">(2), () => __weftDOM.wireString(choice()));
@@ -95,10 +95,10 @@ __weftRuntime.island("Groups", (__weftRoot: __weftRuntime.ElementOf<"section">, 
   const open = __weftRuntime.signal<boolean>(__weftDOM.wireBool(props["open"]));
   const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
-        const refresh = (event: CustomEvent) => {
-            items.set(event.detail.items)
-            open.set(event.detail.open)
-        }
+		const refresh = (event: CustomEvent) => {
+		    items.set(event.detail.items)
+		    open.set(event.detail.open)
+		}
   const __weftSites = __weftDOM.sites(__weftRoot);
   __weftDOM.listen(__weftSites.element<"section">(1), "weft-update", (refresh));
   __weftDOM.groups(__weftSites.element<"tbody">(10), () => items(), (item) => __weftDOM.wireString(item["id"]), __weftTemplateGroups_2_, (__weftSites2, __weftRowSignal2) => {
@@ -131,4 +131,4 @@ __weftRuntime.island("Groups", (__weftRoot: __weftRuntime.ElementOf<"section">, 
     __weftDOM.text(__weftSites16.range("t18"), () => item()["tags"].length);
   });
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImZpZWxkcy53ZWZ0Il0sIm5hbWVzIjpbXSwibWFwcGluZ3MiOiI7Ozs7Ozs7Ozs2RUE2QndCO1FBQ2Q7UUFDQTtRQUNBO1FBQ0E7UUFDQTtRQUNBO1FBQ0E7UUFDQTtRQUNBO1FBQ0E7UUFDQTtRQUNBOztBQUNZO0FBQ3RCO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBOzttRUFFMEI7O2dFQU0yQjs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7O2tFQXdDQTs7OytEQUV3Qjs7Ozs7Ozs7Ozs7Ozs7Ozs7OztnRkE4QnJEO1FBQ2Q7UUFDQTs7QUFDWTtBQUN0QjtBQUNBO0FBQ0E7QUFDQTs7c0VBRTZCOzs7VUFHUDs7a0VBRXVEIn0=
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImZpZWxkcy53ZWZ0Il0sIm5hbWVzIjpbXSwibWFwcGluZ3MiOiI7Ozs7Ozs7Ozs2RUE2QndCO1FBQ2pCO1FBQ0E7UUFDQTtRQUNBO1FBQ0E7UUFDQTtRQUNBO1FBQ0E7UUFDQTtRQUNBO1FBQ0E7UUFDQTs7QUFDWTtBQUNuQjtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTs7bUVBRXVCOztnRUFNd0I7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7OztrRUF3Q0E7OzsrREFFd0I7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Z0ZBOEIvQztRQUNqQjtRQUNBOztBQUNZO0FBQ25CO0FBQ0E7QUFDQTtBQUNBOztzRUFFMEI7OztVQUdoQjs7a0VBRW9EIn0=

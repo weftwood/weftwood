@@ -44,8 +44,8 @@ func total(lines []Line, rate float64) int64 {
 	return money.Cents(sum)
 }
 
-//line shared.weft:37:13
-func Shared(__weftW __weftIO.Writer /*line shared.weft:37:24*/, props /*line shared.weft:37:30*/ SharedProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
+//line shared.weft:38:13
+func Shared(__weftW __weftIO.Writer /*line shared.weft:38:24*/, props /*line shared.weft:38:30*/ SharedProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
 	__weftWire, __weftErr := __weftRender.WireState(props, "limit", "lines", "query", "rate")
@@ -53,15 +53,15 @@ func Shared(__weftW __weftIO.Writer /*line shared.weft:37:24*/, props /*line sha
 		return __weftErr
 	}
 	_ = money.Fee
-	__weftState0 := /*line shared.weft:38:18*/ string(props.Query)
+	__weftState0 := /*line shared.weft:39:15*/ string(props.Query)
 	_ = __weftState0
-	__weftState1 := /*line shared.weft:39:18*/ props.Lines
+	__weftState1 := /*line shared.weft:40:15*/ props.Lines
 	_ = __weftState1
-	__weftState2 := /*line shared.weft:40:17*/ float64(props.Rate)
+	__weftState2 := /*line shared.weft:41:14*/ float64(props.Rate)
 	_ = __weftState2
-	__weftState3 := /*line shared.weft:41:21*/ matching(__weftState1, string(string(__weftState0)), int(int64(props.Limit)))
+	__weftState3 := /*line shared.weft:42:18*/ matching(__weftState1, string(string(__weftState0)), int(int64(props.Limit)))
 	_ = __weftState3
-	__weftState4 := /*line shared.weft:42:21*/ __weftRender.IntegerOp("+", int64(total(__weftState3, float64(float64(__weftState2)))), 0)
+	__weftState4 := /*line shared.weft:43:18*/ __weftRender.IntegerOp("+", int64(total(__weftState3, float64(float64(__weftState2)))), 0)
 	_ = __weftState4
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/shared.weft", 0, "<section data-w-b=\"1\""); __weftErr != __weftOK {
 		return __weftErr
@@ -73,7 +73,7 @@ func Shared(__weftW __weftIO.Writer /*line shared.weft:37:24*/, props /*line sha
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line shared.weft:51:19*/ string(money.Format(int64(int64(__weftState4)), string("EUR")))),
+		( /*line shared.weft:52:13*/ string(money.Format(int64(int64(__weftState4)), string("EUR")))),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -81,7 +81,7 @@ func Shared(__weftW __weftIO.Writer /*line shared.weft:37:24*/, props /*line sha
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line shared.weft:51:48*/ string(money.Format(int64(int64(__weftState4)), string("€")))),
+		( /*line shared.weft:52:42*/ string(money.Format(int64(int64(__weftState4)), string("€")))),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -89,7 +89,7 @@ func Shared(__weftW __weftIO.Writer /*line shared.weft:37:24*/, props /*line sha
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line shared.weft:52:9*/ string(__weftType0.Format(int64(__weftRender.IntegerOp("+", int64(__weftState4), int64(1))), string("fee")))),
+		( /*line shared.weft:53:3*/ string(__weftType0.Format(int64(__weftRender.IntegerOp("+", int64(__weftState4), int64(1))), string("fee")))),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -97,9 +97,9 @@ func Shared(__weftW __weftIO.Writer /*line shared.weft:37:24*/, props /*line sha
 		return __weftErr
 	}
 	__weftSeen5 := make(map[string]struct{})
-	for _, __weftItem5 := range /*line shared.weft:54:33*/ matching(__weftState1, string(string(__weftState0)), int(int64(props.Limit))) {
+	for _, __weftItem5 := range /*line shared.weft:55:24*/ matching(__weftState1, string(string(__weftState0)), int(int64(props.Limit))) {
 		__weftKey5 := __weftRender.IslandKey(
-			( /*line shared.weft:54:74*/ string(__weftItem5.ID)),
+			( /*line shared.weft:55:65*/ string(__weftItem5.ID)),
 		)
 		if __weftErr := __weftRender.UniqueIslandKey(__weftSeen5, __weftKey5); __weftErr != __weftOK {
 			return __weftErr
@@ -116,7 +116,7 @@ func Shared(__weftW __weftIO.Writer /*line shared.weft:37:24*/, props /*line sha
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line shared.weft:55:21*/ string(money.Fold(string(string(__weftItem5.ID))))),
+			( /*line shared.weft:56:9*/ string(money.Fold(string(string(__weftItem5.ID))))),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -124,7 +124,7 @@ func Shared(__weftW __weftIO.Writer /*line shared.weft:37:24*/, props /*line sha
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line shared.weft:55:44*/ string(money.Format(int64(int64(__weftItem5.Price.Amount)), string(string(__weftItem5.Price.Currency))))),
+			( /*line shared.weft:56:32*/ string(money.Format(int64(int64(__weftItem5.Price.Amount)), string(string(__weftItem5.Price.Currency))))),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -135,12 +135,12 @@ func Shared(__weftW __weftIO.Writer /*line shared.weft:37:24*/, props /*line sha
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/shared.weft", 9, "</ul>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line shared.weft:58:11*/ bool(money.Matches(string("none"), string(string(__weftState0)))) {
+	if /*line shared.weft:59:5*/ bool(money.Matches(string("none"), string(string(__weftState0)))) {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/shared.weft", 10, "<!--w:b9:1--><p><!--w:t10-->"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line shared.weft:59:16*/ string(money.Format(int64(__weftRender.IntegerOp("+", int64(total(__weftState1, float64(float64(__weftState2)))), 0)), string("all")))),
+			( /*line shared.weft:60:7*/ string(money.Format(int64(__weftRender.IntegerOp("+", int64(total(__weftState1, float64(float64(__weftState2)))), 0)), string("all")))),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}

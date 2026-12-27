@@ -17,7 +17,7 @@
     },
     "components/combobox.weft": {
       "component": "combobox",
-      "sha256": "aac2f60e5db40f16a03a0732d557d87900f0d786e54af228dd47bc9365a09ddd",
+      "sha256": "796e2ca6e1241a19763b874e8e3e53f21cd4ecea7a849d7559c7203257637423",
       "registryVersion": "0.3.0",
       "source": "github.com/weftwood/weftwood/ui/registry/combobox.weft.tmpl",
       "license": "MIT"

@@ -1,143 +1,143 @@
 package main
 
 type FixtureProps struct {
-    Start int64 `json:"start"`
-    Divisor int `json:"divisor"`
-    Rows []Row `json:"rows"`
-    Text string `json:"text"`
-    URL string `json:"url"`
-    Bytes []byte `json:"bytes"`
-    Enabled bool
+	Start   int64  `json:"start"`
+	Divisor int    `json:"divisor"`
+	Rows    []Row  `json:"rows"`
+	Text    string `json:"text"`
+	URL     string `json:"url"`
+	Bytes   []byte `json:"bytes"`
+	Enabled bool
 }
 
 type Row struct {
-    ID string `json:"id"`
-    Title string `json:"title"`
-    Checked bool `json:"checked"`
+	ID      string `json:"id"`
+	Title   string `json:"title"`
+	Checked bool   `json:"checked"`
 }
 
 func showServer(x bool) bool { return x }
-func serverClass() string { return "kept" }
+func serverClass() string    { return "kept" }
 func goOnlyValues(enabled bool) []string {
-    if enabled {
-        return []string{"Go-only markup"}
-    }
-    return nil
+	if enabled {
+		return []string{"Go-only markup"}
+	}
+	return nil
 }
 
 island component Fixture(props FixtureProps) {
-    state n = props.Start
-    state rows = props.Rows
-    state url = props.URL
-    state text = props.Text
-    state enabled = props.Enabled
-    <script lang="ts">
-      const refresh = (event: CustomEvent) => {
-        const input = event.detail
-        n.set(input.start)
-        rows.set(input.rows)
-        url.set(input.url)
-        text.set(input.text)
-        enabled.set(input.Enabled)
-      }
-    </script>
-    <section on:weft-update={refresh}>
-        <output id="expr">{n / props.Divisor}|{n % props.Divisor}|{(-n + 7 - 3) * 2}|{len(text)}|{len(rows)}|{len(props.Bytes)}|{text > "😀"}|{n > 1 && !enabled || n == -9}|{"prefix:" + text}</output>
-        <a id="url" href={url} title={text}>{text}</a>
-        <input id="control" value={text} disabled={!enabled}>
-        <input id="check" type="checkbox" checked={enabled}>
-        <p id="adjacent">before{text}{n}after</p>
-        for _, label := range goOnlyValues(props.Enabled) {
-            <aside>{label}</aside>
-        }
-        if showServer(props.Divisor > 0) {
-            <div id="fixed-branch" class={serverClass()}>{n}</div>
-        }
-        <table><tbody>
-            if n > 0 {
-                <tr><td>
-                    if enabled {
-                        <b id="nested">{text}</b>
-                        <svg id="fixture-icon" viewBox="0 0 12 12" width={n} aria-label={text}>
-                            <title>Fixture</title><path stroke="currentColor" stroke-width={n} d="M2 2h8"/>
-                        </svg>
-                    } else {
-                        <i id="nested">{text}</i>
-                    }
-                </td></tr>
-            }
-        </tbody></table>
-        <select id="options">
-            if n > 0 {
-                <option value={text}>{text}</option>
-            } else {
-                <option value="empty">Empty</option>
-            }
-        </select>
-        <table><tbody id="rows">
-            for _, row := range rows key={row.ID} {
-                <tr>
-                    <td><input type="checkbox" aria-label="Checked" checked={row.Checked}></td>
-                    <td><input aria-label="Title" value={row.Title}></td>
-                    <td>{row.Title}</td>
-                    <td>
-                        if row.Checked {
-                            <span>Checked</span>
-                        }
-                    </td>
-                </tr>
-            }
-        </tbody></table>
-    </section>
+	state n = props.Start
+	state rows = props.Rows
+	state url = props.URL
+	state text = props.Text
+	state enabled = props.Enabled
+	<script lang="ts">
+		const refresh = (event: CustomEvent) => {
+		  const input = event.detail
+		  n.set(input.start)
+		  rows.set(input.rows)
+		  url.set(input.url)
+		  text.set(input.text)
+		  enabled.set(input.Enabled)
+		}
+	</script>
+	<section on:weft-update={refresh}>
+		<output id="expr">{n / props.Divisor}|{n % props.Divisor}|{(-n + 7 - 3) * 2}|{len(text)}|{len(rows)}|{len(props.Bytes)}|{text > "😀"}|{n > 1 && !enabled || n == -9}|{"prefix:" + text}</output>
+		<a id="url" href={url} title={text}>{text}</a>
+		<input id="control" value={text} disabled={!enabled}>
+		<input id="check" type="checkbox" checked={enabled}>
+		<p id="adjacent">before{text}{n}after</p>
+		for _, label := range goOnlyValues(props.Enabled) {
+			<aside>{label}</aside>
+		}
+		if showServer(props.Divisor > 0) {
+			<div id="fixed-branch" class={serverClass()}>{n}</div>
+		}
+		<table><tbody>
+			if n > 0 {
+				<tr><td>
+					if enabled {
+						<b id="nested">{text}</b>
+						<svg id="fixture-icon" viewBox="0 0 12 12" width={n} aria-label={text}>
+							<title>Fixture</title><path stroke="currentColor" stroke-width={n} d="M2 2h8" />
+						</svg>
+					} else {
+						<i id="nested">{text}</i>
+					}
+				</td></tr>
+			}
+		</tbody></table>
+		<select id="options">
+			if n > 0 {
+				<option value={text}>{text}</option>
+			} else {
+				<option value="empty">Empty</option>
+			}
+		</select>
+		<table><tbody id="rows">
+			for _, row := range rows key={row.ID} {
+				<tr>
+					<td><input type="checkbox" aria-label="Checked" checked={row.Checked}></td>
+					<td><input aria-label="Title" value={row.Title}></td>
+					<td>{row.Title}</td>
+					<td>
+						if row.Checked {
+							<span>Checked</span>
+						}
+					</td>
+				</tr>
+			}
+		</tbody></table>
+	</section>
 }
 
 type RowStateProps struct {
-    Rows []Row
-    Sorted bool
+	Rows   []Row
+	Sorted bool
 }
 
 component Widget() {
-    <div data-island="FixtureWidget" data-on="interaction" data-w-b="1">
-        <input id="widget-field">
-    </div>
+	<div data-island="FixtureWidget" data-on="interaction" data-w-b="1">
+		<input id="widget-field">
+	</div>
 }
 
 island component RowState(props RowStateProps) {
-    state items = props.Rows
-    state sorted = props.Sorted
-    computed rows = sortBy(items, sorted, item, item.Title, "first", "second")
-    <script lang="ts">
-      const update = (event: CustomEvent) => items.set(event.detail)
-      const unsort = () => sorted.set(false)
-    </script>
-    <section on:weft-update={update} on:weft-unsort={unsort}>
-        <server:Widget/>
-        <ul>
-            for _, row := range rows key={row.ID} {
-                state draft = row.Title
-                state errorMessage = ""
-                state pending = false
-                computed invalid = errorMessage != ""
-                <script lang="ts">
-                  const showError = (event: CustomEvent) => errorMessage.set(event.detail)
-                  const readDraft = (event: Event) => draft.set((event.currentTarget as HTMLInputElement).value)
-                  const accept = (event: CustomEvent) => {
-                    const input = (event.currentTarget as Element).querySelector("input")!
-                    const editing = input.matches(":focus") || input.value !== row().title
-                    draft.set(editing ? input.value : event.detail.title)
-                    errorMessage.set("")
-                    pending.set(false)
-                    items.update(all => all.map(item => item.id === row().id ? event.detail : item))
-                  }
-                  $onCleanup(() => $root.dispatchEvent(new CustomEvent("weft-remove", { detail: row().id })))
-                </script>
-                <li on:weft-error={showError} on:weft-pending={() => pending.set(true)} on:weft-accept={accept}>
-                    <strong>{row.Title}</strong>
-                    <input aria-label="Draft" value={draft} aria-invalid={invalid} on:input={readDraft}>
-                    <button type="button" disabled={pending}>Save</button>
-                    <output>{errorMessage}</output>
-                </li>
-            }
-        </ul>
-    </section>
+	state items = props.Rows
+	state sorted = props.Sorted
+	computed rows = sortBy(items, sorted, item, item.Title, "first", "second")
+	<script lang="ts">
+		const update = (event: CustomEvent) => items.set(event.detail)
+		const unsort = () => sorted.set(false)
+	</script>
+	<section on:weft-update={update} on:weft-unsort={unsort}>
+		<server:Widget />
+		<ul>
+			for _, row := range rows key={row.ID} {
+				state draft = row.Title
+				state errorMessage = ""
+				state pending = false
+				computed invalid = errorMessage != ""
+				<script lang="ts">
+					const showError = (event: CustomEvent) => errorMessage.set(event.detail)
+					const readDraft = (event: Event) => draft.set((event.currentTarget as HTMLInputElement).value)
+					const accept = (event: CustomEvent) => {
+					  const input = (event.currentTarget as Element).querySelector("input")!
+					  const editing = input.matches(":focus") || input.value !== row().title
+					  draft.set(editing ? input.value : event.detail.title)
+					  errorMessage.set("")
+					  pending.set(false)
+					  items.update(all => all.map(item => item.id === row().id ? event.detail : item))
+					}
+					$onCleanup(() => $root.dispatchEvent(new CustomEvent("weft-remove", { detail: row().id })))
+				</script>
+				<li on:weft-error={showError} on:weft-pending={() => pending.set(true)} on:weft-accept={accept}>
+					<strong>{row.Title}</strong>
+					<input aria-label="Draft" value={draft} aria-invalid={invalid} on:input={readDraft}>
+					<button type="button" disabled={pending}>Save</button>
+					<output>{errorMessage}</output>
+				</li>
+			}
+		</ul>
+	</section>
 }

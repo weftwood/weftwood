@@ -8,35 +8,35 @@ __weftRuntime.island("Tasks", (__weftRoot: __weftRuntime.ElementOf<"section">, p
   const message = __weftRuntime.signal<string>(__weftDOM.wireString(props["message"]));
   const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
-      const controller = new AbortController()
-      $onCleanup(() => controller.abort())
-      let pending = false
-      const post = async (event: SubmitEvent) => {
-        event.preventDefault()
-        if (pending) return
-        pending = true
-        const form = event.currentTarget as HTMLFormElement
-        try {
-          const response = await fetch(form.action, {
-            method: "POST",
-            body: new URLSearchParams(new FormData(form) as any),
-            headers: { Accept: "application/json" },
-            signal: controller.signal,
-          })
-          if (response.status !== 422 && !response.ok) throw new Error(`HTTP ${response.status}`)
-          const result = await response.json()
-          if (controller.signal.aborted) return
-          message.set(result.message)
-          if (response.ok) {
-            tasks.set(result.tasks)
-            if (form.id === "add-task") form.reset()
-          }
-        } catch {
-          if (!controller.signal.aborted) message.set("Request failed. Try again.")
-        } finally {
-          pending = false
-        }
-      }
+		const controller = new AbortController()
+		$onCleanup(() => controller.abort())
+		let pending = false
+		const post = async (event: SubmitEvent) => {
+		  event.preventDefault()
+		  if (pending) return
+		  pending = true
+		  const form = event.currentTarget as HTMLFormElement
+		  try {
+		    const response = await fetch(form.action, {
+		      method: "POST",
+		      body: new URLSearchParams(new FormData(form) as any),
+		      headers: { Accept: "application/json" },
+		      signal: controller.signal,
+		    })
+		    if (response.status !== 422 && !response.ok) throw new Error(`HTTP ${response.status}`)
+		    const result = await response.json()
+		    if (controller.signal.aborted) return
+		    message.set(result.message)
+		    if (response.ok) {
+		      tasks.set(result.tasks)
+		      if (form.id === "add-task") form.reset()
+		    }
+		  } catch {
+		    if (!controller.signal.aborted) message.set("Request failed. Try again.")
+		  } finally {
+		    pending = false
+		  }
+		}
   const __weftSites = __weftDOM.sites(__weftRoot);
   __weftDOM.listen(__weftSites.element<"form">(1), "submit", (post));
   __weftDOM.text(__weftSites.range("t2"), () => __weftDOM.wireString(message()));
@@ -50,4 +50,4 @@ __weftRuntime.island("Tasks", (__weftRoot: __weftRuntime.ElementOf<"section">, p
     __weftDOM.listen(__weftSites5.element<"form">(8), "submit", (post));
   });
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbInRhc2tzLndlZnQiXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6Ijs7Ozs7K0VBRXVCO1FBQ2I7UUFDQTs7QUFDWTtBQUN0QjtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBOzs4REFJdUg7OzhEQWNyQzttRUFDOEM7Ozs7OztpRUFPcEMifQ==
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbInRhc2tzLndlZnQiXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6Ijs7Ozs7K0VBRXVCO1FBQ2hCO1FBQ0E7O0FBQ1k7QUFDbkI7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTs7OERBSWlIOzs4REFjckM7bUVBQzJDOzs7Ozs7aUVBTzFDIn0=

@@ -8,15 +8,15 @@ __weftRuntime.island("Counter", (__weftRoot: __weftRuntime.ElementOf<"section">,
   const count = __weftRuntime.signal<number>(__weftDOM.safeInteger(props["start"]));
   const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
 
-      const inc = () => count.update(n => n + 1)
-      const dec = () => count.update(n => n - 1)
-      const readInput = (event: Event) => {
-        const input = event.currentTarget as HTMLInputElement
-        if (/^-?[0-9]+$/.test(input.value)) {
-          const value = Number(input.value)
-          if (Number.isSafeInteger(value)) count.set(value)
-        }
-      }
+		const inc = () => count.update(n => n + 1)
+		const dec = () => count.update(n => n - 1)
+		const readInput = (event: Event) => {
+		  const input = event.currentTarget as HTMLInputElement
+		  if (/^-?[0-9]+$/.test(input.value)) {
+		    const value = Number(input.value)
+		    if (Number.isSafeInteger(value)) count.set(value)
+		  }
+		}
   const __weftSites = __weftDOM.sites(__weftRoot);
   __weftDOM.listen(__weftSites.element<"button">(1), "click", (inc));
   __weftDOM.listen(__weftSites.element<"button">(2), "click", (dec));
@@ -33,4 +33,4 @@ __weftRuntime.island("Counter", (__weftRoot: __weftRuntime.ElementOf<"section">,
     }],
   ]);
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImNvdW50ZXIud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7Ozs7aUZBRXlCO1FBQ2Y7O0FBQ1k7QUFDdEI7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBOzsrREFLMkk7K0RBQ0Y7Ozs7OzhEQUdvRiJ9
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImNvdW50ZXIud2VmdCJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiOzs7Ozs7aUZBRXlCO1FBQ2xCOztBQUNZO0FBQ25CO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTs7K0RBS2tJOytEQUNGOzs7Ozs4REFHdUYifQ==

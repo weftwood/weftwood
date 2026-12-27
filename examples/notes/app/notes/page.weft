@@ -15,7 +15,7 @@ func load(r *http.Request, _ Params) (Data, error) {
 
 type Form struct {
 	Title string `required:"true" minlength:"3" maxlength:"80"`
-	Text string `name:"text" required:"true" maxlength:"2000"`
+	Text  string `name:"text" required:"true" maxlength:"2000"`
 }
 
 func (f Form) Validate(errs *route.FormErrors) {

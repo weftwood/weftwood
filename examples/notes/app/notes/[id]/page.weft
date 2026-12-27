@@ -19,7 +19,7 @@ func load(r *http.Request, p Params) (Data, error) {
 
 type EditForm struct {
 	Title string `required:"true" minlength:"3" maxlength:"80"`
-	Text string `required:"true" maxlength:"2000"`
+	Text  string `required:"true" maxlength:"2000"`
 }
 
 type DeleteForm struct{}
@@ -53,9 +53,9 @@ component Page(data Data, params Params, editForm EditFormState, deleteForm Dele
 	<article data-note={params.ID}>
 		<h1>{data.Title}</h1>
 		<p>{data.Text}</p>
-		<Like Start={0}/>
+		<Like Start={0} />
 	</article>
-	<EditNote form={editForm.WithInitial(EditForm{Title: data.Title, Text: data.Text})}/>
+	<EditNote form={editForm.WithInitial(EditForm{Title: data.Title, Text: data.Text})} />
 	<form method="post" action={deleteForm.URL} id="delete-note">
 		if deleteForm.Error != "" {
 			<p role="alert">{deleteForm.Error}</p>

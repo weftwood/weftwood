@@ -35,19 +35,19 @@ func Button(__weftW __weftIO.Writer, __weftProps ButtonProps, __weftChildren __w
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/components/button.weft", 0, "<button class=\"ui-button\" data-variant=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line button.weft:4:44*/ (__weftW, ( /*line button.weft:4:44*/ Variant)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line button.weft:4:41*/ (__weftW, ( /*line button.weft:4:41*/ Variant)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/components/button.weft", 1, "\" type=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line button.weft:4:59*/ (__weftW, ( /*line button.weft:4:59*/ buttonType(Type))); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line button.weft:4:56*/ (__weftW, ( /*line button.weft:4:56*/ buttonType(Type))); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/components/button.weft", 2, "\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line button.weft:4:87*/ Disabled {
+	if /*line button.weft:4:84*/ Disabled {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/components/button.weft", 3, " disabled"); __weftErr != __weftOK {
 			return __weftErr
 		}

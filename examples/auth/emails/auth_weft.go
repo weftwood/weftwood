@@ -30,15 +30,15 @@ func ConfirmEmail(__weftW __weftIO.Writer, __weftProps ConfirmEmailProps, __weft
 	var __weftOK __weftError
 	URL := __weftProps.URL
 	_ = URL
-	if __weftErr := /*line auth.weft:5:5*/ Layout(__weftW, LayoutProps{
-		/*line auth.weft:5:12*/ Title:/*line auth.weft:5:19*/ "Confirm your email address",
-		/*line auth.weft:5:47*/ Preview:/*line auth.weft:5:56*/ "Choose a password to finish creating your account.",
+	if __weftErr := /*line auth.weft:5:2*/ Layout(__weftW, LayoutProps{
+		/*line auth.weft:5:9*/ Title:/*line auth.weft:5:16*/ "Confirm your email address",
+		/*line auth.weft:5:44*/ Preview:/*line auth.weft:5:53*/ "Choose a password to finish creating your account.",
 	}, func(__weftW __weftIO.Writer) __weftError {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/emails/auth.weft", 0, "<h1 style=\"margin: 0 0 16px; font-size: 24px; line-height: 1.25;\">Confirm your email address</h1><p style=\"margin: 0;\">Choose a password to finish creating your account. The link works for 24 hours.</p>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := /*line auth.weft:8:9*/ Button(__weftW, ButtonProps{
-			/*line auth.weft:8:16*/ Href: /*line auth.weft:8:22*/ URL,
+		if __weftErr := /*line auth.weft:8:3*/ Button(__weftW, ButtonProps{
+			/*line auth.weft:8:10*/ Href: /*line auth.weft:8:16*/ URL,
 		}, func(__weftW __weftIO.Writer) __weftError {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/emails/auth.weft", 1, "Create account"); __weftErr != __weftOK {
 				return __weftErr
@@ -71,15 +71,15 @@ func AccountExists(__weftW __weftIO.Writer, __weftProps AccountExistsProps, __we
 	_ = LoginURL
 	ResetURL := __weftProps.ResetURL
 	_ = ResetURL
-	if __weftErr := /*line auth.weft:15:5*/ Layout(__weftW, LayoutProps{
-		/*line auth.weft:15:12*/ Title:/*line auth.weft:15:19*/ "You already have an account",
-		/*line auth.weft:15:48*/ Preview:/*line auth.weft:15:57*/ "Sign in or choose a new password.",
+	if __weftErr := /*line auth.weft:15:2*/ Layout(__weftW, LayoutProps{
+		/*line auth.weft:15:9*/ Title:/*line auth.weft:15:16*/ "You already have an account",
+		/*line auth.weft:15:45*/ Preview:/*line auth.weft:15:54*/ "Sign in or choose a new password.",
 	}, func(__weftW __weftIO.Writer) __weftError {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/emails/auth.weft", 3, "<h1 style=\"margin: 0 0 16px; font-size: 24px; line-height: 1.25;\">You already have an account</h1><p style=\"margin: 0;\">Someone tried to sign up with this address, which already has an account. If it was you, sign in instead.</p>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := /*line auth.weft:18:9*/ Button(__weftW, ButtonProps{
-			/*line auth.weft:18:16*/ Href: /*line auth.weft:18:22*/ LoginURL,
+		if __weftErr := /*line auth.weft:18:3*/ Button(__weftW, ButtonProps{
+			/*line auth.weft:18:10*/ Href: /*line auth.weft:18:16*/ LoginURL,
 		}, func(__weftW __weftIO.Writer) __weftError {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/emails/auth.weft", 4, "Sign in"); __weftErr != __weftOK {
 				return __weftErr
@@ -91,7 +91,7 @@ func AccountExists(__weftW __weftIO.Writer, __weftProps AccountExistsProps, __we
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/emails/auth.weft", 5, "<p style=\"margin: 0; font-size: 14px;\">Forgot your password? <a href=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.URL /*line auth.weft:19:78*/ (__weftW, ( /*line auth.weft:19:78*/ ResetURL)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.URL /*line auth.weft:19:72*/ (__weftW, ( /*line auth.weft:19:72*/ ResetURL)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/emails/auth.weft", 6, "\">Choose a new one</a> within one hour. If it was not you, ignore this email.</p>"); __weftErr != __weftOK {
@@ -115,15 +115,15 @@ func ResetPassword(__weftW __weftIO.Writer, __weftProps ResetPasswordProps, __we
 	var __weftOK __weftError
 	URL := __weftProps.URL
 	_ = URL
-	if __weftErr := /*line auth.weft:25:5*/ Layout(__weftW, LayoutProps{
-		/*line auth.weft:25:12*/ Title:/*line auth.weft:25:19*/ "Reset your password",
-		/*line auth.weft:25:40*/ Preview:/*line auth.weft:25:49*/ "Choose a new password within one hour.",
+	if __weftErr := /*line auth.weft:25:2*/ Layout(__weftW, LayoutProps{
+		/*line auth.weft:25:9*/ Title:/*line auth.weft:25:16*/ "Reset your password",
+		/*line auth.weft:25:37*/ Preview:/*line auth.weft:25:46*/ "Choose a new password within one hour.",
 	}, func(__weftW __weftIO.Writer) __weftError {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/emails/auth.weft", 7, "<h1 style=\"margin: 0 0 16px; font-size: 24px; line-height: 1.25;\">Reset your password</h1><p style=\"margin: 0;\">Choose a new password for your account. The link works once, for one hour.</p>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := /*line auth.weft:28:9*/ Button(__weftW, ButtonProps{
-			/*line auth.weft:28:16*/ Href: /*line auth.weft:28:22*/ URL,
+		if __weftErr := /*line auth.weft:28:3*/ Button(__weftW, ButtonProps{
+			/*line auth.weft:28:10*/ Href: /*line auth.weft:28:16*/ URL,
 		}, func(__weftW __weftIO.Writer) __weftError {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/emails/auth.weft", 8, "Choose a new password"); __weftErr != __weftOK {
 				return __weftErr
@@ -153,14 +153,14 @@ func PasswordChanged(__weftW __weftIO.Writer, __weftProps PasswordChangedProps, 
 	var __weftOK __weftError
 	ResetURL := __weftProps.ResetURL
 	_ = ResetURL
-	if __weftErr := /*line auth.weft:35:5*/ Layout(__weftW, LayoutProps{
-		/*line auth.weft:35:12*/ Title:/*line auth.weft:35:19*/ "Your password was changed",
-		/*line auth.weft:35:46*/ Preview:/*line auth.weft:35:55*/ "You were signed out on all other devices.",
+	if __weftErr := /*line auth.weft:35:2*/ Layout(__weftW, LayoutProps{
+		/*line auth.weft:35:9*/ Title:/*line auth.weft:35:16*/ "Your password was changed",
+		/*line auth.weft:35:43*/ Preview:/*line auth.weft:35:52*/ "You were signed out on all other devices.",
 	}, func(__weftW __weftIO.Writer) __weftError {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/emails/auth.weft", 10, "<h1 style=\"margin: 0 0 16px; font-size: 24px; line-height: 1.25;\">Your password was changed</h1><p style=\"margin: 0;\">The password of your account was just changed, and you were signed out on all other devices.</p><p style=\"margin: 16px 0 0;\">If it was not you, someone may be able to read your email. Secure your mailbox, then <a href=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.URL /*line auth.weft:38:131*/ (__weftW, ( /*line auth.weft:38:131*/ ResetURL)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.URL /*line auth.weft:38:125*/ (__weftW, ( /*line auth.weft:38:125*/ ResetURL)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/emails/auth.weft", 11, "\">reset your password</a>.</p>"); __weftErr != __weftOK {

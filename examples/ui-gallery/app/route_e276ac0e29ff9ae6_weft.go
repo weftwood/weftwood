@@ -37,11 +37,11 @@ type ThemeToggleProps = components.ThemeToggleProps
 
 // LayoutProps holds the props for Layout.
 type weftRoutee276ac0e29ff9ae6LayoutProps struct {
-	/*line layout.weft:24:17*/ head/*line layout.weft:24:22*/ render.Children
-	/*line layout.weft:24:39*/ data/*line layout.weft:24:44*/ weftRoutee276ac0e29ff9ae6Data
+	/*line layout.weft:25:17*/ head/*line layout.weft:25:22*/ render.Children
+	/*line layout.weft:25:39*/ data/*line layout.weft:25:44*/ weftRoutee276ac0e29ff9ae6Data
 }
 
-//line layout.weft:24:6
+//line layout.weft:25:6
 func weftRoutee276ac0e29ff9ae6Layout(__weftW __weftIO.Writer, __weftProps weftRoutee276ac0e29ff9ae6LayoutProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -52,7 +52,7 @@ func weftRoutee276ac0e29ff9ae6Layout(__weftW __weftIO.Writer, __weftProps weftRo
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/app/layout.weft", 0, "<!doctype html><html lang=\"en\" data-theme=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line layout.weft:26:32*/ (__weftW, ( /*line layout.weft:26:32*/ string(data))); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line layout.weft:27:29*/ (__weftW, ( /*line layout.weft:27:29*/ string(data))); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/app/layout.weft", 1, "\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"); __weftErr != __weftOK {
@@ -64,9 +64,9 @@ func weftRoutee276ac0e29ff9ae6Layout(__weftW __weftIO.Writer, __weftProps weftRo
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/app/layout.weft", 2, "</head><body class=\"bg-ui-background text-ui-foreground\"><header class=\"gallery-header\"><a href=\"/\">Weftwood UI</a>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line layout.weft:35:17*/ ThemeToggle(__weftW, ThemeToggleProps{
-		/*line layout.weft:35:29*/ Action:/*line layout.weft:35:37*/ "/theme",
-		/*line layout.weft:35:45*/ Theme:/*line layout.weft:35:52*/ data,
+	if __weftErr := /*line layout.weft:36:5*/ ThemeToggle(__weftW, ThemeToggleProps{
+		/*line layout.weft:36:17*/ Action:/*line layout.weft:36:25*/ "/theme",
+		/*line layout.weft:36:33*/ Theme:/*line layout.weft:36:40*/ data,
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}

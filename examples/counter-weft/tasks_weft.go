@@ -15,9 +15,9 @@ func Tasks(__weftW __weftIO.Writer /*line tasks.weft:3:23*/, props /*line tasks.
 	if __weftErr != __weftOK {
 		return __weftErr
 	}
-	__weftState0 := /*line tasks.weft:4:18*/ props.Tasks
+	__weftState0 := /*line tasks.weft:4:15*/ props.Tasks
 	_ = __weftState0
-	__weftState1 := /*line tasks.weft:5:20*/ string(props.Message)
+	__weftState1 := /*line tasks.weft:5:17*/ string(props.Message)
 	_ = __weftState1
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/counter-weft/tasks.weft", 0, "<section"); __weftErr != __weftOK {
 		return __weftErr
@@ -29,7 +29,7 @@ func Tasks(__weftW __weftIO.Writer /*line tasks.weft:3:23*/, props /*line tasks.
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandInputValue(__weftW,
-		( /*line tasks.weft:40:190*/ string(props.Title)),
+		( /*line tasks.weft:40:181*/ string(props.Title)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -37,7 +37,7 @@ func Tasks(__weftW __weftIO.Writer /*line tasks.weft:3:23*/, props /*line tasks.
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line tasks.weft:52:86*/ string(__weftState1)),
+		( /*line tasks.weft:52:80*/ string(__weftState1)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -45,9 +45,9 @@ func Tasks(__weftW __weftIO.Writer /*line tasks.weft:3:23*/, props /*line tasks.
 		return __weftErr
 	}
 	__weftSeen5 := make(map[string]struct{})
-	for _, __weftItem5 := range /*line tasks.weft:57:33*/ __weftState0 {
+	for _, __weftItem5 := range /*line tasks.weft:57:24*/ __weftState0 {
 		__weftKey5 := __weftRender.IslandKey(
-			( /*line tasks.weft:57:44*/ string(__weftItem5.ID)),
+			( /*line tasks.weft:57:35*/ string(__weftItem5.ID)),
 		)
 		if __weftErr := __weftRender.UniqueIslandKey(__weftSeen5, __weftKey5); __weftErr != __weftOK {
 			return __weftErr
@@ -64,7 +64,7 @@ func Tasks(__weftW __weftIO.Writer /*line tasks.weft:3:23*/, props /*line tasks.
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line tasks.weft:59:44*/ string(__weftItem5.Title)),
+			( /*line tasks.weft:59:29*/ string(__weftItem5.Title)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -72,7 +72,7 @@ func Tasks(__weftW __weftIO.Writer /*line tasks.weft:3:23*/, props /*line tasks.
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandInputValue(__weftW,
-			( /*line tasks.weft:60:165*/ string(__weftItem5.Title)),
+			( /*line tasks.weft:60:150*/ string(__weftItem5.Title)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -80,7 +80,7 @@ func Tasks(__weftW __weftIO.Writer /*line tasks.weft:3:23*/, props /*line tasks.
 			return __weftErr
 		}
 		if __weftErr := __weftRender.URL(__weftW,
-			/*line tasks.weft:61:48*/ (("/tasks/" + string(__weftItem5.ID)) + "/remove"),
+			/*line tasks.weft:61:33*/ (("/tasks/" + string(__weftItem5.ID)) + "/remove"),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}

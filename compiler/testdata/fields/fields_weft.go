@@ -55,29 +55,29 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 	if __weftErr != __weftOK {
 		return __weftErr
 	}
-	__weftState0 := /*line fields.weft:31:19*/ string(props.Choice)
+	__weftState0 := /*line fields.weft:31:16*/ string(props.Choice)
 	_ = __weftState0
-	__weftState1 := /*line fields.weft:32:18*/ int64(props.Level)
+	__weftState1 := /*line fields.weft:32:15*/ int64(props.Level)
 	_ = __weftState1
-	__weftState2 := /*line fields.weft:33:20*/ props.Options
+	__weftState2 := /*line fields.weft:33:17*/ props.Options
 	_ = __weftState2
-	__weftState3 := /*line fields.weft:34:17*/ bool(props.More)
+	__weftState3 := /*line fields.weft:34:14*/ bool(props.More)
 	_ = __weftState3
-	__weftState4 := /*line fields.weft:35:17*/ string(props.Note)
+	__weftState4 := /*line fields.weft:35:14*/ string(props.Note)
 	_ = __weftState4
-	__weftState5 := /*line fields.weft:36:19*/ float64(props.Amount)
+	__weftState5 := /*line fields.weft:36:16*/ float64(props.Amount)
 	_ = __weftState5
-	__weftState6 := /*line fields.weft:37:19*/ int64(props.Volume)
+	__weftState6 := /*line fields.weft:37:16*/ int64(props.Volume)
 	_ = __weftState6
-	__weftState7 := /*line fields.weft:38:16*/ int64(props.Max)
+	__weftState7 := /*line fields.weft:38:13*/ int64(props.Max)
 	_ = __weftState7
-	__weftState8 := /*line fields.weft:39:21*/ string(props.Quantity)
+	__weftState8 := /*line fields.weft:39:18*/ string(props.Quantity)
 	_ = __weftState8
-	__weftState9 := /*line fields.weft:40:16*/ string(props.Day)
+	__weftState9 := /*line fields.weft:40:13*/ string(props.Day)
 	_ = __weftState9
-	__weftState10 := /*line fields.weft:41:17*/ string(props.Mail)
+	__weftState10 := /*line fields.weft:41:14*/ string(props.Mail)
 	_ = __weftState10
-	__weftState11 := /*line fields.weft:42:17*/ props.Rows
+	__weftState11 := /*line fields.weft:42:14*/ props.Rows
 	_ = __weftState11
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 0, "<form data-w-b=\"1\""); __weftErr != __weftOK {
 		return __weftErr
@@ -90,7 +90,7 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 	}
 	{
 		__weftChoice := __weftRender.Choice(
-			( /*line fields.weft:65:35*/ string(__weftState0)),
+			( /*line fields.weft:65:29*/ string(__weftState0)),
 		)
 		_ = __weftChoice
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 2, "<select data-w-b=\"2\" id=\"simple\"><option value=\"\""); __weftErr != __weftOK {
@@ -123,7 +123,7 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 	}
 	{
 		__weftChoice := __weftRender.Choice(
-			( /*line fields.weft:70:34*/ string(__weftState0)),
+			( /*line fields.weft:70:28*/ string(__weftState0)),
 		)
 		_ = __weftChoice
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 9, "<select data-w-b=\"3\" id=\"bound\"><option value=\"a\""); __weftErr != __weftOK {
@@ -148,7 +148,7 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 	}
 	{
 		__weftChoice := __weftRender.Choice(
-			( /*line fields.weft:74:34*/ int64(__weftState1)),
+			( /*line fields.weft:74:28*/ int64(__weftState1)),
 		)
 		_ = __weftChoice
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 14, "<select data-w-b=\"4\" id=\"level\"><option value=\"1\""); __weftErr != __weftOK {
@@ -163,7 +163,7 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 			return __weftErr
 		}
 		if __weftErr := __weftRender.Option(__weftW,
-			( /*line fields.weft:76:27*/ int64(2)),
+			( /*line fields.weft:76:18*/ int64(2)),
 			__weftChoice); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -181,16 +181,16 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 	}
 	{
 		__weftChoice := __weftRender.Choice(
-			( /*line fields.weft:79:35*/ string(__weftState0)),
+			( /*line fields.weft:79:29*/ string(__weftState0)),
 		)
 		_ = __weftChoice
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 20, "<select data-w-b=\"5\" id=\"listed\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		__weftSeen6 := make(map[string]struct{})
-		for _, __weftItem6 := range /*line fields.weft:80:35*/ __weftState2 {
+		for _, __weftItem6 := range /*line fields.weft:80:26*/ __weftState2 {
 			__weftKey6 := __weftRender.IslandKey(
-				( /*line fields.weft:80:48*/ string(__weftItem6.ID)),
+				( /*line fields.weft:80:39*/ string(__weftItem6.ID)),
 			)
 			if __weftErr := __weftRender.UniqueIslandKey(__weftSeen6, __weftKey6); __weftErr != __weftOK {
 				return __weftErr
@@ -207,7 +207,7 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 				return __weftErr
 			}
 			if __weftErr := __weftRender.Option(__weftW,
-				( /*line fields.weft:81:31*/ string(__weftItem6.ID)),
+				( /*line fields.weft:81:19*/ string(__weftItem6.ID)),
 				__weftChoice); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -215,7 +215,7 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 				return __weftErr
 			}
 			if __weftErr := __weftRender.IslandValue(__weftW,
-				( /*line fields.weft:81:43*/ string(__weftItem6.Label)),
+				( /*line fields.weft:81:31*/ string(__weftItem6.Label)),
 			); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -229,7 +229,7 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 	}
 	{
 		__weftChoice := __weftRender.Choice(
-			( /*line fields.weft:84:36*/ string(__weftState0)),
+			( /*line fields.weft:84:30*/ string(__weftState0)),
 		)
 		_ = __weftChoice
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 26, "<select data-w-b=\"9\" id=\"grouped\"><option value=\"-\""); __weftErr != __weftOK {
@@ -243,7 +243,7 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 28, ">None</option>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if /*line fields.weft:86:15*/ bool(__weftState3) {
+		if /*line fields.weft:86:6*/ bool(__weftState3) {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 29, "<!--w:b10:1--><optgroup label=\"More\"><option value=\"b\""); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -282,7 +282,7 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 	}
 	{
 		__weftChoice := __weftRender.Choice(
-			( /*line fields.weft:95:42*/ string(__weftState0)),
+			( /*line fields.weft:95:36*/ string(__weftState0)),
 		)
 		_ = __weftChoice
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 38, "<select data-w-b=\"11\" id=\"tall\" size=\"3\"><option value=\"a\""); __weftErr != __weftOK {
@@ -307,16 +307,16 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 	}
 	{
 		__weftChoice := __weftRender.Choice(
-			( /*line fields.weft:99:33*/ string(props.Plan)),
+			( /*line fields.weft:99:27*/ string(props.Plan)),
 		)
 		_ = __weftChoice
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 43, "<select data-w-b=\"15\" id=\"plan\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		__weftSeen12 := make(map[string]struct{})
-		for _, __weftItem12 := range /*line fields.weft:100:35*/ __weftState2 {
+		for _, __weftItem12 := range /*line fields.weft:100:26*/ __weftState2 {
 			__weftKey12 := __weftRender.IslandKey(
-				( /*line fields.weft:100:48*/ string(__weftItem12.ID)),
+				( /*line fields.weft:100:39*/ string(__weftItem12.ID)),
 			)
 			if __weftErr := __weftRender.UniqueIslandKey(__weftSeen12, __weftKey12); __weftErr != __weftOK {
 				return __weftErr
@@ -333,7 +333,7 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 				return __weftErr
 			}
 			if __weftErr := __weftRender.Option(__weftW,
-				( /*line fields.weft:101:31*/ string(__weftItem12.ID)),
+				( /*line fields.weft:101:19*/ string(__weftItem12.ID)),
 				__weftChoice); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -341,7 +341,7 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 				return __weftErr
 			}
 			if __weftErr := __weftRender.IslandValue(__weftW,
-				( /*line fields.weft:101:43*/ string(__weftItem12.Label)),
+				( /*line fields.weft:101:31*/ string(__weftItem12.Label)),
 			); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -355,25 +355,25 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 	}
 	{
 		__weftChoice := __weftRender.Choice(
-			( /*line fields.weft:104:35*/ pick(1)),
+			( /*line fields.weft:104:29*/ pick(1)),
 		)
 		_ = __weftChoice
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 49, "<select id=\"server\"><!--w:o16-->"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		for /*line fields.weft:105:16*/ _, size := range sizes() {
+		for /*line fields.weft:105:7*/ _, size := range sizes() {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 50, "<option"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.Option(__weftW,
-				( /*line fields.weft:106:31*/ size),
+				( /*line fields.weft:106:19*/ size),
 				__weftChoice); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 51, ">"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line fields.weft:106:38*/ (__weftW, ( /*line fields.weft:106:38*/ size)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line fields.weft:106:26*/ (__weftW, ( /*line fields.weft:106:26*/ size)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 52, "</option>"); __weftErr != __weftOK {
@@ -388,7 +388,7 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandTextarea(__weftW,
-		( /*line fields.weft:109:29*/ string(__weftState4)),
+		( /*line fields.weft:109:23*/ string(__weftState4)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -396,7 +396,7 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandTextarea(__weftW,
-		( /*line fields.weft:110:102*/ string(__weftState4)),
+		( /*line fields.weft:110:96*/ string(__weftState4)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -404,7 +404,7 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandTextarea(__weftW,
-		( /*line fields.weft:111:29*/ string(props.Plan)),
+		( /*line fields.weft:111:23*/ string(props.Plan)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -412,7 +412,7 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line fields.weft:112:59*/ float64(__weftState5)),
+		( /*line fields.weft:112:53*/ float64(__weftState5)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -420,7 +420,7 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line fields.weft:113:50*/ string(__weftState8)),
+		( /*line fields.weft:113:44*/ string(__weftState8)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -428,7 +428,7 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line fields.weft:114:47*/ int64(__weftState6)),
+		( /*line fields.weft:114:41*/ int64(__weftState6)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -436,7 +436,7 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line fields.weft:114:60*/ int64(__weftState7)),
+		( /*line fields.weft:114:54*/ int64(__weftState7)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -444,7 +444,7 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line fields.weft:115:43*/ string(__weftState9)),
+		( /*line fields.weft:115:37*/ string(__weftState9)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -452,7 +452,7 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandInputValue(__weftW,
-		( /*line fields.weft:116:45*/ string(__weftState10)),
+		( /*line fields.weft:116:39*/ string(__weftState10)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -460,9 +460,9 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 		return __weftErr
 	}
 	__weftSeen26 := make(map[string]struct{})
-	for _, __weftItem26 := range /*line fields.weft:118:32*/ __weftState11 {
+	for _, __weftItem26 := range /*line fields.weft:118:23*/ __weftState11 {
 		__weftKey26 := __weftRender.IslandKey(
-			( /*line fields.weft:118:42*/ string(__weftItem26.ID)),
+			( /*line fields.weft:118:33*/ string(__weftItem26.ID)),
 		)
 		if __weftErr := __weftRender.UniqueIslandKey(__weftSeen26, __weftKey26); __weftErr != __weftOK {
 			return __weftErr
@@ -480,7 +480,7 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 		}
 		{
 			__weftChoice := __weftRender.Choice(
-				( /*line fields.weft:120:54*/ string(__weftItem26.Label)),
+				( /*line fields.weft:120:39*/ string(__weftItem26.Label)),
 			)
 			_ = __weftChoice
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 66, "<select data-w-b=\"27\" aria-label=\"Label\"><option value=\"a\""); __weftErr != __weftOK {
@@ -507,7 +507,7 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandTextarea(__weftW,
-			( /*line fields.weft:124:49*/ string(__weftItem26.Label)),
+			( /*line fields.weft:124:34*/ string(__weftItem26.Label)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -529,9 +529,9 @@ func Groups(__weftW __weftIO.Writer /*line fields.weft:142:24*/, props /*line fi
 	if __weftErr != __weftOK {
 		return __weftErr
 	}
-	__weftState0 := /*line fields.weft:143:18*/ props.Items
+	__weftState0 := /*line fields.weft:143:15*/ props.Items
 	_ = __weftState0
-	__weftState1 := /*line fields.weft:144:17*/ bool(props.Open)
+	__weftState1 := /*line fields.weft:144:14*/ bool(props.Open)
 	_ = __weftState1
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 74, "<section data-w-b=\"1\""); __weftErr != __weftOK {
 		return __weftErr
@@ -543,14 +543,14 @@ func Groups(__weftW __weftIO.Writer /*line fields.weft:142:24*/, props /*line fi
 		return __weftErr
 	}
 	__weftSeen2 := make(map[string]struct{})
-	for _, __weftItem2 := range /*line fields.weft:153:33*/ __weftState0 {
+	for _, __weftItem2 := range /*line fields.weft:153:24*/ __weftState0 {
 		__weftKey2 := __weftRender.IslandKey(
-			( /*line fields.weft:153:44*/ string(__weftItem2.ID)),
+			( /*line fields.weft:153:35*/ string(__weftItem2.ID)),
 		)
 		if __weftErr := __weftRender.UniqueIslandKey(__weftSeen2, __weftKey2); __weftErr != __weftOK {
 			return __weftErr
 		}
-		__weftItem2State0 := /*line fields.weft:154:29*/ false
+		__weftItem2State0 := /*line fields.weft:154:17*/ false
 		_ = __weftItem2State0
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 76, "<tr data-k=\""); __weftErr != __weftOK {
 			return __weftErr
@@ -564,7 +564,7 @@ func Groups(__weftW __weftIO.Writer /*line fields.weft:142:24*/, props /*line fi
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line fields.weft:156:61*/ bool(__weftItem2State0)),
+			( /*line fields.weft:156:46*/ bool(__weftItem2State0)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -572,19 +572,19 @@ func Groups(__weftW __weftIO.Writer /*line fields.weft:142:24*/, props /*line fi
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line fields.weft:156:103*/ string(__weftItem2.Name)),
+			( /*line fields.weft:156:88*/ string(__weftItem2.Name)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 79, "<!--/w:t4--></button></td></tr>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if /*line fields.weft:158:19*/ bool(__weftItem2State0) || bool(__weftState1) {
+		if /*line fields.weft:158:7*/ bool(__weftItem2State0) || bool(__weftState1) {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 80, "<!--w:b5:1--><tr class=\"detail\"><td><input data-w-b=\"6\" aria-label=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.IslandValue(__weftW,
-				( /*line fields.weft:160:43*/ string(__weftItem2.Name)),
+				( /*line fields.weft:160:25*/ string(__weftItem2.Name)),
 			); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -592,9 +592,9 @@ func Groups(__weftW __weftIO.Writer /*line fields.weft:142:24*/, props /*line fi
 				return __weftErr
 			}
 			__weftSeen7 := make(map[string]struct{})
-			for _, __weftItem7 := range /*line fields.weft:162:48*/ __weftItem2.Tags {
+			for _, __weftItem7 := range /*line fields.weft:162:27*/ __weftItem2.Tags {
 				__weftKey7 := __weftRender.IslandKey(
-					( /*line fields.weft:162:63*/ string(__weftItem7.ID)),
+					( /*line fields.weft:162:42*/ string(__weftItem7.ID)),
 				)
 				if __weftErr := __weftRender.UniqueIslandKey(__weftSeen7, __weftKey7); __weftErr != __weftOK {
 					return __weftErr
@@ -611,7 +611,7 @@ func Groups(__weftW __weftIO.Writer /*line fields.weft:142:24*/, props /*line fi
 					return __weftErr
 				}
 				if __weftErr := __weftRender.IslandValue(__weftW,
-					( /*line fields.weft:163:37*/ string(__weftItem7.Label)),
+					( /*line fields.weft:163:13*/ string(__weftItem7.Label)),
 				); __weftErr != __weftOK {
 					return __weftErr
 				}
@@ -635,9 +635,9 @@ func Groups(__weftW __weftIO.Writer /*line fields.weft:142:24*/, props /*line fi
 		return __weftErr
 	}
 	__weftSeen11 := make(map[string]struct{})
-	for _, __weftItem11 := range /*line fields.weft:171:33*/ __weftState0 {
+	for _, __weftItem11 := range /*line fields.weft:171:24*/ __weftState0 {
 		__weftKey11 := __weftRender.IslandKey(
-			( /*line fields.weft:171:44*/ string(__weftItem11.ID)),
+			( /*line fields.weft:171:35*/ string(__weftItem11.ID)),
 		)
 		if __weftErr := __weftRender.UniqueIslandKey(__weftSeen11, __weftKey11); __weftErr != __weftOK {
 			return __weftErr
@@ -654,7 +654,7 @@ func Groups(__weftW __weftIO.Writer /*line fields.weft:142:24*/, props /*line fi
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line fields.weft:172:21*/ string(__weftItem11.Name)),
+			( /*line fields.weft:172:9*/ string(__weftItem11.Name)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -662,7 +662,7 @@ func Groups(__weftW __weftIO.Writer /*line fields.weft:142:24*/, props /*line fi
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line fields.weft:173:21*/ int64(len(__weftItem11.Tags))),
+			( /*line fields.weft:173:9*/ int64(len(__weftItem11.Tags))),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -670,7 +670,7 @@ func Groups(__weftW __weftIO.Writer /*line fields.weft:142:24*/, props /*line fi
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line fields.weft:174:27*/ string(__weftItem11.Name)),
+			( /*line fields.weft:174:15*/ string(__weftItem11.Name)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -682,9 +682,9 @@ func Groups(__weftW __weftIO.Writer /*line fields.weft:142:24*/, props /*line fi
 		return __weftErr
 	}
 	__weftSeen16 := make(map[string]struct{})
-	for _, __weftItem16 := range /*line fields.weft:178:33*/ __weftState0 {
+	for _, __weftItem16 := range /*line fields.weft:178:24*/ __weftState0 {
 		__weftKey16 := __weftRender.IslandKey(
-			( /*line fields.weft:178:44*/ string(__weftItem16.ID)),
+			( /*line fields.weft:178:35*/ string(__weftItem16.ID)),
 		)
 		if __weftErr := __weftRender.UniqueIslandKey(__weftSeen16, __weftKey16); __weftErr != __weftOK {
 			return __weftErr
@@ -701,7 +701,7 @@ func Groups(__weftW __weftIO.Writer /*line fields.weft:142:24*/, props /*line fi
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line fields.weft:179:20*/ string(__weftItem16.Name)),
+			( /*line fields.weft:179:8*/ string(__weftItem16.Name)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -709,7 +709,7 @@ func Groups(__weftW __weftIO.Writer /*line fields.weft:142:24*/, props /*line fi
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line fields.weft:179:37*/ int64(len(__weftItem16.Tags))),
+			( /*line fields.weft:179:25*/ int64(len(__weftItem16.Tags))),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -742,7 +742,7 @@ func Plain(__weftW __weftIO.Writer, __weftProps PlainProps, __weftChildren __wef
 	_ = Text
 	{
 		__weftChoice := __weftRender.Choice(
-			( /*line fields.weft:186:19*/ Choice),
+			( /*line fields.weft:186:16*/ Choice),
 		)
 		_ = __weftChoice
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 100, "<select><option value=\"a\""); __weftErr != __weftOK {
@@ -756,19 +756,19 @@ func Plain(__weftW __weftIO.Writer, __weftProps PlainProps, __weftChildren __wef
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 102, ">A</option>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		for /*line fields.weft:188:12*/ _, name := range []string{"b", "c&d"} {
+		for /*line fields.weft:188:6*/ _, name := range []string{"b", "c&d"} {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 103, "<option"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.Option(__weftW,
-				( /*line fields.weft:189:27*/ name),
+				( /*line fields.weft:189:18*/ name),
 				__weftChoice); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 104, " class=\"more\">"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line fields.weft:189:47*/ (__weftW, ( /*line fields.weft:189:47*/ name)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line fields.weft:189:38*/ (__weftW, ( /*line fields.weft:189:38*/ name)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 105, "</option>"); __weftErr != __weftOK {
@@ -781,25 +781,25 @@ func Plain(__weftW __weftIO.Writer, __weftProps PlainProps, __weftChildren __wef
 	}
 	{
 		__weftChoice := __weftRender.Choice(
-			( /*line fields.weft:192:32*/ Level),
+			( /*line fields.weft:192:29*/ Level),
 		)
 		_ = __weftChoice
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 107, "<select name=\"level\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		for /*line fields.weft:193:12*/ _, size := range sizes() {
+		for /*line fields.weft:193:6*/ _, size := range sizes() {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 108, "<option"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.Option(__weftW,
-				( /*line fields.weft:194:27*/ size),
+				( /*line fields.weft:194:18*/ size),
 				__weftChoice); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 109, ">"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line fields.weft:194:34*/ (__weftW, ( /*line fields.weft:194:34*/ size)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line fields.weft:194:25*/ (__weftW, ( /*line fields.weft:194:25*/ size)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 110, "</option>"); __weftErr != __weftOK {
@@ -813,7 +813,7 @@ func Plain(__weftW __weftIO.Writer, __weftProps PlainProps, __weftChildren __wef
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 112, "<textarea>\n"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line fields.weft:197:15*/ (__weftW, ( /*line fields.weft:197:15*/ Text)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line fields.weft:197:12*/ (__weftW, ( /*line fields.weft:197:12*/ Text)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 113, "</textarea>"); __weftErr != __weftOK {

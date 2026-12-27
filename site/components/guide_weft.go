@@ -14,17 +14,17 @@ import (
 
 // Blocks renders a guide. Everything in it is text that the compiler escapes.
 
-//line guide.weft:54:1
+//line guide.weft:53:1
 // Item leaves out the paragraph of a list item with a single one.
 
-//line guide.weft:105:1
+//line guide.weft:104:1
 type CopyProps struct {
 	Label string
 }
 
 // Copy puts the code beside it on the clipboard.
 
-//line guide.weft:150:1
+//line guide.weft:149:1
 func current(yes bool) string {
 	if yes {
 		return "page"
@@ -34,38 +34,38 @@ func current(yes bool) string {
 
 // BlocksProps holds the props for Blocks.
 type BlocksProps struct {
-	/*line guide.weft:9:17*/ List /*line guide.weft:9:22*/ []guides.Block
+	/*line guide.weft:8:17*/ List /*line guide.weft:8:22*/ []guides.Block
 }
 
-//line guide.weft:9:6
+//line guide.weft:8:6
 func Blocks(__weftW __weftIO.Writer, __weftProps BlocksProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
 	List := __weftProps.List
 	_ = List
-	for /*line guide.weft:10:5*/ _, b := range List {
-		if /*line guide.weft:11:5*/ b.Kind == guides.Heading {
-			if __weftErr := /*line guide.weft:12:4*/ Heading(__weftW, HeadingProps{
-				/*line guide.weft:12:12*/ Block: /*line guide.weft:12:19*/ b,
+	for /*line guide.weft:9:5*/ _, b := range List {
+		if /*line guide.weft:10:5*/ b.Kind == guides.Heading {
+			if __weftErr := /*line guide.weft:11:4*/ Heading(__weftW, HeadingProps{
+				/*line guide.weft:11:12*/ Block: /*line guide.weft:11:19*/ b,
 			}, __weftRender.NoChildren()); __weftErr != __weftOK {
 				return __weftErr
 			}
-		} else if /*line guide.weft:13:12*/ b.Kind == guides.Code {
-			if __weftErr := /*line guide.weft:14:4*/ Code(__weftW, CodeProps{
-				/*line guide.weft:14:9*/ Tokens: /*line guide.weft:14:17*/ b.Tokens,
+		} else if /*line guide.weft:12:12*/ b.Kind == guides.Code {
+			if __weftErr := /*line guide.weft:13:4*/ Code(__weftW, CodeProps{
+				/*line guide.weft:13:9*/ Tokens: /*line guide.weft:13:17*/ b.Tokens,
 			}, __weftRender.NoChildren()); __weftErr != __weftOK {
 				return __weftErr
 			}
-		} else if /*line guide.weft:15:12*/ b.Kind == guides.List {
+		} else if /*line guide.weft:14:12*/ b.Kind == guides.List {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 0, "<ul>"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			for /*line guide.weft:17:8*/ _, item := range b.Items {
+			for /*line guide.weft:16:8*/ _, item := range b.Items {
 				if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 1, "<li>"); __weftErr != __weftOK {
 					return __weftErr
 				}
-				if __weftErr := /*line guide.weft:18:10*/ Item(__weftW, ItemProps{
-					/*line guide.weft:18:15*/ Content: /*line guide.weft:18:24*/ item,
+				if __weftErr := /*line guide.weft:17:10*/ Item(__weftW, ItemProps{
+					/*line guide.weft:17:15*/ Content: /*line guide.weft:17:24*/ item,
 				}, __weftRender.NoChildren()); __weftErr != __weftOK {
 					return __weftErr
 				}
@@ -76,16 +76,16 @@ func Blocks(__weftW __weftIO.Writer, __weftProps BlocksProps, __weftChildren __w
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 3, "</ul>"); __weftErr != __weftOK {
 				return __weftErr
 			}
-		} else if /*line guide.weft:21:12*/ b.Kind == guides.Numbered {
+		} else if /*line guide.weft:20:12*/ b.Kind == guides.Numbered {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 4, "<ol>"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			for /*line guide.weft:23:8*/ _, item := range b.Items {
+			for /*line guide.weft:22:8*/ _, item := range b.Items {
 				if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 5, "<li>"); __weftErr != __weftOK {
 					return __weftErr
 				}
-				if __weftErr := /*line guide.weft:24:10*/ Item(__weftW, ItemProps{
-					/*line guide.weft:24:15*/ Content: /*line guide.weft:24:24*/ item,
+				if __weftErr := /*line guide.weft:23:10*/ Item(__weftW, ItemProps{
+					/*line guide.weft:23:15*/ Content: /*line guide.weft:23:24*/ item,
 				}, __weftRender.NoChildren()); __weftErr != __weftOK {
 					return __weftErr
 				}
@@ -96,16 +96,16 @@ func Blocks(__weftW __weftIO.Writer, __weftProps BlocksProps, __weftChildren __w
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 7, "</ol>"); __weftErr != __weftOK {
 				return __weftErr
 			}
-		} else if /*line guide.weft:27:12*/ b.Kind == guides.Table {
+		} else if /*line guide.weft:26:12*/ b.Kind == guides.Table {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 8, "<div class=\"table\" tabindex=\"0\" role=\"region\" aria-label=\"Table\"><table><thead><tr>"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			for /*line guide.weft:32:11*/ _, cell := range b.Head {
+			for /*line guide.weft:31:11*/ _, cell := range b.Head {
 				if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 9, "<th scope=\"col\">"); __weftErr != __weftOK {
 					return __weftErr
 				}
-				if __weftErr := /*line guide.weft:33:25*/ Inline(__weftW, InlineProps{
-					/*line guide.weft:33:32*/ List: /*line guide.weft:33:38*/ cell,
+				if __weftErr := /*line guide.weft:32:25*/ Inline(__weftW, InlineProps{
+					/*line guide.weft:32:32*/ List: /*line guide.weft:32:38*/ cell,
 				}, __weftRender.NoChildren()); __weftErr != __weftOK {
 					return __weftErr
 				}
@@ -116,16 +116,16 @@ func Blocks(__weftW __weftIO.Writer, __weftProps BlocksProps, __weftChildren __w
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 11, "</tr></thead><tbody>"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			for /*line guide.weft:38:10*/ _, row := range b.Rows {
+			for /*line guide.weft:37:10*/ _, row := range b.Rows {
 				if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 12, "<tr>"); __weftErr != __weftOK {
 					return __weftErr
 				}
-				for /*line guide.weft:40:12*/ _, cell := range row {
+				for /*line guide.weft:39:12*/ _, cell := range row {
 					if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 13, "<td>"); __weftErr != __weftOK {
 						return __weftErr
 					}
-					if __weftErr := /*line guide.weft:41:14*/ Inline(__weftW, InlineProps{
-						/*line guide.weft:41:21*/ List: /*line guide.weft:41:27*/ cell,
+					if __weftErr := /*line guide.weft:40:14*/ Inline(__weftW, InlineProps{
+						/*line guide.weft:40:21*/ List: /*line guide.weft:40:27*/ cell,
 					}, __weftRender.NoChildren()); __weftErr != __weftOK {
 						return __weftErr
 					}
@@ -144,8 +144,8 @@ func Blocks(__weftW __weftIO.Writer, __weftProps BlocksProps, __weftChildren __w
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 17, "<p>"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := /*line guide.weft:49:7*/ Inline(__weftW, InlineProps{
-				/*line guide.weft:49:14*/ List: /*line guide.weft:49:20*/ b.Text,
+			if __weftErr := /*line guide.weft:48:7*/ Inline(__weftW, InlineProps{
+				/*line guide.weft:48:14*/ List: /*line guide.weft:48:20*/ b.Text,
 			}, __weftRender.NoChildren()); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -159,29 +159,29 @@ func Blocks(__weftW __weftIO.Writer, __weftProps BlocksProps, __weftChildren __w
 
 // ItemProps holds the props for Item.
 type ItemProps struct {
-	/*line guide.weft:55:15*/ Content /*line guide.weft:55:23*/ []guides.Block
+	/*line guide.weft:54:15*/ Content /*line guide.weft:54:23*/ []guides.Block
 }
 
-//line guide.weft:55:6
+//line guide.weft:54:6
 func Item(__weftW __weftIO.Writer, __weftProps ItemProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
 	Content := __weftProps.Content
 	_ = Content
-	if /*line guide.weft:56:4*/ len(Content) > 0 && Content[0].Kind == guides.Paragraph {
-		if __weftErr := /*line guide.weft:57:3*/ Inline(__weftW, InlineProps{
-			/*line guide.weft:57:10*/ List: /*line guide.weft:57:16*/ Content[0].Text,
+	if /*line guide.weft:55:4*/ len(Content) > 0 && Content[0].Kind == guides.Paragraph {
+		if __weftErr := /*line guide.weft:56:3*/ Inline(__weftW, InlineProps{
+			/*line guide.weft:56:10*/ List: /*line guide.weft:56:16*/ Content[0].Text,
 		}, __weftRender.NoChildren()); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := /*line guide.weft:58:3*/ Blocks(__weftW, BlocksProps{
-			/*line guide.weft:58:10*/ List: /*line guide.weft:58:16*/ Content[1:],
+		if __weftErr := /*line guide.weft:57:3*/ Blocks(__weftW, BlocksProps{
+			/*line guide.weft:57:10*/ List: /*line guide.weft:57:16*/ Content[1:],
 		}, __weftRender.NoChildren()); __weftErr != __weftOK {
 			return __weftErr
 		}
 	} else {
-		if __weftErr := /*line guide.weft:60:3*/ Blocks(__weftW, BlocksProps{
-			/*line guide.weft:60:10*/ List: /*line guide.weft:60:16*/ Content,
+		if __weftErr := /*line guide.weft:59:3*/ Blocks(__weftW, BlocksProps{
+			/*line guide.weft:59:10*/ List: /*line guide.weft:59:16*/ Content,
 		}, __weftRender.NoChildren()); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -191,57 +191,57 @@ func Item(__weftW __weftIO.Writer, __weftProps ItemProps, __weftChildren __weftR
 
 // HeadingProps holds the props for Heading.
 type HeadingProps struct {
-	/*line guide.weft:64:18*/ Block /*line guide.weft:64:24*/ guides.Block
+	/*line guide.weft:63:18*/ Block /*line guide.weft:63:24*/ guides.Block
 }
 
-//line guide.weft:64:6
+//line guide.weft:63:6
 func Heading(__weftW __weftIO.Writer, __weftProps HeadingProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
 	Block := __weftProps.Block
 	_ = Block
-	if /*line guide.weft:65:4*/ Block.Level <= 2 {
+	if /*line guide.weft:64:4*/ Block.Level <= 2 {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 19, "<h2 id=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line guide.weft:66:10*/ (__weftW, ( /*line guide.weft:66:10*/ Block.ID)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line guide.weft:65:10*/ (__weftW, ( /*line guide.weft:65:10*/ Block.ID)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 20, "\"><a href=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.URL /*line guide.weft:66:29*/ (__weftW, ( /*line guide.weft:66:29*/ "#" + Block.ID)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.URL /*line guide.weft:65:29*/ (__weftW, ( /*line guide.weft:65:29*/ "#" + Block.ID)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 21, "\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := /*line guide.weft:66:46*/ Inline(__weftW, InlineProps{
-			/*line guide.weft:66:53*/ List: /*line guide.weft:66:59*/ Block.Text,
+		if __weftErr := /*line guide.weft:65:46*/ Inline(__weftW, InlineProps{
+			/*line guide.weft:65:53*/ List: /*line guide.weft:65:59*/ Block.Text,
 		}, __weftRender.NoChildren()); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 22, "</a></h2>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-	} else if /*line guide.weft:67:11*/ Block.Level == 3 {
+	} else if /*line guide.weft:66:11*/ Block.Level == 3 {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 23, "<h3 id=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line guide.weft:68:10*/ (__weftW, ( /*line guide.weft:68:10*/ Block.ID)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line guide.weft:67:10*/ (__weftW, ( /*line guide.weft:67:10*/ Block.ID)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 24, "\"><a href=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.URL /*line guide.weft:68:29*/ (__weftW, ( /*line guide.weft:68:29*/ "#" + Block.ID)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.URL /*line guide.weft:67:29*/ (__weftW, ( /*line guide.weft:67:29*/ "#" + Block.ID)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 25, "\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := /*line guide.weft:68:46*/ Inline(__weftW, InlineProps{
-			/*line guide.weft:68:53*/ List: /*line guide.weft:68:59*/ Block.Text,
+		if __weftErr := /*line guide.weft:67:46*/ Inline(__weftW, InlineProps{
+			/*line guide.weft:67:53*/ List: /*line guide.weft:67:59*/ Block.Text,
 		}, __weftRender.NoChildren()); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -252,20 +252,20 @@ func Heading(__weftW __weftIO.Writer, __weftProps HeadingProps, __weftChildren _
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 27, "<h4 id=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line guide.weft:70:10*/ (__weftW, ( /*line guide.weft:70:10*/ Block.ID)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line guide.weft:69:10*/ (__weftW, ( /*line guide.weft:69:10*/ Block.ID)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 28, "\"><a href=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.URL /*line guide.weft:70:29*/ (__weftW, ( /*line guide.weft:70:29*/ "#" + Block.ID)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.URL /*line guide.weft:69:29*/ (__weftW, ( /*line guide.weft:69:29*/ "#" + Block.ID)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 29, "\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := /*line guide.weft:70:46*/ Inline(__weftW, InlineProps{
-			/*line guide.weft:70:53*/ List: /*line guide.weft:70:59*/ Block.Text,
+		if __weftErr := /*line guide.weft:69:46*/ Inline(__weftW, InlineProps{
+			/*line guide.weft:69:53*/ List: /*line guide.weft:69:59*/ Block.Text,
 		}, __weftRender.NoChildren()); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -278,66 +278,66 @@ func Heading(__weftW __weftIO.Writer, __weftProps HeadingProps, __weftChildren _
 
 // InlineProps holds the props for Inline.
 type InlineProps struct {
-	/*line guide.weft:74:17*/ List /*line guide.weft:74:22*/ []guides.Inline
+	/*line guide.weft:73:17*/ List /*line guide.weft:73:22*/ []guides.Inline
 }
 
-//line guide.weft:74:6
+//line guide.weft:73:6
 func Inline(__weftW __weftIO.Writer, __weftProps InlineProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
 	List := __weftProps.List
 	_ = List
-	for /*line guide.weft:75:5*/ _, in := range List {
-		if /*line guide.weft:76:5*/ in.Kind == guides.Text {
-			if __weftErr := __weftRender.Value /*line guide.weft:77:4*/ (__weftW, ( /*line guide.weft:77:4*/ in.Text)); __weftErr != __weftOK {
+	for /*line guide.weft:74:5*/ _, in := range List {
+		if /*line guide.weft:75:5*/ in.Kind == guides.Text {
+			if __weftErr := __weftRender.Value /*line guide.weft:76:4*/ (__weftW, ( /*line guide.weft:76:4*/ in.Text)); __weftErr != __weftOK {
 				return __weftErr
 			}
-		} else if /*line guide.weft:78:12*/ in.Kind == guides.Code {
+		} else if /*line guide.weft:77:12*/ in.Kind == guides.Code {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 31, "<code>"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line guide.weft:79:10*/ (__weftW, ( /*line guide.weft:79:10*/ in.Text)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line guide.weft:78:10*/ (__weftW, ( /*line guide.weft:78:10*/ in.Text)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 32, "</code>"); __weftErr != __weftOK {
 				return __weftErr
 			}
-		} else if /*line guide.weft:80:12*/ in.Kind == guides.Strong {
+		} else if /*line guide.weft:79:12*/ in.Kind == guides.Strong {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 33, "<strong>"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := /*line guide.weft:81:12*/ Inline(__weftW, InlineProps{
-				/*line guide.weft:81:19*/ List: /*line guide.weft:81:25*/ in.Kids,
+			if __weftErr := /*line guide.weft:80:12*/ Inline(__weftW, InlineProps{
+				/*line guide.weft:80:19*/ List: /*line guide.weft:80:25*/ in.Kids,
 			}, __weftRender.NoChildren()); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 34, "</strong>"); __weftErr != __weftOK {
 				return __weftErr
 			}
-		} else if /*line guide.weft:82:12*/ in.Kind == guides.Em {
+		} else if /*line guide.weft:81:12*/ in.Kind == guides.Em {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 35, "<em>"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := /*line guide.weft:83:8*/ Inline(__weftW, InlineProps{
-				/*line guide.weft:83:15*/ List: /*line guide.weft:83:21*/ in.Kids,
+			if __weftErr := /*line guide.weft:82:8*/ Inline(__weftW, InlineProps{
+				/*line guide.weft:82:15*/ List: /*line guide.weft:82:21*/ in.Kids,
 			}, __weftRender.NoChildren()); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 36, "</em>"); __weftErr != __weftOK {
 				return __weftErr
 			}
-		} else if /*line guide.weft:84:12*/ in.Kind == guides.Link {
+		} else if /*line guide.weft:83:12*/ in.Kind == guides.Link {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 37, "<a href=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.URL /*line guide.weft:85:12*/ (__weftW, ( /*line guide.weft:85:12*/ in.Href)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.URL /*line guide.weft:84:12*/ (__weftW, ( /*line guide.weft:84:12*/ in.Href)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 38, "\">"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := /*line guide.weft:85:22*/ Inline(__weftW, InlineProps{
-				/*line guide.weft:85:29*/ List: /*line guide.weft:85:35*/ in.Kids,
+			if __weftErr := /*line guide.weft:84:22*/ Inline(__weftW, InlineProps{
+				/*line guide.weft:84:29*/ List: /*line guide.weft:84:35*/ in.Kids,
 			}, __weftRender.NoChildren()); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -351,10 +351,10 @@ func Inline(__weftW __weftIO.Writer, __weftProps InlineProps, __weftChildren __w
 
 // CodeProps holds the props for Code.
 type CodeProps struct {
-	/*line guide.weft:90:15*/ Tokens /*line guide.weft:90:22*/ []guides.Token
+	/*line guide.weft:89:15*/ Tokens /*line guide.weft:89:22*/ []guides.Token
 }
 
-//line guide.weft:90:6
+//line guide.weft:89:6
 func Code(__weftW __weftIO.Writer, __weftProps CodeProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -363,22 +363,22 @@ func Code(__weftW __weftIO.Writer, __weftProps CodeProps, __weftChildren __weftR
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 40, "<div class=\"code\"><pre tabindex=\"0\"><code>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	for /*line guide.weft:93:7*/ _, token := range Tokens {
-		if /*line guide.weft:94:7*/ token.Class == "" {
-			if __weftErr := __weftRender.Value /*line guide.weft:95:6*/ (__weftW, ( /*line guide.weft:95:6*/ token.Text)); __weftErr != __weftOK {
+	for /*line guide.weft:92:7*/ _, token := range Tokens {
+		if /*line guide.weft:93:7*/ token.Class == "" {
+			if __weftErr := __weftRender.Value /*line guide.weft:94:6*/ (__weftW, ( /*line guide.weft:94:6*/ token.Text)); __weftErr != __weftOK {
 				return __weftErr
 			}
 		} else {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 41, "<span class=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line guide.weft:97:18*/ (__weftW, ( /*line guide.weft:97:18*/ "t-" + token.Class)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line guide.weft:96:18*/ (__weftW, ( /*line guide.weft:96:18*/ "t-" + token.Class)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 42, "\">"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line guide.weft:97:39*/ (__weftW, ( /*line guide.weft:97:39*/ token.Text)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line guide.weft:96:39*/ (__weftW, ( /*line guide.weft:96:39*/ token.Text)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 43, "</span>"); __weftErr != __weftOK {
@@ -389,7 +389,7 @@ func Code(__weftW __weftIO.Writer, __weftProps CodeProps, __weftChildren __weftR
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 44, "</code></pre>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line guide.weft:101:3*/ Copy(__weftW, CopyProps{}, __weftRender.NoChildren()); __weftErr != __weftOK {
+	if __weftErr := /*line guide.weft:100:3*/ Copy(__weftW, CopyProps{}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 45, "</div>"); __weftErr != __weftOK {
@@ -398,12 +398,12 @@ func Code(__weftW __weftIO.Writer, __weftProps CodeProps, __weftChildren __weftR
 	return __weftOK
 }
 
-//line guide.weft:110:13
-func Copy(__weftW __weftIO.Writer /*line guide.weft:110:22*/, props /*line guide.weft:110:28*/ CopyProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
+//line guide.weft:109:13
+func Copy(__weftW __weftIO.Writer /*line guide.weft:109:22*/, props /*line guide.weft:109:28*/ CopyProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
 	__weftWire := __weftRender.NoState
-	__weftState0 := /*line guide.weft:111:14*/ false
+	__weftState0 := /*line guide.weft:110:14*/ false
 	_ = __weftState0
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 46, "<div"); __weftErr != __weftOK {
 		return __weftErr
@@ -414,7 +414,7 @@ func Copy(__weftW __weftIO.Writer /*line guide.weft:110:22*/, props /*line guide
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 47, " class=\"copy\"><button data-w-b=\"1\" type=\"button\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line guide.weft:124:6*/ bool(__weftState0) {
+	if /*line guide.weft:123:6*/ bool(__weftState0) {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 48, "<!--w:b2:1-->Copied"); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -431,42 +431,42 @@ func Copy(__weftW __weftIO.Writer /*line guide.weft:110:22*/, props /*line guide
 
 // MenuProps holds the props for Menu.
 type MenuProps struct {
-	/*line guide.weft:133:15*/ Current /*line guide.weft:133:23*/ string
+	/*line guide.weft:132:15*/ Current /*line guide.weft:132:23*/ string
 }
 
-//line guide.weft:133:6
+//line guide.weft:132:6
 func Menu(__weftW __weftIO.Writer, __weftProps MenuProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
 	Current := __weftProps.Current
 	_ = Current
-	for /*line guide.weft:134:5*/ _, group := range guides.Groups {
+	for /*line guide.weft:133:5*/ _, group := range guides.Groups {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 51, "<p class=\"menu-title\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line guide.weft:135:25*/ (__weftW, ( /*line guide.weft:135:25*/ group.Title)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line guide.weft:134:25*/ (__weftW, ( /*line guide.weft:134:25*/ group.Title)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 52, "</p><ul>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		for /*line guide.weft:137:7*/ _, g := range group.Guides {
+		for /*line guide.weft:136:7*/ _, g := range group.Guides {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 53, "<li><a href=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.URL /*line guide.weft:138:17*/ (__weftW, ( /*line guide.weft:138:17*/ "/docs/" + g.Name)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.URL /*line guide.weft:137:17*/ (__weftW, ( /*line guide.weft:137:17*/ "/docs/" + g.Name)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 54, "\" aria-current=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line guide.weft:138:50*/ (__weftW, ( /*line guide.weft:138:50*/ current(g.Name == Current))); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line guide.weft:137:50*/ (__weftW, ( /*line guide.weft:137:50*/ current(g.Name == Current))); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 55, "\">"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line guide.weft:138:79*/ (__weftW, ( /*line guide.weft:138:79*/ g.Title)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line guide.weft:137:79*/ (__weftW, ( /*line guide.weft:137:79*/ g.Title)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 56, "</a></li>"); __weftErr != __weftOK {
@@ -482,10 +482,10 @@ func Menu(__weftW __weftIO.Writer, __weftProps MenuProps, __weftChildren __weftR
 
 // MarkProps holds the props for Mark.
 type MarkProps struct {
-	/*line guide.weft:144:15*/ Size /*line guide.weft:144:20*/ int
+	/*line guide.weft:143:15*/ Size /*line guide.weft:143:20*/ int
 }
 
-//line guide.weft:144:6
+//line guide.weft:143:6
 func Mark(__weftW __weftIO.Writer, __weftProps MarkProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -494,13 +494,13 @@ func Mark(__weftW __weftIO.Writer, __weftProps MarkProps, __weftChildren __weftR
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 58, "<svg class=\"mark\" viewBox=\"0 0 16 16\" width=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line guide.weft:145:46*/ (__weftW, ( /*line guide.weft:145:46*/ Size)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line guide.weft:144:46*/ (__weftW, ( /*line guide.weft:144:46*/ Size)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 59, "\" height=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line guide.weft:145:60*/ (__weftW, ( /*line guide.weft:145:60*/ Size)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line guide.weft:144:60*/ (__weftW, ( /*line guide.weft:144:60*/ Size)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 60, "\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M0 0h8v4H0zM4 4h8v4H4zM8 8h8v4H8zM12 12h4v4h-4zM0 12h4v4H0zM12 0h4v4h-4z\"/></svg>"); __weftErr != __weftOK {

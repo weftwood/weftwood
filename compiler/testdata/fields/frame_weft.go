@@ -29,17 +29,17 @@ func Frame(__weftW __weftIO.Writer, __weftProps FrameProps, __weftChildren __wef
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/frame.weft", 0, "<div class=\"frame\" title=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line frame.weft:7:30*/ (__weftW, ( /*line frame.weft:7:30*/ Title + Level)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line frame.weft:7:27*/ (__weftW, ( /*line frame.weft:7:27*/ Title + Level)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/frame.weft", 1, "\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line frame.weft:8:11*/ Level != "" {
+	if /*line frame.weft:8:5*/ Level != "" {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/frame.weft", 2, "<h3>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line frame.weft:9:17*/ (__weftW, ( /*line frame.weft:9:17*/ Title)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line frame.weft:9:8*/ (__weftW, ( /*line frame.weft:9:8*/ Title)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/frame.weft", 3, "</h3>"); __weftErr != __weftOK {
@@ -78,13 +78,13 @@ func LineRow(__weftW __weftIO.Writer, __weftProps LineRowProps, __weftChildren _
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/frame.weft", 6, "<div class=\"line\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line frame.weft:18:9*/ (__weftW, ( /*line frame.weft:18:9*/ Line.ID)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line frame.weft:18:3*/ (__weftW, ( /*line frame.weft:18:3*/ Line.ID)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line frame.weft:19:9*/ labels.Amount(__weftW, labels.AmountProps{
-		/*line frame.weft:19:23*/ Of:/*line frame.weft:19:27*/ Line.Price,
-		/*line frame.weft:19:39*/ Factor:/*line frame.weft:19:47*/ 2,
-		/*line frame.weft:19:50*/ Strong:/*line frame.weft:19:58*/ Picked,
+	if __weftErr := /*line frame.weft:19:3*/ labels.Amount(__weftW, labels.AmountProps{
+		/*line frame.weft:19:17*/ Of:/*line frame.weft:19:21*/ Line.Price,
+		/*line frame.weft:19:33*/ Factor:/*line frame.weft:19:41*/ 2,
+		/*line frame.weft:19:44*/ Strong:/*line frame.weft:19:52*/ Picked,
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -94,11 +94,11 @@ func LineRow(__weftW __weftIO.Writer, __weftProps LineRowProps, __weftChildren _
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/frame.weft", 7, "</div>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line frame.weft:22:7*/ Picked {
+	if /*line frame.weft:22:4*/ Picked {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/frame.weft", 8, "<p class=\"picked\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line frame.weft:23:27*/ (__weftW, ( /*line frame.weft:23:27*/ Line.ID)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line frame.weft:23:21*/ (__weftW, ( /*line frame.weft:23:21*/ Line.ID)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/frame.weft", 9, " is picked</p>"); __weftErr != __weftOK {

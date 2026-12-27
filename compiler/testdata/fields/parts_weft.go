@@ -32,11 +32,11 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 		return __weftErr
 	}
 	_ = money.Amount
-	__weftState0 := /*line parts.weft:19:18*/ int64(props.Count)
+	__weftState0 := /*line parts.weft:19:15*/ int64(props.Count)
 	_ = __weftState0
-	__weftState1 := /*line parts.weft:20:18*/ props.Lines
+	__weftState1 := /*line parts.weft:20:15*/ props.Lines
 	_ = __weftState1
-	__weftState2 := /*line parts.weft:21:17*/ bool(props.Open)
+	__weftState2 := /*line parts.weft:21:14*/ bool(props.Open)
 	_ = __weftState2
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 0, "<section data-w-b=\"1\""); __weftErr != __weftOK {
 		return __weftErr
@@ -48,19 +48,19 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		/*line parts.weft:30:9*/ (string(props.Title) + "top"),
+		/*line parts.weft:30:3*/ (string(props.Title) + "top"),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 2, "\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line parts.weft:30:9*/ "top" != "" {
+	if /*line parts.weft:30:3*/ "top" != "" {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 3, "<h3>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line parts.weft:30:9*/ string(props.Title)),
+			( /*line parts.weft:30:3*/ string(props.Title)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -73,14 +73,14 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line parts.weft:31:77*/ int64(__weftState0)),
+		( /*line parts.weft:31:68*/ int64(__weftState0)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 6, "<!--/w:t4--></button><b data-w-b=\"5\" class=\"badge\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line parts.weft:32:13*/ int64(__weftState0) == int64(0) {
+	if /*line parts.weft:32:4*/ int64(__weftState0) == int64(0) {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 7, " hidden"); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -89,14 +89,14 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line parts.weft:32:13*/ int64(__weftState0)),
+		( /*line parts.weft:32:4*/ int64(__weftState0)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 9, "<!--/w:t6-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line parts.weft:32:13*/ false {
+	if /*line parts.weft:32:4*/ false {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 10, "<i>!</i>"); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -106,14 +106,14 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line parts.weft:31:77*/ int64(__weftState0)),
+		( /*line parts.weft:31:68*/ int64(__weftState0)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 12, "<!--/w:t9--></button><b data-w-b=\"10\" class=\"badge\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line parts.weft:32:13*/ int64(__weftState0) == int64(0) {
+	if /*line parts.weft:32:4*/ int64(__weftState0) == int64(0) {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 13, " hidden"); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -122,14 +122,14 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line parts.weft:32:13*/ int64(__weftState0)),
+		( /*line parts.weft:32:4*/ int64(__weftState0)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 15, "<!--/w:t11-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line parts.weft:32:13*/ false {
+	if /*line parts.weft:32:4*/ false {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 16, "<i>!</i>"); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -138,7 +138,7 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 17, "</b></small></div><b class=\"badge\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line parts.weft:34:9*/ int64(3) == int64(0) {
+	if /*line parts.weft:34:3*/ int64(3) == int64(0) {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 18, " hidden"); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -147,11 +147,11 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line parts.weft:34:9*/ int64(3)),
+		( /*line parts.weft:34:3*/ int64(3)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line parts.weft:34:9*/ true {
+	if /*line parts.weft:34:3*/ true {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 20, "<i>!</i>"); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -160,32 +160,32 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 21, "</b><!--w:o14-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line parts.weft:35:16*/ Badge(__weftW, BadgeProps{
-		/*line parts.weft:35:22*/ N: /*line parts.weft:35:25*/ 7,
+	if __weftErr := /*line parts.weft:35:10*/ Badge(__weftW, BadgeProps{
+		/*line parts.weft:35:16*/ N: /*line parts.weft:35:19*/ 7,
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 22, "<!--/w:o14-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line parts.weft:36:11*/ bool(__weftState2) {
+	if /*line parts.weft:36:5*/ bool(__weftState2) {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 23, "<!--w:b15:1--><div data-w-b=\"16\" class=\"frame\" title=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			/*line parts.weft:37:13*/ (string(props.Title) + "low"),
+			/*line parts.weft:37:4*/ (string(props.Title) + "low"),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 24, "\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if /*line parts.weft:37:13*/ "low" != "" {
+		if /*line parts.weft:37:4*/ "low" != "" {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 25, "<!--w:b17:1--><h3><!--w:t18-->"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.IslandValue(__weftW,
-				( /*line parts.weft:37:13*/ string(props.Title)),
+				( /*line parts.weft:37:4*/ string(props.Title)),
 			); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -200,7 +200,7 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 28, "<!--/w:b17--><b data-w-b=\"19\" class=\"badge\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if /*line parts.weft:37:52*/ __weftRender.IntegerOp("+", int64(__weftState0), int64(1)) == int64(0) {
+		if /*line parts.weft:37:43*/ __weftRender.IntegerOp("+", int64(__weftState0), int64(1)) == int64(0) {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 29, " hidden"); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -209,14 +209,14 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line parts.weft:37:52*/ __weftRender.IntegerOp("+", int64(__weftState0), int64(1))),
+			( /*line parts.weft:37:43*/ __weftRender.IntegerOp("+", int64(__weftState0), int64(1))),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 31, "<!--/w:t20-->"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if /*line parts.weft:37:52*/ int64(__weftState0) > int64(2) {
+		if /*line parts.weft:37:43*/ int64(__weftState0) > int64(2) {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 32, "<!--w:b21:1--><i>!</i>"); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -228,7 +228,7 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 34, "<!--/w:b21--></b><small><b data-w-b=\"22\" class=\"badge\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if /*line parts.weft:37:52*/ __weftRender.IntegerOp("+", int64(__weftState0), int64(1)) == int64(0) {
+		if /*line parts.weft:37:43*/ __weftRender.IntegerOp("+", int64(__weftState0), int64(1)) == int64(0) {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 35, " hidden"); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -237,14 +237,14 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line parts.weft:37:52*/ __weftRender.IntegerOp("+", int64(__weftState0), int64(1))),
+			( /*line parts.weft:37:43*/ __weftRender.IntegerOp("+", int64(__weftState0), int64(1))),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 37, "<!--/w:t23-->"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if /*line parts.weft:37:52*/ int64(__weftState0) > int64(2) {
+		if /*line parts.weft:37:43*/ int64(__weftState0) > int64(2) {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 38, "<!--w:b24:1--><i>!</i>"); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -265,14 +265,14 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 		return __weftErr
 	}
 	__weftSeen25 := make(map[string]struct{})
-	for _, __weftItem25 := range /*line parts.weft:40:33*/ __weftState1 {
+	for _, __weftItem25 := range /*line parts.weft:40:24*/ __weftState1 {
 		__weftKey25 := __weftRender.IslandKey(
-			( /*line parts.weft:40:44*/ string(__weftItem25.ID)),
+			( /*line parts.weft:40:35*/ string(__weftItem25.ID)),
 		)
 		if __weftErr := __weftRender.UniqueIslandKey(__weftSeen25, __weftKey25); __weftErr != __weftOK {
 			return __weftErr
 		}
-		__weftItem25State0 := /*line parts.weft:41:31*/ false
+		__weftItem25State0 := /*line parts.weft:41:19*/ false
 		_ = __weftItem25State0
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 43, "<div data-k=\""); __weftErr != __weftOK {
 			return __weftErr
@@ -286,19 +286,19 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line parts.weft:42:17*/ string(__weftItem25.ID)),
+			( /*line parts.weft:42:5*/ string(__weftItem25.ID)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 45, "<!--/w:t26-->"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if /*line parts.weft:42:17*/ bool(__weftItem25State0) {
+		if /*line parts.weft:42:5*/ bool(__weftItem25State0) {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 46, "<!--w:b27:1--><strong data-w-b=\"28\" title=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.IslandValue(__weftW,
-				( /*line parts.weft:42:17*/ string(__weftItem25.Price.Currency)),
+				( /*line parts.weft:42:5*/ string(__weftItem25.Price.Currency)),
 			); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -306,7 +306,7 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 				return __weftErr
 			}
 			if __weftErr := __weftRender.IslandValue(__weftW,
-				( /*line parts.weft:42:17*/ string(__weftItem25.Price.Currency)),
+				( /*line parts.weft:42:5*/ string(__weftItem25.Price.Currency)),
 			); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -314,7 +314,7 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 				return __weftErr
 			}
 			if __weftErr := __weftRender.IslandValue(__weftW,
-				( /*line parts.weft:42:17*/ __weftRender.IntegerOp("*", int64(__weftItem25.Price.Amount), int64(2))),
+				( /*line parts.weft:42:5*/ __weftRender.IntegerOp("*", int64(__weftItem25.Price.Amount), int64(2))),
 			); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -326,7 +326,7 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 				return __weftErr
 			}
 			if __weftErr := __weftRender.IslandValue(__weftW,
-				( /*line parts.weft:42:17*/ string(__weftItem25.Price.Currency)),
+				( /*line parts.weft:42:5*/ string(__weftItem25.Price.Currency)),
 			); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -334,7 +334,7 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 				return __weftErr
 			}
 			if __weftErr := __weftRender.IslandValue(__weftW,
-				( /*line parts.weft:42:17*/ __weftRender.IntegerOp("*", int64(__weftItem25.Price.Amount), int64(2))),
+				( /*line parts.weft:42:5*/ __weftRender.IntegerOp("*", int64(__weftItem25.Price.Amount), int64(2))),
 			); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -346,19 +346,19 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line parts.weft:43:56*/ bool(__weftItem25State0)),
+			( /*line parts.weft:43:41*/ bool(__weftItem25State0)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 54, "\">Pick</button></div>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if /*line parts.weft:42:17*/ bool(__weftItem25State0) {
+		if /*line parts.weft:42:5*/ bool(__weftItem25State0) {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 55, "<!--w:b34:1--><p class=\"picked\"><!--w:t35-->"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.IslandValue(__weftW,
-				( /*line parts.weft:42:17*/ string(__weftItem25.ID)),
+				( /*line parts.weft:42:5*/ string(__weftItem25.ID)),
 			); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -377,16 +377,16 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 59, "</div>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line parts.weft:47:11*/ int64(len(__weftState1)) > int64(0) {
+	if /*line parts.weft:47:5*/ int64(len(__weftState1)) > int64(0) {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 60, "<!--w:b37:1--><p>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if /*line parts.weft:48:16*/ true {
+		if /*line parts.weft:48:7*/ true {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 61, "<!--w:b38:1--><strong data-w-b=\"39\" title=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.IslandValue(__weftW,
-				( /*line parts.weft:48:16*/ string(props.Total.Currency)),
+				( /*line parts.weft:48:7*/ string(props.Total.Currency)),
 			); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -394,7 +394,7 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 				return __weftErr
 			}
 			if __weftErr := __weftRender.IslandValue(__weftW,
-				( /*line parts.weft:48:16*/ string(props.Total.Currency)),
+				( /*line parts.weft:48:7*/ string(props.Total.Currency)),
 			); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -402,7 +402,7 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 				return __weftErr
 			}
 			if __weftErr := __weftRender.IslandValue(__weftW,
-				( /*line parts.weft:48:16*/ __weftRender.IntegerOp("*", int64(props.Total.Amount), int64(3))),
+				( /*line parts.weft:48:7*/ __weftRender.IntegerOp("*", int64(props.Total.Amount), int64(3))),
 			); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -414,7 +414,7 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 				return __weftErr
 			}
 			if __weftErr := __weftRender.IslandValue(__weftW,
-				( /*line parts.weft:48:16*/ string(props.Total.Currency)),
+				( /*line parts.weft:48:7*/ string(props.Total.Currency)),
 			); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -422,7 +422,7 @@ func Parts(__weftW __weftIO.Writer /*line parts.weft:18:23*/, props /*line parts
 				return __weftErr
 			}
 			if __weftErr := __weftRender.IslandValue(__weftW,
-				( /*line parts.weft:48:16*/ __weftRender.IntegerOp("*", int64(props.Total.Amount), int64(3))),
+				( /*line parts.weft:48:7*/ __weftRender.IntegerOp("*", int64(props.Total.Amount), int64(3))),
 			); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -461,7 +461,7 @@ func Badge(__weftW __weftIO.Writer, __weftProps BadgeProps, __weftChildren __wef
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 71, "<b class=\"badge\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line parts.weft:54:29*/ N == 0 {
+	if /*line parts.weft:54:26*/ N == 0 {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 72, " hidden"); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -469,10 +469,10 @@ func Badge(__weftW __weftIO.Writer, __weftProps BadgeProps, __weftChildren __wef
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 73, ">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line parts.weft:55:9*/ (__weftW, ( /*line parts.weft:55:9*/ N)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line parts.weft:55:3*/ (__weftW, ( /*line parts.weft:55:3*/ N)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line parts.weft:56:11*/ Loud {
+	if /*line parts.weft:56:5*/ Loud {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/parts.weft", 74, "<i>!</i>"); __weftErr != __weftOK {
 			return __weftErr
 		}

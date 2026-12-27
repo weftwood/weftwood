@@ -30,24 +30,24 @@ func Switch(__weftW __weftIO.Writer, __weftProps SwitchProps, __weftChildren __w
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/switch.weft", 0, "<label class=\"ui-choice\"><input class=\"ui-switch\" id=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line switch.weft:5:37*/ (__weftW, ( /*line switch.weft:5:37*/ ID)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line switch.weft:5:31*/ (__weftW, ( /*line switch.weft:5:31*/ ID)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/switch.weft", 1, "\" name=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line switch.weft:5:47*/ (__weftW, ( /*line switch.weft:5:47*/ Name)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line switch.weft:5:41*/ (__weftW, ( /*line switch.weft:5:41*/ Name)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/switch.weft", 2, "\" type=\"checkbox\" role=\"switch\" value=\"on\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line switch.weft:5:103*/ Checked {
+	if /*line switch.weft:5:97*/ Checked {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/switch.weft", 3, " checked"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if /*line switch.weft:5:122*/ Disabled {
+	if /*line switch.weft:5:116*/ Disabled {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/switch.weft", 4, " disabled"); __weftErr != __weftOK {
 			return __weftErr
 		}

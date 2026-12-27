@@ -24,21 +24,21 @@ func Welcome(__weftW __weftIO.Writer, __weftProps WelcomeProps, __weftChildren _
 	_ = Name
 	URL := __weftProps.URL
 	_ = URL
-	if __weftErr := /*line welcome.weft:5:5*/ Layout(__weftW, LayoutProps{
-		/*line welcome.weft:5:12*/ Title:/*line welcome.weft:5:19*/ "Welcome, " + Name,
-		/*line welcome.weft:5:39*/ Preview:/*line welcome.weft:5:48*/ "Your account is ready.",
+	if __weftErr := /*line welcome.weft:5:2*/ Layout(__weftW, LayoutProps{
+		/*line welcome.weft:5:9*/ Title:/*line welcome.weft:5:16*/ "Welcome, " + Name,
+		/*line welcome.weft:5:36*/ Preview:/*line welcome.weft:5:45*/ "Your account is ready.",
 	}, func(__weftW __weftIO.Writer) __weftError {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/emails/welcome.weft", 0, "<h1 style=\"margin: 0 0 16px; font-size: 24px; line-height: 1.25;\">Welcome, "); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line welcome.weft:6:84*/ (__weftW, ( /*line welcome.weft:6:84*/ Name)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line welcome.weft:6:78*/ (__weftW, ( /*line welcome.weft:6:78*/ Name)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/emails/welcome.weft", 1, "</h1><p style=\"margin: 0;\">Your account is ready. Open it to get started.</p>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := /*line welcome.weft:8:9*/ Button(__weftW, ButtonProps{
-			/*line welcome.weft:8:16*/ Href: /*line welcome.weft:8:22*/ URL,
+		if __weftErr := /*line welcome.weft:8:3*/ Button(__weftW, ButtonProps{
+			/*line welcome.weft:8:10*/ Href: /*line welcome.weft:8:16*/ URL,
 		}, func(__weftW __weftIO.Writer) __weftError {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/emails/welcome.weft", 2, "Get started"); __weftErr != __weftOK {
 				return __weftErr

@@ -1,7 +1,6 @@
 package components
 
 import (
-
 	"github.com/weftwood/weftwood/site/guides"
 )
 
@@ -153,4 +152,3 @@ func current(yes bool) string {
 	}
 	return "false"
 }
-

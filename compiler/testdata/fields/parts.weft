@@ -3,58 +3,58 @@ package fields
 import money "github.com/weftwood/weftwood/compiler/testdata/fields/labels"
 
 type PartsProps struct {
-    Title string `json:"title"`
-    Count int64 `json:"count"`
-    Lines []Line `json:"lines"`
-    Total money.Price `json:"total"`
-    Open bool `json:"open"`
+	Title string      `json:"title"`
+	Count int64       `json:"count"`
+	Lines []Line      `json:"lines"`
+	Total money.Price `json:"total"`
+	Open  bool        `json:"open"`
 }
 
 type Line struct {
-    ID string `json:"id"`
-    Price money.Price `json:"price"`
+	ID    string      `json:"id"`
+	Price money.Price `json:"price"`
 }
 
 island component Parts(props PartsProps) {
-    state count = props.Count
-    state lines = props.Lines
-    state open = props.Open
-    <script lang="ts">
-        const refresh = (event: CustomEvent) => {
-            count.set(event.detail.count)
-            lines.set(event.detail.lines)
-            open.set(event.detail.open)
-        }
-    </script>
-    <section on:weft-update={refresh}>
-        <Frame Title={props.Title} Level="top">
-            <button type="button" on:click={() => count.update(n => n + 1)}>{count}</button>
-            <Badge N={count} />
-        </Frame>
-        <Badge N={3} Loud />
-        <server:Badge N={7} />
-        if open {
-            <Frame Title={props.Title} Level="low"><Badge N={count + 1} Loud={count > 2} /></Frame>
-        }
-        <div>
-            for _, line := range lines key={line.ID} {
-                state picked = false
-                <LineRow Line={line} Picked={picked}>
-                    <button type="button" aria-pressed={picked} on:click={() => picked.set(!picked())}>Pick</button>
-                </LineRow>
-            }
-        </div>
-        if len(lines) > 0 {
-            <p><money.Amount Of={props.Total} Factor={3} Strong /></p>
-        }
-    </section>
+	state count = props.Count
+	state lines = props.Lines
+	state open = props.Open
+	<script lang="ts">
+		const refresh = (event: CustomEvent) => {
+		    count.set(event.detail.count)
+		    lines.set(event.detail.lines)
+		    open.set(event.detail.open)
+		}
+	</script>
+	<section on:weft-update={refresh}>
+		<Frame Title={props.Title} Level="top">
+			<button type="button" on:click={() => count.update(n => n + 1)}>{count}</button>
+			<Badge N={count} />
+		</Frame>
+		<Badge N={3} Loud />
+		<server:Badge N={7} />
+		if open {
+			<Frame Title={props.Title} Level="low"><Badge N={count + 1} Loud={count > 2} /></Frame>
+		}
+		<div>
+			for _, line := range lines key={line.ID} {
+				state picked = false
+				<LineRow Line={line} Picked={picked}>
+					<button type="button" aria-pressed={picked} on:click={() => picked.set(!picked())}>Pick</button>
+				</LineRow>
+			}
+		</div>
+		if len(lines) > 0 {
+			<p><money.Amount Of={props.Total} Factor={3} Strong /></p>
+		}
+	</section>
 }
 
 component Badge(N int, Loud bool) {
-    <b class="badge" hidden={N == 0}>
-        {N}
-        if Loud {
-            <i>!</i>
-        }
-    </b>
+	<b class="badge" hidden={N == 0}>
+		{N}
+		if Loud {
+			<i>!</i>
+		}
+	</b>
 }

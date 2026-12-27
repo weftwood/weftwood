@@ -21,17 +21,17 @@ func FieldError(__weftW __weftIO.Writer, __weftProps FieldErrorProps, __weftChil
 	var __weftOK __weftError
 	Field := __weftProps.Field
 	_ = Field
-	if /*line field-error.weft:6:7*/ Field.Error() != "" {
+	if /*line field-error.weft:6:4*/ Field.Error() != "" {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/field-error.weft", 0, "<p class=\"ui-error\" id=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line field-error.weft:7:32*/ (__weftW, ( /*line field-error.weft:7:32*/ Field.ErrorID())); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line field-error.weft:7:26*/ (__weftW, ( /*line field-error.weft:7:26*/ Field.ErrorID())); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/field-error.weft", 1, "\" role=\"alert\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line field-error.weft:7:63*/ (__weftW, ( /*line field-error.weft:7:63*/ Field.Error())); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line field-error.weft:7:57*/ (__weftW, ( /*line field-error.weft:7:57*/ Field.Error())); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/field-error.weft", 2, "</p>"); __weftErr != __weftOK {

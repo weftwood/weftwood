@@ -206,3 +206,24 @@ func TestEmailRecipe(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Otherwise weft fmt would make an installed file count as modified.
+func TestRegistryIsFormatted(t *testing.T) {
+	var names []string
+	for name := range builtin.items {
+		names = append(names, name)
+	}
+	files, err := builtin.files(names, appContext{"app", "example.com/app/components", "example.com/app/emails"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		if !strings.HasSuffix(file.path, ".weft") {
+			continue
+		}
+		out, diags := compiler.Format(file.path, file.data, nil)
+		if len(diags) != 0 || !bytes.Equal(out, file.data) {
+			t.Errorf("%s is not formatted %v", file.Source, diags)
+		}
+	}
+}

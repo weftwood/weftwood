@@ -25,7 +25,7 @@ func Button(__weftW __weftIO.Writer, __weftProps ButtonProps, __weftChildren __w
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/emails/button.weft", 0, "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin: 24px 0;\"><tbody><tr><td class=\"email-button\" bgcolor=\"#18181b\" style=\"background-color: #18181b; border-radius: 8px; mso-padding-alt: 12px 24px;\"><a href=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.URL /*line button.weft:9:151*/ (__weftW, ( /*line button.weft:9:151*/ Href)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.URL /*line button.weft:9:139*/ (__weftW, ( /*line button.weft:9:139*/ Href)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/emails/button.weft", 1, "\" style=\"display: inline-block; padding: 12px 24px; color: #fafafa; font-weight: 600; text-decoration: none;\">"); __weftErr != __weftOK {
