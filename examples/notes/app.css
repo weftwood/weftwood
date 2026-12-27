@@ -12,3 +12,11 @@ nav {
 nav a { font-weight: 600; }
 section { border-top: 1px solid #aaa; margin-top: 1.25rem; }
 button { font: inherit; }
+
+/* Pages fade into each other. Only <main> takes part, so the links above it
+   keep working during the animation. See docs/navigation.md. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  :root { view-transition-name: none; }
+  main { view-transition-name: page; }
+}

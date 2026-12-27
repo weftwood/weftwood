@@ -193,6 +193,54 @@ of your site then fail until the page is reloaded; use `form.requestSubmit()`.
 A form ignores further submits while its request is in flight, so double
 clicks reach the server once.
 
+## Animated page changes
+
+Ask for them in your CSS with the standard
+[`@view-transition`](https://developer.mozilla.org/docs/Web/CSS/@view-transition)
+rule. Without it, pages change at once.
+
+```css
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  :root { view-transition-name: none; }
+  main { view-transition-name: page; }
+}
+```
+
+The old `<main>` now fades into the new one. The same rule animates full page
+loads in browsers that support it: Chrome and Edge 126, Safari 18.2 and
+Firefox 162 or newer. Put the rule in your own stylesheet; Weftwood does not look
+inside files loaded with `@import`.
+
+**What is animated ignores clicks until the animation ends**, a quarter of a second
+unless you change it. That is why the example leaves `:root` out: the menu around
+`<main>` keeps working.
+
+Automated browser tests click faster than people do, so run them with reduced
+motion: `reducedMotion: "reduce"` in Playwright, or Chrome's
+`--force-prefers-reduced-motion` flag.
+
+Going back can look different from going forward. Weftwood adds the type `back` or
+`forward` to the types in your rule:
+
+```css
+@keyframes from-left { from { translate: -2rem 0; opacity: 0; } }
+@keyframes from-right { from { translate: 2rem 0; opacity: 0; } }
+
+:root:active-view-transition-type(forward)::view-transition-new(page) { animation-name: from-right; }
+:root:active-view-transition-type(back)::view-transition-new(page) { animation-name: from-left; }
+```
+
+Full page loads do not get these two types.
+
+An element with the same `view-transition-name` on both pages, such as a photo in a
+list and on its own page, moves from one place to the other. Each name must be used
+once per page, or the browser skips the animation.
+
+A form that is shown again with its errors is not animated, and neither is a swipe
+back that the browser animates itself. Late sections keep loading during an
+animation.
+
 ## Failures and fallbacks
 
 | Situation | `GET` | `POST` |
@@ -235,6 +283,9 @@ The Chrome end-to-end tests in `examples/notes` and `examples/auth` check:
   (or a native form post), islands count each click exactly once, and there are
   no CSP violations, exceptions, or console errors. Rerun a failure with
   `WEFT_NAV_SEED=<seed>`; lengthen walks with `WEFT_NAV_STEPS`.
+- **Animated page changes:** pages are equal to a fresh load with and without them.
+  Links outside the animated part work while it runs, and a navigation cancelled
+  before the swap changes nothing.
 - **Leaks:** 150 navigations that mount and unmount islands leave the counts of
   documents, DOM nodes, and event listeners unchanged.
 - **Prefetching:** one request for a hover and click, joining a running
@@ -249,7 +300,6 @@ dialogs and npm packages in Safari.
 
 ## Not yet
 
-Planned for later versions: server-side
-partial responses (sending only the changed part), View Transitions, keeping
-specific elements (such as a playing video) alive across layout changes, and
-upload progress events.
+Planned for later versions: server-side partial responses (sending only the
+changed part), keeping specific elements (such as a playing video) alive across
+layout changes, and upload progress events.

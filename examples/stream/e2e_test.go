@@ -293,6 +293,50 @@ func TestE2EChromeStreamEnhancedNavAndCancelMidStream(t *testing.T) {
 	}
 }
 
+// A link or a form that redirects to a page with late sections, as after saving.
+// Correcting the URL ends the browser's navigation while the page still streams.
+func TestE2EChromeStreamAfterRedirect(t *testing.T) {
+	b := navtest.New(t, 60*time.Second)
+	pages := newHandler(func(*http.Request, int, error) {})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/go" {
+			http.Redirect(w, r, "/", http.StatusSeeOther)
+			return
+		}
+		pages.ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	var running atomic.Int32
+	gate := make(chan struct{})
+	wait := func(ctx context.Context) error {
+		running.Add(1)
+		defer running.Add(-1)
+		return waitGate(gate)(ctx)
+	}
+	t.Cleanup(app.SetControls(app.Controls{WaitSlow: wait}))
+
+	b.Load(srv.URL + "/about")
+	b.Mark()
+	follow := func() {
+		t.Helper()
+		b.Eval(`navigation.navigate("/go").finished.catch(() => {}); true`, nil)
+		b.WaitJS(`location.pathname === "/" && document.querySelector("#slow-section .pending") !== null && !document.documentElement.hasAttribute("data-weft-pending")`)
+		waitRunning(t, &running, 1)
+	}
+	follow()
+	b.Do(chromedp.Click("#about-link", chromedp.ByQuery))
+	waitRunning(t, &running, 0) // leaving cancels the work
+	follow()
+	close(gate)
+	b.WaitJS(`document.querySelector("#slow-section .ready")?.textContent === "Quarterly archive reconciled"`)
+	if !b.Marked() {
+		t.Fatal("full load")
+	}
+	if p := b.Problems(); len(p) != 0 {
+		t.Fatal(p)
+	}
+}
+
 func waitRunning(t *testing.T, running *atomic.Int32, want int32) {
 	t.Helper()
 	for deadline := time.Now().Add(5 * time.Second); running.Load() != want; time.Sleep(5 * time.Millisecond) {

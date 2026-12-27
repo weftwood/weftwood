@@ -5,6 +5,12 @@ change.
 
 ## Unreleased
 
+**New**
+
+- Page changes can be animated with a few lines of CSS: the standard
+  `@view-transition` rule now also works with enhanced navigation. See
+  [animated page changes](docs/navigation.md#animated-page-changes).
+
 **Faster**
 
 - Islands send the browser only the props that its code reads, and nothing for values
@@ -23,6 +29,8 @@ change.
 
 **Fixed**
 
+- With enhanced navigation, a link or form that redirected to a page with late
+  sections never showed those sections; their placeholders stayed.
 - `route.Header(r)["ETag"] = ...` and other names that are not in canonical form now
   stop streaming, as `Header(r).Set` does. A page with `cache-control: public` could be
   streamed, and lost its own `ETag`.

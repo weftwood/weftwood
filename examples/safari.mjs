@@ -86,7 +86,13 @@ const tests = {
   async notes() {
     const { origin } = await start("notes");
     await open(origin + "/notes");
-    await run("globalThis.sameDocument = true");
+    await run(`globalThis.sameDocument = true;
+      const start = document.startViewTransition;
+      document.startViewTransition = (options) => {
+        const transition = start.call(document, options);
+        transition.ready.then(() => { globalThis.animated = options.types.join(); }, (e) => { globalThis.animated = String(e); });
+        return transition;
+      };`);
     await click(`a[href="/notes/welcome"]`);
     await check("a link", `location.pathname === "/notes/welcome" && !!document.querySelector("article button")`);
     await until(async () => {
@@ -96,6 +102,9 @@ const tests = {
     await check("an island after a link", `document.querySelector("article output").textContent !== "0"`);
     await run("history.back()");
     await check("back", `location.pathname === "/notes" && !!document.querySelector("#new-note")`);
+    if (await read(`matchMedia("(prefers-reduced-motion: no-preference)").matches`)) {
+      await check("going back is animated", `globalThis.animated === "back"`);
+    }
     await run("history.forward()");
     await check("forward", `location.pathname === "/notes/welcome" && !!document.querySelector("article h1")`);
     await run("history.back()");
