@@ -3,7 +3,11 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
-## Unreleased
+## v0.4.0
+
+To upgrade: run `go get github.com/weftwood/weftwood@v0.4.0`, `weft update` and
+`weft build`, and read the entries marked **Change**. `weft build` can now stop at markup
+that never worked, such as `onclick="..."`, and says what to write instead.
 
 **New**
 
@@ -14,7 +18,6 @@ change.
   types of your Go props and states. New apps have it; in others, add
   `"typescript": true` to `weft.json`. It needs no Node.js. See
   [type checking](docs/compiler.md#type-checking).
-
 - Islands can keep every kind of form field in sync with their state:
   `<select value={size}>`, `<textarea>{note}</textarea>`, and inputs for numbers, dates,
   times, colors, email addresses and URLs. `<select value={...}>` also works in
@@ -104,6 +107,13 @@ change.
 - A closing tag in capitals, such as `</TITLE>`, gives an error that says so.
 - `weft dev` no longer turns `Infinity` and `NaN` in an island's state into `null` when
   it reloads the page.
+
+**Known limits**
+
+- The VS Code extension is not in the Marketplace yet: build it from `editors/vscode`.
+- TypeScript in islands has no completion or hover in editors, only errors.
+- Methods, packages and names that only a script declares cannot be renamed yet.
+- Safari on iOS is not tested. Chrome, Firefox and Safari on a computer are.
 
 ## v0.3.0
 
