@@ -321,19 +321,15 @@ function mount(el, setup) {
 }
 
 function load(url) {
-  let record = modules.get(url.href);
-  if (!record) modules.set(url.href, record = { retries: 0 });
-  if (!record.promise) {
-    // Browsers can remember a failed URL in the document's module map.
-    const source = new URL(url);
-    if (record.retries) source.searchParams.set("_weft_retry", record.retries);
-    record.promise = import(source.href).catch((error) => {
-      record.promise = null;
-      record.retries++;
-      throw error;
-    });
-  }
-  return record.promise;
+  const record = modules.get(url.href) ?? { retries: 0 };
+  modules.set(url.href, record);
+  // Browsers can remember a failed URL in the document's module map.
+  if (record.retries) url.searchParams.set("_weft_retry", record.retries);
+  return record.promise ??= import(url.href).catch((error) => {
+    record.promise = null;
+    record.retries++;
+    throw error;
+  });
 }
 
 const stop = (el) => {
