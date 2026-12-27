@@ -13,7 +13,6 @@
 let current = null;
 let owner = null;
 const queue = new Set();
-let scheduled = false;
 
 function track(subs) {
   if (current) {
@@ -35,11 +34,8 @@ function notify(subs, state) {
     if (!(old > state)) node.state = state;
     if (node.subs) old || notify(node.subs, 1);
     else {
+      if (!queue.size) queueMicrotask(flush);
       queue.add(node);
-      if (!scheduled) {
-        scheduled = true;
-        queueMicrotask(flush);
-      }
     }
   }
 }
@@ -60,7 +56,6 @@ function outdated(node) {
 
 /** Run all pending effects now. Normally effects flush in a microtask. */
 export function flush() {
-  scheduled = false;
   const q = [...queue];
   queue.clear();
   for (const e of q) if (!e.dead && outdated(e)) run(e);
