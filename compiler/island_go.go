@@ -17,7 +17,17 @@ func (g *generator) island(c component) {
 	g.emit("func %[2]s(%[1]sW %[1]sIO.Writer, %[3]s %[4]s, %[1]sChildren %[1]sRender.Children, %[1]sConfig ...%[1]sRender.IslandOptions) (%[1]sResult error) {\n",
 		g.prefix, c.name.text, g.mapped(param.name), g.mapped(param.typ))
 	g.emit("var %[1]sOK error\ndefer %[1]sRender.CatchIslandExpression(&%[1]sResult)\n", g.prefix)
-	g.emit("%[1]sWire, %[1]sErr := %[1]sRender.WireState(%[2]s)\nif %[1]sErr != %[1]sOK { return %[1]sErr }\n", g.prefix, param.name.text)
+	if plan.wholeWire || len(plan.wire) > 0 {
+		keys := ""
+		if !plan.wholeWire {
+			for _, key := range plan.wire {
+				keys += ", " + strconv.Quote(key)
+			}
+		}
+		g.emit("%[1]sWire, %[1]sErr := %[1]sRender.WireState(%[2]s%[3]s)\nif %[1]sErr != %[1]sOK { return %[1]sErr }\n", g.prefix, param.name.text, keys)
+	} else {
+		g.emit("%[1]sWire := %[1]sRender.NoState\n", g.prefix)
+	}
 	g.islandStates(plan.states)
 	g.islandElement(plan.root, g.islandPrefix+c.name.text, "")
 	g.flush()
@@ -131,6 +141,13 @@ func marker(kind string, id int) string {
 	return "<!--" + kind + strconv.Itoa(id) + "-->"
 }
 
+// marker writes a marker for the browser, unless it has nothing to find there.
+func (g *generator) marker(kind string, id int) {
+	if id != 0 {
+		g.static.WriteString(marker(kind, id))
+	}
+}
+
 func (g *generator) islandNodes(nodes []islandNode) {
 	for _, n := range nodes {
 		switch n := n.(type) {
@@ -139,9 +156,9 @@ func (g *generator) islandNodes(nodes []islandNode) {
 		case islandElement:
 			g.islandElement(n, "", "")
 		case islandText:
-			g.static.WriteString(marker("w:t", n.id))
+			g.marker("w:t", n.id)
 			g.islandValue("IslandValue", g.shared(n.value))
-			g.static.WriteString(marker("/w:t", n.id))
+			g.marker("/w:t", n.id)
 		case islandBranch:
 			g.flush()
 			condition := g.mapped(n.header)
@@ -149,19 +166,23 @@ func (g *generator) islandNodes(nodes []islandNode) {
 				condition = g.shared(*n.condition)
 			}
 			g.emit("if %s {\n", condition)
-			g.static.WriteString("<!--w:b" + strconv.Itoa(n.id) + ":1-->")
+			if n.id != 0 {
+				g.static.WriteString("<!--w:b" + strconv.Itoa(n.id) + ":1-->")
+			}
 			g.islandNodes(n.yes)
 			g.flush()
 			g.emit("} else {\n")
-			g.static.WriteString("<!--w:b" + strconv.Itoa(n.id) + ":0-->")
+			if n.id != 0 {
+				g.static.WriteString("<!--w:b" + strconv.Itoa(n.id) + ":0-->")
+			}
 			g.islandNodes(n.no)
 			g.flush()
 			g.emit("}\n")
-			g.static.WriteString(marker("/w:b", n.id))
+			g.marker("/w:b", n.id)
 		case islandOpaque:
-			g.static.WriteString(marker("w:o", n.id))
+			g.marker("w:o", n.id)
 			g.nodes([]node{n.node})
-			g.static.WriteString(marker("/w:o", n.id))
+			g.marker("/w:o", n.id)
 		}
 	}
 }

@@ -27,7 +27,7 @@ type WorkbenchProps = /*line board.weft:9:33*/ boardWire
 func Workbench(__weftW __weftIO.Writer /*line board.weft:9:27*/, props /*line board.weft:9:33*/ boardWire, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
-	__weftWire, __weftErr := __weftRender.WireState(props)
+	__weftWire, __weftErr := __weftRender.WireState(props, "tasks")
 	if __weftErr != __weftOK {
 		return __weftErr
 	}

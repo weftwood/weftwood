@@ -15,6 +15,9 @@ type islandPlan struct {
 	states     []islandState
 	shader     *islandShader
 	propsAlias bool
+	props      *wireType
+	wire       []string // sorted JSON keys of the props that the browser reads
+	wholeWire  bool     // it may read any
 }
 
 type islandState struct {
@@ -24,6 +27,7 @@ type islandState struct {
 	computed bool
 }
 
+// Values that no state can change have no binding, and an id of 0.
 type islandText struct {
 	id    int
 	value islandExpr
@@ -42,6 +46,7 @@ type islandElement struct {
 type islandAttr struct {
 	attribute
 	value *islandExpr
+	fixed bool // the browser never changes it
 	event string
 	mode  string
 }
@@ -126,7 +131,7 @@ func (p *parser) planIslands(program *program, siblings packageReader) {
 			hasScript:    c.island.script != nil,
 			canvas:       -1,
 		}
-		plan := &islandPlan{propsAlias: param.typ.text != c.name.text+"Props"}
+		plan := &islandPlan{props: wire, propsAlias: param.typ.text != c.name.text+"Props"}
 		if plan.propsAlias && pkg.Scope().Lookup(c.name.text+"Props") != nil {
 			p.span(param.typ, wireError, "use %sProps as the wire DTO or rename the conflicting declaration", c.name.text)
 			continue
@@ -205,15 +210,21 @@ func (ctx *islandPlanner) nodes(body []node, parent string, recreate bool) []isl
 				continue
 			}
 			v := ctx.tryExpr(n.fragment)
-			if v == nil && !recreate && !nameIn(n.fragment, ctx.mutable) && n.text != "children" {
-				out = append(out, ctx.opaque(n, n.fragment, parent, false))
+			fixed := ctx.fixed(n.fragment, recreate)
+			if v == nil && fixed {
+				ctx.checkOpaque(n, parent)
+				out = append(out, islandOpaque{0, n})
 				continue
 			}
 			if v == nil {
 				v = ctx.parse(n.fragment)
 			}
 			if scalar(v) {
-				out = append(out, islandText{ctx.id(), *v})
+				text := islandText{value: *v}
+				if !fixed {
+					text.id = ctx.id()
+				}
+				out = append(out, text)
 			} else if v != nil {
 				ctx.parser.span(n.fragment, exprError, "interpolate a string, boolean, integer, or float field")
 			}
@@ -228,6 +239,12 @@ func (ctx *islandPlanner) nodes(body []node, parent string, recreate bool) []isl
 		}
 	}
 	return out
+}
+
+// fixed reports whether a value keeps what the server wrote. The browser needs
+// the others, and those in markup that it creates itself.
+func (ctx *islandPlanner) fixed(f fragment, recreate bool) bool {
+	return !recreate && !nameIn(f, ctx.mutable) && f.text != "children"
 }
 
 func (ctx *islandPlanner) tryExpr(f fragment) *islandExpr {
@@ -265,7 +282,25 @@ func (ctx *islandPlanner) control(n control, parent string, recreate bool) islan
 			branch.no = []islandNode{ctx.control(*n.other, parent, !adoptOnly)}
 		}
 	}
+	if adoptOnly && !bound(branch.yes) && !bound(branch.no) {
+		branch.id = 0
+	}
 	return branch
+}
+
+// bound reports whether the browser has something to do in nodes.
+func bound(nodes []islandNode) bool {
+	return slices.ContainsFunc(nodes, func(n islandNode) bool {
+		switch n := n.(type) {
+		case islandText:
+			return n.id != 0
+		case islandElement:
+			return n.id != 0 || bound(n.body)
+		case islandBranch:
+			return n.id != 0
+		}
+		return false
+	})
 }
 
 func (ctx *islandPlanner) opaque(n node, at fragment, parent string, recreate bool) islandOpaque {
@@ -343,7 +378,8 @@ func (ctx *islandPlanner) element(n element, parent string, recreate, root bool)
 		} else if a.dynamic {
 			attr.mode = bindingMode(out.tag, a.name.text, inputType(n))
 			attr.value = ctx.tryExpr(a.value)
-			if attr.value == nil && (recreate || nameIn(a.value, ctx.mutable) || a.value.text == "children") {
+			attr.fixed = ctx.fixed(a.value, recreate)
+			if attr.value == nil && !attr.fixed {
 				attr.value = ctx.parse(a.value)
 			}
 			if attr.value != nil {
@@ -358,7 +394,7 @@ func (ctx *islandPlanner) element(n element, parent string, recreate, root bool)
 			}
 		}
 		out.attrs = append(out.attrs, attr)
-		if (attr.event != "" || attr.value != nil) && out.id == 0 {
+		if (attr.event != "" || attr.value != nil && !attr.fixed) && out.id == 0 {
 			out.id = ctx.id()
 		}
 	}

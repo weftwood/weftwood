@@ -68,6 +68,8 @@ func TestDiagnostics(t *testing.T) {
 		{"react_key", `<p key="a">b</p>`, "WEFT0028", "warning", "range items key={item.ID} {", 3, 4},
 		{"bad_expression", `<p>{1+}</p>`, "WEFT0002", "error", "expected operand", 3, 7},
 		{"mismatched_tag", `<div><b></div>`, "WEFT0003", "error", "expected </b>", 3, 11},
+		{"text_close_case", `<title>a</TITLE>`, "WEFT0003", "error", "expected </title>, found </TITLE>", 3, 11},
+		{"raw_close_case", `<script>a = "</SCRIPT>"</script>`, "WEFT0003", "error", "expected </script>, found </SCRIPT>", 3, 16},
 		{"unclosed_tag", `<div>`, "WEFT0003", "error", "unclosed <div>", 3, 1},
 		{"html_self_close", `<div/>`, "WEFT0003", "error", "explicit closing tag", 3, 1},
 		{"void_content", `<img alt="">oops</img>`, "WEFT0004", "error", "void <img>", 3, 19},
@@ -79,6 +81,8 @@ func TestDiagnostics(t *testing.T) {
 		{"dupe_attribute", `<div id="1" ID="2"></div>`, "WEFT0006", "error", "duplicate attribute", 3, 13},
 		{"missing_alt", `<img src="/a">`, "WEFT0007", "warning", "missing an alt", 3, 1},
 		{"event_attr", `<button onClick={foo}></button>`, "WEFT0008", "error", "dynamic \"onclick\"", 3, 9},
+		{"inline_event", `<button onclick="go()">a</button>`, "WEFT0008", "error", "with on:click={...}", 3, 9},
+		{"base_href", `<base href={foo}>`, "WEFT0008", "error", "every relative URL", 3, 7},
 		{"style_attr", `<p style={foo}></p>`, "WEFT0008", "error", "dynamic \"style\"", 3, 4},
 		{"srcdoc", `<iframe srcdoc={foo}></iframe>`, "WEFT0008", "error", "dynamic \"srcdoc\"", 3, 9},
 		{"url_list", `<img alt="" srcset={foo}>`, "WEFT0008", "error", "dynamic \"srcset\"", 3, 13},
@@ -125,6 +129,18 @@ func TestDiagnostics(t *testing.T) {
 			}
 			t.Fatalf("want %s %s at %d:%d containing %q, got %v", tt.severity, tt.code, tt.line, tt.col, tt.message, diags)
 		})
+	}
+}
+
+func TestValidMarkup(t *testing.T) {
+	for _, body := range []string{
+		`<my-menu once="true" onselect="first"></my-menu>`,
+		`<base href="/app/">`,
+		`<link rel="canonical" href={name}>`,
+	} {
+		if _, diags := Compile("file.weft", []byte("package p\ncomponent Page(name string) {\n"+body+"\n}\n")); len(diags) != 0 {
+			t.Errorf("%s: %v", body, diags)
+		}
 	}
 }
 

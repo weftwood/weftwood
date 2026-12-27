@@ -43,7 +43,7 @@ func weftRouteb6dea3f0e3569c54Page(__weftW __weftIO.Writer, __weftProps weftRout
 func Map(__weftW __weftIO.Writer /*line map/page.weft:14:21*/, props /*line map/page.weft:14:27*/ MapProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
-	__weftWire, __weftErr := __weftRender.WireState(props)
+	__weftWire, __weftErr := __weftRender.WireState(props, "Label", "Lat", "Lng")
 	if __weftErr != __weftOK {
 		return __weftErr
 	}

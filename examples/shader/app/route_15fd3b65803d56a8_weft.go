@@ -56,7 +56,7 @@ type TileCanvasProps = /*line grid/page.weft:20:34*/ TileProps
 func TileCanvas(__weftW __weftIO.Writer /*line grid/page.weft:20:28*/, props /*line grid/page.weft:20:34*/ TileProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
-	__weftWire, __weftErr := __weftRender.WireState(props)
+	__weftWire, __weftErr := __weftRender.WireState(props, "Seed")
 	if __weftErr != __weftOK {
 		return __weftErr
 	}

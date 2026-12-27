@@ -74,7 +74,10 @@ triggers and optional module URL apply independently. Calls that require
 client creation or reactive props are compile errors.
 [Chrome nested-island test](../examples/workbench/e2e_test.go#L506).
 
-Go emits the public DTO's projected JSON with `data-state`. DTO and
+Go emits `data-state` with the fields of the public DTO that the browser code
+reads, or all of them if a script uses the props as a whole. Without any such
+field there is no `data-state`. A value that no state can change is written by the
+server only, without markers and bindings. DTO and
 expression rules are defined in the [compiler reference](compiler.md).
 Dynamic strings use UTF-8 on the server and Unicode scalar values in the
 browser. Both sinks replace NUL with U+FFFD. Go emits carriage returns as
@@ -135,8 +138,8 @@ SSR and client-created branches and rows keep the same compiler markers.
 - A signal updates immediately and uses `Object.is` to suppress equal writes.
   Reads track the current observer, and `peek()` reads untracked. A computed
   caches until a dependency invalidates it, then recomputes on read and tracks
-  the dependencies read during that run. Invalidation may rerun a consumer
-  even when the computed result is equal. An effect runs synchronously on
+  the dependencies read during that run. An equal result does not rerun its
+  consumers. An effect runs synchronously on
   creation. Changes queue effects once per flush, normally in a microtask.
   `flush()` runs the current queue synchronously. Work queued while flushing
   runs in a subsequent flush.

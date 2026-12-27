@@ -27,13 +27,35 @@ function untrack(node) {
   node.deps.clear();
 }
 
-function schedule(node) {
-  if (node.mark) return node.mark(); // computed: mark dirty and propagate
-  queue.add(node);
-  if (!scheduled) {
-    scheduled = true;
-    queueMicrotask(flush);
+// The state of an effect or computed: 0 is current, 1 must check the computeds that
+// it read, because something behind them changed, and 2 must run again.
+function notify(subs, state) {
+  for (const node of [...subs]) {
+    const old = node.state;
+    if (!(old > state)) node.state = state;
+    if (node.subs) old || notify(node.subs, 1);
+    else {
+      queue.add(node);
+      if (!scheduled) {
+        scheduled = true;
+        queueMicrotask(flush);
+      }
+    }
   }
+}
+
+function outdated(node) {
+  for (const subs of node.deps) {
+    if (node.state > 1) break;
+    try {
+      subs.pull?.(); // sets state to 2 if the value changed
+    } catch {
+      node.state = 2; // let the reader get the error
+    }
+  }
+  const old = node.state;
+  node.state = 0;
+  return old > 1;
 }
 
 /** Run all pending effects now. Normally effects flush in a microtask. */
@@ -41,7 +63,7 @@ export function flush() {
   scheduled = false;
   const q = [...queue];
   queue.clear();
-  for (const e of q) if (!e.dead) run(e);
+  for (const e of q) if (!e.dead && outdated(e)) run(e);
 }
 
 function scoped(scope, observer, fn) {
@@ -120,34 +142,30 @@ export function signal(value) {
   s.set = (next) => {
     if (Object.is(next, value)) return;
     value = next;
-    for (const x of [...subs]) schedule(x);
+    notify(subs, 2);
   };
   s.update = (f) => s.set(f(value));
   s.peek = () => value;
   return s;
 }
 
-/** A lazily recomputed derived value. */
+/** A lazily recomputed derived value. An equal value does not update its readers. */
 export function computed(fn) {
   let value;
-  let dirty = true;
   const subs = new Set();
-  const node = own({
-    deps: new Set(),
-    mark() {
-      if (!dirty) {
-        dirty = true;
-        for (const x of [...subs]) schedule(x);
-      }
-    },
-  });
+  const node = own({ subs, state: 2, deps: new Set() });
+  subs.pull = () => {
+    if (!node.state || !outdated(node)) return;
+    reset(node);
+    const next = initialize(node, node, fn);
+    if (!Object.is(next, value)) {
+      value = next;
+      for (const x of subs) x.state = 2;
+    }
+  };
   return () => {
     if (node.dead) return scoped(null, null, fn);
-    if (dirty) {
-      reset(node);
-      value = initialize(node, node, fn);
-      dirty = false;
-    }
+    subs.pull();
     track(subs);
     return value;
   };
@@ -233,7 +251,7 @@ export function list(parent, items, key, row) {
 // Move only the nodes outside the longest increasing subsequence of current positions.
 function reorder(parent, nodes) {
   const pos = new Map([...parent.children].map((n, i) => [n, i]));
-  const keep = lis(nodes.map((n) => (pos.has(n) ? pos.get(n) : -1)));
+  const keep = lis(nodes.map((n) => pos.get(n) ?? -1));
   let anchor = null;
   for (let i = nodes.length - 1; i >= 0; i--) {
     const n = nodes[i];
@@ -243,7 +261,7 @@ function reorder(parent, nodes) {
 }
 
 function lis(a) {
-  const prev = new Array(a.length);
+  const prev = [];
   const tails = [];
   for (let i = 0; i < a.length; i++) {
     if (a[i] < 0) continue;
@@ -254,11 +272,11 @@ function lis(a) {
       if (a[tails[mid]] < a[i]) lo = mid + 1;
       else hi = mid;
     }
-    prev[i] = lo > 0 ? tails[lo - 1] : -1;
+    prev[i] = tails[lo - 1];
     tails[lo] = i;
   }
   const out = new Set();
-  for (let i = tails.length ? tails[tails.length - 1] : -1; i >= 0; i = prev[i]) out.add(i);
+  for (let i = tails[tails.length - 1]; i >= 0; i = prev[i]) out.add(i);
   return out;
 }
 

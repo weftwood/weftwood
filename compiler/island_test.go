@@ -192,6 +192,44 @@ func TestIslandRowStateSSR(t *testing.T) {
 	}
 }
 
+// The page holds only the props that the browser reads.
+func TestIslandWire(t *testing.T) {
+	for _, tt := range []struct{ name, script, markup, state string }{
+		{"none", "", `<p title={p.Name}>{p.Name}<b>{p.Count + 1}</b></p>`, "NoState"},
+		{"event only", "const go = () => {};", `<button aria-label={p.Name} on:click={go}>Go</button>`, "NoState"},
+		{"fixed branch", "", "<p>\nif p.Open { <b>{p.Name}</b> } else { <i>{p.Count}</i> }\n</p>", "NoState"},
+		{"state", "state n = p.Count", `<p title={p.Name}>{n}</p>`, `WireState(p, "count")`},
+		{"mixed value", "state open = p.Open", `<p hidden={open && p.Count > 1} title={p.Name}></p>`, `WireState(p, "Open", "count")`},
+		{"created branch", "state open = p.Open", "<p>\nif open { <b>{p.Name}</b> }\n</p>", `WireState(p, "Name", "Open")`},
+		{"script", "console.log(p.Name, p?.Open, p.Name);", `<p>{p.Count}</p>`, `WireState(p, "Name", "Open")`},
+		{"other names", "const up = { x: 1 }, p2 = up.x, $p = p2;", `<p>{p.Count}</p>`, "NoState"},
+		{"whole props", "send(p);", `<p>{p.Count}</p>`, "WireState(p)"},
+		{"destructured", "const { Name } = p;", `<p>{p.Count}</p>`, "WireState(p)"},
+		{"adjacent uses", "send(p.Name,p,p.Open);", `<p>{p.Count}</p>`, "WireState(p)"},
+		{"computed key", `send(p["Na" + "me"]);`, `<p>{p.Count}</p>`, "WireState(p)"},
+		{"method", `p.hasOwnProperty("Name");`, `<p>{p.Count}</p>`, "WireState(p)"},
+		{"escaped name", "send(\\u0070);", `<p>{p.Count}</p>`, "WireState(p)"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			declarations := ""
+			switch {
+			case strings.HasPrefix(tt.script, "state "):
+				declarations = tt.script
+			case tt.script != "":
+				declarations = "<script lang=\"ts\">\n" + tt.script + "\n</script>"
+			}
+			src := "package x\ntype P struct { Name string; Open bool; Count int `json:\"count\"` }\nisland component C(p P) {\n" + declarations + "\n" + tt.markup + "\n}\n"
+			out, diags := compile("c.weft", []byte(src), nil)
+			if len(diags) > 0 {
+				t.Fatal(diags)
+			}
+			if got := string(out.Go); !strings.Contains(got, "."+tt.state+"\n") {
+				t.Fatalf("want %s in\n%s", tt.state, got)
+			}
+		})
+	}
+}
+
 func TestIslandRuntimeErrors(t *testing.T) {
 	dir := tempModule(t)
 	compileIn(t, dir, "limits", `package fixture
@@ -199,7 +237,8 @@ type Props struct { Value int64; Divisor int; Keys []string; Text string }
 island component Limits(p Props) {
     state n = p.Value
     state keys = p.Keys
-    <div>
+    state text = p.Text
+    <div title={text}>
         <p>{(n + 1) / p.Divisor}</p>
         <ul>
             for _, key := range keys key={key} { <li>{key}</li> }

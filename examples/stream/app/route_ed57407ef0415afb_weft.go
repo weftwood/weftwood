@@ -83,7 +83,7 @@ type LateCounterProps struct {
 func ShellCounter(__weftW __weftIO.Writer /*line page.weft:63:30*/, props /*line page.weft:63:36*/ ShellCounterProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
-	__weftWire, __weftErr := __weftRender.WireState(props)
+	__weftWire, __weftErr := __weftRender.WireState(props, "start")
 	if __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -113,7 +113,7 @@ func ShellCounter(__weftW __weftIO.Writer /*line page.weft:63:30*/, props /*line
 func LateCounter(__weftW __weftIO.Writer /*line page.weft:75:29*/, props /*line page.weft:75:35*/ LateCounterProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
-	__weftWire, __weftErr := __weftRender.WireState(props)
+	__weftWire, __weftErr := __weftRender.WireState(props, "start")
 	if __weftErr != __weftOK {
 		return __weftErr
 	}

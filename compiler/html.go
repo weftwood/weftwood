@@ -240,6 +240,8 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 				hint = "; handle events in an island component with on:" + event + "={...}"
 			} else if name.text == "style" {
 				hint = "; choose between classes instead"
+			} else if el.name.text == "base" {
+				hint = "; it would redirect every relative URL of the page"
 			}
 			p.error(name.at, unsafeContext, "dynamic %q on <%s> is not supported%s", name.text, el.name.text, hint)
 		}
@@ -255,6 +257,10 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 			a.value = fragment{html.UnescapeString(p.src[p.i : p.i+i]), p.i}
 			p.i += i + 1
 		}
+		// The attributes of a custom element belong to its author.
+		if event, ok := strings.CutPrefix(name.text, "on"); ok && !p.island && !el.call && !el.svg && !strings.Contains(el.name.text, "-") {
+			p.error(name.at, unsafeContext, "%q would not run: the Content-Security-Policy blocks inline scripts; handle events in an island component with on:%s={...}", name.text, event)
+		}
 		return a, true
 	}
 	p.error(p.i, syntaxError, "expected a quoted value or {Go expression}")
@@ -267,6 +273,7 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 func unsafeDynamic(tag, attr string) bool {
 	return strings.HasPrefix(attr, "on") || specializedAttrs[attr] ||
 		(tag == "script" && attr == "src") ||
+		(tag == "base" && attr == "href") ||
 		(tag == "meta" && (attr == "content" || attr == "http-equiv")) ||
 		(tag == "param" && attr == "value")
 }
@@ -318,7 +325,7 @@ func (p *parser) rawBody(tag string) []node {
 
 func (p *parser) rawClose(tag string) bool {
 	end := p.i + 2 + len(tag)
-	return p.has("</") && end < len(p.src) && p.src[p.i+2:end] == tag &&
+	return p.has("</") && end < len(p.src) && strings.EqualFold(p.src[p.i+2:end], tag) &&
 		(p.src[end] == '>' || space(p.src[end]))
 }
 

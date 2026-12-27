@@ -45,7 +45,8 @@ test("compiled islands adopt SSR, then match new SSR for reactive text, attribut
     await import(new URL("fixture_weft.client.ts", fixtureDirectory));
     document.body.innerHTML = initial.html;
     const root = document.querySelector("section");
-    assert.deepEqual(JSON.parse(root.dataset.state).bytes, [0, 255]);
+    // The page shows len(props.Bytes), but nothing in the browser reads it.
+    assert.deepEqual(Object.keys(JSON.parse(root.dataset.state)), ["Enabled", "divisor", "rows", "start", "text", "url"]);
     const list = root.querySelector("#rows");
     const first = list.children[0], second = list.children[1];
     const input = root.querySelector("#control");

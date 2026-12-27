@@ -296,7 +296,7 @@ diagnostic on stderr. Filesystem and staleness messages still use plain text.
 | WEFT0005 | Error | Invalid HTML nesting |
 | WEFT0006 | Error | Repeated HTML attribute or component prop |
 | WEFT0007 | Warning | Missing `alt` on an image |
-| WEFT0008 | Error | Unsupported HTML context or a dynamic value in a specialized context |
+| WEFT0008 | Error | Unsupported HTML context, an inline event handler, or a dynamic value in a specialized context |
 | WEFT0009 | Error | Client syntax outside an island or unsupported client declaration |
 | WEFT0010 | Error | Invalid or duplicate component name or prop declaration |
 | WEFT0011 | Error | Markup nesting exceeded the 256-level parser limit |
@@ -381,10 +381,16 @@ types, and generic DTOs are outside the wire format.
 Before SSR, the renderer projects the value into plain JSON and checks the
 integer bound, finite `float64` values (rejecting `NaN` and `±Inf`), and UTF-8
 validity. Negative zero serializes as `-0` so server and browser observe the
-same value and print `0`. This projection includes every field and ignores Go
-marshaling methods. All slices serialize as arrays, including byte slices. A
+same value and print `0`. This projection ignores Go marshaling methods. All slices serialize as arrays, including byte slices. A
 nil slice becomes an empty array. In shared expressions use the Go field name.
 In the script use its wire key, for example `props.start` for `props.Start`.
+
+The page holds only the fields that the browser code reads: in `state`, `computed`
+and scripts, and in markup that depends on state. A field that only fixed markup
+shows is written into the HTML and nowhere else. The compiler sees `props.start` and
+`props["start"]`; any other use in a script, such as `const { start } = props` or
+`send(props)`, sends every field. Do not rely on this to keep a secret: a later edit
+can make the browser read the field.
 
 ### State, expressions, and events
 

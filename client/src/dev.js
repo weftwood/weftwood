@@ -13,6 +13,12 @@ try {
   sessionStorage.removeItem(KEY);
 } catch {}
 
+// JSON has no Infinity or NaN and would write null.
+const strict = (_, v) => {
+  if (typeof v === "number" && !Number.isFinite(v)) throw new Error("weftwood: not JSON");
+  return v;
+};
+
 // The same island can appear several times. Without an id, its position counts.
 const identify = (el) => {
   const name = el.dataset.island;
@@ -49,7 +55,7 @@ addEventListener("weft-dev:reload", () => {
     if (!el.isConnected) continue;
     for (const [name, [initial, s]] of states) {
       let now;
-      try { now = JSON.stringify(s.peek()); } catch {} // a cycle or a BigInt is not kept
+      try { now = JSON.stringify(s.peek(), strict); } catch {} // a cycle, a BigInt or Infinity is not kept
       if (now && now !== initial) (islands[identify(el)] ??= {})[name] = [initial, now];
     }
   }

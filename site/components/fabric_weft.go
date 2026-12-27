@@ -17,7 +17,7 @@ type FabricProps struct {
 func Fabric(__weftW __weftIO.Writer /*line fabric.weft:8:24*/, props /*line fabric.weft:8:30*/ FabricProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
-	__weftWire, __weftErr := __weftRender.WireState(props)
+	__weftWire, __weftErr := __weftRender.WireState(props, "Metres", "Price")
 	if __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -31,7 +31,7 @@ func Fabric(__weftW __weftIO.Writer /*line fabric.weft:8:24*/, props /*line fabr
 	if __weftErr := __weftRender.GeneratedIslandAttrs(__weftW, "Fabric", __weftWire, __weftChildren, __weftConfig); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/fabric.weft", 1, " class=\"fabric\" aria-label=\"Order fabric\"><p>Indigo twill, <!--w:t1-->"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/fabric.weft", 1, " class=\"fabric\" aria-label=\"Order fabric\"><p>Indigo twill, "); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
@@ -39,7 +39,7 @@ func Fabric(__weftW __weftIO.Writer /*line fabric.weft:8:24*/, props /*line fabr
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/fabric.weft", 2, "<!--/w:t1--> € a metre</p><div class=\"fabric-amount\"><button data-w-b=\"2\" type=\"button\" aria-label=\"Less\">−</button><output><!--w:t3-->"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/fabric.weft", 2, " € a metre</p><div class=\"fabric-amount\"><button data-w-b=\"1\" type=\"button\" aria-label=\"Less\">−</button><output><!--w:t2-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
@@ -47,7 +47,7 @@ func Fabric(__weftW __weftIO.Writer /*line fabric.weft:8:24*/, props /*line fabr
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/fabric.weft", 3, "<!--/w:t3--> m</output><button data-w-b=\"4\" type=\"button\" aria-label=\"More\">+</button></div><p class=\"fabric-total\">Total <!--w:t5-->"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/fabric.weft", 3, "<!--/w:t2--> m</output><button data-w-b=\"3\" type=\"button\" aria-label=\"More\">+</button></div><p class=\"fabric-total\">Total <!--w:t4-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
@@ -55,19 +55,19 @@ func Fabric(__weftW __weftIO.Writer /*line fabric.weft:8:24*/, props /*line fabr
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/fabric.weft", 4, "<!--/w:t5--> €</p>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/fabric.weft", 4, "<!--/w:t4--> €</p>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if /*line fabric.weft:22:5*/ int64(__weftState0) >= int64(10) {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/fabric.weft", 5, "<!--w:b6:1--><p>Shipping is free from 10 metres.</p>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/fabric.weft", 5, "<!--w:b5:1--><p>Shipping is free from 10 metres.</p>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	} else {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/fabric.weft", 6, "<!--w:b6:0-->"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/fabric.weft", 6, "<!--w:b5:0-->"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/fabric.weft", 7, "<!--/w:b6--></section>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/fabric.weft", 7, "<!--/w:b5--></section>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

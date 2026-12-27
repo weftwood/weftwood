@@ -3,6 +3,33 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
+## Unreleased
+
+**Faster**
+
+- Islands send the browser only the props that its code reads, and nothing for values
+  that no state can change. A page with an island in each of 50 rows renders in about
+  15% less time and is 10% smaller. See [wire data](docs/compiler.md#wire-data).
+- A `computed` whose result stays equal no longer updates what depends on it. Marking
+  one selected row of 200 runs 2 updates instead of 200.
+
+**Change**
+
+- `data-state` can lack fields that the island's own code does not read, or be absent.
+  Tests and scripts outside the island should not read it.
+- Inline event handlers such as `onclick="..."` are now a compiler error. They never
+  ran under the Content-Security-Policy that Weftwood recommends. Use an island with
+  `on:click={...}`. `<base href={...}>` with a changing value is an error too.
+
+**Fixed**
+
+- `route.Header(r)["ETag"] = ...` and other names that are not in canonical form now
+  stop streaming, as `Header(r).Set` does. A page with `cache-control: public` could be
+  streamed, and lost its own `ETag`.
+- A closing tag in capitals, such as `</TITLE>`, gives an error that says so.
+- `weft dev` no longer turns `Infinity` and `NaN` in an island's state into `null` when
+  it reloads the page.
+
 ## v0.3.0
 
 To upgrade: run `go get github.com/weftwood/weftwood@v0.3.0`, `weft update` and
