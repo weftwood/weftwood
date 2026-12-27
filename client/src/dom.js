@@ -46,7 +46,7 @@ export function floatOp(op, a, b) {
   return wireFloat(op === "+" ? a + b : op === "-" ? a - b : op === "*" ? a * b : a / b);
 }
 
-const encoder = new TextEncoder();
+const encoder = /* @__PURE__ */ new TextEncoder(); // left out of apps that do not use it
 export const byteLength = (s) => encoder.encode(s).length;
 
 export function compareString(a, b) {
