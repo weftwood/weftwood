@@ -491,7 +491,8 @@ server DOM untouched.
 Shared `if` and `else` branches can contain multiple sibling nodes. SSR writes
 only the initial branch. The browser adopts it, then instantiates the alternate
 from a hoisted template when the condition changes. A keyed range is the only
-non-whitespace child of its list container and has one real HTML row root.
+non-whitespace child of its list container, and each row starts with a real HTML
+element.
 
 ```go
 <ul>
@@ -513,6 +514,26 @@ the current item by calling the row variable as a signal, for example
 `on:click={() => remove(task().id)}`. SSR and browser rows use one compiled
 template. Retained keys reuse their nodes even when their wire values change.
 Use the correct explicit parents for tables, lists, and selects.
+
+A row can have more after its first element, such as a `<dd>` for each `<dt>`, or an
+`if` whose content comes and goes:
+
+```go
+<tbody>
+    for _, order := range orders key={order.ID} {
+        state open = false
+        <tr>
+            <td><button aria-expanded={open} on:click={() => open.set(!open())}>{order.Name}</button></td>
+        </tr>
+        if open {
+            <tr><td>{order.Details}</td></tr>
+        }
+    }
+</tbody>
+```
+
+All of it moves and goes away with the row. `$root` in the row's script is the first
+element.
 
 Row declarations and an optional TypeScript fence go before the row element.
 They can read the item and declarations in enclosing scopes. A row's

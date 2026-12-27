@@ -412,11 +412,15 @@ func (g *clientGenerator) branch(n islandBranch, sites, indent string) {
 }
 
 func (g *clientGenerator) list(n islandList, parent, indent string) {
-	template := g.hoist(n.id, "", []islandNode{n.row})
+	template := g.hoist(n.id, "", append([]islandNode{n.row}, n.rest...))
+	rows := "rows"
+	if len(n.rest) > 0 {
+		rows = "groups"
+	}
 	sites := g.prefix + "Sites" + strconv.Itoa(n.id)
 	signal := g.prefix + "RowSignal" + strconv.Itoa(n.id)
-	g.emit("%s%sDOM.rows(%s, () => %s, (%s) => %s, %s, (%s, %s) => {\n",
-		indent, g.prefix, parent, n.items.jsCode, n.item, n.key.jsCode, template, sites, signal)
+	g.emit("%s%sDOM.%s(%s, () => %s, (%s) => %s, %s, (%s, %s) => {\n",
+		indent, g.prefix, rows, parent, n.items.jsCode, n.item, n.key.jsCode, template, sites, signal)
 	g.emit("%s  const %s = () => %s();\n", indent, n.item, signal)
 	g.states(n.states, indent+"  ")
 	if n.script != nil {
@@ -424,6 +428,7 @@ func (g *clientGenerator) list(n islandList, parent, indent string) {
 		g.script(*n.script)
 	}
 	g.element(n.row, sites, indent+"  ")
+	g.nodes(n.rest, sites, indent+"  ")
 	g.emit("%s});\n", indent)
 }
 

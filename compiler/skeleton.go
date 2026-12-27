@@ -264,6 +264,7 @@ func hashIslandElement(h hash.Hash, el islandElement) {
 		hashStr(h, el.list.key.jsCode)
 		hashIslandStates(h, el.list.states)
 		hashIslandElement(h, el.list.row)
+		hashIslandNodes(h, el.list.rest)
 	}
 	hashIslandNodes(h, el.body)
 }

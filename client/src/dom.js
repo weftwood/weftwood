@@ -1,5 +1,5 @@
 // DOM bindings and shared expressions used by compiler-generated islands.
-import { effect, list, onCleanup } from "./index.js";
+import { effect, list, move, onCleanup, reorder } from "./index.js";
 
 export function safeURL(value) {
   if (/[\x00-\x1f\x7f]/.test(value)) return "#ZgotmplZ";
@@ -94,17 +94,17 @@ function mismatch(message) {
 
 // Markers are local to one materialized fragment. A branch, an opaque
 // server range, and a keyed row each hide their descendants from this scan.
-export function sites(root, end = null) {
+// A group is a keyed row with nodes after its element.
+export function sites(root, end = null, group = false) {
   const elements = new Map();
   const ranges = new Map();
 
   function scan(node, stop) {
     for (; node && node !== stop; node = node.nextSibling) {
       if (node.nodeType === 1) {
-        if (!node.hasAttribute("data-k")) {
-          register(node);
-          scan(node.firstChild, null);
-        }
+        if (node.hasAttribute("data-k")) return; // nothing but rows can follow
+        register(node);
+        scan(node.firstChild, null);
       } else if (node.nodeType === 8) {
         const marker = /^w:([bto]\d+)(?::[01])?$/.exec(node.data);
         if (!marker) continue;
@@ -133,6 +133,7 @@ export function sites(root, end = null) {
   else {
     if (root.nodeType === 1) register(root);
     scan(root.firstChild, null);
+    if (group) scan(root.nextSibling, null);
   }
   return {
     element: (id) => elements.get(String(id)) ?? mismatch(id),
@@ -303,5 +304,43 @@ export function rows(parent, read, key, clone, attach) {
     const el = existing ?? clone(parent.ownerDocument).firstElementChild;
     attach(sites(el), item);
     return el;
+  });
+}
+
+/** rows() whose rows have more nodes after their element, up to the next row. */
+export function groups(parent, read, key, clone, attach) {
+  const id = (item) => domString(key(item));
+  const isRow = (node) => node.nodeType === 1 && node.hasAttribute("data-k");
+  const rest = new Map();
+  const find = (el) => {
+    const nodes = [];
+    for (let node = el.nextSibling; node && !isRow(node); node = node.nextSibling) nodes.push(node);
+    rest.set(el, nodes);
+  };
+  return list(parent, () => {
+    const items = read();
+    // As in rows().
+    const seen = new Set();
+    for (const item of items) {
+      if (seen.has(id(item))) throw new Error(`weftwood: duplicate list key "${id(item)}"`);
+      seen.add(id(item));
+    }
+    // Branches change these nodes, so look before every update.
+    rest.clear();
+    for (const el of parent.children) if (isRow(el)) find(el);
+    return items;
+  }, id, (item, existing) => {
+    const el = existing ?? clone(parent.ownerDocument).firstElementChild;
+    attach(sites(el, null, true), item);
+    find(el);
+    return el;
+  }, (_, els) => {
+    const kept = new Set(els);
+    for (const [el, nodes] of rest) if (!kept.has(el)) for (const node of nodes) node.remove();
+    reorder(parent, els);
+    for (const el of els) {
+      const nodes = rest.get(el), next = el.nextSibling;
+      if (nodes[0] !== next) for (const node of nodes) move(parent, node, next);
+    }
   });
 }

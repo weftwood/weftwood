@@ -68,6 +68,7 @@ declare module "@weftwood/runtime/dom" {
     parent: Element, read: () => readonly T[], key: (item: T) => string | number, clone: Clone,
     attach: (sites: Sites, item: () => T) => void,
   ): void;
+  export const groups: typeof rows;
 }
 
 declare module "@weftwood/runtime/shader" {

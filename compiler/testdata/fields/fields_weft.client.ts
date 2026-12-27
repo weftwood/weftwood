@@ -83,4 +83,52 @@ __weftRuntime.island("Fields", (__weftRoot: __weftRuntime.ElementOf<"form">, pro
     __weftDOM.textarea(__weftSites26.element<"textarea">(29), () => __weftDOM.wireString(row()["label"]));
   });
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImZpZWxkcy53ZWZ0Il0sIm5hbWVzIjpbXSwibWFwcGluZ3MiOiI7Ozs7Ozs7Ozs2RUE2QndCO1FBQ2Q7UUFDQTtRQUNBO1FBQ0E7UUFDQTtRQUNBO1FBQ0E7UUFDQTtRQUNBO1FBQ0E7UUFDQTtRQUNBOztBQUNZO0FBQ3RCO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBOzttRUFFMEI7O2dFQU0yQjs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7O2tFQXdDQTs7OytEQUV3QiJ9
+const __weftTemplateGroups_2_ = __weftDOM.template("\u003ctr\u003e\u003ctd\u003e\u003cbutton data-w-b=\"3\" type=\"button\"\u003e\u003c!--w:t4--\u003e\u003c!--/w:t4--\u003e\u003c/button\u003e\u003c/td\u003e\u003c/tr\u003e\u003c!--w:b5--\u003e\u003c!--/w:b5--\u003e");
+const __weftTemplateGroups_5_0 = __weftDOM.template("");
+const __weftTemplateGroups_5_1 = __weftDOM.template("\u003ctr class=\"detail\"\u003e\u003ctd\u003e\u003cinput data-w-b=\"6\"\u003e\u003cul data-w-b=\"9\"\u003e\u003c/ul\u003e\u003c/td\u003e\u003c/tr\u003e");
+const __weftTemplateGroups_7_ = __weftDOM.template("\u003cli\u003e\u003c!--w:t8--\u003e\u003c!--/w:t8--\u003e\u003c/li\u003e");
+const __weftTemplateGroups_11_ = __weftDOM.template("\u003cdt\u003e\u003c!--w:t12--\u003e\u003c!--/w:t12--\u003e\u003c/dt\u003e\u003cdd\u003e\u003c!--w:t13--\u003e\u003c!--/w:t13--\u003e\u003c/dd\u003e\u003cdd data-w-b=\"14\"\u003eSame\u003c/dd\u003e");
+const __weftTemplateGroups_16_ = __weftDOM.template("\u003cb\u003e\u003c!--w:t17--\u003e\u003c!--/w:t17--\u003e\u003c/b\u003e: \u003c!--w:t18--\u003e\u003c!--/w:t18--\u003e;");
+
+__weftRuntime.island("Groups", (__weftRoot: __weftRuntime.ElementOf<"section">, props: { readonly "items": readonly ({ readonly "id": string; readonly "name": string; readonly "tags": readonly ({ readonly "id": string; readonly "label": string })[] })[]; readonly "open": boolean }) => {
+  const items = __weftRuntime.signal<readonly ({ readonly "id": string; readonly "name": string; readonly "tags": readonly ({ readonly "id": string; readonly "label": string })[] })[]>(props["items"]);
+  const open = __weftRuntime.signal<boolean>(__weftDOM.wireBool(props["open"]));
+  const $root = __weftRoot, $onCleanup = __weftRuntime.onCleanup;
+
+        const refresh = (event: CustomEvent) => {
+            items.set(event.detail.items)
+            open.set(event.detail.open)
+        }
+  const __weftSites = __weftDOM.sites(__weftRoot);
+  __weftDOM.listen(__weftSites.element<"section">(1), "weft-update", (refresh));
+  __weftDOM.groups(__weftSites.element<"tbody">(10), () => items(), (item) => __weftDOM.wireString(item["id"]), __weftTemplateGroups_2_, (__weftSites2, __weftRowSignal2) => {
+    const item = () => __weftRowSignal2();
+    const more = __weftRuntime.signal<boolean>(false);
+    __weftDOM.attribute(__weftSites2.element<"button">(3), "aria-expanded", () => __weftDOM.wireBool(more()), "attribute");
+    __weftDOM.listen(__weftSites2.element<"button">(3), "click", (() => more.set(!more())));
+    __weftDOM.text(__weftSites2.range("t4"), () => __weftDOM.wireString(item()["name"]));
+    __weftDOM.branch(__weftSites2.range("b5"), () => (__weftDOM.wireBool(more()) || __weftDOM.wireBool(open())), [
+      [__weftTemplateGroups_5_0, (__weftSites5) => {
+      }],
+      [__weftTemplateGroups_5_1, (__weftSites5) => {
+        __weftDOM.attribute(__weftSites5.element<"input">(6), "aria-label", () => __weftDOM.wireString(item()["name"]), "attribute");
+        __weftDOM.rows(__weftSites5.element<"ul">(9), () => item()["tags"], (tag) => __weftDOM.wireString(tag["id"]), __weftTemplateGroups_7_, (__weftSites7, __weftRowSignal7) => {
+          const tag = () => __weftRowSignal7();
+          __weftDOM.text(__weftSites7.range("t8"), () => __weftDOM.wireString(tag()["label"]));
+        });
+      }],
+    ]);
+  });
+  __weftDOM.groups(__weftSites.element<"dl">(15), () => items(), (item) => __weftDOM.wireString(item["id"]), __weftTemplateGroups_11_, (__weftSites11, __weftRowSignal11) => {
+    const item = () => __weftRowSignal11();
+    __weftDOM.text(__weftSites11.range("t12"), () => __weftDOM.wireString(item()["name"]));
+    __weftDOM.text(__weftSites11.range("t13"), () => item()["tags"].length);
+    __weftDOM.attribute(__weftSites11.element<"dd">(14), "title", () => __weftDOM.wireString(item()["name"]), "attribute");
+  });
+  __weftDOM.groups(__weftSites.element<"p">(19), () => items(), (item) => __weftDOM.wireString(item["id"]), __weftTemplateGroups_16_, (__weftSites16, __weftRowSignal16) => {
+    const item = () => __weftRowSignal16();
+    __weftDOM.text(__weftSites16.range("t17"), () => __weftDOM.wireString(item()["name"]));
+    __weftDOM.text(__weftSites16.range("t18"), () => item()["tags"].length);
+  });
+});
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImZpZWxkcy53ZWZ0Il0sIm5hbWVzIjpbXSwibWFwcGluZ3MiOiI7Ozs7Ozs7Ozs2RUE2QndCO1FBQ2Q7UUFDQTtRQUNBO1FBQ0E7UUFDQTtRQUNBO1FBQ0E7UUFDQTtRQUNBO1FBQ0E7UUFDQTtRQUNBOztBQUNZO0FBQ3RCO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBOzttRUFFMEI7O2dFQU0yQjs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7O2tFQXdDQTs7OytEQUV3Qjs7Ozs7Ozs7Ozs7Ozs7Ozs7OztnRkE4QnJEO1FBQ2Q7UUFDQTs7QUFDWTtBQUN0QjtBQUNBO0FBQ0E7QUFDQTs7c0VBRTZCOzs7VUFHUDs7a0VBRXVEIn0=

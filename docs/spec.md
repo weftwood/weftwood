@@ -42,7 +42,7 @@ through `@weftwood/runtime/dom`.
 | `<!--w:tN-->` and `<!--/w:tN-->` | A text range with zero or one text node. |
 | `<!--w:bN:0-->` or `<!--w:bN:1-->`, paired with `<!--/w:bN-->` | The active branch, with `0` for false and `1` for true. In a client template the initial marker has no suffix until the first branch is selected. |
 | `<!--w:oN-->` and `<!--/w:oN-->` | Go-only markup, opaque to the client. |
-| `data-k="key"` | An adopted keyed row as in the core list API. |
+| `data-k="key"` | An adopted keyed row as in the core list API. The row also owns the nodes after this element, up to the next `data-k` element. |
 
 Numbers are positive and unique within the compiled component before template
 cloning. A binding scan covers the current root or range. Nested branch
@@ -225,8 +225,7 @@ SSR and client-created branches and rows keep the same compiler markers.
 ## Open
 
 - Client-renderable nested components and child slots inside compiled
-  islands, TypeScript completion in editors, and lists with multiple nodes per
-  row remain open.
+  islands and TypeScript completion in editors remain open.
 - The compiler validates common parser repairs and context-sensitive parents.
   Full HTML content-model validation and cross-component parent validation
   remain open.

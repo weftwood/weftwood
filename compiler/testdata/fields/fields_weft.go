@@ -35,6 +35,18 @@ type size int
 func sizes() []size  { return []size{1, 2, 3} }
 func pick(size) size { return 2 }
 
+//line fields.weft:131:1
+type GroupsProps struct {
+	Items []Item `json:"items"`
+	Open  bool   `json:"open"`
+}
+
+type Item struct {
+	ID   string   `json:"id"`
+	Name string   `json:"name"`
+	Tags []Option `json:"tags"`
+}
+
 //line fields.weft:30:13
 func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fields.weft:30:30*/ FieldsProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
@@ -509,14 +521,216 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 	return __weftOK
 }
 
-// PlainProps holds the props for Plain.
-type PlainProps struct {
-	/*line fields.weft:131:16*/ Choice/*line fields.weft:131:23*/ string
-	/*line fields.weft:131:31*/ Level/*line fields.weft:131:37*/ size
-	/*line fields.weft:131:43*/ Text/*line fields.weft:131:48*/ string
+//line fields.weft:142:13
+func Groups(__weftW __weftIO.Writer /*line fields.weft:142:24*/, props /*line fields.weft:142:30*/ GroupsProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
+	var __weftOK error
+	defer __weftRender.CatchIslandExpression(&__weftResult)
+	__weftWire, __weftErr := __weftRender.WireState(props, "items", "open")
+	if __weftErr != __weftOK {
+		return __weftErr
+	}
+	__weftState0 := /*line fields.weft:143:18*/ props.Items
+	_ = __weftState0
+	__weftState1 := /*line fields.weft:144:17*/ bool(props.Open)
+	_ = __weftState1
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 74, "<section data-w-b=\"1\""); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.GeneratedIslandAttrs(__weftW, "Groups", __weftWire, __weftChildren, __weftConfig); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 75, "><table><tbody data-w-b=\"10\">"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	__weftSeen2 := make(map[string]struct{})
+	for _, __weftItem2 := range /*line fields.weft:153:33*/ __weftState0 {
+		__weftKey2 := __weftRender.IslandKey(
+			( /*line fields.weft:153:44*/ string(__weftItem2.ID)),
+		)
+		if __weftErr := __weftRender.UniqueIslandKey(__weftSeen2, __weftKey2); __weftErr != __weftOK {
+			return __weftErr
+		}
+		__weftItem2State0 := /*line fields.weft:154:29*/ false
+		_ = __weftItem2State0
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 76, "<tr data-k=\""); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.IslandValue(__weftW,
+			(__weftKey2),
+		); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 77, "\"><td><button data-w-b=\"3\" type=\"button\" aria-expanded=\""); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.IslandValue(__weftW,
+			( /*line fields.weft:156:61*/ bool(__weftItem2State0)),
+		); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 78, "\"><!--w:t4-->"); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.IslandValue(__weftW,
+			( /*line fields.weft:156:103*/ string(__weftItem2.Name)),
+		); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 79, "<!--/w:t4--></button></td></tr>"); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if /*line fields.weft:158:19*/ bool(__weftItem2State0) || bool(__weftState1) {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 80, "<!--w:b5:1--><tr class=\"detail\"><td><input data-w-b=\"6\" aria-label=\""); __weftErr != __weftOK {
+				return __weftErr
+			}
+			if __weftErr := __weftRender.IslandValue(__weftW,
+				( /*line fields.weft:160:43*/ string(__weftItem2.Name)),
+			); __weftErr != __weftOK {
+				return __weftErr
+			}
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 81, "\"><ul data-w-b=\"9\">"); __weftErr != __weftOK {
+				return __weftErr
+			}
+			__weftSeen7 := make(map[string]struct{})
+			for _, __weftItem7 := range /*line fields.weft:162:48*/ __weftItem2.Tags {
+				__weftKey7 := __weftRender.IslandKey(
+					( /*line fields.weft:162:63*/ string(__weftItem7.ID)),
+				)
+				if __weftErr := __weftRender.UniqueIslandKey(__weftSeen7, __weftKey7); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 82, "<li data-k=\""); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.IslandValue(__weftW,
+					(__weftKey7),
+				); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 83, "\"><!--w:t8-->"); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.IslandValue(__weftW,
+					( /*line fields.weft:163:37*/ string(__weftItem7.Label)),
+				); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 84, "<!--/w:t8--></li>"); __weftErr != __weftOK {
+					return __weftErr
+				}
+			}
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 85, "</ul></td></tr>"); __weftErr != __weftOK {
+				return __weftErr
+			}
+		} else {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 86, "<!--w:b5:0-->"); __weftErr != __weftOK {
+				return __weftErr
+			}
+		}
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 87, "<!--/w:b5-->"); __weftErr != __weftOK {
+			return __weftErr
+		}
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 88, "</tbody></table><dl data-w-b=\"15\">"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	__weftSeen11 := make(map[string]struct{})
+	for _, __weftItem11 := range /*line fields.weft:171:33*/ __weftState0 {
+		__weftKey11 := __weftRender.IslandKey(
+			( /*line fields.weft:171:44*/ string(__weftItem11.ID)),
+		)
+		if __weftErr := __weftRender.UniqueIslandKey(__weftSeen11, __weftKey11); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 89, "<dt data-k=\""); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.IslandValue(__weftW,
+			(__weftKey11),
+		); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 90, "\"><!--w:t12-->"); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.IslandValue(__weftW,
+			( /*line fields.weft:172:21*/ string(__weftItem11.Name)),
+		); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 91, "<!--/w:t12--></dt><dd><!--w:t13-->"); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.IslandValue(__weftW,
+			( /*line fields.weft:173:21*/ int64(len(__weftItem11.Tags))),
+		); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 92, "<!--/w:t13--></dd><dd data-w-b=\"14\" title=\""); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.IslandValue(__weftW,
+			( /*line fields.weft:174:27*/ string(__weftItem11.Name)),
+		); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 93, "\">Same</dd>"); __weftErr != __weftOK {
+			return __weftErr
+		}
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 94, "</dl><p data-w-b=\"19\">"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	__weftSeen16 := make(map[string]struct{})
+	for _, __weftItem16 := range /*line fields.weft:178:33*/ __weftState0 {
+		__weftKey16 := __weftRender.IslandKey(
+			( /*line fields.weft:178:44*/ string(__weftItem16.ID)),
+		)
+		if __weftErr := __weftRender.UniqueIslandKey(__weftSeen16, __weftKey16); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 95, "<b data-k=\""); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.IslandValue(__weftW,
+			(__weftKey16),
+		); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 96, "\"><!--w:t17-->"); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.IslandValue(__weftW,
+			( /*line fields.weft:179:20*/ string(__weftItem16.Name)),
+		); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 97, "<!--/w:t17--></b>: <!--w:t18-->"); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.IslandValue(__weftW,
+			( /*line fields.weft:179:37*/ int64(len(__weftItem16.Tags))),
+		); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 98, "<!--/w:t18-->;"); __weftErr != __weftOK {
+			return __weftErr
+		}
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 99, "</p></section>"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	return __weftOK
 }
 
-//line fields.weft:131:6
+// PlainProps holds the props for Plain.
+type PlainProps struct {
+	/*line fields.weft:185:16*/ Choice/*line fields.weft:185:23*/ string
+	/*line fields.weft:185:31*/ Level/*line fields.weft:185:37*/ size
+	/*line fields.weft:185:43*/ Text/*line fields.weft:185:48*/ string
+}
+
+//line fields.weft:185:6
 func Plain(__weftW __weftIO.Writer, __weftProps PlainProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -528,81 +742,81 @@ func Plain(__weftW __weftIO.Writer, __weftProps PlainProps, __weftChildren __wef
 	_ = Text
 	{
 		__weftChoice := __weftRender.Choice(
-			( /*line fields.weft:132:19*/ Choice),
+			( /*line fields.weft:186:19*/ Choice),
 		)
 		_ = __weftChoice
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 74, "<select><option value=\"a\""); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 100, "<select><option value=\"a\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftChoice == "a" {
-			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 75, " selected"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 101, " selected"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 76, ">A</option>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 102, ">A</option>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		for /*line fields.weft:134:12*/ _, name := range []string{"b", "c&d"} {
-			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 77, "<option"); __weftErr != __weftOK {
+		for /*line fields.weft:188:12*/ _, name := range []string{"b", "c&d"} {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 103, "<option"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.Option(__weftW,
-				( /*line fields.weft:135:27*/ name),
+				( /*line fields.weft:189:27*/ name),
 				__weftChoice); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 78, " class=\"more\">"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 104, " class=\"more\">"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line fields.weft:135:47*/ (__weftW, ( /*line fields.weft:135:47*/ name)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line fields.weft:189:47*/ (__weftW, ( /*line fields.weft:189:47*/ name)); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 79, "</option>"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 105, "</option>"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 80, "</select>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 106, "</select>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
 	{
 		__weftChoice := __weftRender.Choice(
-			( /*line fields.weft:138:32*/ Level),
+			( /*line fields.weft:192:32*/ Level),
 		)
 		_ = __weftChoice
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 81, "<select name=\"level\">"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 107, "<select name=\"level\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		for /*line fields.weft:139:12*/ _, size := range sizes() {
-			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 82, "<option"); __weftErr != __weftOK {
+		for /*line fields.weft:193:12*/ _, size := range sizes() {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 108, "<option"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.Option(__weftW,
-				( /*line fields.weft:140:27*/ size),
+				( /*line fields.weft:194:27*/ size),
 				__weftChoice); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 83, ">"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 109, ">"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line fields.weft:140:34*/ (__weftW, ( /*line fields.weft:140:34*/ size)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line fields.weft:194:34*/ (__weftW, ( /*line fields.weft:194:34*/ size)); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 84, "</option>"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 110, "</option>"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 85, "</select>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 111, "</select>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 86, "<textarea>\n"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 112, "<textarea>\n"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line fields.weft:143:15*/ (__weftW, ( /*line fields.weft:143:15*/ Text)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line fields.weft:197:15*/ (__weftW, ( /*line fields.weft:197:15*/ Text)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 87, "</textarea>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 113, "</textarea>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

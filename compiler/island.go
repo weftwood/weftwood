@@ -76,6 +76,7 @@ type islandList struct {
 	items  islandExpr
 	key    islandExpr
 	row    islandElement
+	rest   []islandNode // what follows the element in each row
 	states []islandState
 	script *fragment
 }
@@ -498,11 +499,11 @@ func (ctx *islandPlanner) list(c control, parent string) *islandList {
 	}
 	body := meaningful(c.body)
 	var row element
-	if len(body) == 1 {
+	if len(body) > 0 {
 		row, ok = body[0].(element)
 	}
-	if len(body) != 1 || !ok || row.call {
-		ctx.parser.span(c.header, islandError, "a keyed range needs exactly one real HTML row element")
+	if len(body) == 0 || !ok || row.call {
+		ctx.parser.span(c.header, islandError, "start each row of a keyed range with a real HTML element")
 		return nil
 	}
 	if _, shadowed := ctx.scope[item.Name]; shadowed || sharedNames[item.Name] {
@@ -531,6 +532,7 @@ func (ctx *islandPlanner) list(c control, parent string) *islandList {
 		ctx.hasScript = hasScript || plan.script != nil
 	}
 	plan.row = ctx.element(row, parent, true, false)
+	plan.rest = ctx.nodes(body[1:], parent, true)
 	ctx.hasScript = hasScript
 	for _, state := range plan.states {
 		delete(ctx.scope, state.name.text)
