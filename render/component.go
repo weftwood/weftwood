@@ -25,12 +25,18 @@ type textValue interface {
 // Value writes a string or a decimal integer with HTML escaping.
 // The type constraint also admits named types with those underlying types.
 func Value[T textValue](w io.Writer, value T) error {
+	switch value := any(value).(type) {
+	case string:
+		return Text(w, value)
+	case int:
+		return writeInt(w, int64(value))
+	}
 	v := reflect.ValueOf(value)
 	switch v.Kind() {
 	case reflect.String:
 		return Text(w, v.String())
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		return Text(w, strconv.FormatInt(v.Int(), 10))
+		return writeInt(w, v.Int())
 	default:
 		return Text(w, strconv.FormatUint(v.Uint(), 10))
 	}

@@ -75,6 +75,11 @@ Pages of at least 1,400 bytes are gzipped when the browser accepts it. Smaller
 pages fit in one packet either way. Assets are compressed ahead of time by
 `weft build`.
 
+Compressing a page takes longer than rendering it. When a page comes out exactly
+the same as before, as it does for most visitors of a public page, the app sends the
+compressed copy it already has. It keeps up to 4 MiB of these in memory, never a page
+with `no-store`.
+
 - Set `route.Options.DisableCompression` when a proxy or CDN in front of the
   app compresses instead, for example with Brotli.
 - Add `no-transform` to one page's `Cache-Control` to leave it uncompressed:

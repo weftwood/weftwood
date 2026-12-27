@@ -5,6 +5,14 @@ change.
 
 ## Unreleased
 
+**Faster**
+
+- A compressed page that renders the same as before takes a third to a seventh of the
+  time, because the app keeps the compressed copy, up to 4 MiB in all. It is also up to
+  15% smaller. See [deployment](docs/deploy.md#compression).
+- The state of an island is encoded 10 times faster and takes less space in the page.
+  `data-state` now has single quotes around it: update tests that look for `&#34;` in it.
+
 **New**
 
 - `weft dev` keeps the state of islands when an edit reloads the page. See

@@ -247,10 +247,9 @@ func trimOWS(s string) string {
 	return s[start:end]
 }
 
-// computeETag returns a strong quoted ETag computed from the 128-bit truncated
-// SHA-256 digest of body encoded with unpadded base64url.
-func computeETag(body []byte) string {
-	sum := sha256.Sum256(body)
+// pageETag returns a strong quoted ETag: the first 128 bits of a page's SHA-256
+// digest in unpadded base64url.
+func pageETag(sum [sha256.Size]byte) string {
 	var out [2 + 22]byte
 	out[0] = '"'
 	base64.RawURLEncoding.Encode(out[1:], sum[:16])

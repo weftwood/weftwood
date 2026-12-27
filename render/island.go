@@ -2,88 +2,18 @@ package render
 
 import (
 	"fmt"
-	"html"
 	"io"
 	"math"
 	"reflect"
 	"slices"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 )
 
 // IslandOptions configures activation for a compiler-generated island.
 type IslandOptions struct {
 	On     Activation
 	Module string
-}
-
-// WireState projects a compiler-validated DTO to plain JSON values. This keeps
-// byte slices as arrays, nil slices as empty arrays, and user methods out of
-// serialization. It also enforces the value limits of the browser wire format.
-func WireState(value any) (any, error) {
-	return projectWire(reflect.ValueOf(value))
-}
-
-const maxWireInteger = 1<<53 - 1
-
-func projectWire(v reflect.Value) (any, error) {
-	switch v.Kind() {
-	case reflect.String:
-		if !utf8.ValidString(v.String()) {
-			return nil, fmt.Errorf("weftwood: wire string is not valid UTF-8")
-		}
-		return v.String(), nil
-	case reflect.Bool:
-		return v.Bool(), nil
-	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		n := v.Int()
-		if n >= -maxWireInteger && n <= maxWireInteger {
-			return n, nil
-		}
-	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
-		n := v.Uint()
-		if n <= maxWireInteger {
-			return n, nil
-		}
-	case reflect.Float64:
-		f := v.Float()
-		if math.IsNaN(f) || math.IsInf(f, 0) {
-			return nil, fmt.Errorf("weftwood: wire float must be finite")
-		}
-		return f, nil
-	case reflect.Struct:
-		obj := make(map[string]any, v.NumField())
-		for i := range v.NumField() {
-			field := v.Type().Field(i)
-			if !field.IsExported() || field.Anonymous {
-				return nil, fmt.Errorf("weftwood: wire field %s must be exported and explicitly named", field.Name)
-			}
-			key, ok := WireKey(field.Name, string(field.Tag))
-			if _, duplicate := obj[key]; !ok || duplicate {
-				return nil, fmt.Errorf("weftwood: invalid or duplicate JSON key on wire field %s", field.Name)
-			}
-			val, err := projectWire(v.Field(i))
-			if err != nil {
-				return nil, fmt.Errorf("%s: %w", field.Name, err)
-			}
-			obj[key] = val
-		}
-		return obj, nil
-	case reflect.Slice:
-		arr := make([]any, v.Len())
-		for i := range arr {
-			val, err := projectWire(v.Index(i))
-			if err != nil {
-				return nil, fmt.Errorf("[%d]: %w", i, err)
-			}
-			arr[i] = val
-		}
-		return arr, nil
-	default:
-		return nil, fmt.Errorf("weftwood: unsupported wire value %s", v.Kind())
-	}
-	return nil, fmt.Errorf("weftwood: wire integer exceeds ±(2^53-1)")
 }
 
 // WireKey returns the public wire name of a Go struct field.
@@ -121,21 +51,17 @@ func GeneratedIslandAttrs(w io.Writer, name string, state any, children Children
 	return IslandAttrs(w, name, options.On, state, options.Module)
 }
 
-var islandEscape = strings.NewReplacer("\r", "&#13;", "\x00", "\uFFFD")
-
 // IslandValue writes a shared scalar, preserving CR through the HTML parser
 // and replacing NUL in both HTML and DOM writes.
 func IslandValue[T string | bool | int64 | float64](w io.Writer, value T) error {
 	switch value := any(value).(type) {
 	case string:
-		_, err := io.WriteString(w, islandEscape.Replace(html.EscapeString(value)))
-		return err
+		return escape(w, value, &islandEscapes)
 	case bool:
 		_, err := io.WriteString(w, strconv.FormatBool(value))
 		return err
 	case int64:
-		_, err := io.WriteString(w, strconv.FormatInt(value, 10))
-		return err
+		return writeInt(w, value)
 	case float64:
 		_, err := io.WriteString(w, formatJSFloat(value))
 		return err

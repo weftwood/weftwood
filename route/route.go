@@ -181,7 +181,8 @@ func releaseBuffer(rb *renderBuf) {
 }
 
 type router struct {
-	opts Options
+	opts    Options
+	gzipped gzipCache
 }
 
 type endpointHandler struct {
@@ -414,6 +415,7 @@ func (req *request) write(w http.ResponseWriter, status int) {
 	noStore := applyCacheControl(header, defaultPolicy)
 
 	gzipped := req.negotiateGzip(header)
+	var sum *[sha256.Size]byte
 	if isCacheable && !noStore {
 		var etag string
 		if hasCustomETag {
@@ -421,7 +423,9 @@ func (req *request) write(w http.ResponseWriter, status int) {
 				etag = customETag[0]
 			}
 		} else {
-			etag = computeETag(buf.Bytes())
+			digest := sha256.Sum256(buf.Bytes())
+			sum = &digest
+			etag = pageETag(digest)
 			header[etagHeader] = []string{etag}
 		}
 		if gzipped && strings.HasPrefix(etag, `"`) {
@@ -447,7 +451,7 @@ func (req *request) write(w http.ResponseWriter, status int) {
 			w.WriteHeader(status)
 			return
 		}
-		writeGzip(w, status, buf.Bytes())
+		req.writeGzip(w, status, sum)
 		return
 	}
 	header.Set("Content-Length", strconv.Itoa(buf.Len()))

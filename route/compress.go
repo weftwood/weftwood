@@ -3,10 +3,13 @@ package route
 import (
 	"bytes"
 	"compress/gzip"
+	"crypto/sha256"
+	"encoding/binary"
 	"net/http"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/weftwood/weftwood/internal/negotiate"
 )
@@ -78,17 +81,103 @@ var gzipBuffers = sync.Pool{New: func() any {
 	return g
 }}
 
-func writeGzip(w http.ResponseWriter, status int, page []byte) {
+// writeGzip compresses the page and sends it. sum is the page's digest, or nil
+// for a page that must not be kept, such as one with no-store.
+func (req *request) writeGzip(w http.ResponseWriter, status int, sum *[sha256.Size]byte) {
+	send := func(page []byte) {
+		w.Header().Set("Content-Length", strconv.Itoa(len(page)))
+		w.WriteHeader(status)
+		_, _ = w.Write(page)
+	}
+	cache := &req.rt.gzipped
+	keep := false
+	if sum != nil {
+		if page := cache.get(sum); page != nil {
+			send(page)
+			return
+		}
+		keep = req.buf.Len() <= maxCachedPage && cache.again(sum)
+	}
+	if keep {
+		// This page comes up more than once, so a better level pays off.
+		var b bytes.Buffer
+		zw := gzip.NewWriter(&b)
+		_, _ = zw.Write(req.buf.Bytes())
+		_ = zw.Close()
+		page := bytes.Clone(b.Bytes())
+		cache.put(sum, page)
+		send(page)
+		return
+	}
 	g := gzipBuffers.Get().(*gzipBuf)
 	g.buf.Reset()
 	g.zw.Reset(&g.buf)
 	// Writes to a bytes.Buffer do not fail.
-	_, _ = g.zw.Write(page)
+	_, _ = g.zw.Write(req.buf.Bytes())
 	_ = g.zw.Close()
-	w.Header().Set("Content-Length", strconv.Itoa(g.buf.Len()))
-	w.WriteHeader(status)
-	_, _ = w.Write(g.buf.Bytes())
+	send(g.buf.Bytes())
 	if g.buf.Cap() <= maxPooledBytes {
 		gzipBuffers.Put(g)
 	}
+}
+
+const (
+	// maxGzipCache bounds the memory for compressed pages.
+	maxGzipCache = 4 << 20
+	// maxCachedPage bounds one page before compression, so that what is
+	// compressed for the cache always fits.
+	maxCachedPage = 1 << 20
+)
+
+// gzipCache keeps the compressed form of pages that the app rendered with the
+// same bytes at least twice, since compressing takes longer than rendering. The
+// key is the digest of the whole page, so an entry only ever serves a page that
+// was just rendered with exactly that content.
+type gzipCache struct {
+	// seen has a part of the digest of recent pages. A page for one visitor,
+	// seen once, does not push out others.
+	seen [1024]atomic.Uint64
+
+	mu sync.Mutex
+	// Entries start in recent. When it is half the limit, it becomes older and
+	// what older had is dropped. A hit moves an entry back to recent.
+	recent, older map[[sha256.Size]byte][]byte
+	size          int
+}
+
+// again reports whether sum is one of the pages that came by lately.
+func (c *gzipCache) again(sum *[sha256.Size]byte) bool {
+	mark := binary.LittleEndian.Uint64(sum[8:])
+	return c.seen[binary.LittleEndian.Uint16(sum[:])%uint16(len(c.seen))].Swap(mark) == mark
+}
+
+func (c *gzipCache) get(sum *[sha256.Size]byte) []byte {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if page, ok := c.recent[*sum]; ok {
+		return page
+	}
+	page, ok := c.older[*sum]
+	if ok {
+		delete(c.older, *sum)
+		c.add(sum, page)
+	}
+	return page
+}
+
+func (c *gzipCache) put(sum *[sha256.Size]byte, page []byte) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, ok := c.recent[*sum]; !ok {
+		c.add(sum, page)
+	}
+}
+
+func (c *gzipCache) add(sum *[sha256.Size]byte, page []byte) {
+	const overhead = 128 // of a map entry
+	if n := len(page) + overhead; c.recent == nil || c.size+n > maxGzipCache/2 {
+		c.recent, c.older, c.size = map[[sha256.Size]byte][]byte{}, c.recent, 0
+	}
+	c.recent[*sum] = page
+	c.size += len(page) + overhead
 }

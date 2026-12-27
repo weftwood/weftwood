@@ -133,7 +133,7 @@ func TestFloatConstantFoldingAndFMA(t *testing.T) {
 		Samples: []float64{1e21, 1e-7},
 	})
 	for _, want := range []string{
-		"&#34;price&#34;:-0",
+		"\"price\":-0",
 		"data-price=\"0\"",
 		"data-fma=\"0\"",
 		"<output id=\"price\"><!--w:t2-->0<!--/w:t2--></output>",
@@ -341,7 +341,7 @@ import { readFileSync } from "node:fs";
 import { activate, flush } from "./island.mjs";
 
 function decodeEntities(s) {
-  return s.replace(/&quot;/g, '"').replace(/&#34;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&#13;/g, '\r');
+  return s.replace(/&quot;/g, '"').replace(/&#34;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&#13;/g, '\r');
 }
 
 class Node {
@@ -477,7 +477,7 @@ const VOID_TAGS = new Set(["input", "br", "hr", "img", "meta", "link"]);
 function parseHTML(html, doc) {
   const root = new Fragment(doc);
   const stack = [root];
-  const tokenRe = /<!--([\s\S]*?)-->|<\/([a-zA-Z0-9-]+)>|<([a-zA-Z0-9-]+)((?:\s+[^\s=/>]+(?:="[^"]*")?)*)\s*(\/?)>|([^<]+)/g;
+  const tokenRe = /<!--([\s\S]*?)-->|<\/([a-zA-Z0-9-]+)>|<([a-zA-Z0-9-]+)((?:\s+[^\s=/>]+(?:="[^"]*"|='[^']*')?)*)\s*(\/?)>|([^<]+)/g;
   let m;
   while ((m = tokenRe.exec(html)) !== null) {
     const parent = stack[stack.length - 1];
@@ -487,10 +487,10 @@ function parseHTML(html, doc) {
       stack.pop();
     } else if (m[3] !== undefined) {
       const el = new Element(m[3], doc);
-      const attrRe = /([^\s=/>]+)(?:="([^"]*)")?/g;
+      const attrRe = /([^\s=/>]+)(?:="([^"]*)"|='([^']*)')?/g;
       let a;
       while ((a = attrRe.exec(m[4])) !== null) {
-        const val = a[2] !== undefined ? decodeEntities(a[2]) : "";
+        const val = decodeEntities(a[2] ?? a[3] ?? "");
         el.attrs.set(a[1], val);
         if (el.localName === "input" && a[1] === "value") el.value = val;
       }

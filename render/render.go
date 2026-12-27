@@ -4,10 +4,12 @@
 package render
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"html"
 	"io"
+	"strconv"
 	"strings"
 )
 
@@ -25,8 +27,41 @@ const (
 )
 
 // Text writes s with HTML escaping for text and quoted attribute contexts.
-func Text(w io.Writer, s string) error {
-	_, err := io.WriteString(w, html.EscapeString(s))
+func Text(w io.Writer, s string) error { return escape(w, s, &textEscapes) }
+
+type escapes [256]string
+
+var (
+	// The same as html.EscapeString.
+	textEscapes = escapes{'&': "&amp;", '<': "&lt;", '>': "&gt;", '"': "&#34;", '\'': "&#39;"}
+	// The HTML parser would turn CR into LF, and drop or replace NUL.
+	islandEscapes = escapes{'&': "&amp;", '<': "&lt;", '>': "&gt;", '"': "&#34;", '\'': "&#39;", '\r': "&#13;", 0: "\uFFFD"}
+)
+
+// escape writes s with the bytes that e lists replaced.
+func escape(w io.Writer, s string, e *escapes) error {
+	start := 0
+	for i := 0; i < len(s); i++ {
+		if r := e[s[i]]; r != "" {
+			if _, err := io.WriteString(w, s[start:i]); err != nil {
+				return err
+			}
+			if _, err := io.WriteString(w, r); err != nil {
+				return err
+			}
+			start = i + 1
+		}
+	}
+	_, err := io.WriteString(w, s[start:])
+	return err
+}
+
+func writeInt(w io.Writer, n int64) error {
+	if b, ok := w.(*bytes.Buffer); ok {
+		b.Write(strconv.AppendInt(b.AvailableBuffer(), n, 10))
+		return nil
+	}
+	_, err := io.WriteString(w, strconv.FormatInt(n, 10))
 	return err
 }
 
@@ -40,42 +75,88 @@ func IslandOpen(w io.Writer, tag, name string, on Activation, state any) error {
 	if !validName(tag) {
 		return fmt.Errorf("render: invalid island tag %q", tag)
 	}
-	attrs, err := islandAttrs(name, on, state, "")
+	a, err := newIslandAttrs(name, on, state, "")
 	if err != nil {
 		return err
 	}
-	_, err = io.WriteString(w, "<"+tag+attrs+">")
+	if _, err := io.WriteString(w, "<"+tag); err != nil {
+		return err
+	}
+	if err := a.write(w); err != nil {
+		return err
+	}
+	_, err = io.WriteString(w, ">")
 	return err
 }
 
 // IslandAttrs writes the markers inside an opening tag with app-owned
 // attributes. module is either empty or a URL from the app's asset manifest.
 func IslandAttrs(w io.Writer, name string, on Activation, state any, module string) error {
-	attrs, err := islandAttrs(name, on, state, module)
+	a, err := newIslandAttrs(name, on, state, module)
 	if err != nil {
 		return err
 	}
-	_, err = io.WriteString(w, attrs)
-	return err
+	return a.write(w)
 }
 
-func islandAttrs(name string, on Activation, state any, module string) (string, error) {
+type islandAttrs struct {
+	before, after string
+	state         []byte
+}
+
+func newIslandAttrs(name string, on Activation, state any, module string) (islandAttrs, error) {
 	if !validName(name) {
-		return "", fmt.Errorf("render: invalid island name %q", name)
+		return islandAttrs{}, fmt.Errorf("render: invalid island name %q", name)
 	}
 	if on == "" {
 		on = OnLoad
 	}
-	b, err := json.Marshal(state)
-	if err != nil {
-		return "", fmt.Errorf("render: island %s state: %w", name, err)
+	b, encoded := state.(wireJSON)
+	if !encoded {
+		var err error
+		if b, err = json.Marshal(state); err != nil {
+			return islandAttrs{}, fmt.Errorf("render: island %s state: %w", name, err)
+		}
 	}
-	var moduleAttr string
+	a := islandAttrs{
+		before: ` data-island="` + name + `" data-on="` + html.EscapeString(string(on)) + `" data-state='`,
+		after:  `' data-weft="` + ABIVersion + `"`,
+		state:  b,
+	}
 	if module != "" {
-		moduleAttr = ` data-module="` + html.EscapeString(module) + `"`
+		a.after += ` data-module="` + html.EscapeString(module) + `"`
 	}
-	return fmt.Sprintf(` data-island="%s" data-on="%s" data-state="%s" data-weft="%s"%s`,
-		name, html.EscapeString(string(on)), html.EscapeString(string(b)), ABIVersion, moduleAttr), nil
+	return a, nil
+}
+
+func (a islandAttrs) write(w io.Writer) error {
+	if _, err := io.WriteString(w, a.before); err != nil {
+		return err
+	}
+	if err := writeState(w, a.state); err != nil {
+		return err
+	}
+	_, err := io.WriteString(w, a.after)
+	return err
+}
+
+// writeState writes encoded state for an attribute in single quotes. It has no
+// <, > or &, and its many " need no escape there.
+func writeState(w io.Writer, state []byte) error {
+	for {
+		i := bytes.IndexByte(state, '\'')
+		if i < 0 {
+			_, err := w.Write(state)
+			return err
+		}
+		if _, err := w.Write(state[:i]); err != nil {
+			return err
+		}
+		if _, err := io.WriteString(w, "&#39;"); err != nil {
+			return err
+		}
+		state = state[i+1:]
+	}
 }
 
 // IslandClose writes the closing tag matching IslandOpen.
