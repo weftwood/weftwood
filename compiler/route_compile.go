@@ -125,6 +125,7 @@ func compileRoute(src *routeSource, root, pkg string, input []byte) (Output, []D
 		p.error(0, goSyntaxError, "cannot generate route Go: %v", err)
 		return Output{}, p.diagnostics
 	}
+	p.checkAccessibility(program, c.name.text)
 	output = withRouteHeader(output)
 	return Output{
 		mapped:       mapped,

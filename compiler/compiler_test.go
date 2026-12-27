@@ -21,8 +21,10 @@ func TestGolden(t *testing.T) {
 		t.Run(filepath.Base(path), func(t *testing.T) {
 			src := read(t, path)
 			got, diags := CompileAssets(path, src)
-			if len(diags) > 0 {
-				t.Fatalf("Compile: %v", diags)
+			for _, d := range diags {
+				if d.Severity == "error" {
+					t.Fatalf("Compile: %v", diags)
+				}
 			}
 			formatted, err := format.Source(got.Go)
 			if err != nil || !bytes.Equal(formatted, got.Go) {
