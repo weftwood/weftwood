@@ -56,6 +56,11 @@ change.
 
 **Faster**
 
+- Late sections appear as soon as they arrive in Chrome and Edge 150 and later: the
+  browser puts them in place itself, with the standard `<template for>`, also when
+  scripts are slow, blocked, or off. On a slow connection the first ones show after
+  333 ms instead of 492 ms. Other browsers work as before, and no app needs a change.
+  See [streaming](docs/streaming.md#when-a-page-streams).
 - A page with late sections announces all the files of the script that shows them. In
   apps with navigation, the browser used to find one of them a round trip later.
 - `weft dev` shows edits of page structure without a Go build: new elements, wrappers,

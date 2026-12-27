@@ -1,60 +1,69 @@
 // Weftwood streaming late sections ("weft-late").
 import { activateTree, deactivate } from "./index.js";
 
-const E = "weft-late", K = "data-" + E, Q = `[${K}]`, W = "w:a:", S = `<${E} shell></${E}>`;
+const S = "<weft-late shell>", H = "data-weft-hold";
 let on, navd;
 
-const ga = (e, k) => e.getAttribute(k);
-const qa = (r, s) => r.querySelectorAll(s);
 const parse = (s) => Document.parseHTMLUnsafe(s);
-const fail = () => document.head.parentNode.setAttribute(K, "failed");
+const fail = () => document.documentElement.setAttribute("data-weft-late", "failed");
 
+// Chrome shows a section while it is arriving, so islands wait for its end.
+const go = () => {
+  document.documentElement.removeAttribute(H);
+  activateTree();
+};
+
+// Finds the markers of a section and stops the islands between them. In browsers
+// that leave <template for> to this module they are comments. Ids end in "-", so
+// none is the start of another.
 const find = (id) => {
-  const b = document.body, w = b && document.createTreeWalker(b, 128), tag = W + id;
-  for (let n, o; w && (n = w.nextNode()); ) {
-    if (!id && n.data.startsWith(W)) return 1;
-    if (n.data === tag) o = n;
-    else if (o && n.data === "/" + tag && n.parentNode === o.parentNode) return [o, n];
+  const w = document.createTreeWalker(document, 192);
+  for (let n, o; (n = w.nextNode()); ) if (n.data.includes(`name="${id || "w:"}`)) {
+    if (!id) return 1;
+    if (o && n.parentNode === o.parentNode) {
+      document.documentElement.toggleAttribute(H, o.nodeType < 8);
+      for (let e = o; (e = e.nextSibling) !== n; ) if (e.querySelectorAll)
+        for (const i of [e, ...e.querySelectorAll("[data-island]")].reverse()) try { deactivate(i); } catch (x) { reportError(x); }
+      return [o, n];
+    }
+    o = n;
   }
 };
 
 const swap = (t) => {
-  if (!t || !t.content) return;
-  const pair = find(ga(t, K));
+  if (!t) return;
+  const [o, n] = find(t.getAttribute("for")) || [];
   t.remove();
-  if (!pair) return;
-  const [o, c] = pair, p = o.parentNode;
-  for (let n = o.nextSibling, x; n; n = x) {
-    x = n === c ? 0 : n.nextSibling;
-    if (n.querySelectorAll) {
-      const a = [n, ...qa(n, "[data-island]")];
-      for (let i = a.length; i--; ) try { deactivate(a[i]); } catch (e) { reportError(e); }
-    }
+  if (o) {
+    while (o.nextSibling !== n) o.nextSibling.remove();
+    o.replaceWith(t.content);
     n.remove();
+    go();
   }
-  o.before(t.content);
-  o.remove();
-  activateTree(p);
 };
 
 /** Register <weft-late> for streamed initial document loads. */
 export function startLate() {
-  const d = document;
-  on || (on = 1, customElements.define(E, class extends HTMLElement {
+  on || (on = 1, customElements.define("weft-late", class extends HTMLElement {
     async connectedCallback() {
-      const id = ga(this, "for");
+      const id = this.getAttribute("for");
+      const t = this.previousElementSibling;
       this.remove();
       if (id) {
-        for (const t of qa(d, Q)) if (ga(t, K) === id) return swap(t);
-      } else if (ga(this, "shell") != null) {
-        for (const s of qa(d.head, "[type=module]"))
+        // One stands before the section and one after it. No markers: Chrome placed it.
+        t?.getAttribute("for") === id ? swap(t) : find(id) || go();
+      } else {
+        for (const s of document.head.querySelectorAll("[type=module]"))
           if (!s.async && s.src.startsWith(origin + "/")) await import(s.src).catch(reportError);
         activateTree();
       }
     }
   }));
-  const check = () => !navd && find() && fail();
-  d.readyState > "i" ? addEventListener("DOMContentLoaded", check) : check();
+  const check = () => {
+    !navd && find() && fail();
+    go();
+  };
+  document.readyState > "i" ? addEventListener("DOMContentLoaded", check) : check();
 }
 
 /** Read the shell of a streamed navigation response and return a background pump. */
@@ -74,9 +83,9 @@ export async function readShell(res) {
     try {
       for (r = {}; !sig.aborted; r = await rd.read()) {
         buf += r.value || "";
-        parts = buf.split(`</${E}>`);
+        parts = buf.split("</weft-late>");
         buf = parts.pop();
-        for (const p of parts) swap(qa(parse(p), Q)[0]);
+        for (const p of parts) swap(parse(p).querySelector("template[for^='w:']"));
         if (r.done) return find() && fail();
       }
     } catch { sig.aborted || fail(); }

@@ -272,8 +272,9 @@ function onNavigate(ev) {
             live[k - 1][3].before(...range(next[k - 1][2], next[k - 1][3]).map(ad));
             box = live[k - 1][2].parentElement || B;
           }
-          activateTree(k ? box : B);
           H.removeAttribute("data-weft-late");
+          H.removeAttribute("data-weft-hold"); // of a section that the old page was receiving
+          activateTree(k ? box : B);
           css.forEach((l) => l.remove());
           setURL(url);
 

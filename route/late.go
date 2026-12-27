@@ -187,7 +187,7 @@ func (c *lateCollector) nextID() string {
 		c.prefix = hex.EncodeToString(b[:])
 	}
 	c.seq++
-	return c.prefix + "-" + strconv.Itoa(c.seq)
+	return "w:" + c.prefix + "-" + strconv.Itoa(c.seq) + "-"
 }
 
 func (c *lateCollector) reportFailure(n *lateNode) {
@@ -322,7 +322,7 @@ func Await[T any](w io.Writer, l Later[T], body, pending, failed func(io.Writer)
 		failed: failed,
 		start:  c.activeBuf.Len(),
 	})
-	if _, err := io.WriteString(w, "<!--w:a:"+id+"-->"); err != nil {
+	if _, err := io.WriteString(w, "<?start name=\""+id+"\">"); err != nil {
 		return err
 	}
 	if pending != nil {
@@ -330,7 +330,7 @@ func Await[T any](w io.Writer, l Later[T], body, pending, failed func(io.Writer)
 			return err
 		}
 	}
-	if _, err := io.WriteString(w, "<!--/w:a:"+id+"-->"); err != nil {
+	if _, err := io.WriteString(w, "<?end name=\""+id+"\">"); err != nil {
 		return err
 	}
 	c.pending[index].end = c.activeBuf.Len()
@@ -572,8 +572,8 @@ func renderSlotSafe(c *lateCollector, slot pendingSlot, w io.Writer) (err error)
 
 // Safari shows nothing, and runs no module scripts, until a loading page has more
 // than 200 characters of text. This text takes no space, so a short shell appears
-// at once. The late module removes it.
-var paintFiller = `<weft-late><svg aria-hidden="true" display="block" width="0" height="0"><text>` +
+// at once. The late module removes it. The element also ends the shell.
+var shellEnd = `<weft-late shell><svg aria-hidden="true" display="block" width="0" height="0"><text>` +
 	strings.Repeat("\u200b", 256) + `</text></svg></weft-late>`
 
 var streamGzipWriters = sync.Pool{New: func() any {
@@ -674,7 +674,7 @@ func (req *request) stream(w http.ResponseWriter, c *lateCollector) {
 				return err
 			}
 		}
-		_, err := io.WriteString(out, "<weft-late shell></weft-late>"+paintFiller)
+		_, err := io.WriteString(out, shellEnd)
 		return err
 	}); err != nil {
 		return
@@ -703,9 +703,8 @@ func (req *request) stream(w http.ResponseWriter, c *lateCollector) {
 		c.pending = append(c.pending[:idx], c.pending[idx+1:]...)
 
 		chunk.Reset()
-		chunk.WriteString(`<template data-weft-late="`)
-		chunk.WriteString(slot.id)
-		chunk.WriteString(`">`)
+		mark := `<weft-late for="` + slot.id + `"></weft-late>`
+		chunk.WriteString(mark + `<template for="` + slot.id + `">`)
 		contentStart := chunk.Len()
 		prevPending := len(c.pending)
 		if err := renderSlotSafe(c, slot, &chunk); err != nil {
@@ -724,9 +723,7 @@ func (req *request) stream(w http.ResponseWriter, c *lateCollector) {
 				}
 			}
 		}
-		chunk.WriteString(`</template><weft-late for="`)
-		chunk.WriteString(slot.id)
-		chunk.WriteString(`"></weft-late>`)
+		chunk.WriteString(`</template>` + mark)
 
 		if err := writeAndFlush(func() error {
 			_, err := out.Write(chunk.Bytes())
