@@ -68,6 +68,13 @@ async function start(name, ...args) {
 }
 
 const tests = {
+  // The checks of compiler/fields_test.go, which run in the page.
+  async fieldsapp() {
+    const { origin } = await start("fieldsapp");
+    await open(origin);
+    await check("form fields of islands", `document.querySelector("#answers")?.textContent === "all passed"`);
+  },
+
   async stream() {
     const { origin } = await start("stream", "-slow", "3s");
     const filled = `document.querySelector("#slow-section .ready") && document.querySelector("#metrics-body tr + tr")

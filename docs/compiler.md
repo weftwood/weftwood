@@ -314,10 +314,10 @@ diagnostic on stderr. Filesystem and staleness messages still use plain text.
 | WEFT0022 | Error | Repeated route parameter, conflicting Go fields, or manual Params declaration |
 | WEFT0023 | Error | Invalid action or form validation hook declaration |
 | WEFT0024 | Error | Invalid form struct field or constraint tag |
-| WEFT0025 | Error | Invalid use of a generated form control in markup |
+| WEFT0025 | Error | Invalid use of a generated form control, or of `value={...}` on a `<select>` |
 | WEFT0026 | Error | Invalid GLSL shader fence, directive, or uniform declaration |
 | WEFT0027 | Error | `await` block used inside an island component |
-| WEFT0028 | Warning | React attribute that HTML does not have, such as `className` |
+| WEFT0028 | Warning | Attribute that browsers ignore, such as `className`, or `value` on a `<textarea>` |
 
 Island diagnostics can include `endLine` and `endColumn` in JSON. These fields
 mark the exclusive end of the offending source span. Syntax errors from esbuild
@@ -530,17 +530,46 @@ accepts the new title as the draft when the field is untouched.
 
 The compiler supports escaped text, ordinary quoted attributes, boolean
 presence attributes, and URL attributes using the same scheme policy in both
-targets. It binds the live `value` DOM property of inputs with static text,
-search, tel, password, hidden, checkbox, or radio types and the `checked`
-DOM property of static checkboxes and radios. Single-line text input values
-remove CR and LF in both the content attribute and live property. Early
-input edits survive activation and unrelated signal changes. Read native
-edits from `on:input` or `on:change` handlers to update the writable signal.
+targets. Raw text elements, inline event attributes, dynamic style and URL
+lists, and `srcdoc` are outside this island grammar. The [spec](spec.md)
+defines the markers and DOM parity rules.
 
-Dynamic selectedness, select or textarea value bindings, raw text elements,
-inline event attributes, dynamic style and URL lists, and `srcdoc` are
-outside this island grammar. The [spec](spec.md) defines the markers and DOM
-parity rules.
+### Form fields
+
+A field shows a state, and its handler updates the state:
+
+```go
+<select value={size} on:change={(event) => size.set(event.currentTarget.value)}>
+    <option value="s">Small</option>
+    for _, extra := range props.Extra {
+        <option value={extra}>{extra}</option>
+    }
+</select>
+<textarea on:input={(event) => note.set(event.currentTarget.value)}>{note}</textarea>
+<input type="date" value={day} on:input={(event) => day.set(event.currentTarget.value)}>
+<input type="checkbox" checked={gift} on:change={(event) => gift.set(event.currentTarget.checked)}>
+```
+
+- `value={...}` on a `<select>` selects the option with that value. Each option needs
+  a `value`. Options may be in branches, loops and keyed ranges, and may come later than
+  the state. If no option matches, the browser shows the first one that is not disabled.
+  This also works in components that are not islands. It does not support `multiple`.
+- `{text}` must be all that is between the tags of a `<textarea>`. The state gets line
+  breaks as `\n`.
+- `value={...}` works on every `<input>` with a fixed `type` other than `file` and
+  `image`, and `checked={...}` on checkboxes and radio buttons.
+
+What a person enters stays until the state behind that field changes, also when they do
+it before the island is active. A handler is optional.
+
+`valueAsNumber` of an empty number field is `NaN`, which a state cannot show. Skip it:
+
+```ts
+const read = (event: Event) => {
+    const value = (event.currentTarget as HTMLInputElement).valueAsNumber
+    if (!Number.isNaN(value)) amount.set(value)
+}
+```
 
 ### Opaque server calls
 

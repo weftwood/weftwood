@@ -91,7 +91,7 @@ func Page(__weftW __weftIO.Writer, __weftProps PageProps, __weftChildren __weftR
 		}, __weftRender.NoChildren()); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 9, "<style>p { color: red; }</style><textarea>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 9, "<style>p { color: red; }</style><textarea>\n"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.Value /*line page.weft:25:13*/ (__weftW, ( /*line page.weft:25:13*/ title)); __weftErr != __weftOK {

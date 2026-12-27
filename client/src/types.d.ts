@@ -56,6 +56,9 @@ declare module "@weftwood/runtime/dom" {
   export function sites(root: Node, end?: Node | null): Sites;
   export function text(range: Range, read: () => unknown): void;
   export function attribute(el: Element, name: string, read: () => unknown, mode: string): void;
+  export function number(el: HTMLInputElement, read: () => unknown): void;
+  export function textarea(el: HTMLTextAreaElement, read: () => unknown): void;
+  export function select(el: HTMLSelectElement, read: () => unknown): void;
   export function listen<El extends Element, Name extends string>(
     el: El, name: Name, handler: (event: EventOf<Name> & { readonly currentTarget: El }) => unknown,
   ): void;

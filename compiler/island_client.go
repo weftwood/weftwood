@@ -340,13 +340,18 @@ func (g *clientGenerator) shader(sh *islandShader, canvas string) {
 
 func (g *clientGenerator) element(el islandElement, sites, indent string) {
 	ref := fmt.Sprintf("%s.element<%q>(%d)", sites, el.tag, el.id)
+	var choice *islandAttr
 	for _, a := range el.attrs {
 		name := a.name.text
 		switch {
+		case a.value != nil && !a.fixed && a.mode == "select":
+			choice = &a // once its options are there
 		case a.event != "":
 			g.emit("%s%sDOM.listen(%s, %q, (", indent, g.prefix, ref, a.event)
 			g.copy(a.attribute.value)
 			g.emit("));\n")
+		case a.value != nil && !a.fixed && a.mode == "number":
+			g.emit("%s%sDOM.number(%s, () => %s);\n", indent, g.prefix, ref, a.value.jsCode)
 		case a.value != nil && !a.fixed:
 			g.emit("%s%sDOM.attribute(%s, %q, () => %s, %q);\n", indent, g.prefix, ref, name, a.value.jsCode, a.mode)
 		}
@@ -354,7 +359,13 @@ func (g *clientGenerator) element(el islandElement, sites, indent string) {
 	if el.list != nil {
 		g.list(*el.list, ref, indent)
 	}
+	if text, ok := el.text(); ok && el.textBinding {
+		g.emit("%s%sDOM.textarea(%s, () => %s);\n", indent, g.prefix, ref, text.value.jsCode)
+	}
 	g.nodes(el.body, sites, indent)
+	if choice != nil {
+		g.emit("%s%sDOM.select(%s, () => %s);\n", indent, g.prefix, ref, choice.value.jsCode)
+	}
 }
 
 func (g *clientGenerator) nodes(nodes []islandNode, sites, indent string) {
@@ -430,7 +441,9 @@ func templateNodes(html *strings.Builder, nodes []islandNode) {
 		case literal:
 			html.WriteString(string(n))
 		case islandText:
-			html.WriteString(marker("w:t", n.id) + marker("/w:t", n.id))
+			if n.id != 0 {
+				html.WriteString(marker("w:t", n.id) + marker("/w:t", n.id))
+			}
 		case islandBranch:
 			html.WriteString(marker("w:b", n.id) + marker("/w:b", n.id))
 		case islandElement:

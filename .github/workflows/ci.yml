@@ -243,7 +243,7 @@ jobs:
       - name: Build the examples
         run: |
           mkdir /tmp/apps
-          go build -o /tmp/apps/ ./examples/{stream,notes,auth,ui-gallery,shader}
+          go build -o /tmp/apps/ ./examples/{stream,notes,auth,ui-gallery,shader} ./compiler/testdata/fields/fieldsapp
           go run ./cmd/weft build ./examples/libraries
           cd examples/libraries && go build -o /tmp/apps/libraries .
       - run: sudo safaridriver --enable

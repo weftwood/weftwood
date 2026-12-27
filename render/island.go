@@ -91,6 +91,59 @@ func IslandInputValue[T string | bool | int64 | float64](w io.Writer, value T) e
 	return IslandValue(w, value)
 }
 
+var textareaLineBreaks = strings.NewReplacer("\r\n", "\n", "\r", "\n")
+
+// IslandTextarea writes the text of a textarea with the line breaks that a
+// browser reports for it. HTML drops the first newline after the opening tag.
+func IslandTextarea[T string | bool | int64 | float64](w io.Writer, value T) error {
+	if _, err := io.WriteString(w, "\n"); err != nil {
+		return err
+	}
+	if text, ok := any(value).(string); ok {
+		return IslandValue(w, textareaLineBreaks.Replace(text))
+	}
+	return IslandValue(w, value)
+}
+
+type choiceValue interface {
+	textValue | ~bool | ~float64
+}
+
+// Choice returns the text of value={...} on a select, which Option compares.
+func Choice[T choiceValue](value T) string {
+	v := reflect.ValueOf(value)
+	switch v.Kind() {
+	case reflect.String:
+		return strings.ReplaceAll(v.String(), "\x00", "\uFFFD")
+	case reflect.Bool:
+		return strconv.FormatBool(v.Bool())
+	case reflect.Float64:
+		return formatJSFloat(v.Float())
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return strconv.FormatInt(v.Int(), 10)
+	default:
+		return strconv.FormatUint(v.Uint(), 10)
+	}
+}
+
+// Option writes the value attribute of an option, and selected if the option is
+// the choice of its select.
+func Option[T choiceValue](w io.Writer, value T, choice string) error {
+	text := Choice(value)
+	if _, err := io.WriteString(w, ` value="`); err != nil {
+		return err
+	}
+	if err := escape(w, text, &islandEscapes); err != nil {
+		return err
+	}
+	end := `"`
+	if text == choice {
+		end = `" selected`
+	}
+	_, err := io.WriteString(w, end)
+	return err
+}
+
 // IslandKey returns the DOM identity used by both the SSR and browser list.
 func IslandKey[T string | int64](value T) string {
 	switch value := any(value).(type) {

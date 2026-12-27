@@ -41,6 +41,16 @@ type islandElement struct {
 	attrs       []islandAttr
 	body        []islandNode
 	list        *islandList
+	textBinding bool // the browser updates the text of a textarea
+}
+
+// text returns the value of <textarea>{value}</textarea>.
+func (el islandElement) text() (islandText, bool) {
+	if el.tag != "textarea" || len(el.body) != 1 {
+		return islandText{}, false
+	}
+	text, ok := el.body[0].(islandText)
+	return text, ok
 }
 
 type islandAttr struct {
@@ -411,11 +421,55 @@ func (ctx *islandPlanner) element(n element, parent string, recreate, root bool)
 			if out.id == 0 {
 				out.id = ctx.id()
 			}
+			ctx.choice(&out)
 			return out
 		}
 	}
 	out.body = ctx.nodes(n.body, out.tag, recreate)
+	if text, ok := out.text(); ok && text.id != 0 {
+		// A textarea holds no markers. The browser finds the element instead.
+		text.id = 0
+		out.body[0] = text
+		out.textBinding = true
+		if out.id == 0 {
+			out.id = ctx.id()
+		}
+	}
+	ctx.choice(&out)
 	return out
+}
+
+// choice makes the browser apply the value of a select, even one that no state
+// can change, if the browser can change its options.
+func (ctx *islandPlanner) choice(el *islandElement) {
+	for i := range el.attrs {
+		a := &el.attrs[i]
+		if a.mode != "select" || !a.fixed || el.list == nil && !changesOptions(el.body) {
+			continue
+		}
+		if a.value == nil {
+			if a.value = ctx.parse(a.attribute.value); a.value == nil {
+				return
+			}
+		}
+		a.fixed = false
+		if el.id == 0 {
+			el.id = ctx.id()
+		}
+	}
+}
+
+func changesOptions(nodes []islandNode) bool {
+	return slices.ContainsFunc(nodes, func(n islandNode) bool {
+		switch n := n.(type) {
+		case islandElement:
+			return n.list != nil || changesOptions(n.body) ||
+				slices.ContainsFunc(n.attrs, func(a islandAttr) bool { return a.name.text == "value" && a.value != nil && !a.fixed })
+		case islandBranch:
+			return !n.adoptOnly || changesOptions(n.yes) || changesOptions(n.no)
+		}
+		return false
+	})
 }
 
 func (ctx *islandPlanner) list(c control, parent string) *islandList {
@@ -583,24 +637,27 @@ func (ctx *islandPlanner) checkElement(n element, parent string, root bool) {
 			ctx.parser.span(a.name, islandError, "%s is reserved for compiler markers; choose a different attribute", name)
 		case (strings.HasPrefix(name, "on") && !strings.HasPrefix(name, "on:")) || name == "style" || name == "srcdoc" || name == "is":
 			ctx.parser.span(a.name, unsafeContext, "attribute %s is unsupported in islands; use on:event or external CSS where applicable", name)
-		case a.dynamic && ((tag == "select" || tag == "textarea") && name == "value" || name == "selected"):
-			ctx.parser.span(a.name, islandError, "dynamic %s on <%s> is unsupported; use a supported input binding", name, tag)
+		case a.dynamic && tag == "textarea" && name == "value":
+			ctx.parser.span(a.name, islandError, "put the text of a textarea between its tags: <textarea>{text}</textarea>")
+		case a.dynamic && name == "selected":
+			ctx.parser.span(a.name, islandError, "choose the option with value={...} on the <select>")
 		case a.dynamic && tag == "input" && name == "value" && !inputValueTypes[typ]:
-			ctx.parser.span(a.name, islandError, "dynamic input value needs a supported static type (text, search, tel, password, checkbox, radio, or hidden)")
+			ctx.parser.span(a.name, islandError, "dynamic input value needs a static type other than file and image")
 		case a.dynamic && tag == "input" && name == "checked" && typ != "checkbox" && typ != "radio":
 			ctx.parser.span(a.name, islandError, "dynamic checked requires a static checkbox or radio type")
 		}
 	}
 	if tag == "textarea" {
 		for _, child := range n.body {
-			if expr, ok := child.(interpolation); ok {
-				ctx.parser.span(expr.fragment, islandError, "textarea accepts static text in islands; use an input for reactive values")
+			if expr, ok := child.(interpolation); ok && len(n.body) > 1 {
+				ctx.parser.span(expr.fragment, islandError, "a textarea in an island takes one value with nothing around it, not even spaces: <textarea>{text}</textarea>")
+				break
 			}
 		}
 	}
 }
 
-var inputValueTypes = words("text search tel password checkbox radio hidden")
+var inputValueTypes = words("text search tel password email url number range date time datetime-local month week color checkbox radio hidden button submit reset")
 
 func inputType(el element) string {
 	for _, a := range el.attrs {
@@ -620,7 +677,12 @@ func bindingMode(tag, name, typ string) string {
 		if inputTextTypes[typ] {
 			return "input-text"
 		}
+		if typ == "number" || typ == "range" {
+			return "number"
+		}
 		return "value"
+	case tag == "select" && name == "value":
+		return "select"
 	case tag == "input" && name == "checked":
 		return "checked"
 	case booleanAttrs[name]:
@@ -632,4 +694,4 @@ func bindingMode(tag, name, typ string) string {
 	}
 }
 
-var inputTextTypes = words("text search tel password")
+var inputTextTypes = words("text search tel password email url")

@@ -35,6 +35,7 @@ func TestRouteFormDiagnostics(t *testing.T) {
 		{"misplaced field", "type Form struct{ Name string }\n" + action, "component Page(form FormState) { <div weft:field={form.Fields.Name}></div> }\n", formControlError, "server-rendered input", 8},
 		{"duplicate managed attribute", "type Form struct{ Name string }\n" + action, "component Page(form FormState) { <input name=\"name\" weft:field={form.Fields.Name}> }\n", formControlError, "supplies the name", 8},
 		{"duplicate accept attribute", "type Form struct{ Name route.File }\n" + action, "component Page(form FormState) { <input accept=\"image/png\" weft:field={form.Fields.Name}> }\n", formControlError, "supplies the accept", 8},
+		{"select value", "type Form struct{ Name string }\n" + action, "component Page(form FormState) { <select value={form.Values.Name} weft:field={form.Fields.Name}></select> }\n", formControlError, "selected={field.HasValue(option)}", 8},
 		{"textarea content", "type Form struct{ Name string }\n" + action, "component Page(form FormState) { <textarea weft:field={form.Fields.Name}>text</textarea> }\n", formControlError, "gets its content", 8},
 		{"bad maxsize unit", "type Form struct{ Name route.File `maxsize:\"5XB\"` }\n" + action, page, formSchemaError, "unsupported unit", 6},
 		{"maxsize without unit", "type Form struct{ Name route.File `maxsize:\"500\"` }\n" + action, page, formSchemaError, "positive integer followed by", 6},

@@ -80,7 +80,7 @@ func CodeField(__weftW __weftIO.Writer, __weftProps CodeFieldProps, __weftChildr
 	var __weftOK __weftError
 	code := __weftProps.code
 	_ = code
-	if __weftErr := __weftRender.WriteStatic(__weftW, "app/editor/page.weft", 5, "<textarea name=\"code\" aria-label=\"Code\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "app/editor/page.weft", 5, "<textarea name=\"code\" aria-label=\"Code\">\n"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.Value /*line editor/page.weft:46:42*/ (__weftW, ( /*line editor/page.weft:46:42*/ code)); __weftErr != __weftOK {
