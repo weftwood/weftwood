@@ -41,6 +41,9 @@ another directory. For example, from the Weftwood repository root run
   tracked file stays in place and causes a nonzero exit status. An update can
   apply other files in the same run. Review changes with `weft diff` and merge
   any customizations by hand.
+- The files of the registry are formatted, so [`weft fmt`](compiler.md#format) does
+  not change them. If you have older copies, run `weft update` before `weft fmt`,
+  which would count as a change of yours.
 - Commit `weft-ui.lock.json` beside the copied source and the generated build
   output. The lock records the last applied registry version and each file's
   baseline SHA-256, registry version, source path and license. Per-file versions
