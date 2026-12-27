@@ -240,18 +240,11 @@ export function list(parent, items, key, row, place = reorder) {
 }
 
 // Move only the nodes outside the longest increasing subsequence of current positions.
+// tails[n] is the index of the smallest position that ends a run of n + 1 nodes, and
+// prev links each index to the one before it in its run.
 export function reorder(parent, nodes) {
   const pos = new Map([...parent.children].map((n, i) => [n, i]));
-  const keep = lis(nodes.map((n) => pos.get(n) ?? -1));
-  let anchor = null;
-  for (let i = nodes.length - 1; i >= 0; i--) {
-    const n = nodes[i];
-    if (!keep.has(i)) move(parent, n, anchor);
-    anchor = n;
-  }
-}
-
-function lis(a) {
+  const a = nodes.map((n) => pos.get(n) ?? -1);
   const prev = [];
   const tails = [];
   for (let i = 0; i < a.length; i++) {
@@ -266,9 +259,13 @@ function lis(a) {
     prev[i] = tails[lo - 1];
     tails[lo] = i;
   }
-  const out = new Set();
-  for (let i = tails[tails.length - 1]; i >= 0; i = prev[i]) out.add(i);
-  return out;
+  let keep = tails[tails.length - 1];
+  let anchor = null;
+  for (let i = a.length - 1; i >= 0; i--) {
+    if (i === keep) keep = prev[i];
+    else move(parent, nodes[i], anchor);
+    anchor = nodes[i];
+  }
 }
 
 // ---------- islands ----------
