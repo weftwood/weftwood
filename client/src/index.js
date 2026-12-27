@@ -81,7 +81,6 @@ function own(node, parent = owner) {
   node.dispose = () => {
     if (node.dead) return;
     node.dead = true;
-    queue.delete(node);
     parent?.children.delete(node);
     reset(node);
   };
