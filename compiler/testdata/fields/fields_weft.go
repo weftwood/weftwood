@@ -480,10 +480,10 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 		}
 		{
 			__weftChoice := __weftRender.Choice(
-				( /*line fields.weft:120:35*/ string(__weftItem26.Label)),
+				( /*line fields.weft:120:54*/ string(__weftItem26.Label)),
 			)
 			_ = __weftChoice
-			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 66, "<select data-w-b=\"27\"><option value=\"a\""); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 66, "<select data-w-b=\"27\" aria-label=\"Label\"><option value=\"a\""); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftChoice == "a" {
@@ -503,11 +503,11 @@ func Fields(__weftW __weftIO.Writer /*line fields.weft:30:24*/, props /*line fie
 				return __weftErr
 			}
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 71, "<textarea data-w-b=\"29\">"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/fields.weft", 71, "<textarea data-w-b=\"29\" aria-label=\"Text\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandTextarea(__weftW,
-			( /*line fields.weft:124:31*/ string(__weftItem26.Label)),
+			( /*line fields.weft:124:49*/ string(__weftItem26.Label)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}

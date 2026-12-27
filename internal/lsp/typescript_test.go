@@ -52,7 +52,7 @@ island component List(props ListProps) {
 		const ok = (n: number) => count.update((c) => twice(c) + n + typed(1))
 	</script>
 	<form>
-		<input name="q" on:input={(event) => count.set(event.currentTarget.value)}>
+		<input name="q" aria-label="Text" on:input={(event) => count.set(event.currentTarget.value)}>
 		<button type="button" on:click={() => ok(1)} on:keydown={(event) => event.nope}>{count}</button>
 		<ul>
 			for _, item := range items key={item.ID} {
@@ -146,7 +146,7 @@ func TestScriptErrors(t *testing.T) {
 	slices.Sort(got)
 	want := []string{
 		`page.weft <button type="button" on:click={() => ok(1)} on:keydown={(event) => event.|nope Property 'nope' does not exist on type`,
-		`page.weft <input name="q" on:input={(event) => count.set(|event Argument of type 'string'`,
+		`page.weft <input name="q" aria-label="Text" on:input={(event) => count.set(|event Argument of type 'string'`,
 		`page.weft const toggle = () => open.set(|item Argument of type 'string'`,
 		`page.weft const wrong: number = "😀"; const |after Type 'string'`,
 		`page.weft const |wrong Type 'string'`,

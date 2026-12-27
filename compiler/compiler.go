@@ -9,26 +9,30 @@ import (
 )
 
 const (
-	syntaxError    = "WEFT0001"
-	goSyntaxError  = "WEFT0002"
-	tagError       = "WEFT0003"
-	voidError      = "WEFT0004"
-	nestingError   = "WEFT0005"
-	duplicateAttr  = "WEFT0006"
-	imgAltWarning  = "WEFT0007"
-	unsafeContext  = "WEFT0008"
-	clientSyntax   = "WEFT0009"
-	componentError = "WEFT0010"
-	limitError     = "WEFT0011"
-	wireError      = "WEFT0012"
-	exprError      = "WEFT0013"
-	islandError    = "WEFT0014"
-	scriptError    = "WEFT0015"
-	svgError       = "WEFT0016"
-	shaderError    = "WEFT0026"
-	awaitError     = "WEFT0027"
-	jsxAttrWarning = "WEFT0028"
-	serverError    = "WEFT0029"
+	syntaxError     = "WEFT0001"
+	goSyntaxError   = "WEFT0002"
+	tagError        = "WEFT0003"
+	voidError       = "WEFT0004"
+	nestingError    = "WEFT0005"
+	duplicateAttr   = "WEFT0006"
+	imgAltWarning   = "WEFT0007"
+	unsafeContext   = "WEFT0008"
+	clientSyntax    = "WEFT0009"
+	componentError  = "WEFT0010"
+	limitError      = "WEFT0011"
+	wireError       = "WEFT0012"
+	exprError       = "WEFT0013"
+	islandError     = "WEFT0014"
+	scriptError     = "WEFT0015"
+	svgError        = "WEFT0016"
+	shaderError     = "WEFT0026"
+	awaitError      = "WEFT0027"
+	jsxAttrWarning  = "WEFT0028"
+	serverError     = "WEFT0029"
+	nameWarning     = "WEFT0030"
+	idWarning       = "WEFT0031"
+	ariaWarning     = "WEFT0032"
+	keyboardWarning = "WEFT0033"
 )
 
 // Diagnostic describes a compiler error or warning. Columns count UTF-8 bytes.
@@ -85,6 +89,7 @@ func compile(filename string, src []byte, siblings packageReader) (Output, []Dia
 		p.error(0, goSyntaxError, "cannot format generated Go: %v", err)
 		return Output{}, p.diagnostics
 	}
+	p.checkAccessibility(program, "")
 	var islands []string
 	for _, c := range program.components {
 		if c.island != nil {
