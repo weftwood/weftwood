@@ -63,7 +63,7 @@ func TestLateFastGraceAndETag(t *testing.T) {
 		t.Fatalf("missing ETag or Content-Length: %v", w.Header())
 	}
 	body := w.Body.String()
-	if !strings.Contains(body, "<p>fast-data</p>") || strings.Contains(body, "weft-late") || strings.Contains(body, "w:a:") {
+	if !strings.Contains(body, "<p>fast-data</p>") || strings.Contains(body, "weft-late") || strings.Contains(body, "<?start") {
 		t.Fatalf("unexpected fast body: %s", body)
 	}
 
@@ -184,7 +184,7 @@ func TestLateStreamingRealHTTPAndGzip(t *testing.T) {
 				reader = gz
 			}
 
-			// Read until <weft-late shell></weft-late> BEFORE releasing either gate.
+			// Read until the end of the shell BEFORE releasing either gate.
 			shell := readUntil(t, reader, shellEnd)
 			for _, want := range []string{
 				"<h1>Shell Title</h1>",
@@ -202,8 +202,14 @@ func TestLateStreamingRealHTTPAndGzip(t *testing.T) {
 
 			// Release fastGate FIRST; second section must arrive before slowGate is released.
 			close(fastGate)
-			chunk1 := readUntil(t, reader, "</weft-late>")
-			if !strings.Contains(chunk1, `<section id="s2">fast-ready</section>`) {
+			// The name of the markers in the shell, and an element on both sides.
+			m := regexp.MustCompile(`<\?start name="([^"]+)"><p>pending-2</p><\?end name="([^"]+)">`).FindStringSubmatch(shell)
+			if m == nil || m[1] != m[2] {
+				t.Fatalf("markers of the second section:\n%s", shell)
+			}
+			mark := `<weft-late for="` + m[1] + `"></weft-late>`
+			chunk1 := readUntil(t, reader, "</template>"+mark)
+			if chunk1 != mark+`<template for="`+m[1]+`"><section id="s2">fast-ready</section></template>`+mark {
 				t.Fatalf("first chunk should be fast-ready:\n%s", chunk1)
 			}
 
@@ -220,11 +226,6 @@ func TestLateStreamingRealHTTPAndGzip(t *testing.T) {
 		})
 	}
 }
-
-const shellMark = "<weft-late shell></weft-late>"
-
-// The first flush ends with the text that makes Safari show a short shell.
-var shellEnd = shellMark + paintFiller
 
 func readUntil(t *testing.T, r io.Reader, delim string) string {
 	t.Helper()
@@ -310,7 +311,7 @@ func TestLateNestedAwait(t *testing.T) {
 		t.Fatalf("shell missing outer-pending: %s", shell)
 	}
 	close(outerGate)
-	chunk1 := readUntil(t, res.Body, "</weft-late>")
+	chunk1 := readUntil(t, res.Body, "</template>")
 	if !strings.Contains(chunk1, "outer-value") || !strings.Contains(chunk1, "inner-pending") {
 		t.Fatalf("outer chunk missing nested placeholder:\n%s", chunk1)
 	}
@@ -883,7 +884,7 @@ func TestLateUniqueIDsAndNoBodyTag(t *testing.T) {
 		}}, nil
 	}}
 	h := New(Options{}, []Endpoint{{Pattern: "/{$}", Page: page, Layouts: []Stage{noBodyLayout}}}, Endpoint{})
-	idRe := regexp.MustCompile(`<!--w:a:([0-9a-f]+-1)-->`)
+	idRe := regexp.MustCompile(`<\?start name="(w:[0-9a-f]+-1-)">`)
 	getID := func() string {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
@@ -1073,7 +1074,7 @@ func TestLateAwaitInsidePending(t *testing.T) {
 			t.Fatalf("shell: %s", shell)
 		}
 		close(innerGate)
-		if chunk := readUntil(t, res.Body, "</weft-late>"); !strings.Contains(chunk, "inner-value") {
+		if chunk := readUntil(t, res.Body, "</template>"); !strings.Contains(chunk, "inner-value") {
 			t.Fatalf("inner chunk: %s", chunk)
 		}
 		close(outerGate)
@@ -1085,7 +1086,7 @@ func TestLateAwaitInsidePending(t *testing.T) {
 	t.Run("complete", func(t *testing.T) {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
-		if body := w.Body.String(); !strings.Contains(body, "outer-value") || strings.Contains(body, "inner") || strings.Contains(body, "w:a:") {
+		if body := w.Body.String(); !strings.Contains(body, "outer-value") || strings.Contains(body, "inner") || strings.Contains(body, "<?start") {
 			t.Fatalf("body: %s", body)
 		}
 	})

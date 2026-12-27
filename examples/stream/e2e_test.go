@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -80,7 +81,41 @@ func TestE2EStreamHTTP(t *testing.T) {
 	}
 }
 
+var markers = regexp.MustCompile(`<\?((?:start|end) name="[^"]*")>`)
+
+// withoutPatching sends the markers of late sections as comments. That is what
+// browsers without <template for> make of them, so the late module has to do
+// the work in Chrome too.
+func withoutPatching(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Del("Accept-Encoding")
+		next.ServeHTTP(editWriter{w, func(b []byte) []byte { return markers.ReplaceAll(b, []byte("<!--?$1-->")) }}, r)
+	})
+}
+
+type editWriter struct {
+	http.ResponseWriter
+	edit func([]byte) []byte
+}
+
+func (w editWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func (w editWriter) Write(b []byte) (int, error) {
+	if _, err := w.ResponseWriter.Write(w.edit(b)); err != nil {
+		return 0, err
+	}
+	return len(b), nil
+}
+
 func TestE2EChromeStreamInitialLoad(t *testing.T) {
+	testInitialLoad(t, func(h http.Handler) http.Handler { return h })
+}
+
+func TestE2EChromeStreamInitialLoadWithoutPatching(t *testing.T) {
+	testInitialLoad(t, withoutPatching)
+}
+
+func testInitialLoad(t *testing.T, wrap func(http.Handler) http.Handler) {
 	b := navtest.New(t, 60*time.Second)
 
 	slowGate := make(chan struct{})
@@ -94,11 +129,11 @@ func TestE2EChromeStreamInitialLoad(t *testing.T) {
 		WaitBroken: waitGate(brokenGate),
 	}))
 	var errCount atomic.Int32
-	srv := httptest.NewServer(newHandler(func(_ *http.Request, status int, _ error) {
+	srv := httptest.NewServer(wrap(newHandler(func(_ *http.Request, status int, _ error) {
 		if status == http.StatusInternalServerError {
 			errCount.Add(1)
 		}
-	}))
+	})))
 	t.Cleanup(srv.Close)
 
 	// Start navigating without blocking on the full load event (stream stays open).
@@ -169,9 +204,9 @@ func TestE2EChromeStreamInitialLoad(t *testing.T) {
 	b.Eval(`({
 		ShellOut: document.querySelector("#shell-counter output")?.textContent || "",
 		LateOut: document.querySelector("#late-counter output")?.textContent || "",
-		Templates: document.querySelectorAll("template[data-weft-late]").length,
+		Templates: document.querySelectorAll("template").length,
 		Markers: document.querySelectorAll("weft-late").length,
-		Failed: document.documentElement.hasAttribute("data-weft-late"),
+		Failed: document.documentElement.matches("[data-weft-late],[data-weft-hold]"),
 	})`, &checks)
 	if checks.ShellOut != "2" || checks.LateOut != "12" || checks.Templates != 0 || checks.Markers != 0 || checks.Failed {
 		t.Fatalf("unexpected final state: %+v", checks)
@@ -385,32 +420,97 @@ func TestE2EChromeStreamLeaveFirstPageEarly(t *testing.T) {
 	}
 }
 
+// Chrome puts the sections in place without the late module.
+func TestE2EChromeStreamWithoutLateModule(t *testing.T) {
+	b := navtest.New(t, 60*time.Second)
+	gate := make(chan struct{})
+	t.Cleanup(app.SetControls(app.Controls{WaitSlow: waitGate(gate)}))
+	pages := newHandler(func(*http.Request, int, error) {})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "weft-route-late") {
+			http.NotFound(w, r)
+			return
+		}
+		pages.ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(srv.CloseClientConnections) // a failed test leaves the page open
+
+	go func() { _ = chromedp.Run(b.Ctx, chromedp.Navigate(srv.URL+"/")) }()
+	b.WaitJS(`!!document.querySelector("#fast-section .ready") && !!document.querySelector("#broken-section .failed") &&
+		document.querySelectorAll("#metrics-body tr").length === 2 && !!document.querySelector("#slow-section .pending")`)
+	close(gate)
+	b.WaitJS(`!!document.querySelector("#slow-section .ready")`)
+	b.WaitJS(`(() => {
+		if (document.querySelector("#late-counter output").textContent === "10") document.querySelector("#late-counter button").click();
+		return document.querySelector("#late-counter output").textContent === "11";
+	})()`)
+}
+
+// Chrome shows a section while it is arriving. The late module and the island's
+// code can start at that moment, but the island must wait for its end.
+func TestE2EChromeStreamIslandArrivesInParts(t *testing.T) {
+	b := navtest.New(t, 60*time.Second)
+	half, rest := make(chan struct{}), make(chan struct{})
+	pages := newHandler(func(*http.Request, int, error) {})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "weft-route-late") {
+			<-half
+		}
+		if r.URL.Path == "/" {
+			r.Header.Del("Accept-Encoding")
+			out := w
+			w = editWriter{w, func(p []byte) []byte {
+				island, output, ok := strings.Cut(string(p), "<output>")
+				if !ok || !strings.Contains(island, "late-counter") {
+					return p
+				}
+				_, _ = io.WriteString(out, island)
+				_ = http.NewResponseController(out).Flush()
+				close(half)
+				select {
+				case <-rest:
+				case <-r.Context().Done():
+				}
+				return []byte("<output>" + output)
+			}}
+		}
+		pages.ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(srv.CloseClientConnections) // a failed test leaves the page open
+
+	go func() { _ = chromedp.Run(b.Ctx, chromedp.Navigate(srv.URL+"/")) }()
+	b.WaitJS(`!!document.querySelector("#late-counter button") && !document.querySelector("weft-late")`)
+	b.Eval(`Promise.all([...document.querySelectorAll("script[type=module]")].map((s) => import(s.src))).then(() => new Promise((r) => setTimeout(r, 50))).then(() => true)`, nil)
+	b.Eval(`document.querySelector("#late-counter button").click()`, nil)
+	close(rest)
+	b.WaitJS(`document.querySelector("#late-counter output")?.textContent === "10" && !document.documentElement.hasAttribute("data-weft-hold")`)
+	b.Run(chromedp.Click("#late-counter button", chromedp.ByQuery), chromedp.Click("#shell-counter button", chromedp.ByQuery))
+	b.WaitJS(`document.querySelector("#late-counter output").textContent === "11" && document.querySelector("#shell-counter output").textContent === "1"`)
+	if p := b.Problems(); len(p) != 0 {
+		t.Fatalf("browser problems: %v", p)
+	}
+}
+
 func TestE2EChromeStreamJavaScriptDisabled(t *testing.T) {
 	b := navtest.New(t, 60*time.Second)
 
-	// Delay slightly past 20ms grace window so initial GET / streams and emits
-	// the <noscript><meta http-equiv="refresh" content="0;url=/?weft-late=wait"></noscript>.
-	shortDelay := func(ctx context.Context) error {
-		timer := time.NewTimer(40 * time.Millisecond)
-		defer timer.Stop()
-		select {
-		case <-timer.C:
-			return nil
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-	}
-	t.Cleanup(app.SetControls(app.Controls{
-		WaitSlow:   shortDelay,
-		WaitFast:   shortDelay,
-		WaitRows:   shortDelay,
-		WaitBroken: shortDelay,
-	}))
+	// The page streams, so Chrome shows each section in its place. At the end it
+	// follows <noscript><meta http-equiv="refresh" content="0;url=/?weft-late=wait"></noscript>,
+	// which other browsers need.
+	gate := make(chan struct{})
+	t.Cleanup(app.SetControls(app.Controls{WaitSlow: waitGate(gate)}))
 	srv := httptest.NewServer(newHandler(func(*http.Request, int, error) {}))
 	t.Cleanup(srv.Close)
+	t.Cleanup(srv.CloseClientConnections) // a failed test leaves the page open
 
 	b.Run(emulation.SetScriptExecutionDisabled(true))
-	b.Run(chromedp.Navigate(srv.URL + "/"))
+	go func() { _ = chromedp.Run(b.Ctx, chromedp.Navigate(srv.URL+"/")) }()
+	b.WaitJS(`location.search === "" && document.readyState === "loading" && !!document.querySelector("#slow-section .pending") &&
+		!!document.querySelector("#fast-section .ready") && !!document.querySelector("#broken-section .failed") &&
+		document.querySelector("#metrics-body").innerText.includes("12,480")`)
+	close(gate)
 
 	// Poll via DOM retrieval (Eval still works with CDP even with page JS disabled,
 	// or we can wait for location.search and DOM text via chromedp.Text).

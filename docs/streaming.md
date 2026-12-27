@@ -77,9 +77,13 @@ buffered page: complete HTML, `ETag`, `304 Not Modified`, `Content-Length`, and
 gzip.
 
 Otherwise the router streams the shell (everything before `</body>`), flushes
-it, and flushes each late section in completion order as it settles. A small
-runtime module (`@weftwood/runtime/late`, under 1 KB gzipped) is loaded only on
-responses that actually stream. With [enhanced navigation](navigation.md), the
+it, and flushes each late section in completion order as it settles. Sections
+are sent as [`<template for>`](https://html.spec.whatwg.org/multipage/scripting.html#attr-template-for),
+which Chrome and Edge 150 and later put in place themselves, also when scripts
+are slow, blocked, or off. A small
+runtime module (`@weftwood/runtime/late`, under 1 KB gzipped) starts the islands
+of late sections, and puts the sections in place in other browsers. It is loaded
+only on responses that actually stream. With [enhanced navigation](navigation.md), the
 page swaps at shell time and fills in late sections as they arrive; navigating
 away mid-stream cancels the server work.
 
@@ -112,12 +116,18 @@ when:
   page loaders and their `Later`s, but layout `Later`s are always waited for
   before the page is sent so layout shell hashes stay accurate.
 
-When JavaScript is disabled, a streamed response includes a `<noscript>` meta
-refresh to the same URL with `weft-late=wait`, so browsers without JavaScript
-receive the complete page automatically.
+A streamed response includes a `<noscript>` meta refresh to the same URL with
+`weft-late=wait`, so browsers without JavaScript receive the complete page
+automatically. Chrome without JavaScript shows each section as it arrives, and
+then also follows the refresh.
 
 If a stream breaks midway, the browser keeps the pending markup, sets
-`data-weft-late="failed"` on `<html>`, and does not reload the page.
+`data-weft-late="failed"` on `<html>`, and does not reload the page. If it breaks
+inside a section, Chrome keeps the part that arrived.
+
+Chrome also shows the first part of a large section before the rest arrives.
+Islands wait for the end of the section. `<html>` has the attribute
+`data-weft-hold` during that time.
 
 ## Trade-offs and costs
 

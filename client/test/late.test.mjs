@@ -34,9 +34,9 @@ test("weft-late swaps placeholders, deactivates pending islands, activates late 
   });
 
   document.body.innerHTML =
-    '<main><!--w:a:abc-1--><div data-island="PendingIsland">loading</div><!--/w:a:abc-1--></main>' +
-    '<template data-weft-late="abc-1"><div data-island="LateIsland">done</div></template>' +
-    '<weft-late for="abc-1"></weft-late>';
+    '<main><!--?start name="w:abc-1-"--><div data-island="PendingIsland">loading</div><!--?end name="w:abc-1-"--></main>' +
+    '<weft-late for="w:abc-1-"></weft-late><template for="w:abc-1-"><div data-island="LateIsland">done</div></template>' +
+    '<weft-late for="w:abc-1-"></weft-late>';
 
   rt.start(document);
   // PendingIsland is active before late defines/upgrades.
@@ -50,7 +50,7 @@ test("weft-late swaps placeholders, deactivates pending islands, activates late 
   assert.equal(lateMounted, 1, "late island activated");
   assert.equal(document.querySelector('[data-island="PendingIsland"]'), null);
   assert.equal(document.querySelector('[data-island="LateIsland"]').dataset.mounted, "1");
-  assert.equal(document.querySelector("template[data-weft-late]"), null, "template removed");
+  assert.equal(document.querySelector("template[for]"), null, "template removed");
   assert.equal(document.querySelector("weft-late"), null, "marker removed");
   assert.equal(document.documentElement.hasAttribute("data-weft-late"), false);
 });
@@ -58,13 +58,13 @@ test("weft-late swaps placeholders, deactivates pending islands, activates late 
 test("weft-late handles table rows and missing placeholders cleanly", async () => {
   late.startLate();
   document.body.innerHTML =
-    "<table><tbody><!--w:a:t-1--><tr><td>Loading</td></tr><!--/w:a:t-1--></tbody></table>";
+    '<table><tbody><!--?start name="w:t-1-"--><tr><td>Loading</td></tr><!--?end name="w:t-1-"--></tbody></table>';
 
   const tpl = document.createElement("template");
-  tpl.setAttribute("data-weft-late", "t-1");
+  tpl.setAttribute("for", "w:t-1-");
   tpl.innerHTML = "<tr><td>Row A</td></tr><tr><td>Row B</td></tr>";
   const marker = document.createElement("weft-late");
-  marker.setAttribute("for", "t-1");
+  marker.setAttribute("for", "w:t-1-");
   document.body.append(tpl, marker);
 
   const cells = [...document.querySelectorAll("tbody td")].map((td) => td.textContent);
@@ -72,24 +72,24 @@ test("weft-late handles table rows and missing placeholders cleanly", async () =
 
   // Missing placeholder (e.g. navigated away) removes both template and marker.
   const strayTpl = document.createElement("template");
-  strayTpl.setAttribute("data-weft-late", "gone-9");
+  strayTpl.setAttribute("for", "w:gone-9-");
   strayTpl.innerHTML = "<p>stray</p>";
   const strayMarker = document.createElement("weft-late");
-  strayMarker.setAttribute("for", "gone-9");
+  strayMarker.setAttribute("for", "w:gone-9-");
   document.body.append(strayTpl, strayMarker);
 
-  assert.equal(document.querySelector("template[data-weft-late]"), null);
+  assert.equal(document.querySelector("template[for]"), null);
   assert.equal(document.querySelector("weft-late"), null);
   assert.equal(document.body.textContent.includes("stray"), false);
 });
 
 test("weft-late empty template removes pending markup cleanly", () => {
   late.startLate();
-  document.body.innerHTML = "<div><!--w:a:empty-1--><p>Waiting</p><!--/w:a:empty-1--></div>";
+  document.body.innerHTML = '<div><!--?start name="w:empty-1-"--><p>Waiting</p><!--?end name="w:empty-1-"--></div>';
   const tpl = document.createElement("template");
-  tpl.setAttribute("data-weft-late", "empty-1");
+  tpl.setAttribute("for", "w:empty-1-");
   const marker = document.createElement("weft-late");
-  marker.setAttribute("for", "empty-1");
+  marker.setAttribute("for", "w:empty-1-");
   document.body.append(tpl, marker);
   assert.equal(document.querySelector("div").innerHTML, "");
 });
@@ -113,9 +113,9 @@ test("readShell resolves at shell marker, streams chunks out of order, and handl
     enc.encode(
       '<!doctype html><html><head><title>Stream</title></head><body>' +
         '<h1>Shell</h1>' +
-        '<div id="a"><!--w:a:p1-1--><p>pending-a</p><!--/w:a:p1-1--></div>' +
-        '<div id="b"><!--w:a:p1-2--><p>pending-b</p><!--/w:a:p1-2--></div>' +
-        '<weft-late shell></weft-late><weft-late><svg width="0" height="0"><text>\u200b</text></svg></weft-late>',
+        '<div id="a"><!--?start name="w:p1-1-"--><p>pending-a</p><!--?end name="w:p1-1-"--></div>' +
+        '<div id="b"><!--?start name="w:p1-2-"--><p>pending-b</p><!--?end name="w:p1-2-"--></div>' +
+        '<weft-late shell><svg width="0" height="0"><text>\u200b</text></svg></weft-late>',
     ),
   );
 
@@ -135,10 +135,10 @@ test("readShell resolves at shell marker, streams chunks out of order, and handl
   // Second section arrives first, with an island and a nested await placeholder.
   controller.enqueue(
     enc.encode(
-      '<template data-weft-late="p1-2">' +
+      '<weft-late for="w:p1-2-"></weft-late><template for="w:p1-2-">' +
         '<span data-island="NavLate">ready-b</span>' +
-        '<em id="nested"><!--w:a:p1-3-->nested-pending<!--/w:a:p1-3--></em>' +
-        '</template><weft-late for="p1-2"></weft-late>',
+        '<em id="nested"><!--?start name="w:p1-3-"-->nested-pending<!--?end name="w:p1-3-"--></em>' +
+        '</template><weft-late for="w:p1-2-"></weft-late>',
     ),
   );
   await tick();
@@ -150,8 +150,8 @@ test("readShell resolves at shell marker, streams chunks out of order, and handl
   // First section and nested section arrive.
   controller.enqueue(
     enc.encode(
-      '<template data-weft-late="p1-1"><p>ready-a</p></template><weft-late for="p1-1"></weft-late>' +
-        '<template data-weft-late="p1-3">nested-ready</template><weft-late for="p1-3"></weft-late>' +
+      '<weft-late for="w:p1-1-"></weft-late><template for="w:p1-1-"><p>ready-a</p></template><weft-late for="w:p1-1-"></weft-late>' +
+        '<weft-late for="w:p1-3-"></weft-late><template for="w:p1-3-">nested-ready</template><weft-late for="w:p1-3-"></weft-late>' +
         "</body></html>",
     ),
   );
@@ -170,7 +170,7 @@ test("readShell marks html data-weft-late=failed on mid-stream break and does no
   {
     let ctrl;
     const res = new Response(new ReadableStream({ start(c) { ctrl = c; } }));
-    ctrl.enqueue(enc.encode("<html><head></head><body><!--w:a:f-1--><p>still-loading</p><!--/w:a:f-1--><weft-late shell></weft-late>"));
+    ctrl.enqueue(enc.encode('<html><head></head><body><!--?start name="w:f-1-"--><p>still-loading</p><!--?end name="w:f-1-"--><weft-late shell></weft-late>'));
     const [doc, pump] = await late.readShell(res);
     document.body.replaceChildren(...[...doc.body.childNodes].map((n) => document.adoptNode(n)));
     const ac = new AbortController();
@@ -186,7 +186,7 @@ test("readShell marks html data-weft-late=failed on mid-stream break and does no
   {
     let ctrl;
     const res = new Response(new ReadableStream({ start(c) { ctrl = c; } }));
-    ctrl.enqueue(enc.encode("<html><head></head><body><!--w:a:f-2--><p>truncated</p><!--/w:a:f-2--><weft-late shell></weft-late>"));
+    ctrl.enqueue(enc.encode('<html><head></head><body><!--?start name="w:f-2-"--><p>truncated</p><!--?end name="w:f-2-"--><weft-late shell></weft-late>'));
     const [doc, pump] = await late.readShell(res);
     document.body.replaceChildren(...[...doc.body.childNodes].map((n) => document.adoptNode(n)));
     const ac = new AbortController();
@@ -208,7 +208,7 @@ test("readShell marks html data-weft-late=failed on mid-stream break and does no
         cancel() { canceled = true; },
       }),
     );
-    ctrl.enqueue(enc.encode("<html><head></head><body><!--w:a:f-3--><p>pending</p><!--/w:a:f-3--><weft-late shell></weft-late>"));
+    ctrl.enqueue(enc.encode('<html><head></head><body><!--?start name="w:f-3-"--><p>pending</p><!--?end name="w:f-3-"--><weft-late shell></weft-late>'));
     const [doc, pump] = await late.readShell(res);
     document.body.replaceChildren(...[...doc.body.childNodes].map((n) => document.adoptNode(n)));
     const ac = new AbortController();
@@ -223,12 +223,12 @@ test("readShell marks html data-weft-late=failed on mid-stream break and does no
 
 test("late island activates when its definition registers after placement", async () => {
   late.startLate();
-  document.body.innerHTML = "<div><!--w:a:def-1--><p>loading</p><!--/w:a:def-1--></div>";
+  document.body.innerHTML = '<div><!--?start name="w:def-1-"--><p>loading</p><!--?end name="w:def-1-"--></div>';
   const tpl = document.createElement("template");
-  tpl.setAttribute("data-weft-late", "def-1");
+  tpl.setAttribute("for", "w:def-1-");
   tpl.innerHTML = '<section data-island="DelayedDef">late</section>';
   const marker = document.createElement("weft-late");
-  marker.setAttribute("for", "def-1");
+  marker.setAttribute("for", "w:def-1-");
   document.body.append(tpl, marker);
 
   const el = document.querySelector('[data-island="DelayedDef"]');
@@ -245,4 +245,77 @@ test("late island activates when its definition registers after placement", asyn
 
   assert.equal(mounted, 1, "island activated once definition became available");
   assert.equal(rt.isActive(el), true);
+});
+
+const mark = (id) => {
+  const el = document.createElement("weft-late");
+  el.setAttribute("for", id);
+  document.body.append(el);
+};
+const section = (id, html) => {
+  const t = document.createElement("template");
+  t.setAttribute("for", id);
+  t.innerHTML = html;
+  document.body.append(t);
+  return t;
+};
+
+test("a browser that places sections itself: islands stop before and start after", async () => {
+  late.startLate();
+  const log = [];
+  rt.island("Old", () => { log.push("old"); rt.onCleanup(() => log.push("old stopped")); });
+  rt.island("New", (el) => { log.push(el.textContent); });
+  document.body.innerHTML = '<main><p data-island="Old">pending</p></main>';
+  const main = document.querySelector("main");
+  main.prepend(document.createProcessingInstruction("start", 'name="w:pi-1-"'));
+  main.append(document.createProcessingInstruction("end", 'name="w:pi-1-"'));
+  rt.start(document);
+  assert.deepEqual(log, ["old"]);
+
+  mark("w:pi-1-");
+  assert.deepEqual(log, ["old", "old stopped"]);
+
+  // Half of the section is here when the island's module starts.
+  main.querySelector("p").remove();
+  main.lastChild.before(Object.assign(document.createElement("div"), { textContent: "half" }));
+  main.querySelector("div").dataset.island = "New";
+  rt.start(document);
+  main.querySelector("div").click();
+  await tick();
+  assert.deepEqual(log, ["old", "old stopped"], "an incomplete island must not start");
+
+  main.querySelector("div").textContent = "whole";
+  main.firstChild.remove();
+  main.lastChild.remove();
+  mark("w:pi-1-");
+  assert.deepEqual(log, ["old", "old stopped", "whole"]);
+  assert.equal(document.documentElement.attributes.length, 0);
+});
+
+test("the first marker does not use a template that is still arriving", () => {
+  document.body.innerHTML = '<div><!--?start name="w:half-1-"-->pending<!--?end name="w:half-1-"--></div>' +
+    '<template for="w:half-1-"><p>half</p></template>';
+  late.startLate();
+  // The module starts when both are here, so the template comes first.
+  const first = document.createElement("weft-late");
+  first.setAttribute("for", "w:half-1-");
+  document.querySelector("template").before(first);
+  assert.equal(document.querySelector("div").textContent, "pending");
+  assert.equal(document.documentElement.hasAttribute("data-weft-hold"), false, "nothing to wait for here");
+  document.querySelector("template").innerHTML += "<p>whole</p>";
+  mark("w:half-1-");
+  assert.equal(document.querySelector("div").innerHTML, "<p>half</p><p>whole</p>");
+});
+
+test("only the islands of the replaced section stop, and ids are compared whole", () => {
+  late.startLate();
+  const stopped = [];
+  for (const name of ["Around", "Ten", "One", "After"]) rt.island(name, () => { rt.onCleanup(() => stopped.push(name)); });
+  document.body.innerHTML = '<div data-island="Around"><!--?start name="w:n-10-"--><b data-island="Ten"></b><!--?end name="w:n-10-"-->' +
+    '<!--?start name="w:n-1-"--><i data-island="One"></i><!--?end name="w:n-1-"--><u data-island="After"></u></div>';
+  rt.start(document);
+  section("w:n-1-", "one");
+  mark("w:n-1-");
+  assert.deepEqual(stopped, ["One"]);
+  assert.equal(document.querySelector("b") !== null && document.querySelector("i") === null, true);
 });

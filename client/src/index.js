@@ -300,7 +300,8 @@ function report(el, error) {
 
 function compatible(el) {
   const version = el.dataset.weft;
-  if (version == null || version === ABI_VERSION) return true;
+  // late.js holds islands back while the browser is receiving a section.
+  if ((version ?? ABI_VERSION) === ABI_VERSION) return !el.closest("[data-weft-hold]");
   if (!mismatches.has(el)) {
     mismatches.add(el);
     report(el, new Error(`weftwood: incompatible island ABI ${version}`));
