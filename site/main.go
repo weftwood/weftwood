@@ -41,7 +41,7 @@ func sitemap(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/xml")
 	fmt.Fprint(w, `<?xml version="1.0" encoding="UTF-8"?>`+"\n"+`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`)
-	paths := []string{"/", "/docs"}
+	paths := []string{"/", "/docs", "/benchmarks"}
 	for _, g := range guides.All {
 		paths = append(paths, "/docs/"+g.Name)
 	}

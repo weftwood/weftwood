@@ -1,0 +1,35 @@
+package main
+
+import (
+	"github.com/weftwood/weftwood/benchmarks/products"
+	"strconv"
+)
+
+templ page(list []products.Product) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>Fabric</title>
+			<script src="/add.js" defer></script>
+		</head>
+		<body>
+			<main>
+				<h1>Fabric</h1>
+				<table>
+					<thead><tr><th>Name</th><th>Description</th><th>Price</th><th>Stock</th><th>Order</th></tr></thead>
+					<tbody>
+						for _, p := range list {
+							<tr class={ "row", templ.KV("low", p.Stock < 10) }><td>{ p.Name }</td><td>{ p.Description }</td><td>{ p.Price }</td><td>{ strconv.Itoa(p.Stock) }</td><td>@add(p.Name)</td></tr>
+						}
+					</tbody>
+				</table>
+			</main>
+		</body>
+	</html>
+}
+
+templ add(name string) {
+	<div><button type="button" aria-label={ "Add " + name } data-add>Add</button><output>0</output></div>
+}

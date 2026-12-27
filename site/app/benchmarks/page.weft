@@ -1,0 +1,77 @@
+package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/route"
+	"github.com/weftwood/weftwood/site/bench"
+	ui "github.com/weftwood/weftwood/site/components"
+	"github.com/weftwood/weftwood/site/guides"
+)
+
+type Data struct{}
+
+func load(r *http.Request, _ Params) (Data, error) {
+	cachePublic(r)
+	return Data{}, nil
+}
+
+func metadata(_ Params, _ Data) route.Metadata {
+	return route.Metadata{
+		Title: "Benchmarks · Weftwood",
+		Meta:  map[string]string{"description": "The same page made with Weftwood, Next.js, templ and html/template, measured."},
+	}
+}
+
+component Page(data Data) {
+	<div class="benchmarks">
+		<h1>Benchmarks</h1>
+		<p class="lead">The same page made four ways: a table of 50 products, rendered for each request, with a button in each row that counts clicks.</p>
+		<div class="charts">
+			for _, chart := range bench.Charts {
+				<section>
+					<h2>{chart.Title}</h2>
+					<table>
+						<tbody>
+							for _, bar := range chart.Bars {
+								<tr>
+									<th scope="row">{bar.Name}</th>
+									<td><svg viewBox="0 0 1000 10" preserveAspectRatio="none" aria-hidden="true"><rect class={barClass(bar.Name)} width={bar.Width} height="10" /></svg> <span>{bar.Value}</span></td>
+								</tr>
+							}
+						</tbody>
+					</table>
+					if chart.About != "" {
+						<p>{chart.About}</p>
+					}
+				</section>
+			}
+		</div>
+		<h2>Run it yourself</h2>
+		<p>You need Go and Node.js. It takes about 3 minutes.</p>
+		<ui.Code Tokens={benchCode} />
+		<p>The <a href="https://github.com/weftwood/weftwood/tree/main/benchmarks">source of the four apps</a> is short. If one of them can be made faster in a way that people would use, please <a href="https://github.com/weftwood/weftwood/issues">say so</a>.</p>
+		<h2>What this does not show</h2>
+		<ul>
+			<li>Many pages wait for a database, and that can take longer than any of these servers do.</li>
+			<li>Next.js can also build a page once and serve the file, when it is the same for everyone. Here every page is rendered for its request.</li>
+			<li>React has far more libraries and people who know it than Weftwood has.</li>
+		</ul>
+		<h2>This run</h2>
+		<p>{bench.Last.Date} on {bench.Last.Machine} ({bench.Last.System}), with Go {bench.Last.Go} and Node.js {bench.Last.Node}. Each number is the median of {bench.Last.Rounds} runs. The versions:</p>
+		<ul>
+			for _, r := range bench.Last.Results {
+				<li>{r.Name} {r.Version}</li>
+			}
+		</ul>
+	</div>
+}
+
+func barClass(name string) string {
+	if name == "Weftwood" {
+		return "bar bar-ours"
+	}
+	return "bar"
+}
+
+var benchCode = guides.Highlight("sh", "git clone https://github.com/weftwood/weftwood\ncd weftwood/benchmarks\ngo run .")

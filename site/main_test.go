@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/weftwood/weftwood/site/app"
+	"github.com/weftwood/weftwood/site/bench"
 	"github.com/weftwood/weftwood/site/guides"
 	"github.com/weftwood/weftwood/webtest"
 )
@@ -124,7 +125,7 @@ func TestSitemap(t *testing.T) {
 	if err := xml.Unmarshal(w.Body.Bytes(), &set); err != nil {
 		t.Fatal(err)
 	}
-	if len(set.URLs) != len(guides.All)+2 {
+	if len(set.URLs) != len(guides.All)+3 {
 		t.Errorf("%d addresses", len(set.URLs))
 	}
 	for _, u := range set.URLs {
@@ -136,6 +137,20 @@ func TestSitemap(t *testing.T) {
 		}
 		if got := w.Header().Get("Cache-Control"); !strings.HasPrefix(got, "public") {
 			t.Errorf("%s: Cache-Control %q", u, got)
+		}
+	}
+}
+
+func TestBenchmarks(t *testing.T) {
+	page := webtest.Open(t, newHandler(), "/benchmarks")
+	page.Status(200)
+	for _, chart := range bench.Charts {
+		section := page.Within("section", chart.Title)
+		for _, bar := range chart.Bars {
+			section.See(bar.Name + " " + bar.Value)
+		}
+		if len(chart.Bars) != 4 {
+			t.Errorf("%s has %d apps", chart.Title, len(chart.Bars))
 		}
 	}
 }

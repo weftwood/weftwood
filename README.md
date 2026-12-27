@@ -132,6 +132,7 @@ go run ./cmd/weft bundle -minify -o app.js path/to/entry.js
 | `examples/workbench/` | Team tasks with native form fallback and Chrome coverage. |
 | `examples/ui-gallery/` | Copy-in UI kit components in light and dark. |
 | `site/` | The website: the guides, search and a loom. Run it with `go run ./site`. |
+| `benchmarks/` | The same page in Weftwood, Next.js, templ and `html/template`, and a program that measures them. |
 | `docs/` | Design notes and the research behind them. |
 
 ## Design

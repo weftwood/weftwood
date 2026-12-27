@@ -112,36 +112,36 @@ func weftRouteed57407ef0415afbPage(__weftW __weftIO.Writer, __weftProps weftRout
 	if __weftErr := __weftRender.Value /*line page.weft:56:36*/ (__weftW, ( /*line page.weft:56:36*/ data.Weight.Render)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 10, "</dd></div></dl></section><section class=\"contents\"><h2>What is in the box</h2><div class=\"contents-groups\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 10, "</dd></div></dl><p><a href=\"/benchmarks\">Compared with Next.js and templ</a></p></section><section class=\"contents\"><h2>What is in the box</h2><div class=\"contents-groups\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	for /*line page.weft:63:7*/ _, group := range guides.Groups {
+	for /*line page.weft:64:7*/ _, group := range guides.Groups {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 11, "<div><h3>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line page.weft:65:10*/ (__weftW, ( /*line page.weft:65:10*/ group.Title)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line page.weft:66:10*/ (__weftW, ( /*line page.weft:66:10*/ group.Title)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 12, "</h3><ul>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		for /*line page.weft:67:10*/ _, g := range group.Guides {
+		for /*line page.weft:68:10*/ _, g := range group.Guides {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 13, "<li><a href=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.URL /*line page.weft:68:20*/ (__weftW, ( /*line page.weft:68:20*/ "/docs/" + g.Name)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.URL /*line page.weft:69:20*/ (__weftW, ( /*line page.weft:69:20*/ "/docs/" + g.Name)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 14, "\">"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line page.weft:68:40*/ (__weftW, ( /*line page.weft:68:40*/ g.Title)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line page.weft:69:40*/ (__weftW, ( /*line page.weft:69:40*/ g.Title)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 15, "</a> <span>"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line page.weft:68:60*/ (__weftW, ( /*line page.weft:68:60*/ sentence(g.About))); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line page.weft:69:60*/ (__weftW, ( /*line page.weft:69:60*/ sentence(g.About))); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 16, "</span></li>"); __weftErr != __weftOK {

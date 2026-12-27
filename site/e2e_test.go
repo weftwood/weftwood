@@ -71,10 +71,10 @@ func TestE2EChrome(t *testing.T) {
 	}
 
 	for _, width := range []int64{360, 800, 1440, 2560} {
-		for _, path := range []string{"/", "/docs", "/docs/routing", "/docs/compiler", "/search?q=cookie"} {
+		for _, path := range []string{"/", "/docs", "/docs/routing", "/docs/compiler", "/search?q=cookie", "/benchmarks"} {
 			var over, title int
 			run(path, emulation.SetDeviceMetricsOverride(width, 900, 1, width < 500), chromedp.Navigate(server.URL+path),
-				chromedp.Evaluate(`document.documentElement.scrollWidth - innerWidth`, &over),
+				chromedp.Evaluate(`document.documentElement.scrollWidth - document.documentElement.clientWidth`, &over),
 				chromedp.Evaluate(`Math.round(document.querySelector("h1").getBoundingClientRect().height / parseFloat(getComputedStyle(document.querySelector("h1")).lineHeight))`, &title))
 			if over > 0 {
 				t.Errorf("%s at %d px scrolls sideways by %d px", path, width, over)

@@ -55,6 +55,7 @@ component Page(data Data) {
 			<div><dt>Font</dt><dd>{data.Weight.Fonts}</dd></div>
 			<div><dt>Time to render</dt><dd>{data.Weight.Render}</dd></div>
 		</dl>
+		<p><a href="/benchmarks">Compared with Next.js and templ</a></p>
 	</section>
 
 	<section class="contents">
