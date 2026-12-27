@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test payments</title>
+<h1>Test payments</h1>
+<p>This page stands in for the payment provider while you develop. No money moves.</p>
+<dl>
+	<dt>Price</dt><dd>{{.Sub.Price}}</dd>
+	<dt>Quantity</dt><dd>{{.Sub.Quantity}}</dd>
+	<dt>Buyer</dt><dd>{{.Sub.Reference}}</dd>
+	{{- if .Portal}}
+	<dt>Status</dt><dd id="status">{{.Sub.Status}}{{if .Sub.Cancels}}, ends on {{.Sub.PeriodEnd.Format "2 January 2006"}}{{end}}</dd>
+	{{- end}}
+</dl>
+<form method="post">
+	{{- range .Actions}}
+	<button name="do" value="{{.Name}}">{{.Label}}</button>
+	{{- end}}
+</form>
+<p><a href="{{.Back}}">Back to the app</a></p>
+</html>

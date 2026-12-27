@@ -18,6 +18,9 @@ change.
   searching for words.
 - `weft new` writes an `AGENTS.md` for coding agents. An existing app can copy it from
   a new one.
+- The `billing` package sells subscriptions through Stripe or Dodo Payments: checkout,
+  customer portal and verified webhooks, without an SDK. A test provider works without
+  an account. See [billing](docs/billing.md).
 - The `query` package loads rows into Go structs: `query.New[Note]("SELECT ...")`. One
   test with `query.Check` tries every query of the app against its tables. See
   [database](docs/database.md#queries).

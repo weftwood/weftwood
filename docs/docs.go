@@ -22,6 +22,7 @@ var Topics = []struct{ Name, About string }{
 	{"mail", "email templates and sending"},
 	{"database", "queries into Go structs, migrations, for PostgreSQL and SQLite"},
 	{"jobs", "background and scheduled jobs"},
+	{"billing", "subscriptions with Stripe or Dodo Payments"},
 	{"ratelimit", "limits for logins, emails and the like"},
 	{"caching", "HTTP caching"},
 	{"security", "security headers, CSRF, HTTPS behind a proxy"},
