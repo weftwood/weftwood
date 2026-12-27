@@ -229,14 +229,14 @@ function onNavigate(ev) {
               const l = ad(e);
               H0.append(l);
               addCSS.push(l);
-              waits.push(new Promise((r) => { const t = setTimeout(r, 5e3); l.onload = l.onerror = () => (clearTimeout(t), r()); }));
+              waits.push(new Promise((r) => { l.onload = l.onerror = r; setTimeout(r, 5e3); }));
             }
           } else if (e.type === "module" && ga(e, "src") && !lazy(e)) {
             const u = U(ga(e, "src"), url);
             if (same(u) && !loaded.has(u.href)) waits.push(import(u.href).then(() => loaded.add(u.href)));
           }
         }
-        const ok = await Promise.all(waits).then(() => 1, () => 0);
+        const ok = await Promise.all(waits).catch(() => 0);
         if (sig.aborted || !ok) { addCSS.forEach((l) => l.remove()); return !sig.aborted && fail(url, go); }
 
         const swap = () => {
