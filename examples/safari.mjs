@@ -62,6 +62,9 @@ const tests = {
     const { origin } = await start("stream", "-slow", "3s");
     const filled = `document.querySelector("#slow-section .ready") && document.querySelector("#metrics-body tr + tr")
       && document.querySelector("#broken-section .failed") && !document.querySelector("weft-late, template")`;
+    // Safari's clock for its first page starts up to 2 s after the request, while
+    // the browser starts. Measure the second page.
+    await open(origin + "/about");
     await open(origin);
     await check("late sections after a load", filled);
     // Safari holds a short page back until it ends, unless the router adds text.
