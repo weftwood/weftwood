@@ -81,6 +81,15 @@ func (c *client) receive(deadline <-chan time.Time) message {
 
 func (c *client) request(method string, params any) json.RawMessage {
 	c.t.Helper()
+	result, err := c.try(method, params)
+	if err != nil {
+		c.t.Fatalf("%s: %s", method, err.Message)
+	}
+	return result
+}
+
+func (c *client) try(method string, params any) (json.RawMessage, *rpcError) {
+	c.t.Helper()
 	c.next++
 	id := json.RawMessage(strconv.Itoa(c.next))
 	raw, _ := json.Marshal(params)
@@ -94,10 +103,10 @@ func (c *client) request(method string, params any) json.RawMessage {
 			continue
 		}
 		if m.Error != nil {
-			c.t.Fatalf("%s: %s", method, m.Error.Message)
+			return nil, m.Error
 		}
 		result, _ := json.Marshal(m.Result)
-		return result
+		return result, nil
 	}
 }
 

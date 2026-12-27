@@ -36,9 +36,9 @@ func readPackageDir(p *parser, pkg, dir string, weft bool) []goSource {
 		}
 		return nil
 	}
-	readWeft := p.readWeft
-	if readWeft == nil {
-		readWeft = os.ReadFile
+	read := p.read
+	if read == nil {
+		read = os.ReadFile
 	}
 	var sources []goSource
 	for _, entry := range entries {
@@ -50,7 +50,7 @@ func readPackageDir(p *parser, pkg, dir string, weft bool) []goSource {
 		}
 		switch {
 		case weft && strings.HasSuffix(name, ".weft"):
-			src, err := readWeft(path)
+			src, err := read(path)
 			if err != nil {
 				p.error(0, wireError, "read wire type declarations: %v", err)
 				continue
@@ -65,7 +65,7 @@ func readPackageDir(p *parser, pkg, dir string, weft bool) []goSource {
 			if err != nil || !ok {
 				continue
 			}
-			src, err := os.ReadFile(path)
+			src, err := read(path)
 			if err != nil {
 				p.error(0, wireError, "read wire type declarations: %v", err)
 				continue

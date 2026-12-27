@@ -68,7 +68,7 @@ type State struct {
 }
 
 // AnalyzePackage compiles the .weft files of the package that dir belongs to.
-// read returns the current text of a .weft file, saved or not.
+// read returns the current text of a .weft or Go file, saved or not.
 func AnalyzePackage(dir string, read func(path string) ([]byte, error)) (*Package, error) {
 	root, err := owningRoutes(dir)
 	if err != nil {
@@ -97,7 +97,7 @@ func AnalyzePackage(dir string, read func(path string) ([]byte, error)) (*Packag
 			return nil, err
 		}
 		out, diags := compile(path, src, func(p *parser, pkg string) []goSource {
-			p.readWeft = read
+			p.read = read
 			return readPackage(p, pkg)
 		})
 		result.Files = append(result.Files, File{

@@ -187,6 +187,7 @@ func (p *parser) parseElement() (element, bool) {
 			p.i = closeAt
 		}
 	}
+	el.close = closeName
 	return el, true
 }
 

@@ -58,6 +58,11 @@ type server struct {
 	dirty     map[string]bool // .weft files to check again
 	published map[string][]diagnostic
 
+	goDocs map[string][]byte // open Go files, only for the requests about names
+	edits  int               // counts changes of open files
+	names  chan nameRequest
+	named  chan nameResult
+
 	loaded   chan loadResult
 	shutdown bool
 
@@ -87,6 +92,7 @@ func newServer(version string, out, stderr io.Writer) *server {
 		owner: make(map[string]string), exports: make(map[string]*exports), loading: make(map[string]bool),
 		stale: make(map[string]bool), dirty: make(map[string]bool), published: make(map[string][]diagnostic),
 		loaded: make(chan loadResult, 16), installed: make(chan error, 1),
+		goDocs: make(map[string][]byte), named: make(chan nameResult, 100),
 		scripts: make(map[string]*compiler.Package), scripted: make(chan scriptResult, 16),
 	}
 }
@@ -139,6 +145,8 @@ func (s *server) serve(in io.Reader) int {
 				s.dirty[path] = true
 			}
 			s.refresh()
+		case r := <-s.named:
+			s.replyNames(r)
 		case r := <-s.scripted:
 			next := s.scripts[r.dir]
 			delete(s.scripts, r.dir)
@@ -289,21 +297,14 @@ func goCommand(dir string, args ...string) *exec.Cmd {
 // loadExports compiles the imports. Generated files on disk can be old or
 // missing, so the go command gets the ones that belong to the current text.
 func loadExports(dir string, imports []string, docs map[string][]byte) *exports {
-	result := &exports{files: make(map[string]string), failed: make(map[string]string), dirs: make(map[string]string)}
 	fail := func(why string) *exports {
-		for _, path := range imports {
-			if result.files[path] == "" && result.failed[path] == "" {
-				result.failed[path] = why
-			}
-		}
-		return result
+		return (&exports{files: make(map[string]string), failed: make(map[string]string), dirs: make(map[string]string)}).fail(imports, why)
 	}
 	temp, err := os.MkdirTemp("", "weft-lsp-")
 	if err != nil {
 		return fail(err.Error())
 	}
 	defer os.RemoveAll(temp)
-	args := []string{"list", "-e", "-export", "-deps", "-json=ImportPath,Dir,Export,Error"}
 	read := func(path string) ([]byte, error) {
 		if src, ok := docs[path]; ok {
 			return src, nil
@@ -314,6 +315,12 @@ func loadExports(dir string, imports []string, docs map[string][]byte) *exports 
 	if err != nil {
 		return fail(err.Error())
 	}
+	return listExports(dir, overlay, imports)
+}
+
+func listExports(dir, overlay string, imports []string) *exports {
+	result := &exports{files: make(map[string]string), failed: make(map[string]string), dirs: make(map[string]string)}
+	args := []string{"list", "-e", "-export", "-deps", "-json=ImportPath,Dir,Export,Standard,Error"}
 	if overlay != "" {
 		args = append(args, "-overlay", overlay)
 	}
@@ -325,12 +332,16 @@ func loadExports(dir string, imports []string, docs map[string][]byte) *exports 
 	for {
 		var pkg struct {
 			ImportPath, Dir, Export string
+			Standard                bool
 			Error                   *struct{ Err string }
 		}
 		if decoder.Decode(&pkg) != nil {
 			break
 		}
 		result.dirs[pkg.ImportPath] = pkg.Dir
+		if pkg.Dir != "" && !pkg.Standard && !strings.Contains(pkg.Dir, "@") {
+			result.local = append(result.local, pkg.Dir) // not in the module cache
+		}
 		if pkg.Export != "" {
 			result.files[pkg.ImportPath] = pkg.Export
 		} else if pkg.Error != nil {
@@ -339,11 +350,21 @@ func loadExports(dir string, imports []string, docs map[string][]byte) *exports 
 	}
 	if err != nil && len(result.files) == 0 {
 		if text := strings.TrimSpace(stderr.String()); text != "" {
-			return fail(text)
+			return result.fail(imports, text)
 		}
-		return fail(err.Error())
+		return result.fail(imports, err.Error())
 	}
-	return fail("the package has errors")
+	return result.fail(imports, "the package has errors")
+}
+
+// fail sets the reason for the imports that have no compiled form or reason yet.
+func (e *exports) fail(imports []string, why string) *exports {
+	for _, path := range imports {
+		if e.files[path] == "" && e.failed[path] == "" {
+			e.failed[path] = why
+		}
+	}
+	return e
 }
 
 // writeOverlay passes the generated code of the module's .weft packages to the go
@@ -464,6 +485,8 @@ func (s *server) handle(m message) {
 				"definitionProvider":         true,
 				"documentSymbolProvider":     true,
 				"documentFormattingProvider": true,
+				"referencesProvider":         true,
+				"renameProvider":             map[string]any{"prepareProvider": true},
 				"completionProvider":         map[string]any{"triggerCharacters": []string{".", "<"}},
 			},
 		})
@@ -486,6 +509,18 @@ func (s *server) handle(m message) {
 		return
 	}
 	path, ok := pathOf(p.TextDocument.URI)
+	switch m.Method {
+	case "textDocument/references", "textDocument/prepareRename", "textDocument/rename":
+		if ok && request && (strings.HasSuffix(path, ".weft") || strings.HasSuffix(path, ".go")) {
+			s.askNames(m, path, p.Position)
+			return
+		}
+	case "textDocument/didOpen", "textDocument/didChange", "textDocument/didClose":
+		s.edits++
+		if strings.HasSuffix(path, ".go") {
+			s.changeGo(m.Method, path, p)
+		}
+	}
 	if !ok || !strings.HasSuffix(path, ".weft") {
 		if request {
 			_ = s.out.reply(m.ID, nil)

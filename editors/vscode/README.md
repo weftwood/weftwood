@@ -2,8 +2,8 @@
 
 Support for `.weft` files of the [Weftwood](https://github.com/weftwood/weftwood)
 web framework: compiler and Go errors while you type, completion of components,
-props, fields and names, hover, go to definition, an outline, formatting, and
-colours.
+props, fields and names, hover, go to definition, find references, rename, an
+outline, formatting, and colours.
 
 It needs the `weft` command with `weft lsp`, and Go:
 

@@ -20,25 +20,44 @@ const (
 	renderImport = "github.com/weftwood/weftwood/render"
 )
 
-func compileRoute(src *routeSource, root, pkg string, input []byte) (Output, []Diagnostic) {
+// parsedRoute is a parsed route file and what the router finds in it.
+type parsedRoute struct {
+	*parser
+	program    program
+	component  *component
+	load, meta bool
+}
+
+// scoped lists the names that the file keeps to itself.
+func (f *parsedRoute) scoped(src *routeSource) []string {
+	names := []string{"Params", "Data", "load", "metadata", f.component.name.text, f.component.name.text + "Props"}
+	for _, action := range src.actions {
+		names = append(names, action.function, action.form, action.state, action.fieldsType, action.fieldNames)
+	}
+	return names
+}
+
+// parseRoute reads a route file. After an error, the parser has the diagnostics.
+func parseRoute(src *routeSource, pkg string, input []byte) *parsedRoute {
 	p := newParser(src.path, input)
 	p.lineName = src.rel
 	p.fileID = sourceFileID(src.path, src.rel)
 	p.islandPrefix = src.prefix() + "_"
 	program := p.parse()
+	route := &parsedRoute{parser: p}
 	if p.failed() {
-		return Output{}, p.diagnostics
+		return route
 	}
 	if p.packageName != pkg {
 		p.error(0, routeComponentError, "route files must use package %s, the routes root package", pkg)
-		return Output{}, p.diagnostics
+		return route
 	}
 
 	fs := token.NewFileSet()
 	file, err := goparser.ParseFile(fs, src.path, p.masked, 0)
 	if err != nil {
 		p.goErrors(0, err)
-		return Output{}, p.diagnostics
+		return route
 	}
 	pos := func(n ast.Node) int { return fs.PositionFor(n.Pos(), false).Offset }
 	if obj := file.Scope.Lookup("Params"); obj != nil {
@@ -62,7 +81,7 @@ func compileRoute(src *routeSource, root, pkg string, input []byte) (Output, []D
 	index := slices.IndexFunc(program.components, func(c component) bool { return c.name.text == src.kind.component() })
 	if index < 0 {
 		p.error(program.header.at, routeComponentError, "%s.weft must declare component %s", src.kind, src.kind.component())
-		return Output{}, p.diagnostics
+		return route
 	}
 	c := &program.components[index]
 	if c.island != nil {
@@ -95,6 +114,13 @@ func compileRoute(src *routeSource, root, pkg string, input []byte) (Output, []D
 		p.span(prop.name, routeComponentError,
 			"invalid route prop %q; use params Params, data Data with a loader, head render.Children in the root layout, or a declared action's form state", prop.name.text)
 	}
+	route.program, route.component, route.load, route.meta = program, c, load, meta
+	return route
+}
+
+func compileRoute(src *routeSource, root, pkg string, input []byte) (Output, []Diagnostic) {
+	route := parseRoute(src, pkg, input)
+	p, program := route.parser, route.program
 	if p.failed() {
 		return Output{}, p.diagnostics
 	}
@@ -112,20 +138,16 @@ func compileRoute(src *routeSource, root, pkg string, input []byte) (Output, []D
 	// Component bodies and embedded Go share the same compiler. Scope the
 	// reserved objects in the complete Go file so lexical shadows, fields
 	// and qualified names retain ordinary Go semantics.
-	scoped := []string{"Params", "Data", "load", "metadata", c.name.text, c.name.text + "Props"}
-	for _, action := range src.actions {
-		scoped = append(scoped, action.function, action.form, action.state, action.fieldsType, action.fieldNames)
-	}
-	goImports, adapter := routeAdapter(p, src, *c, load, meta)
+	goImports, adapter := routeAdapter(p, src, *route.component, route.load, route.meta)
 	output, literals, prefix, err := generateWith(*p, program, goImports, adapter)
 	if err == nil {
-		output, err = scopeRoute(output, src.prefix(), scoped)
+		output, err = scopeRoute(output, src.prefix(), route.scoped(src))
 	}
 	if err != nil {
 		p.error(0, goSyntaxError, "cannot generate route Go: %v", err)
 		return Output{}, p.diagnostics
 	}
-	p.checkAccessibility(program, c.name.text)
+	p.checkAccessibility(program, route.component.name.text)
 	output = withRouteHeader(output)
 	return Output{
 		mapped:       mapped,
@@ -275,15 +297,32 @@ func writeRouteParams(b *strings.Builder, src *routeSource, prefix string) {
 }
 
 func scopeRoute(src []byte, prefix string, names []string) ([]byte, error) {
+	at, err := scopedNames(src, names)
+	if err != nil {
+		return nil, err
+	}
+	var out bytes.Buffer
+	from := 0
+	for _, at := range at {
+		out.Write(src[from:at])
+		out.WriteString(prefix)
+		from = at
+	}
+	out.Write(src[from:])
+	return format.Source(out.Bytes())
+}
+
+// scopedNames returns where a Go file refers to its own declarations of names.
+func scopedNames(src []byte, names []string) ([]int, error) {
 	fs := token.NewFileSet()
 	f, err := goparser.ParseFile(fs, "", src, goparser.ParseComments)
 	if err != nil {
 		return nil, err
 	}
-	objects := make(map[*ast.Object]string)
+	objects := make(map[*ast.Object]bool)
 	for _, name := range names {
 		if obj := f.Scope.Lookup(name); obj != nil {
-			objects[obj] = prefix + name
+			objects[obj] = true
 		}
 	}
 
@@ -295,7 +334,7 @@ func scopeRoute(src []byte, prefix string, names []string) ([]byte, error) {
 		if lit, ok := n.(*ast.CompositeLit); ok {
 			for _, item := range lit.Elts {
 				if kv, ok := item.(*ast.KeyValueExpr); ok {
-					if id, ok := kv.Key.(*ast.Ident); ok && objects[id.Obj] != "" {
+					if id, ok := kv.Key.(*ast.Ident); ok && objects[id.Obj] {
 						literals[id] = lit
 					}
 				}
@@ -309,9 +348,9 @@ func scopeRoute(src []byte, prefix string, names []string) ([]byte, error) {
 		cfg := types.Config{Error: func(error) {}}
 		_, _ = cfg.Check(f.Name.Name, fs, []*ast.File{f}, &info)
 	}
-	var edits []*ast.Ident
+	var found []int
 	ast.Inspect(f, func(n ast.Node) bool {
-		if id, ok := n.(*ast.Ident); ok && objects[id.Obj] != "" {
+		if id, ok := n.(*ast.Ident); ok && objects[id.Obj] {
 			if lit, ok := literals[id]; ok {
 				if typ := info.TypeOf(lit); typ == nil {
 					switch lit.Type.(type) {
@@ -323,21 +362,12 @@ func scopeRoute(src []byte, prefix string, names []string) ([]byte, error) {
 					return true
 				}
 			}
-			edits = append(edits, id)
+			found = append(found, fs.PositionFor(id.Pos(), false).Offset)
 		}
 		return true
 	})
-	slices.SortFunc(edits, func(a, b *ast.Ident) int { return int(a.Pos() - b.Pos()) })
-	var out bytes.Buffer
-	from := 0
-	for _, id := range edits {
-		at := fs.PositionFor(id.Pos(), false).Offset
-		out.Write(src[from:at])
-		out.WriteString(objects[id.Obj])
-		from = fs.PositionFor(id.End(), false).Offset
-	}
-	out.Write(src[from:])
-	return format.Source(out.Bytes())
+	slices.Sort(found)
+	return found, nil
 }
 
 func routePackage(root string, tree routeTree) (string, error) {

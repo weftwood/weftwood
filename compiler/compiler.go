@@ -115,13 +115,15 @@ func newParser(filename string, src []byte) *parser {
 	return &parser{src: string(src), bytes: src, file: file, refs: &references{}}
 }
 
-func (p *parser) failed() bool {
-	for _, d := range p.diagnostics {
+func (p *parser) failed() bool { return p.firstError() != nil }
+
+func (p *parser) firstError() *Diagnostic {
+	for i, d := range p.diagnostics {
 		if d.Severity == "error" {
-			return true
+			return &p.diagnostics[i]
 		}
 	}
-	return false
+	return nil
 }
 
 // Output holds the artifacts for one .weft source. Client is nil for a server-only file.
@@ -166,7 +168,7 @@ type node interface{ templateNode() }
 type literal string
 type interpolation struct{ fragment }
 type element struct {
-	name             fragment
+	name, close      fragment
 	attrs            []attribute
 	body             []node
 	void             bool

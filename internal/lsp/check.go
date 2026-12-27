@@ -51,6 +51,8 @@ type exports struct {
 	files  map[string]string // import path → export data
 	failed map[string]string // import path → why there is none
 	dirs   map[string]string // import path → directory
+	local  []string          // directories of modules that people can edit
+	state  string            // see module.importState
 }
 
 func (e *exports) open(path string) (io.ReadCloser, error) {

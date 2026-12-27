@@ -22,8 +22,8 @@ func (c *client) format(path string) (edits []textEdit, null bool) {
 	return edits, string(raw) == "null"
 }
 
-// apply makes edits as an editor does. They refer to the text before all of them.
-func apply(t *testing.T, src string, edits []textEdit) string {
+// applyText makes edits as an editor does. They refer to the text before all of them.
+func applyText(t *testing.T, src string, edits []textEdit) string {
 	t.Helper()
 	tx := newText(src)
 	end := len(src) + 1
@@ -45,7 +45,7 @@ func TestFormatting(t *testing.T) {
 	// The file is on disk in another form, or not at all.
 	c.open(path, src)
 	edits, _ := c.format(path)
-	if got := apply(t, src, edits); got != want {
+	if got := applyText(t, src, edits); got != want {
 		t.Errorf("got %q", got)
 	}
 	for _, e := range edits {
@@ -63,7 +63,7 @@ func TestFormatting(t *testing.T) {
 	}
 	c.change(path, strings.ReplaceAll(src, "\n", "\r\n"))
 	edits, _ = c.format(path)
-	if got := apply(t, strings.ReplaceAll(src, "\n", "\r\n"), edits); got != strings.ReplaceAll(want, "\n", "\r\n") {
+	if got := applyText(t, strings.ReplaceAll(src, "\n", "\r\n"), edits); got != strings.ReplaceAll(want, "\n", "\r\n") {
 		t.Errorf("with CRLF: %q", got)
 	}
 }
@@ -80,7 +80,7 @@ func TestFormattingReadsOpenFiles(t *testing.T) {
 	const src = "package views\n\nisland component Page(props PageProps) {\n<p>{ props.N }</p>\n}\n"
 	c.open(page, src)
 	edits, _ := c.format(page)
-	if got := apply(t, src, edits); !strings.Contains(got, "\n\t<p>{props.N}</p>\n") {
+	if got := applyText(t, src, edits); !strings.Contains(got, "\n\t<p>{props.N}</p>\n") {
 		t.Errorf("got %q", got)
 	}
 }
@@ -97,7 +97,7 @@ func TestLineEdits(t *testing.T) {
 	}
 	for range 20000 {
 		before, after := text(), text()
-		if got := apply(t, before, lineEdits(before, after)); got != after {
+		if got := applyText(t, before, lineEdits(before, after)); got != after {
 			t.Fatalf("%q to %q gives %q", before, after, got)
 		}
 	}
@@ -108,7 +108,7 @@ func TestFormattingIsFast(t *testing.T) {
 	s := newServer("test", discard{}, t.Output())
 	for _, kind := range []string{"formatted", "to format"} {
 		s.docs[path] = []byte(src)
-		out := apply(t, src, s.format(path).([]textEdit))
+		out := applyText(t, src, s.format(path).([]textEdit))
 		if kind == "to format" {
 			out = strings.ReplaceAll(out, "\n", "\n ")
 		}

@@ -30,7 +30,8 @@ func TestHalfWrittenFiles(t *testing.T) {
 	defer func() { crash = nil }()
 	rng := rand.New(rand.NewPCG(1, 2))
 	s := newServer("test", discard{}, t.Output())
-	rounds := 6
+	modules := make(map[string]*module)
+	rounds, answered := 6, 0
 	if testing.Short() {
 		rounds = 1
 	}
@@ -58,7 +59,7 @@ func TestHalfWrittenFiles(t *testing.T) {
 			s.loading[dir], s.exports[dir], s.dirty[path] = false, r.exports, true
 			s.refresh()
 		}
-		for range rounds {
+		for round := range rounds {
 			a := rng.IntN(len(original) + 1)
 			b := min(a+rng.IntN(40), len(original))
 			src := string(original[:a]) + []string{"", "{", "<", "}", "\"", ".", "é😀", "component X("}[rng.IntN(8)] + string(original[b:])
@@ -73,6 +74,10 @@ func TestHalfWrittenFiles(t *testing.T) {
 					s.answer("textDocument/"+method, path, tx.position(at))
 				}
 			}
+			checkNames(t, s, modules, path, src, a, rng)
+			if round%2 == 0 && checkNames(t, s, modules, path, string(original), rng.IntN(len(original)), rng) {
+				answered++
+			}
 			for _, d := range s.published[path] {
 				if end := tx.offset(d.Range.End); end < tx.offset(d.Range.Start) || tx.position(end) != d.Range.End {
 					t.Errorf("%s: %+v is outside the text", path, d)
@@ -81,6 +86,46 @@ func TestHalfWrittenFiles(t *testing.T) {
 		}
 		delete(s.docs, path)
 	}
+	if answered == 0 {
+		t.Error("no name had an answer")
+	}
+	t.Logf("%d names had an answer", answered)
+}
+
+// checkNames asks for the name after an offset. Many answers are errors, but the
+// others must be inside the text. It reports whether there was one.
+func checkNames(t *testing.T, s *server, modules map[string]*module, path, src string, at int, rng *rand.Rand) bool {
+	t.Helper()
+	tx := newText(src)
+	for at < len(src) && !wordByte(src[at]) {
+		at++
+	}
+	method := []string{"references", "prepareRename", "rename"}[rng.IntN(3)]
+	docs := map[string][]byte{path: []byte(src)}
+	result, _ := s.answerNames(modules, nameRequest{method: "textDocument/" + method, path: path, at: tx.position(at), name: "Fresh", docs: docs})
+	var ranges []textRange
+	switch result := result.(type) {
+	case []location:
+		for _, l := range result {
+			if l.URI == uriOf(path) {
+				ranges = append(ranges, l.Range)
+			}
+		}
+	case map[string]any:
+		if method == "prepareRename" {
+			ranges = append(ranges, result["range"].(textRange))
+			break
+		}
+		for _, e := range result["changes"].(map[string][]textEdit)[uriOf(path)] {
+			ranges = append(ranges, e.Range)
+		}
+	}
+	for _, r := range ranges {
+		if start, end := tx.offset(r.Start), tx.offset(r.End); end <= start || tx.position(start) != r.Start || tx.position(end) != r.End {
+			t.Errorf("%s: %s gives %+v, which is outside the text", path, method, r)
+		}
+	}
+	return len(ranges) != 0
 }
 
 type discard struct{}

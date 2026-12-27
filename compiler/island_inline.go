@@ -77,7 +77,7 @@ func (l *islandComponents) weftFiles(dir string, pkg *types.Package) []*weftFile
 	if ok {
 		return files
 	}
-	read := l.p.readWeft
+	read := l.p.read
 	if read == nil {
 		read = os.ReadFile
 	}

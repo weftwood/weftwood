@@ -25,7 +25,7 @@ type parser struct {
 	fileID       string
 	islandPrefix string
 	diagnostics  []Diagnostic
-	readWeft     func(path string) ([]byte, error) // sibling .weft files; nil reads the disk
+	read         func(path string) ([]byte, error) // other files of the module; nil reads the disk
 	refs         *references
 }
 
