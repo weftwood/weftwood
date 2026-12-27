@@ -1,0 +1,55 @@
+package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/route"
+	ui "github.com/weftwood/weftwood/site/components"
+	"github.com/weftwood/weftwood/site/guides"
+)
+
+type Data struct {
+	Guide, Previous, Next *guides.Guide
+}
+
+func load(r *http.Request, p Params) (Data, error) {
+	previous, guide, next := guides.Find(p.Topic)
+	if guide == nil {
+		return Data{}, route.NotFound()
+	}
+	cachePublic(r)
+	return Data{guide, previous, next}, nil
+}
+
+func metadata(_ Params, data Data) route.Metadata {
+	return route.Metadata{
+		Title: data.Guide.Title + " · Weftwood",
+		Meta:  map[string]string{"description": "Weftwood guide: " + data.Guide.About + "."},
+	}
+}
+
+component Page(data Data) {
+	<article class="guide">
+		<h1>{data.Guide.Title}</h1>
+		<ui.Blocks List={data.Guide.Blocks} />
+		<nav class="turn" aria-label="Next and previous guide">
+			if data.Previous != nil {
+				<a rel="prev" href={"/docs/" + data.Previous.Name}><small>Previous</small> {data.Previous.Title}</a>
+			}
+			if data.Next != nil {
+				<a rel="next" href={"/docs/" + data.Next.Name}><small>Next</small> {data.Next.Title}</a>
+			}
+		</nav>
+		<p class="edit"><a href={"https://github.com/weftwood/weftwood/edit/main/docs/" + data.Guide.Name + ".md"}>Improve this guide</a></p>
+	</article>
+	<nav class="toc" aria-label="On this page">
+		<p class="menu-title">On this page</p>
+		<ul>
+			for _, s := range data.Guide.Sections {
+				if s.Level == 2 {
+					<li><a href={"#" + s.ID}>{s.Title}</a></li>
+				}
+			}
+		</ul>
+	</nav>
+}

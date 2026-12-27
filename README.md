@@ -131,6 +131,7 @@ go run ./cmd/weft bundle -minify -o app.js path/to/entry.js
 | `examples/todos/` | First end-to-end example. |
 | `examples/workbench/` | Team tasks with native form fallback and Chrome coverage. |
 | `examples/ui-gallery/` | Copy-in UI kit components in light and dark. |
+| `site/` | The website: the guides, search and a loom. Run it with `go run ./site`. |
 | `docs/` | Design notes and the research behind them. |
 
 ## Design

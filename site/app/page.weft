@@ -1,0 +1,75 @@
+package app
+
+import (
+	"net/http"
+
+	ui "github.com/weftwood/weftwood/site/components"
+	"github.com/weftwood/weftwood/site/guides"
+)
+
+type Data struct {
+	Weight Weight
+}
+
+func load(r *http.Request, _ Params) (Data, error) {
+	cachePublic(r)
+	return Data{Weight: *weight.Load()}, nil
+}
+
+component Page(data Data) {
+	<section class="hero">
+		<div class="hero-text">
+			<h1>Build the whole web app in Go</h1>
+			<p>Weftwood renders pages with plain Go functions and runs TypeScript only where a page needs it. You ship one binary, and don't need Node.js.</p>
+			<ui.Code Tokens={installCode} />
+			<p class="hero-links"><a class="button" href="/docs">Get started</a> <a class="button button-quiet" href="https://github.com/weftwood/weftwood">Read the source</a></p>
+		</div>
+		<ui.Loom Cells={loom.Cells} Pattern={loom.Pattern} />
+	</section>
+
+	<section class="band">
+		<div class="band-text">
+			<h2>One file, both sides</h2>
+			<p>This is the source of the order form next to it. Go renders it first, so it is readable before any script loads. Then the same expressions keep it up to date in the browser.</p>
+			<p>The compiler checks props, state and markup against your Go types. <a href="/docs/compiler#islands">How islands work</a></p>
+			<ui.Fabric Metres={3} Price={24} />
+		</div>
+		<ui.Code Tokens={ui.FabricCode} />
+	</section>
+
+	<section class="band band-flip">
+		<div class="band-text">
+			<h2>Tests that click, without a browser</h2>
+			<p>This test opens the page you are reading, runs its real scripts and presses its buttons. It takes milliseconds and needs nothing installed. <a href="/docs/testing">Testing</a></p>
+		</div>
+		<ui.Code Tokens={testCode} />
+	</section>
+
+	<section class="weigh">
+		<h2>What this page weighs</h2>
+		<p>Measured when this server started, compressed as your browser gets it. The loom, the search and the order form are all in there.</p>
+		<dl>
+			<div><dt>HTML</dt><dd>{data.Weight.HTML}</dd></div>
+			<div><dt>JavaScript</dt><dd>{data.Weight.Scripts}</dd></div>
+			<div><dt>CSS</dt><dd>{data.Weight.Styles}</dd></div>
+			<div><dt>Font</dt><dd>{data.Weight.Fonts}</dd></div>
+			<div><dt>Time to render</dt><dd>{data.Weight.Render}</dd></div>
+		</dl>
+	</section>
+
+	<section class="contents">
+		<h2>What is in the box</h2>
+		<div class="contents-groups">
+			for _, group := range guides.Groups {
+				<div>
+					<h3>{group.Title}</h3>
+					<ul>
+						for _, g := range group.Guides {
+							<li><a href={"/docs/" + g.Name}>{g.Title}</a> <span>{sentence(g.About)}</span></li>
+						}
+					</ul>
+				</div>
+			}
+		</div>
+	</section>
+}

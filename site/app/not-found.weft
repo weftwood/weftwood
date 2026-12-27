@@ -1,0 +1,8 @@
+package app
+
+component NotFound() {
+	<div class="plain">
+		<h1>There is no page here</h1>
+		<p>The address may be old. <a href="/docs">See all guides</a> or <a href="/search">search them</a>.</p>
+	</div>
+}

@@ -1,0 +1,67 @@
+{
+  "generator": "weft build",
+  "entries": {
+    "style": "/assets/style-49d8e42eb86904f8.css",
+    "weft-route-005d89870ee6b110": "/assets/weft-route-005d89870ee6b110-7TEVAQEU.js",
+    "weft-route-1c183c84b0692d6f": "/assets/weft-route-1c183c84b0692d6f-TWTIYIYS.js",
+    "weft-route-1fd417b47571bc71": "/assets/weft-route-1fd417b47571bc71-MFKKQMK6.js",
+    "weft-route-869398a4a6d02811": "/assets/weft-route-869398a4a6d02811-ISPVKB5J.js",
+    "weft-route-944c59c719e93c86": "/assets/weft-route-944c59c719e93c86-WN6WKC5L.js",
+    "weft-route-e276ac0e29ff9ae6": "/assets/weft-route-e276ac0e29ff9ae6-OLFPV4TT.js",
+    "weft-route-e5eb22c7dd72fbc2": "/assets/weft-route-e5eb22c7dd72fbc2-4WD56LCO.js",
+    "weft-route-ed57407ef0415afb": "/assets/weft-route-ed57407ef0415afb-CGOFRQYX.js",
+    "weft-route-nav": "/assets/weft-route-nav-PK2F35QZ.js",
+    "weft-route-start": "/assets/weft-route-start-HQTZ7HYU.js"
+  },
+  "preloads": {
+    "weft-route-005d89870ee6b110": [
+      "/assets/chunks/chunk-F5YFZSUR.js",
+      "/assets/chunks/chunk-LGKFSA5H.js"
+    ],
+    "weft-route-1c183c84b0692d6f": [
+      "/assets/chunks/chunk-F5YFZSUR.js",
+      "/assets/chunks/chunk-LGKFSA5H.js",
+      "/assets/chunks/chunk-UVYQROPJ.js"
+    ],
+    "weft-route-1fd417b47571bc71": [
+      "/assets/chunks/chunk-F5YFZSUR.js",
+      "/assets/chunks/chunk-LGKFSA5H.js"
+    ],
+    "weft-route-869398a4a6d02811": [
+      "/assets/chunks/chunk-F5YFZSUR.js",
+      "/assets/chunks/chunk-LGKFSA5H.js"
+    ],
+    "weft-route-944c59c719e93c86": [
+      "/assets/chunks/chunk-F5YFZSUR.js",
+      "/assets/chunks/chunk-LGKFSA5H.js",
+      "/assets/chunks/chunk-UVYQROPJ.js"
+    ],
+    "weft-route-e276ac0e29ff9ae6": [
+      "/assets/chunks/chunk-F5YFZSUR.js",
+      "/assets/chunks/chunk-LGKFSA5H.js",
+      "/assets/chunks/chunk-UVYQROPJ.js"
+    ],
+    "weft-route-e5eb22c7dd72fbc2": [
+      "/assets/chunks/chunk-F5YFZSUR.js",
+      "/assets/chunks/chunk-LGKFSA5H.js",
+      "/assets/chunks/chunk-UVYQROPJ.js"
+    ],
+    "weft-route-ed57407ef0415afb": [
+      "/assets/chunks/chunk-F5YFZSUR.js",
+      "/assets/chunks/chunk-LGKFSA5H.js",
+      "/assets/chunks/chunk-UVYQROPJ.js"
+    ],
+    "weft-route-nav": [
+      "/assets/chunks/chunk-F5YFZSUR.js"
+    ],
+    "weft-route-start": [
+      "/assets/chunks/chunk-F5YFZSUR.js"
+    ]
+  },
+  "public": {
+    "/fonts/OFL.txt": "3775f2441de413d1",
+    "/fonts/familjen-grotesk.woff2": "414d5dfe5f3d02a3",
+    "/icon.svg": "9641271bb1e0feab",
+    "/robots.txt": "16ceb5ee3e0dc13a"
+  }
+}

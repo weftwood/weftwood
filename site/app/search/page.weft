@@ -1,0 +1,41 @@
+package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/route"
+	"github.com/weftwood/weftwood/site/guides"
+)
+
+type Data struct {
+	Query string
+	Hits  []guides.Hit
+}
+
+func load(r *http.Request, _ Params) (Data, error) {
+	cachePublic(r)
+	q := r.URL.Query().Get("q")
+	return Data{Query: q, Hits: guides.Search(q, 30)}, nil
+}
+
+func metadata(_ Params, _ Data) route.Metadata {
+	return route.Metadata{Title: "Search · Weftwood", Meta: map[string]string{"robots": "noindex"}}
+}
+
+component Page(data Data) {
+	<div class="plain">
+		<h1>Search the guides</h1>
+		<form class="search-form" action="/search" method="get" role="search">
+			<input type="search" name="q" value={data.Query} aria-label="Search the guides" required>
+			<button class="button" type="submit">Search</button>
+		</form>
+		if data.Query != "" && len(data.Hits) == 0 {
+			<p>No guide mentions “{data.Query}”. Try another word, or see <a href="/docs">all guides</a>.</p>
+		}
+		<ul class="results">
+			for _, hit := range data.Hits {
+				<li><a href={hit.Href}><strong>{hit.Title}</strong> <small>{hit.Guide}</small></a><p>{hit.Before}<mark>{hit.Match}</mark>{hit.After}</p></li>
+			}
+		</ul>
+	</div>
+}

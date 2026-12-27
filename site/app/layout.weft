@@ -1,0 +1,51 @@
+package app
+
+import (
+	"github.com/weftwood/weftwood/render"
+	"github.com/weftwood/weftwood/route"
+	ui "github.com/weftwood/weftwood/site/components"
+	"github.com/weftwood/weftwood/site/webassets"
+)
+
+func metadata(_ Params) route.Metadata {
+	return route.Metadata{
+		Title: "Weftwood",
+		Meta: map[string]string{
+			"description": "A web framework for Go. Pages are plain Go functions, and TypeScript runs only where a page needs it.",
+		},
+	}
+}
+
+component Layout(head render.Children) {
+	<!doctype html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8">
+			<meta name="viewport" content="width=device-width, initial-scale=1">
+			<meta name="color-scheme" content="light dark">
+			<link rel="icon" href="/icon.svg" type="image/svg+xml">
+			<link rel="preload" href={webassets.Build.PublicURL("/fonts/familjen-grotesk.woff2")} as="font" type="font/woff2" crossorigin="anonymous">
+			{head}
+		</head>
+		<body>
+			<a class="skip" href="#main">Skip to the content</a>
+			<header class="top">
+				<a class="brand" href="/"><ui.Mark Size={22} /> Weftwood</a>
+				<nav aria-label="Main">
+					<a href="/docs">Docs</a>
+					<a href="https://github.com/weftwood/weftwood">GitHub</a>
+				</nav>
+				<ui.Search />
+			</header>
+			<main id="main" tabindex="-1">{children}</main>
+			<footer class="bottom">
+				<p>Weftwood is free and open source under the MIT license.</p>
+				<nav aria-label="More">
+					<a href="https://github.com/weftwood/weftwood/blob/main/CHANGELOG.md">Changes</a>
+					<a href="https://github.com/weftwood/weftwood/issues">Report a problem</a>
+					<a href="https://github.com/weftwood/weftwood/tree/main/site">Source of this site</a>
+				</nav>
+			</footer>
+		</body>
+	</html>
+}

@@ -1,0 +1,27 @@
+package app
+
+import (
+	"net/http"
+	"strings"
+
+	ui "github.com/weftwood/weftwood/site/components"
+)
+
+type Data struct{ Current string }
+
+func load(r *http.Request, _ Params) (Data, error) {
+	return Data{Current: strings.TrimPrefix(r.URL.Path, "/docs/")}, nil
+}
+
+component Layout(data Data) {
+	<div class="docs">
+		<details class="menu-small">
+			<summary>All guides</summary>
+			<nav aria-label="Guides"><ui.Menu Current={data.Current} /></nav>
+		</details>
+		<nav class="menu" aria-label="Guides">
+			<ui.Menu Current={data.Current} />
+		</nav>
+		{children}
+	</div>
+}

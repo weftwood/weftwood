@@ -25,7 +25,7 @@ var Topics = []struct{ Name, About string }{
 	{"jobs", "background and scheduled jobs"},
 	{"billing", "subscriptions with Stripe or Dodo Payments"},
 	{"ratelimit", "limits for logins, emails and the like"},
-	{"caching", "HTTP caching"},
+	{"caching", "cache headers, ETags, pages that a proxy may keep"},
 	{"security", "security headers, CSRF, HTTPS behind a proxy"},
-	{"deploy", "running in production"},
+	{"deploy", "shutdown, limits, compression, rolling deploys"},
 }
