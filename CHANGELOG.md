@@ -3,6 +3,25 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
+## Unreleased
+
+To get the styles of the sign-in pages, run `weft update` and `weft build`. Rules for the
+same classes in your own CSS still win.
+
+**Fixed**
+
+- The pages of `weft add auth` had no layout of their own in a new app: the CSS for their
+  classes was only in our example. It is part of `components/ui.css` now.
+- Calls to [server functions](docs/compiler.md#calling-the-server) run the page's layouts
+  before anything else. Before, someone who was not signed in could learn whether a page
+  has a function with a certain name. They could not call it.
+- A call that is refused, because its arguments are wrong or too large, keeps the cookies
+  and headers that the layouts set, such as a renewed session, and is never cached.
+- A `Weft-Redirect` header that a server function sets itself is ignored. Use
+  `route.Redirect`, which checks the address.
+- The guide to sign-in recommended `no-store` for all pages behind a login. That is not
+  needed, because pages are private by default, and it made links load their page twice.
+
 ## v0.4.0
 
 To upgrade: run `go get github.com/weftwood/weftwood@v0.4.0`, `weft update` and

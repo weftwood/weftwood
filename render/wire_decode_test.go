@@ -35,7 +35,7 @@ func TestDecodeWire(t *testing.T) {
 		`["a"]`:        "want an object",
 		`[null]`:       "want an object",
 		`[{}]`:         " is missing",
-		`null`:         "got 0 arguments",
+		`null`:         "not a JSON array",
 		`[1] 2`:        "data after",
 		`{"name":"x"}`: "not a JSON array",
 		`[{"name":"x"`: "not a JSON array",
