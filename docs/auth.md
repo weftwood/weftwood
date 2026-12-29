@@ -197,8 +197,11 @@ changed. Then:
   `StrictTransportSecurity` in `route.SecureHeaders`, and opt into
   `route.TrustProxyProto` only when behind a trusted TLS-terminating proxy
   (see [security.md](security.md)).
-- **Shared caching:** Send `Cache-Control: private, no-store` on authenticated
-  HTML responses so CDNs and shared proxies never cache user-specific pages.
+- **Very sensitive pages:** Pages are `private, no-cache` by default, so CDNs and
+  shared proxies never store them. Add `route.CacheControl(r, route.NoStore)` to pages
+  that must not reach the disk of the visitor's browser either, such as bank statements.
+  Links to them cannot be [loaded ahead](navigation.md#prefetching), so use it only
+  where you need it (see [caching.md](caching.md)).
 - **Limits behind a proxy or on several servers:** Limits count by `r.RemoteAddr`.
   Behind a reverse proxy every visitor shares the proxy's address, so five bad
   attempts lock an email out for everyone, and 30 emails in 15 minutes stop

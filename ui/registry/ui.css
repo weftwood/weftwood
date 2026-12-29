@@ -283,4 +283,40 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+
+  /* The pages of weft add auth. */
+  .auth-shell {
+    max-inline-size: 26rem;
+    margin-inline: auto;
+  }
+
+  .auth-shell h1 {
+    margin: 0 0 1rem;
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+
+  .auth-form {
+    display: grid;
+    gap: .9rem;
+  }
+
+  .auth-field {
+    display: grid;
+    gap: .35rem;
+  }
+
+  .auth-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem;
+    margin-block-start: .25rem;
+  }
+
+  .auth-switch {
+    margin: 1rem 0 0;
+    color: var(--ui-muted-foreground);
+    font-size: .875rem;
+  }
 }

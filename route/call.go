@@ -54,25 +54,30 @@ func (rt *router) serveCall(w http.ResponseWriter, r *http.Request, endpoint *En
 
 	result, err := req.call(w, endpoint)
 	h := w.Header()
+	apply := func() {
+		req.state.apply(w)
+		h.Del("Weft-Redirect") // only a redirect opens another page
+	}
 	var target redirect
 	var bad badCall
 	switch {
 	case errors.As(err, &bad):
+		apply()
 		http.Error(w, bad.Error(), bad.status)
 	case errors.As(err, &target) && isControlError(err):
 		// fetch would follow a redirect and hand the page to the script.
-		req.state.apply(w)
+		apply()
 		h.Set("Weft-Redirect", target.location)
 		w.WriteHeader(http.StatusNoContent)
 	case err != nil:
 		status := rt.handleError(&req, w, err)
-		req.state.apply(w)
+		apply()
 		http.Error(w, http.StatusText(status), status)
 	case result == nil:
-		req.state.apply(w)
+		apply()
 		w.WriteHeader(http.StatusNoContent)
 	default:
-		req.state.apply(w)
+		apply()
 		h.Set("Content-Type", "application/json")
 		h.Set("Content-Length", strconv.Itoa(len(result)))
 		_, _ = w.Write(result)
@@ -85,12 +90,14 @@ type badCall struct {
 }
 
 func (req *request) call(w http.ResponseWriter, endpoint *Endpoint) ([]byte, error) {
+	// Before the lookup, so that only people the layouts let in learn which
+	// functions a page has.
+	if err := req.prepareLayouts(endpoint.Layouts); err != nil {
+		return nil, err
+	}
 	fn, ok := endpoint.Calls[req.r.Header.Get(callHeader)]
 	if !ok {
 		return nil, badCall{http.StatusNotFound, errors.New("this page has no such server function; the app may have a new version")}
-	}
-	if err := req.prepareLayouts(endpoint.Layouts); err != nil {
-		return nil, err
 	}
 	limit := req.rt.opts.MaxFormBytes
 	if limit <= 0 {

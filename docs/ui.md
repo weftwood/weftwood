@@ -76,8 +76,8 @@ reduced-motion rule.
 
 For a routed app, read `route.ThemeFromRequest(r)` in the root layout loader
 and render its value on `<html data-theme={string(data)}>`. Include the
-stylesheet in the document head and give themed HTML a private cache policy
-such as `Cache-Control: private, no-store`. A missing or invalid
+stylesheet in the document head. Pages are private by default, so shared caches
+do not mix up the themes of visitors. A missing or invalid
 `weft-theme` cookie defaults to `system`. The stylesheet follows
 `prefers-color-scheme` for System. The browser has the selected theme in the
 initial document and a render-blocking stylesheet for the first paint.

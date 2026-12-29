@@ -28,7 +28,7 @@ func DecodeWire(data []byte, values []reflect.Value) error {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()
 	var args []any
-	if err := decoder.Decode(&args); err != nil {
+	if err := decoder.Decode(&args); err != nil || args == nil { // null gives nil
 		return errors.New("the arguments are not a JSON array")
 	}
 	if _, err := decoder.Token(); err != io.EOF {

@@ -20,6 +20,7 @@ type callInput struct {
 func TestServerFunctions(t *testing.T) {
 	user := NewKey[string]()
 	guard := Stage{ID: "guard", Prepare: func(r *http.Request, _ *Document) (View, error) {
+		Header(r).Set("X-Guard", "1")
 		c, err := r.Cookie("user")
 		if err != nil {
 			return View{}, Redirect("/login?next=here", http.StatusSeeOther)
@@ -46,6 +47,10 @@ func TestServerFunctions(t *testing.T) {
 		"broken": ServerFunc(func(r *http.Request) error {
 			SetCookie(r, &http.Cookie{Name: "seen", Value: "1"})
 			return errors.New("secret detail")
+		}),
+		"header": ServerFunc(func(r *http.Request) error {
+			Header(r).Set("Weft-Redirect", "javascript:alert(1)")
+			return nil
 		}),
 		"panic": ServerFunc(func(*http.Request) error { panic("secret detail") }),
 	}
@@ -79,6 +84,8 @@ func TestServerFunctions(t *testing.T) {
 		{"/notes/1", "join", `{`, "ann", 400, "the arguments are not", "", 0},
 		{"/notes/1", "join", `["` + strings.Repeat("x", 100) + `"]`, "ann", 413, "cannot read", "", 0},
 		{"/notes/1", "other", `[]`, "ann", 404, "this page has no such", "", 0},
+		{"/notes/1", "other", `[]`, "", 204, "", "/login?next=here", 0},
+		{"/notes/1", "header", `[]`, "ann", 204, "", "", 0},
 		{"/plain", "nothing", `[]`, "ann", 404, "this page has no such", "", 0},
 		{"/nowhere", "nothing", `[]`, "ann", 204, "", "", 0},
 	} {
@@ -97,6 +104,10 @@ func TestServerFunctions(t *testing.T) {
 		}
 		if strings.Contains(body, "secret") {
 			t.Errorf("%s shows the error: %s", c.call, body)
+		}
+		guarded := strings.HasPrefix(c.path, "/notes/")
+		if h := w.Header(); (h.Get("X-Guard") != "") != guarded || h.Get("Cache-Control") != "no-store" {
+			t.Errorf("%s %s %s: headers %v", c.path, c.call, c.body, h)
 		}
 		if cookie := w.Header().Get("Set-Cookie"); (cookie != "") != (c.call == "join" && c.status == 200) {
 			t.Errorf("%s: cookie %q", c.call, cookie)
