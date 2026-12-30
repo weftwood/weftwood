@@ -134,7 +134,7 @@ func weftRoute56869665061284fbFormForPage(r *__weftHTTP.Request) weftRoute568696
 }
 func weftRoute56869665061284fbFormSubmit(r *__weftHTTP.Request, input __weftURL.Values) (any, error) {
 	var values weftRoute56869665061284fbForm
-	errs := __weftRoute.NewFormErrors(weftRoute56869665061284fbFormFieldHandles[:])
+	errs := __weftRoute.NewFormErrors(r, weftRoute56869665061284fbFormFieldHandles[:])
 	if !errs.Any() {
 		if err := weftRoute56869665061284fbaction(r, weftRoute56869665061284fbParamsFor(r), values, &errs); err != nil {
 			return nil, err

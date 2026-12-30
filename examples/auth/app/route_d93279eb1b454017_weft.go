@@ -326,19 +326,19 @@ func weftRouted93279eb1b454017FormForPage(r *__weftHTTP.Request) weftRouted93279
 }
 func weftRouted93279eb1b454017FormSubmit(r *__weftHTTP.Request, input __weftURL.Values) (any, error) {
 	var values weftRouted93279eb1b454017Form
-	errs := __weftRoute.NewFormErrors(weftRouted93279eb1b454017FormFieldHandles[:])
+	errs := __weftRoute.NewFormErrors(r, weftRouted93279eb1b454017FormFieldHandles[:])
 	fields := weftRouted93279eb1b454017FormFieldNames()
 	if raw, ok := __weftRoute.ScalarFormValue(input["email"], true, false, &errs, fields.Email); ok {
 		values.Email = raw
-		errs.SetField(fields.Email, __weftRoute.CheckFormText(raw, -1, 254, nil, "email"))
+		errs.Report(fields.Email, __weftRoute.CheckFormText(raw, -1, 254, nil, "email"))
 	}
 	if raw, ok := __weftRoute.ScalarFormValue(input["password"], true, false, &errs, fields.Password); ok {
 		values.Password = raw
-		errs.SetField(fields.Password, __weftRoute.CheckFormText(raw, -1, 1024, nil, "password"))
+		errs.Report(fields.Password, __weftRoute.CheckFormText(raw, -1, 1024, nil, "password"))
 	}
 	if raw, ok := __weftRoute.ScalarFormValue(input["next"], false, false, &errs, fields.Next); ok {
 		values.Next = raw
-		errs.SetField(fields.Next, __weftRoute.CheckFormText(raw, -1, 2048, nil, ""))
+		errs.Report(fields.Next, __weftRoute.CheckFormText(raw, -1, 2048, nil, ""))
 	}
 	if !errs.Any() {
 		if err := weftRouted93279eb1b454017action(r, weftRouted93279eb1b454017ParamsFor(r), values, &errs); err != nil {

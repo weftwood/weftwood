@@ -248,15 +248,15 @@ func weftRouteed57407ef0415afbFormForPage(r *__weftHTTP.Request) weftRouteed5740
 }
 func weftRouteed57407ef0415afbFormSubmit(r *__weftHTTP.Request, input __weftURL.Values) (any, error) {
 	var values weftRouteed57407ef0415afbForm
-	errs := __weftRoute.NewFormErrors(weftRouteed57407ef0415afbFormFieldHandles[:])
+	errs := __weftRoute.NewFormErrors(r, weftRouteed57407ef0415afbFormFieldHandles[:])
 	fields := weftRouteed57407ef0415afbFormFieldNames()
 	if raw, ok := __weftRoute.ScalarFormValue(input["display-name"], true, false, &errs, fields.DisplayName); ok {
 		values.DisplayName = raw
-		errs.SetField(fields.DisplayName, __weftRoute.CheckFormText(raw, 3, 40, nil, ""))
+		errs.Report(fields.DisplayName, __weftRoute.CheckFormText(raw, 3, 40, nil, ""))
 	}
 	if raw, ok := __weftRoute.ScalarFormValue(input["notes"], false, false, &errs, fields.Notes); ok {
 		values.Notes = raw
-		errs.SetField(fields.Notes, __weftRoute.CheckFormText(raw, -1, 160, nil, ""))
+		errs.Report(fields.Notes, __weftRoute.CheckFormText(raw, -1, 160, nil, ""))
 	}
 	if _, ok := __weftRoute.ScalarFormValue(input["digest"], false, true, &errs, fields.Digest); ok {
 		values.Digest = true

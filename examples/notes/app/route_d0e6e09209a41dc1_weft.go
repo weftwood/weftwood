@@ -266,15 +266,15 @@ func weftRouted0e6e09209a41dc1FormForPage(r *__weftHTTP.Request) weftRouted0e6e0
 }
 func weftRouted0e6e09209a41dc1FormSubmit(r *__weftHTTP.Request, input __weftURL.Values) (any, error) {
 	var values weftRouted0e6e09209a41dc1Form
-	errs := __weftRoute.NewFormErrors(weftRouted0e6e09209a41dc1FormFieldHandles[:])
+	errs := __weftRoute.NewFormErrors(r, weftRouted0e6e09209a41dc1FormFieldHandles[:])
 	fields := weftRouted0e6e09209a41dc1FormFieldNames()
 	if raw, ok := __weftRoute.ScalarFormValue(input["title"], true, false, &errs, fields.Title); ok {
 		values.Title = raw
-		errs.SetField(fields.Title, __weftRoute.CheckFormText(raw, 3, 80, nil, ""))
+		errs.Report(fields.Title, __weftRoute.CheckFormText(raw, 3, 80, nil, ""))
 	}
 	if raw, ok := __weftRoute.ScalarFormValue(input["text"], true, false, &errs, fields.Text); ok {
 		values.Text = raw
-		errs.SetField(fields.Text, __weftRoute.CheckFormText(raw, -1, 2000, nil, ""))
+		errs.Report(fields.Text, __weftRoute.CheckFormText(raw, -1, 2000, nil, ""))
 	}
 	if !errs.Any() {
 		values.Validate(&errs)

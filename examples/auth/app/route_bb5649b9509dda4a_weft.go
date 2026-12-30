@@ -221,7 +221,7 @@ func weftRoutebb5649b9509dda4aRevokeFormForPage(r *__weftHTTP.Request) weftRoute
 }
 func weftRoutebb5649b9509dda4aRevokeFormSubmit(r *__weftHTTP.Request, input __weftURL.Values) (any, error) {
 	var values weftRoutebb5649b9509dda4aRevokeForm
-	errs := __weftRoute.NewFormErrors(weftRoutebb5649b9509dda4aRevokeFormFieldHandles[:])
+	errs := __weftRoute.NewFormErrors(r, weftRoutebb5649b9509dda4aRevokeFormFieldHandles[:])
 	if !errs.Any() {
 		if err := weftRoutebb5649b9509dda4aactionRevoke(r, weftRoutebb5649b9509dda4aParamsFor(r), values, &errs); err != nil {
 			return nil, err

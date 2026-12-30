@@ -269,15 +269,15 @@ func weftRoute3f8d1602112acca7FormForPage(r *__weftHTTP.Request) weftRoute3f8d16
 }
 func weftRoute3f8d1602112acca7FormSubmit(r *__weftHTTP.Request, input __weftURL.Values) (any, error) {
 	var values weftRoute3f8d1602112acca7Form
-	errs := __weftRoute.NewFormErrors(weftRoute3f8d1602112acca7FormFieldHandles[:])
+	errs := __weftRoute.NewFormErrors(r, weftRoute3f8d1602112acca7FormFieldHandles[:])
 	fields := weftRoute3f8d1602112acca7FormFieldNames()
 	if raw, ok := __weftRoute.ScalarFormValue(input["email"], true, false, &errs, fields.Email); ok {
 		values.Email = raw
-		errs.SetField(fields.Email, __weftRoute.CheckFormText(raw, -1, 254, nil, "email"))
+		errs.Report(fields.Email, __weftRoute.CheckFormText(raw, -1, 254, nil, "email"))
 	}
 	if raw, ok := __weftRoute.ScalarFormValue(input["next"], false, false, &errs, fields.Next); ok {
 		values.Next = raw
-		errs.SetField(fields.Next, __weftRoute.CheckFormText(raw, -1, 2048, nil, ""))
+		errs.Report(fields.Next, __weftRoute.CheckFormText(raw, -1, 2048, nil, ""))
 	}
 	if !errs.Any() {
 		if err := weftRoute3f8d1602112acca7action(r, weftRoute3f8d1602112acca7ParamsFor(r), values, &errs); err != nil {
