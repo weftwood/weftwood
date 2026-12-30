@@ -339,6 +339,8 @@ func (g *generator) element(el element) {
 			switch {
 			case a.dynamic && urlAttrs[name]:
 				g.value("URL", a.value)
+			case a.dynamic && strings.HasPrefix(name, styleAttr):
+				g.value("StyleValue", a.value)
 			case a.dynamic:
 				g.value("Value", a.value)
 			case urlAttrs[name]:

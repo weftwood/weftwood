@@ -183,6 +183,7 @@ func compileRoute(src *routeSource, root, pkg string, input []byte) (Output, []D
 		hasAwait:     programHas(program, isAwait),
 		hasLive:      programHas(program, isLive),
 		hasCurrent:   programHas(program, isCurrent),
+		styles:       p.styles,
 		pause:        p.findPause(program),
 		calls:        serverCalls(program),
 		FileID:       p.fileID,

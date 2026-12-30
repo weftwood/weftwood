@@ -25,12 +25,13 @@ const (
 	routeGoError        = "WEFT0021"
 	routeParamError     = "WEFT0022"
 
-	routeHeader     = generatedHeader + "// weft file routes\n"
-	routeGoFile     = "routes_weft.go"
-	routeJSFile     = "routes_weft.client.ts"
-	routeNavJSFile  = "routes_nav_weft.client.ts"
-	routeLateJSFile = "routes_late_weft.client.ts"
-	routeLiveJSFile = "routes_live_weft.client.ts"
+	routeHeader      = generatedHeader + "// weft file routes\n"
+	routeGoFile      = "routes_weft.go"
+	routeJSFile      = "routes_weft.client.ts"
+	routeNavJSFile   = "routes_nav_weft.client.ts"
+	routeLateJSFile  = "routes_late_weft.client.ts"
+	routeLiveJSFile  = "routes_live_weft.client.ts"
+	routeStyleJSFile = "routes_style_weft.client.ts"
 )
 
 type routeKind string
@@ -75,6 +76,7 @@ type routeSource struct {
 	late          bool // it or something it uses has a late section
 	live          bool // or a live block
 	current       bool // or a weft:current link
+	style         bool // or sets CSS variables with style:--name={...}
 	calls         []serverCall
 	actions       []routeAction
 	methods       []string // that a route.weft file has functions for
@@ -395,6 +397,7 @@ type RoutePage struct {
 	Entries []string // of its layouts and the page itself
 	Late    bool     // it can stream late sections
 	Live    bool     // it has live blocks
+	Style   bool     // it has style:--name={...}
 }
 
 func (t routeTree) routePages() []RoutePage {
@@ -408,6 +411,7 @@ func (t routeTree) routePages() []RoutePage {
 			if src != nil {
 				page.Late = page.Late || src.late
 				page.Live = page.Live || src.live
+				page.Style = page.Style || src.style
 				if src.entry != "" {
 					page.Entries = append(page.Entries, src.entry)
 				}
@@ -491,6 +495,14 @@ func RouteEntries(root string) (map[string]string, error) {
 	}
 	if ownedLive {
 		entries[route.LiveEntry] = liveFile
+	}
+	styleFile := filepath.Join(root, routeStyleJSFile)
+	ownedStyle, err := hasHeader(styleFile, routeHeader)
+	if err != nil {
+		return nil, err
+	}
+	if ownedStyle {
+		entries[route.StyleEntry] = styleFile
 	}
 	return entries, nil
 }

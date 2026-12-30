@@ -142,6 +142,13 @@ func generateRoutes(root string, compiled compileCache, check bool, report func(
 		outputs[filepath.Join(root, routeLiveJSFile)] = []byte(routeHeader +
 			"import { startLive } from \"@weftwood/runtime/live\";\nstartLive();\n")
 	}
+	if len(graph.styles) != 0 {
+		slices.Sort(graph.styles)
+		names := slices.Compact(graph.styles)
+		outputs[filepath.Join(root, routeStyleJSFile)] = fmt.Appendf(nil, routeHeader+
+			"import \"@weftwood/runtime/style.css?%s\";\nimport { startStyle } from \"@weftwood/runtime/style\";\nstartStyle([\"%s\"]);\n",
+			strings.Join(names, ","), strings.Join(names, `", "`))
+	}
 	for _, path := range slices.Sorted(maps.Keys(outputs)) {
 		if err := checkRouteOutput(path); err != nil {
 			fail(err)
@@ -317,6 +324,9 @@ func writeRouteStage(out *strings.Builder, src *routeSource, withID bool) {
 	}
 	if src.current {
 		out.WriteString(", Current: true")
+	}
+	if src.style {
+		out.WriteString(", Style: true")
 	}
 	out.WriteString("}")
 }

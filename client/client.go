@@ -44,6 +44,16 @@ const LateImportPath = ImportPath + "/late"
 //go:embed src/late.js
 var LateSource string
 
+// StyleImportPath is the module specifier for styles from data. With ".css?" and
+// the names of CSS variables, it is the stylesheet for them.
+const StyleImportPath = ImportPath + "/style"
+
+// StyleSource sets the variables in browsers that the stylesheet does not work in
+// (client/src/style.js).
+//
+//go:embed src/style.js
+var StyleSource string
+
 // LiveImportPath is the module specifier for live blocks.
 const LiveImportPath = ImportPath + "/live"
 

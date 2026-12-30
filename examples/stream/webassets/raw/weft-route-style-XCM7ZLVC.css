@@ -1,0 +1,1 @@
+@supports (width: attr(x type(*))){[data-style-color]{--color: attr(data-style-color type(*))}[data-style-count]{--count: attr(data-style-count type(*))}[data-style-share]{--share: attr(data-style-share type(*))}}

@@ -102,6 +102,8 @@ const tests = {
     report("the shell shows before the late sections", paint < load - 1000, `${Math.round(paint)} of ${Math.round(load)} ms`);
     await click("#shell-counter button");
     await click("#late-counter button");
+    await check("styles from data in a late section and an island", `getComputedStyle(document.querySelector(".meter")).backgroundSize === "78% 3px"
+      && getComputedStyle(document.querySelector("#shell-counter")).borderLeftWidth === "2px"`);
     await check("islands in the shell and in a late section",
       `document.querySelector("#shell-counter output").textContent === "1" && document.querySelector("#late-counter output").textContent === "11"`);
     await run("globalThis.sameDocument = true");

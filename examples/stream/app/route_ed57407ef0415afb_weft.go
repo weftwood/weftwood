@@ -26,6 +26,8 @@ import (
 type MetricRow struct {
 	Name  string
 	Value string
+	Share int // of the limit, in percent
+	Color string
 }
 
 type weftRouteed57407ef0415afbData struct {
@@ -63,8 +65,8 @@ func weftRouteed57407ef0415afbload(r *http.Request, _ weftRouteed57407ef0415afbP
 				return nil, err
 			}
 			return []MetricRow{
-				{Name: "Requests", Value: "12,480"},
-				{Name: "P99 Latency", Value: "18 ms"},
+				{Name: "Requests", Value: "12,480", Share: 78, Color: "#2563eb"},
+				{Name: "P99 Latency", Value: "18 ms", Share: 32, Color: "oklch(0.6 0.1 180)"},
 			}, nil
 		}),
 	}, nil
@@ -74,66 +76,74 @@ type ShellCounterProps struct {
 	Start int `json:"start"`
 }
 
-//line page.weft:71:1
+//line page.weft:73:1
 type LateCounterProps struct {
 	Start int `json:"start"`
 }
 
-//line page.weft:63:13
-func ShellCounter(__weftW __weftIO.Writer /*line page.weft:63:30*/, props /*line page.weft:63:36*/ ShellCounterProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
+//line page.weft:65:13
+func ShellCounter(__weftW __weftIO.Writer /*line page.weft:65:30*/, props /*line page.weft:65:36*/ ShellCounterProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
 	__weftWire, __weftErr := __weftRender.WireState(props, "start")
 	if __weftErr != __weftOK {
 		return __weftErr
 	}
-	__weftState0 := /*line page.weft:64:15*/ int64(props.Start)
+	__weftState0 := /*line page.weft:66:15*/ int64(props.Start)
 	_ = __weftState0
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 0, "<div"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 0, "<div data-w-b=\"1\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.GeneratedIslandAttrs(__weftW, "weftRouteed57407ef0415afb_ShellCounter", __weftWire, __weftChildren, __weftConfig); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 1, " id=\"shell-counter\"><button data-w-b=\"1\" type=\"button\">Shell +1</button><output><!--w:t2-->"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 1, " id=\"shell-counter\" data-style-count=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line page.weft:67:11*/ int64(__weftState0)),
+		( /*line page.weft:67:40*/ int64(__weftState0)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 2, "<!--/w:t2--></output></div>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 2, "\"><button data-w-b=\"2\" type=\"button\">Shell +1</button><output><!--w:t3-->"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.IslandValue(__weftW,
+		( /*line page.weft:69:11*/ int64(__weftState0)),
+	); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 3, "<!--/w:t3--></output></div>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK
 }
 
-//line page.weft:75:13
-func LateCounter(__weftW __weftIO.Writer /*line page.weft:75:29*/, props /*line page.weft:75:35*/ LateCounterProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
+//line page.weft:77:13
+func LateCounter(__weftW __weftIO.Writer /*line page.weft:77:29*/, props /*line page.weft:77:35*/ LateCounterProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
 	__weftWire, __weftErr := __weftRender.WireState(props, "start")
 	if __weftErr != __weftOK {
 		return __weftErr
 	}
-	__weftState0 := /*line page.weft:76:15*/ int64(props.Start)
+	__weftState0 := /*line page.weft:78:15*/ int64(props.Start)
 	_ = __weftState0
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 3, "<div"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 4, "<div"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.GeneratedIslandAttrs(__weftW, "weftRouteed57407ef0415afb_LateCounter", __weftWire, __weftChildren, __weftConfig); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 4, " id=\"late-counter\"><button data-w-b=\"1\" type=\"button\">Late +1</button><output><!--w:t2-->"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 5, " id=\"late-counter\"><button data-w-b=\"1\" type=\"button\">Late +1</button><output><!--w:t2-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line page.weft:79:11*/ int64(__weftState0)),
+		( /*line page.weft:81:11*/ int64(__weftState0)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 5, "<!--/w:t2--></output></div>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 6, "<!--/w:t2--></output></div>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK
@@ -141,159 +151,171 @@ func LateCounter(__weftW __weftIO.Writer /*line page.weft:75:29*/, props /*line 
 
 // PageProps holds the props for Page.
 type weftRouteed57407ef0415afbPageProps struct {
-	/*line page.weft:83:15*/ data /*line page.weft:83:20*/ weftRouteed57407ef0415afbData
+	/*line page.weft:85:15*/ data /*line page.weft:85:20*/ weftRouteed57407ef0415afbData
 }
 
-//line page.weft:83:6
+//line page.weft:85:6
 func weftRouteed57407ef0415afbPage(__weftW __weftIO.Writer, __weftProps weftRouteed57407ef0415afbPageProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
 	data := __weftProps.data
 	_ = data
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 6, "<h1>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 7, "<h1>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line page.weft:84:6*/ (__weftW, ( /*line page.weft:84:6*/ data.Heading)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line page.weft:86:6*/ (__weftW, ( /*line page.weft:86:6*/ data.Heading)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 7, "</h1>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 8, "</h1>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line page.weft:85:2*/ ShellCounter(__weftW, ShellCounterProps{
-		/*line page.weft:85:15*/ Start: /*line page.weft:85:22*/ 0,
+	if __weftErr := /*line page.weft:87:2*/ ShellCounter(__weftW, ShellCounterProps{
+		/*line page.weft:87:15*/ Start: /*line page.weft:87:22*/ 0,
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 8, "<p><a id=\"about-link\" href=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 9, "<p><a id=\"about-link\" href=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.URL /*line page.weft:86:29*/ (__weftW, ( /*line page.weft:86:29*/ Path.About())); __weftErr != __weftOK {
+	if __weftErr := __weftRender.URL /*line page.weft:88:29*/ (__weftW, ( /*line page.weft:88:29*/ Path.About())); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 9, "\">Read about streaming</a></p><section id=\"slow-section\"><h2>Archive Summary</h2>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 10, "\">Read about streaming</a></p><section id=\"slow-section\"><h2>Archive Summary</h2>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	__weftAwait1 := ( /*line page.weft:90:19*/ data.Slow)
-	if __weftErr := __weftLate.Await /*line page.weft:90:19*/ (__weftW, __weftAwait1, func(__weftW __weftIO.Writer) __weftError {
-		/*line page.weft:90:8*/ summary := __weftLate.AwaitValue /*line page.weft:90:19*/ (__weftAwait1)
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 10, "<p class=\"ready\">"); __weftErr != __weftOK {
+	__weftAwait1 := ( /*line page.weft:92:19*/ data.Slow)
+	if __weftErr := __weftLate.Await /*line page.weft:92:19*/ (__weftW, __weftAwait1, func(__weftW __weftIO.Writer) __weftError {
+		/*line page.weft:92:8*/ summary := __weftLate.AwaitValue /*line page.weft:92:19*/ (__weftAwait1)
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 11, "<p class=\"ready\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line page.weft:91:21*/ (__weftW, ( /*line page.weft:91:21*/ summary)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line page.weft:93:21*/ (__weftW, ( /*line page.weft:93:21*/ summary)); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 11, "</p>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 12, "</p>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		return __weftOK
 	}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 12, "<p class=\"pending\">Loading archive summary…</p>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 13, "<p class=\"pending\">Loading archive summary…</p>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		return __weftOK
 	}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 13, "<p class=\"failed\">Could not load archive summary.</p>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 14, "<p class=\"failed\">Could not load archive summary.</p>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		return __weftOK
 	}); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 14, "</section><section id=\"fast-section\"><h2>Quick Counter</h2>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 15, "</section><section id=\"fast-section\"><h2>Quick Counter</h2>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	__weftAwait2 := ( /*line page.weft:101:17*/ data.Fast)
-	if __weftErr := __weftLate.Await /*line page.weft:101:17*/ (__weftW, __weftAwait2, func(__weftW __weftIO.Writer) __weftError {
-		/*line page.weft:101:8*/ start := __weftLate.AwaitValue /*line page.weft:101:17*/ (__weftAwait2)
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 15, "<p class=\"ready\">Quick section ready</p>"); __weftErr != __weftOK {
+	__weftAwait2 := ( /*line page.weft:103:17*/ data.Fast)
+	if __weftErr := __weftLate.Await /*line page.weft:103:17*/ (__weftW, __weftAwait2, func(__weftW __weftIO.Writer) __weftError {
+		/*line page.weft:103:8*/ start := __weftLate.AwaitValue /*line page.weft:103:17*/ (__weftAwait2)
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 16, "<p class=\"ready\">Quick section ready</p>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := /*line page.weft:103:4*/ LateCounter(__weftW, LateCounterProps{
-			/*line page.weft:103:16*/ Start: /*line page.weft:103:23*/ start,
+		if __weftErr := /*line page.weft:105:4*/ LateCounter(__weftW, LateCounterProps{
+			/*line page.weft:105:16*/ Start: /*line page.weft:105:23*/ start,
 		}, __weftRender.NoChildren()); __weftErr != __weftOK {
 			return __weftErr
 		}
 		return __weftOK
 	}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 16, "<p class=\"pending\">Loading quick counter…</p>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 17, "<p class=\"pending\">Loading quick counter…</p>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		return __weftOK
 	}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 17, "<p class=\"failed\">Could not load quick counter.</p>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 18, "<p class=\"failed\">Could not load quick counter.</p>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		return __weftOK
 	}); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 18, "</section><section id=\"broken-section\"><h2>Alerts</h2>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 19, "</section><section id=\"broken-section\"><h2>Alerts</h2>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	__weftAwait3 := ( /*line page.weft:113:17*/ data.Broken)
-	if __weftErr := __weftLate.Await /*line page.weft:113:17*/ (__weftW, __weftAwait3, func(__weftW __weftIO.Writer) __weftError {
-		/*line page.weft:113:8*/ alert := __weftLate.AwaitValue /*line page.weft:113:17*/ (__weftAwait3)
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 19, "<p class=\"ready\">"); __weftErr != __weftOK {
+	__weftAwait3 := ( /*line page.weft:115:17*/ data.Broken)
+	if __weftErr := __weftLate.Await /*line page.weft:115:17*/ (__weftW, __weftAwait3, func(__weftW __weftIO.Writer) __weftError {
+		/*line page.weft:115:8*/ alert := __weftLate.AwaitValue /*line page.weft:115:17*/ (__weftAwait3)
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 20, "<p class=\"ready\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line page.weft:114:21*/ (__weftW, ( /*line page.weft:114:21*/ alert)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line page.weft:116:21*/ (__weftW, ( /*line page.weft:116:21*/ alert)); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 20, "</p>"); __weftErr != __weftOK {
-			return __weftErr
-		}
-		return __weftOK
-	}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 21, "<p class=\"pending\">Checking alerts…</p>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 21, "</p>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		return __weftOK
 	}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 22, "<p class=\"failed\">Could not load alerts.</p>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 22, "<p class=\"pending\">Checking alerts…</p>"); __weftErr != __weftOK {
+			return __weftErr
+		}
+		return __weftOK
+	}, func(__weftW __weftIO.Writer) __weftError {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 23, "<p class=\"failed\">Could not load alerts.</p>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		return __weftOK
 	}); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 23, "</section><section id=\"table-section\"><h2>Metrics</h2><table><thead><tr><th>Metric</th><th>Value</th></tr></thead><tbody id=\"metrics-body\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 24, "</section><section id=\"table-section\"><h2>Metrics</h2><table><thead><tr><th>Metric</th><th>Value</th></tr></thead><tbody id=\"metrics-body\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	__weftAwait4 := ( /*line page.weft:129:18*/ data.Rows)
-	if __weftErr := __weftLate.Await /*line page.weft:129:18*/ (__weftW, __weftAwait4, func(__weftW __weftIO.Writer) __weftError {
-		/*line page.weft:129:10*/ rows := __weftLate.AwaitValue /*line page.weft:129:18*/ (__weftAwait4)
-		for /*line page.weft:130:9*/ _, row := range rows {
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 24, "<tr><td>"); __weftErr != __weftOK {
+	__weftAwait4 := ( /*line page.weft:131:18*/ data.Rows)
+	if __weftErr := __weftLate.Await /*line page.weft:131:18*/ (__weftW, __weftAwait4, func(__weftW __weftIO.Writer) __weftError {
+		/*line page.weft:131:10*/ rows := __weftLate.AwaitValue /*line page.weft:131:18*/ (__weftAwait4)
+		for /*line page.weft:132:9*/ _, row := range rows {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 25, "<tr><td>"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line page.weft:131:15*/ (__weftW, ( /*line page.weft:131:15*/ row.Name)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line page.weft:134:12*/ (__weftW, ( /*line page.weft:134:12*/ row.Name)); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 25, "</td><td>"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 26, "</td><td class=\"meter\" data-style-share=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line page.weft:131:34*/ (__weftW, ( /*line page.weft:131:34*/ row.Value)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.StyleValue /*line page.weft:135:40*/ (__weftW, ( /*line page.weft:135:40*/ row.Share)); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 26, "</td></tr>"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 27, "\" data-style-color=\""); __weftErr != __weftOK {
+				return __weftErr
+			}
+			if __weftErr := __weftRender.StyleValue /*line page.weft:135:66*/ (__weftW, ( /*line page.weft:135:66*/ row.Color)); __weftErr != __weftOK {
+				return __weftErr
+			}
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 28, "\">"); __weftErr != __weftOK {
+				return __weftErr
+			}
+			if __weftErr := __weftRender.Value /*line page.weft:135:78*/ (__weftW, ( /*line page.weft:135:78*/ row.Value)); __weftErr != __weftOK {
+				return __weftErr
+			}
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 29, "</td></tr>"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		}
 		return __weftOK
 	}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 27, "<tr><td colspan=\"2\" class=\"pending\">Loading metrics…</td></tr>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 30, "<tr><td colspan=\"2\" class=\"pending\">Loading metrics…</td></tr>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		return __weftOK
 	}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 28, "<tr><td colspan=\"2\" class=\"failed\">Could not load metrics.</td></tr>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 31, "<tr><td colspan=\"2\" class=\"failed\">Could not load metrics.</td></tr>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		return __weftOK
 	}); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 29, "</tbody></table></section>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/stream/app/page.weft", 32, "</tbody></table></section>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

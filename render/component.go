@@ -31,12 +31,22 @@ func Value[T textValue](w io.Writer, value T) error {
 	case int:
 		return writeInt(w, int64(value))
 	}
-	v := reflect.ValueOf(value)
+	return writeValue(w, reflect.ValueOf(value))
+}
+
+// StyleValue writes the value of a CSS variable, which can also be a float.
+func StyleValue[T textValue | ~float32 | ~float64](w io.Writer, value T) error {
+	return writeValue(w, reflect.ValueOf(value))
+}
+
+func writeValue(w io.Writer, v reflect.Value) error {
 	switch v.Kind() {
 	case reflect.String:
 		return Text(w, v.String())
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
 		return writeInt(w, v.Int())
+	case reflect.Float32, reflect.Float64:
+		return Text(w, strconv.FormatFloat(v.Float(), 'g', -1, v.Type().Bits()))
 	default:
 		return Text(w, strconv.FormatUint(v.Uint(), 10))
 	}

@@ -12,6 +12,9 @@ const (
 	formFieldAttr = "weft:field"
 	addRowAttr    = "weft:add"
 	removeRowAttr = "weft:remove"
+
+	// styleAttr begins the attribute that style:--name={...} becomes.
+	styleAttr = "data-style-"
 )
 
 // loadAttr on the call of an island says when the browser activates it. An app
@@ -255,7 +258,19 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 		return attribute{}, false
 	}
 	event := !el.svg && strings.HasPrefix(strings.ToLower(name.text), "on:")
-	if event {
+	style := strings.HasPrefix(name.text, "style:")
+	if style {
+		// The rest of the compiler sees the attribute that the generated CSS and
+		// script read.
+		variable, ok := strings.CutPrefix(name.text, "style:--")
+		if el.call || !ok || strings.Trim(variable, "abcdefghijklmnopqrstuvwxyz0123456789-_") != "" || variable == "" {
+			p.span(name, syntaxError, "style: sets a CSS variable of an HTML element, in lowercase, such as style:--width={...}; read it in your CSS with var(--width)")
+			style = false
+		} else {
+			p.styles = append(p.styles, variable)
+		}
+		name.text = styleAttr + variable
+	} else if event {
 		if !p.island {
 			p.client(name.at)
 		} else if name.text != strings.ToLower(name.text) {
@@ -280,6 +295,10 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 	if !p.take("=") {
 		p.i = end
 		a.bare = true
+		if style {
+			p.error(name.at, syntaxError, "style:--name needs a {Go expression}")
+			return a, true
+		}
 		if !el.call && !el.svg && !booleanAttrs[name.text] && !optionalAttrs[name.text] && name.text != formFieldAttr && !rowAttrs[name.text] && name.text != loadAttr && name.text != currentAttr {
 			p.error(name.at, syntaxError, "attribute %q needs a quoted or dynamic value", name.text)
 		}
@@ -300,7 +319,7 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 			if event, ok := strings.CutPrefix(name.text, "on"); ok {
 				hint = "; handle events in an island component with on:" + event + "={...}"
 			} else if name.text == "style" {
-				hint = "; choose between classes instead"
+				hint = "; choose between classes, or set a CSS variable with style:--name={...}"
 			} else if el.name.text == "base" {
 				hint = "; it would redirect every relative URL of the page"
 			}

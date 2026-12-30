@@ -26,6 +26,9 @@ const LateEntry = "weft-route-late"
 // LiveEntry is the generated module that keeps live blocks up to date.
 const LiveEntry = "weft-route-live"
 
+// StyleEntry is the generated module for the CSS variables that pages set.
+const StyleEntry = "weft-route-style"
+
 // Metadata describes a page to browsers, search engines and the apps that show
 // previews of links. The router merges it from the outermost layout to the
 // selected page or boundary; each field says how.
@@ -100,6 +103,7 @@ type Document struct {
 	jsonLD    []any
 	entries   []string
 	live      bool
+	style     bool
 	buf       *bytes.Buffer
 	headStart int
 	headEnd   int
@@ -110,6 +114,7 @@ func (d *Document) reset() {
 	d.jsonLD = nil
 	d.entries = d.entries[:0]
 	d.live = false
+	d.style = false
 	d.headStart = -1
 	d.headEnd = -1
 }
@@ -132,6 +137,7 @@ func (d *Document) add(meta Metadata, stage Stage) {
 		d.entries = append(d.entries, stage.Entry)
 	}
 	d.live = d.live || stage.Live
+	d.style = d.style || stage.Style
 }
 
 // merge copies src to dst, which belongs to the document.
@@ -249,10 +255,14 @@ func (d *Document) Head(w io.Writer) error {
 		entries := d.opts.Scripts
 		hasNav := d.opts.Navigation && d.opts.Assets.URL(NavEntry) != ""
 		hasLive := d.live && d.opts.Assets.URL(LiveEntry) != ""
-		if len(d.entries) != 0 || hasNav || hasLive {
+		hasStyle := d.style && d.opts.Assets.URL(StyleEntry) != ""
+		if len(d.entries) != 0 || hasNav || hasLive || hasStyle {
 			entries = slices.Clone(entries)
 			if hasLive { // which looks at the page before the islands start
 				entries = append(entries, LiveEntry)
+			}
+			if hasStyle {
+				entries = append(entries, StyleEntry)
 			}
 			entries = append(entries, d.entries...)
 			if hasNav {
