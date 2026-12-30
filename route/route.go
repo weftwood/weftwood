@@ -102,6 +102,9 @@ type Endpoint struct {
 	// Uploads lists the route.File fields of each action that accepts files,
 	// keyed like Actions. File parts for any other field are rejected.
 	Uploads map[string][]UploadField
+	// FormFields is how many fields a form with rows can have, by action like
+	// Actions. Other forms have a fixed limit.
+	FormFields map[string]int
 	// Calls are the server functions of the islands on the page, by their name
 	// in the browser.
 	Calls map[string]Call

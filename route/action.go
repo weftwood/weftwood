@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"runtime/debug"
 	"strings"
+
+	"github.com/weftwood/weftwood/render"
 )
 
 const (
@@ -111,12 +113,20 @@ func (req *request) submit(w http.ResponseWriter, endpoint *Endpoint, formLimit,
 		uploadLimit = defaultUploadBytes
 	}
 	uploadCfg := uploadConfig(endpoint.Uploads[name])
-	values, files, status, err := readForm(w, req.r, formLimit, uploadLimit, uploadCfg, uploads)
+	maxFields, hasRows := endpoint.FormFields[name]
+	if !hasRows {
+		maxFields = maxFormFields
+	}
+	values, files, status, err := readForm(w, req.r, formLimit, uploadLimit, maxFields, uploadCfg, uploads)
 	if err != nil {
 		return 0, err
 	}
 	if status != 0 {
 		return status, nil
+	}
+	if !hasRows && values.Has(render.RowParameter) {
+		// The page of an older version of the app had rows.
+		return http.StatusBadRequest, nil
 	}
 
 	original := req.r
@@ -197,7 +207,7 @@ func actionQuery(raw string) (name, query string, ok bool) {
 	return name, strings.Join(kept, "&"), true
 }
 
-func readForm(w http.ResponseWriter, r *http.Request, formLimit, uploadLimit int64, uploadCfg uploadConfig, uploads *uploadCleanup) (url.Values, map[string][]File, int, error) {
+func readForm(w http.ResponseWriter, r *http.Request, formLimit, uploadLimit int64, maxFields int, uploadCfg uploadConfig, uploads *uploadCleanup) (url.Values, map[string][]File, int, error) {
 	maxLimit := formLimit
 	if uploadCfg != nil && uploadLimit > maxLimit {
 		maxLimit = uploadLimit
@@ -226,7 +236,7 @@ func readForm(w http.ResponseWriter, r *http.Request, formLimit, uploadLimit int
 			if field != "" {
 				count++
 			}
-			if count > maxFormFields {
+			if count > maxFields {
 				return nil, nil, http.StatusRequestEntityTooLarge, nil
 			}
 		}
@@ -248,13 +258,13 @@ func readForm(w http.ResponseWriter, r *http.Request, formLimit, uploadLimit int
 		}
 		body := http.MaxBytesReader(w, r.Body, limit)
 		defer body.Close()
-		return readMultipartForm(body, params["boundary"], uploadCfg, uploads)
+		return readMultipartForm(body, params["boundary"], maxFields, uploadCfg, uploads)
 	default:
 		return nil, nil, http.StatusUnsupportedMediaType, nil
 	}
 }
 
-func readMultipartForm(body io.Reader, boundary string, uploadCfg uploadConfig, uploads *uploadCleanup) (url.Values, map[string][]File, int, error) {
+func readMultipartForm(body io.Reader, boundary string, maxFields int, uploadCfg uploadConfig, uploads *uploadCleanup) (url.Values, map[string][]File, int, error) {
 	reader := multipart.NewReader(body, boundary)
 	values := make(url.Values)
 	var files map[string][]File
@@ -272,7 +282,7 @@ func readMultipartForm(body io.Reader, boundary string, uploadCfg uploadConfig, 
 		if err != nil {
 			return nil, nil, formReadStatus(err), nil
 		}
-		if count == maxFormFields {
+		if count == maxFields {
 			return nil, nil, http.StatusRequestEntityTooLarge, nil
 		}
 		kind, params, err := mime.ParseMediaType(part.Header.Get("Content-Disposition"))

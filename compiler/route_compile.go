@@ -36,6 +36,11 @@ func (f *parsedRoute) scoped(src *routeSource) []string {
 	names := []string{"Params", "Data", "load", "metadata", f.component.name.text, f.component.name.text + "Props"}
 	for _, action := range src.actions {
 		names = append(names, action.function, action.form, action.state, action.fieldsType, action.fieldNames)
+		for _, f := range action.fields {
+			if f.kind == "rows" {
+				names = append(names, f.row, action.rowsType(f), action.rowType(f))
+			}
+		}
 	}
 	return names
 }

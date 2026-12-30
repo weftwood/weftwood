@@ -44,9 +44,16 @@ type Names struct {
 	Scope   string   // prefix of the names that a route file keeps to itself
 	Router  []string // names that a route file must use
 	Props   []int    // offsets of the props that the router sets
-	Forms   []string // types whose fields are those of an HTML form
+	Forms   []Form   // types whose fields are those of an HTML form
 	Islands []Island
 	Failed  *Diagnostic // the first error of a file with syntax errors, which has nothing else here
+}
+
+// Form is a struct whose fields are those of an HTML form or of its rows. The
+// structs of Copies have the same field names.
+type Form struct {
+	Type   string
+	Copies []string
 }
 
 // PackageNames are the names of the .weft files of one Go package.
@@ -133,7 +140,12 @@ func readRouteNames(root string, read func(string) ([]byte, error)) (*PackageNam
 			}
 		}
 		for _, action := range src.actions {
-			names.Forms = append(names.Forms, action.form)
+			names.Forms = append(names.Forms, Form{action.form, []string{action.fieldsType, action.form + "FieldSet"}})
+			for _, f := range action.fields {
+				if f.kind == "rows" {
+					names.Forms = append(names.Forms, Form{f.row, []string{action.rowType(f), action.rowType(f) + "FieldSet"}})
+				}
+			}
 		}
 		at, err := scopedNames([]byte(names.Go.Text), names.Router)
 		if err != nil {

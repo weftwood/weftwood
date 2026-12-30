@@ -1,0 +1,117 @@
+package render
+
+import (
+	"io"
+	"strconv"
+)
+
+// RowParameter is the form field that a weft:add or weft:remove button sends.
+const RowParameter = "_weft_row"
+
+// FormRowsSpec is the fixed part of a list of rows in a generated form.
+type FormRowsSpec struct {
+	Name, ID string
+	Min, Max int
+}
+
+// FormRows is a list of rows in a form, for weft:add={...}.
+type FormRows struct {
+	spec    *FormRowsSpec
+	count   int
+	focus   int
+	message string
+}
+
+// NewFormRows describes a list with count rows. The browser moves the focus to
+// the row with the number focus, to the button that adds a row if focus is
+// count, or nowhere if it is -1.
+func NewFormRows(spec *FormRowsSpec, count, focus int, message string) FormRows {
+	return FormRows{spec, count, focus, message}
+}
+
+// Error returns the problem of the list itself, such as too few rows.
+func (l FormRows) Error() string { return l.message }
+
+// ErrorID identifies the element with the message of Error.
+func (l FormRows) ErrorID() string {
+	if l.spec == nil {
+		return ""
+	}
+	return l.spec.ID + "-error"
+}
+
+// Row returns the row with the given number, from 0, and gives its fields the
+// names and IDs that they have in that row. The first one can get the focus.
+func (l FormRows) Row(index int, fields ...*FormField) FormRow {
+	number := strconv.Itoa(index)
+	for i, f := range fields {
+		f.cell = &formCell{
+			name:  l.spec.Name + "." + number + "." + f.spec.Name,
+			id:    f.spec.ID + "-" + number,
+			focus: i == 0 && index == l.focus,
+		}
+	}
+	return FormRow{l, index}
+}
+
+// FormRow is one row of a form, for weft:remove={...}.
+type FormRow struct {
+	list  FormRows
+	index int
+}
+
+type formCell struct {
+	name, id string
+	focus    bool
+}
+
+func (l FormRows) formRows() FormRows { return l }
+func (r FormRow) formRow() FormRow    { return r }
+
+// rowList is a FormRows, or the type with its rows that a page has.
+type rowList interface{ formRows() FormRows }
+
+// row is a FormRow, or the type with its fields that a page has.
+type row interface{ formRow() FormRow }
+
+// AddRowButton writes the attributes of a button with weft:add.
+func AddRowButton[L rowList](w io.Writer, list L) error {
+	l := list.formRows()
+	if l.spec == nil {
+		return noRowButton(w)
+	}
+	return rowButton(w, "add:"+l.spec.Name, l.count >= l.spec.Max, l.focus == l.count)
+}
+
+// RemoveRowButton writes the attributes of a button with weft:remove.
+func RemoveRowButton[R row](w io.Writer, row R) error {
+	r := row.formRow()
+	if r.list.spec == nil {
+		return noRowButton(w)
+	}
+	return rowButton(w, "remove:"+r.list.spec.Name+":"+strconv.Itoa(r.index), r.list.count <= r.list.spec.Min, false)
+}
+
+// noRowButton is for a state that no form made, such as in a preview.
+func noRowButton(w io.Writer) error {
+	_, err := io.WriteString(w, " disabled")
+	return err
+}
+
+func rowButton(w io.Writer, value string, disabled, focus bool) error {
+	if _, err := io.WriteString(w, ` name="`+RowParameter+`" value="`); err != nil {
+		return err
+	}
+	if err := Text(w, value); err != nil {
+		return err
+	}
+	end := `" formnovalidate`
+	if disabled {
+		end += " disabled"
+	}
+	if focus {
+		end += " autofocus"
+	}
+	_, err := io.WriteString(w, end)
+	return err
+}

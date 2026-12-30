@@ -257,6 +257,15 @@ func routeTable(pkg string, tree routeTree) ([]byte, error) {
 				}
 				out.WriteString("},\n")
 			}
+			if slices.ContainsFunc(page.actions, func(a routeAction) bool { return a.maxFields() != 0 }) {
+				out.WriteString("FormFields: map[string]int{\n")
+				for _, action := range page.actions {
+					if n := action.maxFields(); n != 0 {
+						fmt.Fprintf(&out, "%q: %d,\n", action.selector, n)
+					}
+				}
+				out.WriteString("},\n")
+			}
 		}
 		tree.writeRouteContext(&out, page.node, page)
 		out.WriteString("},\n")

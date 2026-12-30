@@ -20,6 +20,7 @@ type FormField struct {
 	values  []string
 	initial string
 	message string
+	cell    *formCell // set in a row
 }
 
 // NewFormField binds submitted values and an error to a generated field.
@@ -42,6 +43,9 @@ func InitialFormField(spec *FormFieldSpec, value string) FormField {
 func (f FormField) ID() string {
 	if f.spec == nil {
 		return ""
+	}
+	if f.cell != nil {
+		return f.cell.id
 	}
 	return f.spec.ID
 }
@@ -83,8 +87,12 @@ func FormControl(w io.Writer, tag string, field FormField) error {
 			attrs = append(attrs, formAttribute{name, value})
 		}
 	}
-	add("name", s.Name)
-	add("id", s.ID)
+	name := s.Name
+	if field.cell != nil {
+		name = field.cell.name
+	}
+	add("name", name)
+	add("id", field.ID())
 	if tag == "input" {
 		add("type", s.Type)
 		switch s.Type {
@@ -127,6 +135,7 @@ func FormControl(w io.Writer, tag string, field FormField) error {
 		{s.Required, " required"},
 		{tag == "input" && s.Type == "checkbox" && (len(field.values) != 0 || field.initial != ""), " checked"},
 		{(tag == "select" || (tag == "input" && s.Type == "file")) && s.Multiple, " multiple"},
+		{field.cell != nil && field.cell.focus, " autofocus"},
 	} {
 		if attr.active {
 			if _, err := io.WriteString(w, attr.name); err != nil {

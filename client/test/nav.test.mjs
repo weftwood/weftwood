@@ -161,4 +161,23 @@ test("keeps layout DOM node while moving aria-current across pages, Back, Forwar
   assert.equal(document.querySelector("header"), header);
   assert.equal(docs.getAttribute("aria-current"), "page");
   assert.equal(bench.getAttribute("aria-current"), null);
+
+  // 422 re-render without errors (e.g. adding or removing a form row) focuses [autofocus]
+  responses.set("/docs", { status: 422, html: pageHTML("Docs", { docs: "page" }, `<form><input name="lines.0.name"><input name="lines.1.name" autofocus></form>`) });
+  let runRow;
+  const evRow = {
+    destination: entries[0],
+    signal: new AbortController().signal,
+    navigationType: "push",
+    canIntercept: true,
+    hashChange: false,
+    downloadRequest: null,
+    sourceElement: null,
+    formData: fd,
+    intercept({ handler }) { runRow = handler; },
+  };
+  for (const fn of listeners) fn(evRow);
+  assert.ok(runRow, "422 row navigation was not intercepted");
+  await runRow();
+  assert.equal(document.activeElement?.getAttribute("name"), "lines.1.name");
 });

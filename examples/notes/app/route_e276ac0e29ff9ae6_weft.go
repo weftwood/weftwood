@@ -64,22 +64,28 @@ func weftRoutee276ac0e29ff9ae6Layout(__weftW __weftIO.Writer, __weftProps weftRo
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/layout.weft", 4, "\">Attachments</a><a href=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.URL /*line layout.weft:29:13*/ (__weftW, ( /*line layout.weft:29:13*/ Path.About())); __weftErr != __weftOK {
+	if __weftErr := __weftRender.URL /*line layout.weft:29:13*/ (__weftW, ( /*line layout.weft:29:13*/ Path.Invoices())); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/layout.weft", 5, "\">About</a><a href=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/layout.weft", 5, "\">Invoices</a><a href=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.URL /*line layout.weft:30:13*/ (__weftW, ( /*line layout.weft:30:13*/ Path.DocsBySlugParts("getting-started", "links"))); __weftErr != __weftOK {
+	if __weftErr := __weftRender.URL /*line layout.weft:30:13*/ (__weftW, ( /*line layout.weft:30:13*/ Path.About())); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/layout.weft", 6, "\">Docs</a></nav><main>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/layout.weft", 6, "\">About</a><a href=\""); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.URL /*line layout.weft:31:13*/ (__weftW, ( /*line layout.weft:31:13*/ Path.DocsBySlugParts("getting-started", "links"))); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/layout.weft", 7, "\">Docs</a></nav><main>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteChildren(__weftW, __weftChildren); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/layout.weft", 7, "</main></body></html>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/layout.weft", 8, "</main></body></html>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

@@ -1,0 +1,132 @@
+package app
+
+import (
+	"net/http"
+	"strings"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+type Data struct {
+	Invoices []Invoice
+	Message  route.FlashMessage
+}
+
+func load(r *http.Request, _ Params) (Data, error) {
+	return Data{notebookFor(r).listInvoices(), route.Flashed(r)}, nil
+}
+
+type Line struct {
+	Name string `required:"true" maxlength:"80"`
+	Qty  int    `required:"true" min:"1"`
+	Paid bool
+}
+
+type Form struct {
+	Customer string `required:"true" maxlength:"80"`
+	Lines    []Line `minrows:"1" maxrows:"50"`
+}
+
+func action(r *http.Request, _ Params, form Form, errs *route.FormErrors) error {
+	lines := make([]InvoiceLine, len(form.Lines))
+	for i, line := range form.Lines {
+		name := strings.TrimSpace(line.Name)
+		if strings.EqualFold(name, "sold out") {
+			errs.SetField(FormFieldNames().Lines.Row(i).Name, "This product is sold out.")
+			return nil
+		}
+		lines[i] = InvoiceLine{Name: name, Qty: line.Qty, Paid: line.Paid}
+	}
+	notebookFor(r).addInvoice(Invoice{
+		Customer: strings.TrimSpace(form.Customer),
+		Lines:    lines,
+	})
+	route.Flash(r, "success", "Invoice saved.")
+	return nil
+}
+
+func metadata(_ Params, _ Data) route.Metadata {
+	return route.Metadata{Title: "Invoices"}
+}
+
+component Page(data Data, form FormState) {
+	<h1>Invoices</h1>
+	if data.Message.Text != "" {
+		<p role="status">{data.Message.Text}</p>
+	}
+	if len(data.Invoices) > 0 {
+		<ul id="invoices-list">
+			for _, inv := range data.Invoices {
+				<li>
+					<strong>{inv.Customer}</strong>
+					<ul>
+						for _, line := range inv.Lines {
+							<li>
+								{line.Name} × {line.Qty}
+								if line.Paid {
+									<span> (paid)</span>
+								}
+							</li>
+						}
+					</ul>
+				</li>
+			}
+		</ul>
+	}
+	<h2>New invoice</h2>
+	<InvoiceForm form={form} />
+}
+
+component InvoiceForm(form FormState) {
+	<form method="post" action={form.URL} id="new-invoice">
+		if form.Error != "" {
+			<p role="alert">{form.Error}</p>
+		}
+		<p>
+			<label for={form.Fields.Customer.ID()}>Customer</label>
+			<input weft:field={form.Fields.Customer}>
+		</p>
+		if form.Fields.Customer.Error() != "" {
+			<p id={form.Fields.Customer.ErrorID()} role="alert">{form.Fields.Customer.Error()}</p>
+		}
+		<fieldset>
+			<legend>Lines</legend>
+			if form.Fields.Lines.Error() != "" {
+				<p id={form.Fields.Lines.ErrorID()} role="alert">{form.Fields.Lines.Error()}</p>
+			}
+			for i, row := range form.Fields.Lines.Rows {
+				<div class="invoice-row">
+					<p>
+						<label for={row.Name.ID()}>Line {i + 1} item</label>
+						<input weft:field={row.Name}>
+					</p>
+					if row.Name.Error() != "" {
+						<p id={row.Name.ErrorID()} role="alert">{row.Name.Error()}</p>
+					}
+					<p>
+						<label for={row.Qty.ID()}>Line {i + 1} qty</label>
+						<input weft:field={row.Qty}>
+					</p>
+					if row.Qty.Error() != "" {
+						<p id={row.Qty.ErrorID()} role="alert">{row.Qty.Error()}</p>
+					}
+					<p>
+						<label>
+							<input weft:field={row.Paid}>
+							Line {i + 1} paid
+						</label>
+					</p>
+					<p>
+						<button weft:remove={row}>Remove line {i + 1}</button>
+					</p>
+				</div>
+			}
+			<p>
+				<button weft:add={form.Fields.Lines}>Add line</button>
+			</p>
+		</fieldset>
+		<p>
+			<button type="submit">Save invoice</button>
+		</p>
+	</form>
+}
