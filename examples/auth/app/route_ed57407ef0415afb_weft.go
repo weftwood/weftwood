@@ -20,22 +20,22 @@ type weftRouteed57407ef0415afbPageProps struct {
 func weftRouteed57407ef0415afbPage(__weftW __weftIO.Writer, __weftProps weftRouteed57407ef0415afbPageProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/page.weft", 0, "<section class=\"hero\"><h1>Session authentication</h1><p>Encrypted, authenticated cookie sessions and PBKDF2-HMAC-SHA256 passwords using only the Go standard library.</p><div class=\"auth-actions\"><a href=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/page.weft", 0, "<section class=\"hero\"><h1>Session authentication</h1><p>Encrypted, authenticated cookie sessions and PBKDF2-HMAC-SHA256 passwords using only the Go standard library.</p><div class=\"hero-actions\"><a class=\"ui-button\" href=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.URL /*line page.weft:8:12*/ (__weftW, ( /*line page.weft:8:12*/ Path.Signup())); __weftErr != __weftOK {
+	if __weftErr := __weftRender.URL /*line page.weft:8:30*/ (__weftW, ( /*line page.weft:8:30*/ Path.Signup())); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/page.weft", 1, "\">Create account</a><a href=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/page.weft", 1, "\">Create account</a><a class=\"ui-button\" data-variant=\"outline\" href=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.URL /*line page.weft:9:12*/ (__weftW, ( /*line page.weft:9:12*/ Path.Login())); __weftErr != __weftOK {
+	if __weftErr := __weftRender.URL /*line page.weft:9:53*/ (__weftW, ( /*line page.weft:9:53*/ Path.Login())); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/page.weft", 2, "\">Sign in</a><a href=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/page.weft", 2, "\">Sign in</a><a class=\"ui-button\" data-variant=\"ghost\" href=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.URL /*line page.weft:10:12*/ (__weftW, ( /*line page.weft:10:12*/ Path.Dashboard())); __weftErr != __weftOK {
+	if __weftErr := __weftRender.URL /*line page.weft:10:51*/ (__weftW, ( /*line page.weft:10:51*/ Path.Dashboard())); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/auth/app/page.weft", 3, "\">Open dashboard</a></div></section>"); __weftErr != __weftOK {

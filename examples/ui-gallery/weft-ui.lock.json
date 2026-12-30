@@ -59,7 +59,7 @@
     },
     "components/dialog.weft": {
       "component": "dialog",
-      "sha256": "69c791b80e079a96c52b10f25b1dd264fa403b4fb1694ade927bfd51c36b077a",
+      "sha256": "08d438e099d93f8519033a55e846f8b7693422d24c612d27c07c054b79f344bc",
       "registryVersion": "0.6.0",
       "source": "github.com/weftwood/weftwood/ui/registry/dialog.weft.tmpl",
       "license": "MIT"
@@ -129,7 +129,7 @@
     },
     "components/ui.css": {
       "component": "theme",
-      "sha256": "3ca1b313804f54832b0cfd190768a454c0658a6cd615439e7065afe97f18fe30",
+      "sha256": "480fccf1e9ab2e7fb752fc63963ececf019e389f25c65091464fb0e9c9c9acae",
       "registryVersion": "0.6.0",
       "source": "github.com/weftwood/weftwood/ui/registry/ui.css",
       "license": "MIT"

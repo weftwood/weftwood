@@ -61,7 +61,7 @@ component Page(data Data, form FormState) {
 component GalleryPage(Data Data, Form FormState) {
 	<header class="gallery-intro">
 		<h1>Component gallery</h1>
-		<p>Native controls and copy-in components from the Weftwood UI kit.</p>
+		<p>Every part of the UI kit, in light and dark. The app owns the source and can change it.</p>
 	</header>
 	<Preferences Action={Form.URL} DisplayName={Form.Fields.DisplayName} Notes={Form.Fields.Notes} Language={Form.Fields.Language}
 		Digest={Form.Values.Digest} Updates={Form.Values.Updates} Saved={Data.Saved && Form.Fields.DisplayName.Error() == "" && Form.Fields.Notes.Error() == "" && Form.Fields.Language.Error() == ""}

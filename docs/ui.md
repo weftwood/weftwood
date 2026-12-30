@@ -71,8 +71,39 @@ The stylesheet defines shadcn-style OKLCH variables such as
 directly or via Tailwind utilities such as `bg-ui-background` and
 `text-ui-foreground`. The light and dark values use the element's color
 scheme, so an explicit `data-theme` on a section can preview another theme.
-The stylesheet includes a short dialog entrance animation and a
-reduced-motion rule.
+Dialogs and tooltips have a short entrance animation, which visitors who
+ask for reduced motion do not get.
+
+### Change the look
+
+The kit is quiet on purpose: grays, and one accent color that marks what is
+selected, what has the focus and the main button. To make it yours, set the
+variables after the imports. These two change most of it:
+
+```css
+:root {
+  --ui-primary: light-dark(oklch(0.45 0.13 155), oklch(0.82 0.12 155));
+  --ui-radius: .75rem;
+}
+```
+
+Text needs a contrast of 4.5:1 with what is behind it, and the edge of a field
+3:1. The kit's own colors have that in light and dark.
+
+A few habits keep pages calm:
+
+- One main button for each view. Use `outline` or `ghost` for the others, and
+  `destructive` only for the button that deletes something.
+- A link that acts as a button takes the class: `<a class="ui-button" href="/signup">`.
+- Separate the rows of a list with lines or space, and do not put a Card in a Card.
+- An empty list says what to do next.
+
+When a form takes longer than 120 ms to send, its submit button shows a spinner in place
+of the text. This needs [enhanced navigation](navigation.md#pending-state), and no code in
+your app.
+
+On touch screens, controls grow to 44 pixels and fields use 16 pixel text, so that
+iPhones do not zoom in.
 
 For a routed app, read `route.ThemeFromRequest(r)` in the root layout loader
 and render its value on `<html data-theme={string(data)}>`. Include the
@@ -101,7 +132,7 @@ and layout.
 
 | Component | Props and behavior |
 | --- | --- |
-| Button | `Type`, `Variant`, `Disabled`, and child content. Defaults to `type="button"`. Variants include `secondary` and `outline`. |
+| Button | `Type`, `Variant`, `Disabled`, and child content. Defaults to `type="button"`. Variants are `secondary`, `outline`, `ghost` and `destructive`. |
 | Input | `Field render.FormField`, `Placeholder`, `Autocomplete`, and `Disabled`. Renders the bound field and its server error. |
 | Label | `For` links child content to the input ID. |
 | Textarea | `Field render.FormField`, `Placeholder`, and `Disabled`. Renders the bound field and its server error. |

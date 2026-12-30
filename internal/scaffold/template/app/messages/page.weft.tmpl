@@ -32,7 +32,7 @@ func action(_ *http.Request, _ Params, form Form, _ *route.FormErrors) error {
 }
 
 component Page(data Data, form FormState) {
-	<h1 class="text-3xl font-bold tracking-tight">Messages</h1>
+	<h1 class="text-3xl font-semibold tracking-tight">Messages</h1>
 	<ui.Card>
 		<form class="grid gap-4" method="post" action={form.URL}>
 			<div class="grid gap-1.5">
@@ -47,13 +47,13 @@ component Page(data Data, form FormState) {
 		</form>
 	</ui.Card>
 	if len(data.Messages) == 0 {
-		<p class="text-ui-muted-foreground">No messages yet.</p>
+		<p class="rounded-xl border border-dashed border-ui-border px-6 py-10 text-center text-sm text-ui-muted-foreground">No messages yet. Write the first one.</p>
 	} else {
-		<ul class="grid gap-3">
+		<ul class="divide-y divide-ui-border border-y border-ui-border">
 			for _, m := range data.Messages {
-				<li class="ui-card">
-					<p class="text-sm font-semibold">{m.Name}</p>
-					<p class="break-words">{m.Text}</p>
+				<li class="py-4">
+					<p class="text-sm font-medium">{m.Name}</p>
+					<p class="text-pretty break-words text-ui-muted-foreground">{m.Text}</p>
 				</li>
 			}
 		</ul>

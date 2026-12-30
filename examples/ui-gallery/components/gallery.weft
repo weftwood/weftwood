@@ -8,8 +8,11 @@ import (
 
 component Preferences(Action string, DisplayName, Notes, Language render.FormField, Digest, Updates, Saved, SavedDigest, SavedUpdates bool) {
 	<Card>
-		<section aria-labelledby="preferences-heading">
-			<h2 id="preferences-heading">Preferences</h2>
+		<section class="gallery-settings" aria-labelledby="preferences-heading">
+			<div>
+				<h2 id="preferences-heading">Preferences</h2>
+				<p>The form works without JavaScript. Go checks it again on the server.</p>
+			</div>
 			<form class="gallery-form" action={Action} method="post">
 				<div class="gallery-field">
 					<Label For={DisplayName.ID()}>Display name</Label>
@@ -42,58 +45,62 @@ component Preferences(Action string, DisplayName, Notes, Language render.FormFie
 }
 
 component ThemePreview(ID, Title string) {
-	<section class="gallery-preview bg-ui-background text-ui-foreground" data-theme={ID} aria-labelledby={ID + "-preview"}>
+	<section class="gallery-preview bg-ui-card text-ui-foreground" data-theme={ID} aria-labelledby={ID + "-preview"}>
 		<h3 id={ID + "-preview"}>{Title}</h3>
-		<Card>
-			<div class="gallery-sample">
-				<div class="gallery-actions">
-					<Badge>Ready</Badge>
-					<Badge Variant="secondary">Draft</Badge>
-					<Badge Variant="outline">Archived</Badge>
-				</div>
-				<div class="gallery-field">
-					<Label For={ID + "-name"}>Display name</Label>
-					<Input Field={previewField(ID, "name", "Ada Lovelace")} />
-				</div>
-				<div class="gallery-field">
-					<Label For={ID + "-notes"}>Notes</Label>
-					<Textarea Field={previewField(ID, "notes", "")} Placeholder="Add a note" />
-				</div>
-				<div class="gallery-field">
-					<Label For={ID + "-language"}>Language</Label>
-					<Select Field={previewField(ID, "language", "fr")} Options={languages} />
-				</div>
-				<Combobox ID={ID + "-assignee"} Name="assignee" Label="Assignee" Options={galleryAssignees} />
-				<div class="gallery-choices">
-					<Checkbox ID={ID + "-digest"} Name="digest" Checked>Weekly digest</Checkbox>
-					<Switch ID={ID + "-updates"} Name="updates" Checked>Product updates</Switch>
-				</div>
-				<div class="gallery-actions">
-					<Button Disabled>Save</Button>
-					<Dialog ID={ID + "-dialog"} Title="Notification settings" Trigger="Preview dialog">
-						<p>These controls update your weekly digest and product notifications.</p>
-					</Dialog>
-					<Tooltip ID={ID + "-help"} Label="About saving">You can save after a change.</Tooltip>
-				</div>
+		<div class="gallery-sample">
+			<div class="gallery-actions">
+				<Badge>Ready</Badge>
+				<Badge Variant="secondary">Draft</Badge>
+				<Badge Variant="outline">Archived</Badge>
+			</div>
+			<div class="gallery-field">
+				<Label For={ID + "-name"}>Display name</Label>
+				<Input Field={previewField(ID, "name", "Ada Lovelace")} />
+			</div>
+			<div class="gallery-field">
+				<Label For={ID + "-notes"}>Notes</Label>
+				<Textarea Field={previewField(ID, "notes", "")} Placeholder="Add a note" />
+			</div>
+			<div class="gallery-field">
+				<Label For={ID + "-language"}>Language</Label>
+				<Select Field={previewField(ID, "language", "fr")} Options={languages} />
+			</div>
+			<Combobox ID={ID + "-assignee"} Name="assignee" Label="Assignee" Options={galleryAssignees} />
+			<div class="gallery-choices">
+				<Checkbox ID={ID + "-digest"} Name="digest" Checked>Weekly digest</Checkbox>
+				<Switch ID={ID + "-updates"} Name="updates" Checked>Product updates</Switch>
+			</div>
+			<div class="gallery-actions">
+				<Button>Save</Button>
+				<Button Variant="secondary">Secondary</Button>
+				<Button Variant="ghost">Ghost</Button>
+				<Button Variant="destructive">Delete</Button>
+				<Button Disabled>Disabled</Button>
+				<Dialog ID={ID + "-dialog"} Title="Notification settings" Trigger="Preview dialog">
+					<p>These controls update your weekly digest and product notifications.</p>
+				</Dialog>
+				<Tooltip ID={ID + "-help"} Label="About saving">You can save after a change.</Tooltip>
+			</div>
+			<div class="gallery-alerts">
 				<Alert Kind="info">A new version is ready.</Alert>
 				<Alert Kind="success">Your changes are saved.</Alert>
 				<Alert Kind="warning" Title="Your trial ends on Friday">
 					<p>Choose a plan to keep your projects.</p>
 				</Alert>
 				<Alert Kind="error">The file is larger than 5 MB.</Alert>
-				<Tabs Label="Install">
-					<Tab Group={ID + "-install"} Title="Go" Open>
-						<p>Run <code>go install</code>.</p>
-					</Tab>
-					<Tab Group={ID + "-install"} Title="Homebrew">
-						<p>Run <code>brew install</code>.</p>
-					</Tab>
-					<Tab Group={ID + "-install"} Title="Docker">
-						<p>Run <code>docker pull</code>.</p>
-					</Tab>
-				</Tabs>
 			</div>
-		</Card>
+			<Tabs Label="Install">
+				<Tab Group={ID + "-install"} Title="Go" Open>
+					<p>Run <code>go install</code>.</p>
+				</Tab>
+				<Tab Group={ID + "-install"} Title="Homebrew">
+					<p>Run <code>brew install</code>.</p>
+				</Tab>
+				<Tab Group={ID + "-install"} Title="Docker">
+					<p>Run <code>docker pull</code>.</p>
+				</Tab>
+			</Tabs>
+		</div>
 	</section>
 }
 

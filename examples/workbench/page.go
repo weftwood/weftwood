@@ -114,7 +114,7 @@ func CreateTask(w io.Writer, component CreateTaskProps, _ render.Children) error
 	invalidAttr(b, props.TitleError)
 	b.WriteString(`>`)
 	fieldError(b, "title-error", props.TitleError)
-	b.WriteString(`</div><div><label for="priority">Priority</label><select id="priority" name="priority" aria-describedby="priority-error"`)
+	b.WriteString(`</div><div><label for="priority">Priority</label><select class="ui-control" id="priority" name="priority" aria-describedby="priority-error"`)
 	invalidAttr(b, props.PriorityError)
 	b.WriteString(`>`)
 	if !slices.Contains(priorities, props.Priority) {

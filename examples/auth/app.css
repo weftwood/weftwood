@@ -4,9 +4,8 @@
 @source "./components";
 
 @layer base {
-  body { min-block-size: 100vh; margin: 0; font-family: system-ui, -apple-system, sans-serif; }
-  h1, h2 { line-height: 1.2; }
-  a { color: var(--ui-primary); }
+  body { min-block-size: 100vh; font-family: system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+  a:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
 }
 
 .site-header {
@@ -14,49 +13,36 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: .75rem;
-  padding: .85rem max(1rem, calc((100% - 56rem) / 2));
+  gap: .5rem 1.5rem;
+  min-block-size: 3.5rem;
+  padding: .5rem max(1.5rem, calc((100% - 56rem) / 2));
   border-block-end: 1px solid var(--ui-border);
-  background: var(--ui-card);
+  font-size: .875rem;
 }
 
-.site-brand {
-  font-weight: 700;
-  color: var(--ui-foreground);
-  text-decoration: none;
-}
+.site-brand { font-weight: 600; letter-spacing: -.01em; }
 
 .site-nav {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: .75rem 1rem;
-  font-size: .875rem;
+  gap: .5rem 1.25rem;
+  color: var(--ui-muted-foreground);
 }
 
-.site-nav form { margin: 0; }
+.site-nav a { transition: color .12s; }
+.site-nav a:hover { color: var(--ui-foreground); }
 
 .page-shell {
-  max-inline-size: 56rem;
+  max-inline-size: 59rem;
   margin-inline: auto;
-  padding: clamp(1.5rem, 4vw, 3rem) 1rem 3rem;
+  padding: clamp(2.5rem, 9vh, 6rem) 1.5rem 4rem;
 }
 
-.hero {
-  display: grid;
-  gap: .9rem;
-  max-inline-size: 38rem;
-}
+.hero, .dashboard-card { display: grid; gap: .75rem; max-inline-size: 36rem; }
+.hero h1 { font-size: 1.875rem; font-weight: 600; letter-spacing: -.025em; line-height: 2.25rem; text-wrap: balance; }
+.hero p { color: var(--ui-muted-foreground); text-wrap: pretty; }
+.hero-actions, .dashboard-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: .75rem; }
 
-.hero h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); font-weight: 700; margin: 0; }
-.hero p { margin: 0; color: var(--ui-muted-foreground); }
-
-.dashboard-card {
-  display: grid;
-  gap: 1rem;
-  max-inline-size: 36rem;
-}
-
-.dashboard-card h1 { margin: 0; font-size: 1.5rem; font-weight: 700; }
-.dashboard-meta { margin: 0; color: var(--ui-muted-foreground); font-size: .9rem; }
-.dashboard-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.dashboard-card h1 { font-size: 1.25rem; font-weight: 600; letter-spacing: -.015em; }
+.dashboard-meta { color: var(--ui-muted-foreground); font-size: .875rem; }

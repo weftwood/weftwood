@@ -95,10 +95,10 @@ func TestE2ENoJS(t *testing.T) {
 
 	request("POST", "/tasks/4/toggle", url.Values{"done": {"true"}}, false, 303)
 	body = request("GET", "/", nil, false, 200)
-	contains(body, `action="/tasks/4/toggle"><label><input type="checkbox" name="done" value="true" checked`)
+	contains(body, `action="/tasks/4/toggle"><label class="ui-choice"><input class="ui-checkbox" type="checkbox" name="done" value="true" checked`)
 	request("POST", "/tasks/4/toggle", url.Values{}, false, 303)
 	body = request("GET", "/", nil, false, 200)
-	contains(body, `action="/tasks/4/toggle"><label><input type="checkbox" name="done" value="true">`)
+	contains(body, `action="/tasks/4/toggle"><label class="ui-choice"><input class="ui-checkbox" type="checkbox" name="done" value="true">`)
 	body = request("POST", "/tasks/4/rename", url.Values{"title": {"  y  "}}, false, 422)
 	contains(body, `aria-describedby="rename-error-4" value="  y  " aria-invalid="true"`)
 	request("POST", "/tasks/4/rename", url.Values{"title": {"Updated title"}}, false, 303)

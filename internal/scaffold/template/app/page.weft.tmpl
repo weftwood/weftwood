@@ -1,9 +1,9 @@
 package app
 
 component Page() {
-	<div class="grid gap-3">
-		<h1 class="text-4xl font-bold tracking-tight">Welcome to APP_NAME</h1>
-		<p class="text-ui-muted-foreground">Go rendered this page. Edit <code class="font-mono text-sm">app/page.weft</code> and save to see it change.</p>
+	<div class="grid gap-2">
+		<h1 class="text-3xl font-semibold tracking-tight text-balance">Welcome to APP_NAME</h1>
+		<p class="text-pretty text-ui-muted-foreground">Go rendered this page. Edit <code class="rounded bg-ui-muted px-1.5 py-0.5 font-mono text-sm text-ui-foreground">app/page.weft</code> and save to see it change.</p>
 	</div>
 	<Counter Start={3} />
 }
@@ -15,10 +15,16 @@ island component Counter(props CounterProps) {
 	<script lang="ts">
 		const add = (step: number) => count.update(n => n + step)
 	</script>
-	<section class="ui-card flex items-center gap-4" aria-label="Counter">
-		<button class="ui-button" data-variant="outline" type="button" aria-label="Decrease" on:click={() => add(-1)}>−</button>
-		<output class="min-w-10 text-center text-2xl font-semibold tabular-nums">{count}</output>
-		<button class="ui-button" type="button" aria-label="Increase" on:click={() => add(1)}>+</button>
+	<section class="ui-card flex flex-wrap items-center justify-between gap-4" aria-labelledby="counter-title">
+		<div>
+			<h2 class="font-medium" id="counter-title">Counter</h2>
+			<p class="text-sm text-ui-muted-foreground">This part runs in the browser.</p>
+		</div>
+		<div class="flex items-center gap-1">
+			<button class="ui-button" data-variant="outline" type="button" aria-label="Decrease" on:click={() => add(-1)}>−</button>
+			<output class="min-w-12 text-center text-lg font-medium tabular-nums">{count}</output>
+			<button class="ui-button" data-variant="outline" type="button" aria-label="Increase" on:click={() => add(1)}>+</button>
+		</div>
 	</section>
 }
 

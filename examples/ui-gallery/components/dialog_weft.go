@@ -72,16 +72,16 @@ func Dialog(__weftW __weftIO.Writer, __weftProps DialogProps, __weftChildren __w
 	if __weftErr := __weftRender.WriteChildren(__weftW, __weftChildren); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 8, "<div class=\"ui-dialog-actions\"><button class=\"ui-button\" type=\"button\" command=\"close\" commandfor=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 8, "<div class=\"ui-dialog-actions\"><button class=\"ui-button\" data-variant=\"outline\" type=\"button\" command=\"close\" commandfor=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line dialog.weft:9:71*/ (__weftW, ( /*line dialog.weft:9:71*/ ID)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line dialog.weft:9:94*/ (__weftW, ( /*line dialog.weft:9:94*/ ID)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 9, "\" popovertarget=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line dialog.weft:9:90*/ (__weftW, ( /*line dialog.weft:9:90*/ ID)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line dialog.weft:9:113*/ (__weftW, ( /*line dialog.weft:9:113*/ ID)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 10, "\" popovertargetaction=\"hide\" autofocus>Close</button></div></dialog>"); __weftErr != __weftOK {
