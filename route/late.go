@@ -290,6 +290,9 @@ func Await[T any](w io.Writer, l Later[T], body, pending, failed func(io.Writer)
 		}
 		return body(w)
 	}
+	live := c.r.Context().Value(reqStateKey{}).(*reqState).live()
+	name := live.next()
+	body, pending, failed = live.in(name, body), live.in(name+"p", pending), live.in(name, failed)
 	if n.isDone() {
 		if n.err != nil {
 			c.reportFailure(n)

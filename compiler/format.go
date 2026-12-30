@@ -833,6 +833,9 @@ func (f *formatter) await(kind string) {
 	}
 	f.i--
 	f.body(false)
+	if kind == "live" {
+		return // What follows is text that starts with such a word.
+	}
 	for _, word := range []string{"pending", "failed"} {
 		end := f.i
 		if _, ok := f.takeClause(word); !ok {

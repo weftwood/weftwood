@@ -154,6 +154,7 @@ type liveTopic[T any] struct {
 	value    T
 	err      error // of the last load
 	seq      int   // counts the loads
+	good     int   // the seq of value
 	changed  bool
 	loading  bool
 }
@@ -188,17 +189,20 @@ func (s *LiveSource[K, T]) fetch(ctx context.Context, key K) (value T, err error
 }
 
 func (s *LiveSource[K, T]) watch(key K, c *liveConn) (*liveTopic[T], int) {
+	if key != key { // NaN, which a map never finds again
+		return nil, 0
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	t := s.topics[key]
 	if t == nil {
 		t = &liveTopic[T]{watchers: make(map[*liveConn]struct{})}
-		s.topics[key] = t
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if _, ok := t.watchers[c]; !ok && c.onClose(func() { s.leave(key, t, c) }) {
 		t.watchers[c] = struct{}{}
+		s.topics[key] = t
 	}
 	return t, t.seq
 }
@@ -267,7 +271,7 @@ func (s *LiveSource[K, T]) reload(key K, t *liveTopic[T]) {
 		t.err = err
 		t.seq++
 		if err == nil {
-			t.value = value
+			t.value, t.good = value, t.seq
 		}
 		var report func(error)
 		for c := range t.watchers {
@@ -308,20 +312,23 @@ func LiveValue[T any](l Live[T]) T {
 	if l.topic != nil {
 		l.topic.mu.Lock()
 		defer l.topic.mu.Unlock()
-		if l.topic.err == nil && l.topic.seq > l.seq {
+		if l.topic.good > l.seq {
 			return l.topic.value
 		}
 	}
 	return l.value
 }
 
-// gone returns the error of a load that asks for another page, as NotFound does
-// once the thing on the page has been deleted.
-func (t *liveTopic[T]) gone() error {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.err != nil && isControlError(t.err) {
-		return t.err
+// gone returns the error of a load since Get that asks for another page, as
+// NotFound does once the thing on the page has been deleted.
+func (l Live[T]) gone() error {
+	if l.topic == nil {
+		return nil
+	}
+	l.topic.mu.Lock()
+	defer l.topic.mu.Unlock()
+	if err := l.topic.err; err != nil && l.topic.seq > l.seq && isControlError(err) {
+		return err
 	}
 	return nil
 }
@@ -341,6 +348,36 @@ type liveConn struct {
 	blocks []*liveBlock
 	seen   map[string]int
 	open   bool // a block is being rendered
+	late   lateScope
+}
+
+// lateScope names the await block that is being rendered. The late sections of a
+// page are rendered as they get ready, and for a live request in order, so the ID
+// of a live block counts only those of the same section.
+type lateScope struct {
+	name   string
+	awaits int // in it so far
+}
+
+// next names the await block that comes now.
+func (c *liveConn) next() string {
+	c.late.awaits++
+	return c.late.name + strconv.Itoa(c.late.awaits) + "."
+}
+
+// in makes a part of an await block render in a scope of its own, also when that
+// is after the rest of the page.
+func (c *liveConn) in(name string, part func(io.Writer) error) func(io.Writer) error {
+	if part == nil {
+		return nil
+	}
+	open := c.open
+	return func(w io.Writer) error {
+		outer, outerOpen := c.late, c.open
+		c.late, c.open = lateScope{name: name}, open
+		defer func() { c.late, c.open = outer, outerOpen }()
+		return part(w)
+	}
 }
 
 type liveBlock struct {
@@ -364,7 +401,7 @@ func (s *reqState) restartLive() {
 	c := s.liveConn
 	s.mu.Unlock()
 	if c != nil {
-		c.blocks, c.seen, c.open = nil, nil, false
+		c.blocks, c.seen, c.open, c.late = nil, nil, false, lateScope{}
 	}
 }
 
@@ -395,22 +432,23 @@ func LiveBlock[T any](w io.Writer, l Live[T], place string, body func(io.Writer)
 	c := l.conn
 	if c == nil || c.open {
 		// Inside another block, whose content is replaced as a whole.
+		if err := l.gone(); err != nil {
+			return err
+		}
 		return body(w)
 	}
-	sum := sha256.Sum256([]byte(place + "\x00" + l.name))
+	sum := sha256.Sum256([]byte(place + "\x00" + c.late.name + "\x00" + l.name))
 	id := hex.EncodeToString(sum[:6])
-	if n := c.seen[id]; n > 0 {
-		id += "-" + strconv.Itoa(n)
-	}
 	if c.seen == nil {
 		c.seen = make(map[string]int)
 	}
-	c.seen[hex.EncodeToString(sum[:6])]++
+	c.seen[id]++
+	if n := c.seen[id]; n > 1 {
+		id += "-" + strconv.Itoa(n)
+	}
 	block := &liveBlock{id: id, render: func(w io.Writer) error {
-		if l.topic != nil {
-			if err := l.topic.gone(); err != nil {
-				return err
-			}
+		if err := l.gone(); err != nil {
+			return err
 		}
 		c.open = true
 		defer func() { c.open = false }()
@@ -450,6 +488,12 @@ func liveHash(b []byte) string {
 
 func isLiveRequest(r *http.Request) bool {
 	return r.Method == http.MethodGet && r.Header.Get(liveHeader) != ""
+}
+
+// hasLiveAddress reports whether a request without the header is to the address
+// of a live request. A cache must not keep the page for it.
+func hasLiveAddress(r *http.Request) bool {
+	return strings.Contains(r.URL.RawQuery, liveParam+"=")
 }
 
 // withoutLiveParam returns the request as the page got it, since the page may

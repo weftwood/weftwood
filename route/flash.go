@@ -56,8 +56,9 @@ func Flashed(r *http.Request) FlashMessage {
 	if begun {
 		return FlashMessage{}
 	}
-	// A page that is loaded ahead may never be seen, so the message waits.
-	ahead := r.Header.Get("Weft-Nav") == "prefetch" || strings.Contains(r.Header.Get("Sec-Purpose"), "prefetch")
+	// A page that is loaded ahead may never be seen, so the message waits. An open
+	// page that asks for its live blocks leaves it to the next one.
+	ahead := isLiveRequest(r) || r.Header.Get("Weft-Nav") == "prefetch" || strings.Contains(r.Header.Get("Sec-Purpose"), "prefetch")
 	flashSeen.Set(r, !ahead)
 	if ahead {
 		return FlashMessage{}

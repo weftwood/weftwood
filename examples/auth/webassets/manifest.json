@@ -2,11 +2,11 @@
   "generator": "weft build",
   "entries": {
     "style": "/assets/style-d70783645dd87991.css",
-    "weft-route-nav": "/assets/weft-route-nav-VK6CUFUR.js"
+    "weft-route-nav": "/assets/weft-route-nav-KTQ3ZB3H.js"
   },
   "preloads": {
     "weft-route-nav": [
-      "/assets/chunks/chunk-ZTT2QOMO.js"
+      "/assets/chunks/chunk-JBCBUHG7.js"
     ]
   }
 }

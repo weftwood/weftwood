@@ -65,10 +65,11 @@ func TestLiveDiagnostics(t *testing.T) {
 		{"children", "live a := x {\n\t<b>{children}</b>\n}", "WEFT0027", "{children} cannot be in a live block"},
 		{"no value", "live a := {\n}", "WEFT0002", "expected expression after :="},
 		{"no block", "live a := x", "WEFT0002", "expected { after live expression"},
+		{"form", "live a := x {\n<p>{a} {form.URL}</p>\n<p>{form.Error}</p>\n}", "WEFT0027", "errors of the form outside the live block"},
 		{"pending", "live a := x {\n{a}\n} pending {\n<b>c</b>\n}", "WEFT0027", "a live block has no pending part"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, diags := CompileAssets("page.weft", []byte("package views\n\nfunc f() {}\n\ncomponent P(x X, y Y) {\n"+tc.body+"\n}\n"))
+			_, diags := CompileAssets("page.weft", []byte("package views\n\nfunc f() {}\n\ncomponent P(x X, y Y, form FormState) {\n"+tc.body+"\n}\n"))
 			if len(diags) == 0 || diags[0].Code != tc.code || !strings.Contains(diags[0].Message, tc.message) || diags[0].Severity != "error" {
 				t.Fatalf("got %v, want %q", diags, tc.message)
 			}
@@ -77,6 +78,18 @@ func TestLiveDiagnostics(t *testing.T) {
 	_, diags := CompileAssets("page.weft", []byte("package views\ntype Props struct{ A string }\nisland component I(props Props) {\n<p>\nlive a := props.A {\n{a}\n}\n</p>\n}\n"))
 	if len(diags) == 0 || diags[0].Code != "WEFT0027" || !strings.Contains(diags[0].Message, "live is not supported in island") || diags[0].Line != 5 {
 		t.Errorf("in an island: %v", diags)
+	}
+}
+
+// Text can start with a word that has a meaning after an await block, and a form in a
+// live block can have its address.
+func TestLiveThenText(t *testing.T) {
+	src := "package views\n\ncomponent P(x X, editForm EditFormState) {\n\tlive n := x {\n\t\t<form action={editForm.URL}>{n}</form>\n\t}\n\tpending {count}\n}\n"
+	if _, diags := CompileAssets("page.weft", []byte(src)); len(diags) != 0 {
+		t.Error(diags)
+	}
+	if got, err := Format("page.weft", []byte(src), nil); err != nil || string(got) != src {
+		t.Errorf("formatted, with %v:\n%s", err, got)
 	}
 }
 

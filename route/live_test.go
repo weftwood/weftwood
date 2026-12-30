@@ -3,10 +3,12 @@ package route
 import (
 	"bufio"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -643,5 +645,245 @@ func TestLiveRelay(t *testing.T) {
 		if err := LiveChanged(message); want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
 			t.Errorf("%q: %v, want %q", message, err, want)
 		}
+	}
+}
+
+// A load that fails leaves the pages at the newest value, not at the first.
+func TestLiveKeepsTheNewestAfterAnError(t *testing.T) {
+	v := newLiveValue()
+	v.set("a", "one")
+	v.set("b", "other")
+	page := Stage{Live: true, Prepare: func(r *http.Request, _ *Document) (View, error) {
+		a, err := v.source.Get(r, "a")
+		if err != nil {
+			return View{}, err
+		}
+		b, err := v.source.Get(r, "b")
+		return View{Render: func(w io.Writer, _ render.Children) error {
+			if err := showLive(a, "a")(w); err != nil {
+				return err
+			}
+			return showLive(b, "b")(w)
+		}}, err
+	}}
+	failed := make(chan error, 10)
+	srv := liveServer(t, Options{OnError: func(_ *http.Request, _ int, err error) { failed <- err }}, Endpoint{Pattern: "/{$}", Page: page})
+	_, _, has := getPage(t, srv.URL)
+	s := openLive(t, srv.URL, has)
+	v.set("a", "two")
+	s.until("<b>two</b>")
+
+	v.fail(errors.New("no database"))
+	v.source.Changed("a")
+	<-failed
+	s.quiet(50 * time.Millisecond)
+	v.fail(nil)
+	v.set("b", "third") // renders all blocks again
+	if p := s.next(); p.HTML != "<b>third</b>" {
+		t.Errorf("got %+v", p)
+	}
+}
+
+// Someone who comes just after a thing was deleted and made again sees it.
+func TestLiveIgnoresOldErrors(t *testing.T) {
+	v := newLiveValue()
+	v.set("a", "one")
+	srv := liveServer(t, Options{}, Endpoint{Pattern: "/{$}", Page: Stage{Live: true, Prepare: func(r *http.Request, _ *Document) (View, error) {
+		l, err := v.source.Get(r, "a")
+		if err == nil {
+			// The source learns that it is gone, and Get that it is not.
+			l.topic.mu.Lock()
+			l.topic.err, l.topic.seq = NotFound(), l.topic.seq+1
+			l.topic.mu.Unlock()
+			l, err = v.source.Get(r, "a")
+		}
+		return View{Render: func(w io.Writer, _ render.Children) error { return showLive(l, "page")(w) }}, err
+	}}})
+	if p := openLive(t, srv.URL, "").next(); p.HTML != "<b>one</b>" {
+		t.Errorf("got %+v", p)
+	}
+}
+
+// A component with a live block can be in another one. When its value is gone, so
+// may be the page.
+func TestLiveNestedEnds(t *testing.T) {
+	v := newLiveValue()
+	v.set("outer", "one")
+	v.set("inner", "two")
+	srv := liveServer(t, Options{}, Endpoint{Pattern: "/{$}", Page: Stage{Live: true, Prepare: func(r *http.Request, _ *Document) (View, error) {
+		outer, err := v.source.Get(r, "outer")
+		if err != nil {
+			return View{}, err
+		}
+		inner, err := v.source.Get(r, "inner")
+		return View{Render: func(w io.Writer, _ render.Children) error {
+			return LiveBlock(w, outer, "outer", showLive(inner, "inner"))
+		}}, err
+	}}})
+	_, _, has := getPage(t, srv.URL)
+	s := openLive(t, srv.URL, has)
+	v.mu.Lock()
+	delete(v.values, "inner")
+	v.mu.Unlock()
+	v.source.Changed("inner")
+	s.ended()
+	if res := openLive(t, srv.URL, has).res; res.StatusCode != http.StatusNoContent {
+		t.Errorf("status %d", res.StatusCode)
+	}
+}
+
+// A page that decides while it renders that the visitor may not see it does not
+// send the blocks that it had until then.
+func TestLiveForbiddenWhileRendering(t *testing.T) {
+	v := newLiveValue()
+	v.set("a", "secret")
+	srv := liveServer(t, Options{}, Endpoint{Pattern: "/{$}", Page: Stage{Live: true, Prepare: func(r *http.Request, _ *Document) (View, error) {
+		l, err := v.source.Get(r, "a")
+		return View{Render: func(w io.Writer, _ render.Children) error {
+			if err := showLive(l, "page")(w); err != nil {
+				return err
+			}
+			return Status(http.StatusForbidden)
+		}}, err
+	}}})
+	s := openLive(t, srv.URL, "")
+	if s.res.StatusCode != http.StatusNoContent {
+		t.Errorf("status %d", s.res.StatusCode)
+	}
+	s.ended()
+}
+
+func TestLiveForgetsTopics(t *testing.T) {
+	// A function that outlives its request asks for a value.
+	v := newLiveValue()
+	v.set("a", "one")
+	asked := make(chan struct{})
+	srv := liveServer(t, Options{OnError: func(*http.Request, int, error) {}}, Endpoint{Pattern: "/{$}", Page: Stage{Live: true, Prepare: func(r *http.Request, _ *Document) (View, error) {
+		Go(r, func(ctx context.Context) (string, error) {
+			defer close(asked)
+			<-ctx.Done()
+			_, err := v.source.Get(r, "a")
+			return "", err
+		})
+		return View{}, errors.New("broken")
+	}}})
+	openLive(t, srv.URL, "")
+	<-asked
+	if v.topics() != 0 {
+		t.Error("the source still has a value that no page shows")
+	}
+
+	// NaN is not equal to itself, so a map cannot find it again.
+	source := NewLive("nan", func(context.Context, float64) (string, error) { return "ok", nil })
+	srv = liveServer(t, Options{}, Endpoint{Pattern: "/{$}", Page: Stage{Live: true, Prepare: func(r *http.Request, _ *Document) (View, error) {
+		l, err := source.Get(r, math.NaN())
+		return View{Render: func(w io.Writer, _ render.Children) error { return showLive(l, "page")(w) }}, err
+	}}})
+	s := openLive(t, srv.URL+"/?weft-live=once", "")
+	if p := s.next(); p.HTML != "<b>ok</b>" {
+		t.Errorf("got %+v", p)
+	}
+	s.ended()
+	source.mu.Lock()
+	defer source.mu.Unlock()
+	if len(source.topics) != 0 {
+		t.Error("the source keeps a key that it cannot find")
+	}
+}
+
+// Late sections come when they are ready, and the blocks in them have the same IDs
+// as for a live request, which renders them in order.
+func TestLiveInLateSections(t *testing.T) {
+	v := newLiveValue()
+	v.set("a", "one")
+	second := make(chan struct{})
+	section := func(w io.Writer, name string, l Later[Live[string]]) error {
+		return Await(w, l, func(w io.Writer) error {
+			return LiveBlock(w, AwaitValue(l), "same", func(w io.Writer) error {
+				_, err := io.WriteString(w, name+" "+LiveValue(AwaitValue(l)))
+				return err
+			})
+		}, nil, nil)
+	}
+	srv := liveServer(t, Options{}, Endpoint{
+		Pattern: "/{$}",
+		Layouts: []Stage{{ID: "root", Prepare: PrepareDocument}},
+		Page: Stage{Live: true, Prepare: func(r *http.Request, _ *Document) (View, error) {
+			live := isLiveRequest(r)
+			first := Go(r, func(context.Context) (Live[string], error) {
+				if !live {
+					<-second
+					time.Sleep(50 * time.Millisecond)
+				}
+				return v.source.Get(r, "a")
+			})
+			last := Go(r, func(context.Context) (Live[string], error) {
+				if !live {
+					time.Sleep(2 * lateGraceDefault)
+					close(second)
+				}
+				return v.source.Get(r, "a")
+			})
+			return View{Render: func(w io.Writer, _ render.Children) error {
+				if err := section(w, "first", first); err != nil {
+					return err
+				}
+				return section(w, "last", last)
+			}}, nil
+		}},
+	})
+	_, body, has := getPage(t, srv.URL)
+	if first, last := strings.Index(body, "first one"), strings.Index(body, "last one"); last < 0 || first < last {
+		t.Fatalf("the page does not have the last section first:\n%s", body)
+	}
+	openLive(t, srv.URL+"/?weft-live=once", has).ended()
+	v.set("a", "two")
+	s := openLive(t, srv.URL+"/?weft-live=once", has)
+	for _, name := range []string{"first", "last"} {
+		if p := s.next(); p.HTML != name+" two" || !strings.Contains(body, p.ID+"-->"+name) {
+			t.Errorf("got %+v for\n%s", p, body)
+		}
+	}
+	s.ended()
+}
+
+// A cache must not keep a page for the address of a live request, and a message
+// waits for a page that people see.
+func TestLiveCachesAndMessages(t *testing.T) {
+	v := newLiveValue()
+	v.set("a", "one")
+	srv := liveServer(t, Options{}, Endpoint{Pattern: "/{$}", Page: Stage{Live: true, Prepare: func(r *http.Request, _ *Document) (View, error) {
+		CacheControl(r, Public(time.Hour, 0))
+		l, err := v.source.Get(r, "a")
+		flash := Flashed(r)
+		return View{Render: func(w io.Writer, _ render.Children) error {
+			return LiveBlock(w, l, "page", func(w io.Writer) error {
+				_, err := io.WriteString(w, LiveValue(l)+flash.Text)
+				return err
+			})
+		}}, err
+	}}})
+	for query, want := range map[string]string{"/": "public", "/?weft-live=stream": "no-store", "/?a=1&weft-live=once": "no-store"} {
+		res, err := http.Get(srv.URL + query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if got := res.Header.Get("Cache-Control"); !strings.Contains(got, want) {
+			t.Errorf("%s: Cache-Control %q, want %s", query, got, want)
+		}
+	}
+
+	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/?weft-live=once", nil)
+	req.Header.Set("Weft-Live", "1")
+	req.AddCookie(&http.Cookie{Name: flashCookie, Value: base64.RawURLEncoding.EncodeToString([]byte("ok\nSaved"))})
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	body, _ := io.ReadAll(res.Body)
+	if len(res.Cookies()) != 0 || strings.Contains(string(body), "Saved") || !strings.Contains(string(body), `"one"`) {
+		t.Errorf("cookies %v, body %s", res.Cookies(), body)
 	}
 }

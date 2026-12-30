@@ -275,3 +275,86 @@ test("stops for good when the server says so, and comes back after an error", as
     assert.equal(document.documentElement.getAttribute("data-weft-live"), "on");
   } finally { Math.random = random; }
 });
+
+test("keeps what is as before where something was added", async () => {
+  const log = [];
+  for (const name of ["Keep", "Child"]) rt.island(name, () => { log.push(name); rt.onCleanup(() => log.push(`no ${name}`)); });
+  const rest = `<div data-island="Keep" data-state='{"v":1}'>0</div><div><div data-island="Child" data-state='{"v":1}'>0</div></div> <p>a</p>`;
+  await show(`<main>${block("a", rest)}</main>`);
+  last().send("a", "h1", `<div>banner</div><p>new</p> ${rest}`);
+  await tick();
+  assert.equal(document.querySelector("main").textContent, "bannernew 00 a");
+  // The same nodes, some of them changed.
+  last().send("a", "h2", `<div>banner 2</div><p>new</p> ${rest.replace(">a<", ">b<")}`);
+  await tick();
+  assert.deepEqual(log, ["Keep", "Child"]);
+  // The state of an island goes with its name, not with its place among the elements.
+  last().send("a", "h3", rest);
+  await tick();
+  assert.deepEqual(log, ["Keep", "Child"]);
+  const keep = rest.slice(0, rest.indexOf("<div><div"));
+  last().send("a", "h4", `${keep}<div>x</div>`);
+  await tick();
+  last().send("a", "h5", `<div>x 2</div>${keep}`);
+  await tick();
+  assert.deepEqual(log, ["Keep", "Child", "no Child"]);
+
+  // When there are as many as before, nothing moves.
+  const cells = (s) => [...s].map((c) => `<b>${c}</b>`).join("");
+  last().send("a", "h6", cells("010"));
+  await tick();
+  const was = [...document.querySelectorAll("b")];
+  last().send("a", "h7", cells("100"));
+  await tick();
+  assert.equal(document.querySelector("main").textContent, "100");
+  assert.ok([...document.querySelectorAll("b")].every((n, i) => n === was[i]));
+  await show("");
+});
+
+test("shows no state on a page without live blocks", async () => {
+  const button = `<button data-weft-pause="live">Pause</button>`, state = () => document.documentElement.getAttribute("data-weft-live");
+  await show(button + block("a", "1"));
+  assert.equal(state(), "on");
+  await show(button);
+  assert.equal(state(), null);
+  document.querySelector("button").click();
+  assert.equal(state(), null);
+  document.querySelector("button").click();
+  assert.equal(state(), null);
+});
+
+test("polls when streams are cut off, but not after one cut or an outage", async () => {
+  const { random } = Math, { setTimeout: wait } = globalThis;
+  const mode = () => /weft-live=(\w+)/.exec(asked.at(-1).url)[1];
+  Math.random = () => 0;
+  globalThis.setTimeout = (f, ms, ...a) => wait(f, ms === 5e3 ? 1 : ms, ...a); // between polls
+  const next = async () => {
+    const n = asked.length;
+    last().end();
+    for (let i = 0; asked.length === n || !last().open; i++) { assert.ok(i < 500, "no request"); await tick(1); }
+  };
+  const polls = async () => { let n = 0; for (; mode() === "once"; n++) await next(); return n; };
+  try {
+    await show(block("p", "1"));
+    await polls(); // that an earlier test has left
+    await next();
+    assert.equal(mode(), "stream");
+    await next();
+    assert.equal(mode(), "once");
+    const first = await polls();
+    await next();
+    assert.equal(await polls(), 2 * first);
+
+    // While the server is gone, no request works, and afterwards streams may.
+    answer = "down";
+    last().end();
+    while (asked.length < 100) await tick(1);
+    answer = "stream";
+    while (!last().open) await tick(1);
+    const n = await polls();
+    assert.ok(n <= 12, `${n} polls after an outage`);
+  } finally {
+    Math.random = random;
+    globalThis.setTimeout = wait;
+  }
+});

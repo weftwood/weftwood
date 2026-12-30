@@ -2,11 +2,11 @@
 import { activateTree, deactivate, move } from "./index.js";
 
 const PAUSE = "[data-weft-pause=live]";
-let blocks = new Map(), paused, on, ctl, hide, wake, at;
+let blocks = new Map(), paused, on, ctl, hide, wake, at, sure;
 // How often to ask before trying a stream again, on a network that holds streams back.
-let polls = 0, probe = 12;
+let polls = 0, probe = 12, cut = 0;
 
-const state = (s) => document.documentElement.setAttribute("data-weft-live", s);
+const state = (s, el = document.documentElement) => s ? el.setAttribute("data-weft-live", s) : el.removeAttribute("data-weft-live");
 const key = (n) => n.id || n.getAttribute?.("data-k");
 const range = (b, out = []) => {
   for (let n = b.start; (n = n.nextSibling) !== b.end; ) out.push(n);
@@ -24,33 +24,54 @@ const drop = (n) => {
 // menu, a class. Returns false for a node to replace.
 const patch = (n, a, b) => {
   if (!a.getAttributeNames) { if (a.data !== b.data) n.data = b.data; return 1; }
+  if (a.isEqualNode(b)) return 1;
   // An island renders itself. With other props, it starts again.
-  if (a.dataset?.island || b.dataset?.island) return a.isEqualNode(b);
+  if (a.dataset?.island || b.dataset?.island) return;
+  // What someone is typing stays, too.
+  const typing = n === document.activeElement && n.value !== a.defaultValue, text = b.defaultValue;
   for (const k of new Set([...a.getAttributeNames(), ...b.getAttributeNames()]))
-    if (a.getAttribute(k) !== b.getAttribute(k)) b.hasAttribute(k) ? n.setAttribute(k, b.getAttribute(k)) : n.removeAttribute(k);
-  patchAll(n, [...n.childNodes], [...a.childNodes], [...b.childNodes], null);
+    if (a.getAttribute(k) !== b.getAttribute(k)) b.hasAttribute(k) ? n.setAttributeNode(b.getAttributeNode(k).cloneNode()) : n.removeAttribute(k);
+  // A custom element may have filled itself before the first look at it.
+  if (sure || b.firstChild || !/-/.test(n.nodeName)) patchAll(n, [...n.childNodes], [...a.childNodes], [...b.childNodes], null);
+  // Once a field has been used, its attributes alone do not change it.
+  if (n.select && !typing && a.defaultValue !== text) n.value = text;
+  if (a.defaultChecked !== b.defaultChecked) n.checked = b.defaultChecked;
+  if (a.defaultSelected !== b.defaultSelected) n.selected = b.defaultSelected;
   return 1;
 };
 
 const patchAll = (parent, nodes, was, now, end) => {
   // Something else has added or removed nodes here, so replace them all.
   if (nodes.length !== was.length || nodes.some((n, i) => n.nodeName !== was[i].nodeName)) was = [];
-  const keyed = new Map(was.map((n, i) => [key(n), i])), kept = new Set();
-  let next = 0;
+  const from = new Map(), used = new Set(), kept = new Set();
+  // Pairs the nodes that have the same ID, in order.
+  const pair = (id) => {
+    const ids = new Map();
+    was.forEach((n, i) => {
+      const k = !used.has(i) && id(n);
+      if (k) ids.has(k) ? ids.get(k).push(i) : ids.set(k, [i]);
+    });
+    for (const n of now) {
+      const i = from.has(n) ? null : ids.get(id(n))?.shift();
+      if (i != null) from.set(n, i), used.add(i);
+    }
+  };
+  const kind = (n) => !key(n) && n.nodeName + (n.dataset?.island || "");
+  pair((n) => key(n) && n.nodeName + key(n));
+  // Where nodes were added or removed, those that are as before stay.
+  if (was.map(kind) + "" !== now.map(kind) + "") pair((n) => !key(n) && n.outerHTML);
+  pair(kind);
   const out = now.map((n) => {
-    const k = key(n);
-    const i = k ? keyed.get(k) ?? -1 : was.findIndex((w, j) => j >= next && !key(w) && w.nodeName === n.nodeName);
-    if (i < 0 || kept.has(nodes[i]) || was[i].nodeName !== n.nodeName) return n;
-    if (!k) next = i + 1;
-    if (!patch(nodes[i], was[i], n)) return n;
+    const i = from.get(n);
+    if (i == null || !patch(nodes[i], was[i], n)) return n;
     kept.add(nodes[i]);
     return nodes[i];
   });
   for (const n of nodes) kept.has(n) || drop(n);
   let at = nodes.find((n) => kept.has(n)) ?? end;
   for (const n of out) {
-    // When the node after this one is next, this one goes further down, and only it moves.
-    if (n === at || (at !== end && n === at.nextSibling)) at = n.nextSibling;
+    // When the element after this one is next, this one goes further down, and only it moves.
+    if (n === at || (n.getAttributeNames && at !== end && n === at.nextSibling)) at = n.nextSibling;
     else move(parent, n, at);
   }
 };
@@ -61,7 +82,9 @@ const update = ([id, hash, html]) => {
   const r = document.createRange();
   r.selectNode(b.start); // so that a <tr> is parsed as part of its table
   const now = [...r.createContextualFragment(html).childNodes], was = copy(now);
+  sure = b.sure;
   patchAll(parent, range(b), b.was, now, b.end);
+  b.sure = 1;
   b.was = was;
   b.hash = hash;
   activateTree(parent);
@@ -107,14 +130,17 @@ const run = async () => {
       }
     } catch {}
     clearTimeout(timer);
+    req.abort();
     if (signal.aborted) return;
     if (!got) { fails++; state("off"); }
     const short = Date.now() - t < 5e3;
-    if (once) polls = got ? polls - 1 : 0;
-    else if (got ? short : late || fails > 1) {
+    if (got && !once) cut = short ? cut + 1 : 0;
+    if (once && got) polls--;
+    else if (once) polls = 0, probe = 12; // The server was gone, so this was not about streams.
+    else if (got ? cut > 1 : late || fails > 1) {
       polls = probe;
       probe = Math.min(2 * probe, 360);
-    } else if (got) probe = 12;
+    } else if (!cut && got) probe = 12;
     // Not all visitors at the same time, after the server was gone.
     const ms = !got ? Math.random() * Math.min(3e4, 1e3 * 2 ** fails) : once || polls ? 5e3 : Math.random() * 2e3;
     await new Promise((r) => { wake = r; setTimeout(r, ms); });
@@ -140,7 +166,7 @@ const find = () => {
   mark();
   if (!same) {
     stop();
-    paused && blocks.size ? state("paused") : start();
+    blocks.size ? paused ? state("paused") : start() : state();
   }
 };
 
@@ -158,7 +184,7 @@ export function startLive() {
     paused = !paused;
     mark();
     stop();
-    paused ? state("paused") : start();
+    paused && blocks.size ? state("paused") : start();
   });
   // Browsers allow six connections to a site over HTTP/1.1, for all tabs together.
   document.addEventListener("visibilitychange", () => {

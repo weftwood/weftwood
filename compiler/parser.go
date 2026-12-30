@@ -5,6 +5,7 @@ import (
 	goparser "go/parser"
 	"go/token"
 	"html"
+	"regexp"
 	"strings"
 )
 
@@ -20,6 +21,7 @@ type parser struct {
 	island       bool
 	svg          bool
 	inLive       bool
+	forms        []string // parameters of the component with the state of a form
 	masked       []byte
 	packageName  string
 	lineName     string
@@ -165,6 +167,12 @@ func (p *parser) parseComponent() component {
 		return c
 	}
 	c.params = p.params(params)
+	p.forms = nil
+	for _, param := range c.params {
+		if strings.HasSuffix(param.typ.text, "FormState") {
+			p.forms = append(p.forms, regexp.QuoteMeta(param.name.text))
+		}
+	}
 	p.goSpace()
 	if !p.take("{") {
 		if p.word("island") {
@@ -444,10 +452,23 @@ func (p *parser) parseAwait(kind fragment) awaitNode {
 	if live {
 		outer := p.inLive
 		p.inLive = true
+		start := p.i
 		a.body = p.block()
 		p.inLive = outer
+		if len(p.forms) > 0 {
+			state := regexp.MustCompile(`\b(?:` + strings.Join(p.forms, "|") + `)\.(?:Fields|Values|Error|Submitted)\b`)
+			if at := state.FindStringIndex(p.src[start:p.i]); at != nil {
+				p.span(fragment{p.src[start+at[0] : start+at[1]], start + at[0]}, awaitError, "what people have sent is not there when a live block updates, so errors would disappear at once; put the fields and errors of the form outside the live block")
+			}
+		}
 		for _, word := range []string{"pending", "failed"} {
+			end := p.i
 			if kw, ok := p.takeClause(word); ok {
+				// Not text with a value, as in: pending {count}
+				if rest := strings.TrimLeft(p.src[p.i:], " \t\r"); rest != "" && rest[0] != '\n' && rest[0] != '<' {
+					p.i = end
+					continue
+				}
 				p.span(kw, awaitError, "a live block has no %s part, since its value is there when the page is sent; for a slow one, put the live block in an await block", word)
 				_ = p.block()
 			}

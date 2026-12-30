@@ -366,6 +366,7 @@ func (rt *router) renderStatus(req *request, endpoint *Endpoint, status int) int
 	buf.Reset()
 	req.noStream = true
 	req.state.setErrorStatus(status)
+	req.state.restartLive() // The visitor may not see those of the page.
 	boundary := endpoint.Error
 	if status == http.StatusNotFound {
 		boundary = endpoint.NotFound
@@ -386,6 +387,7 @@ func (rt *router) renderStatus(req *request, endpoint *Endpoint, status int) int
 		boundaryMark := req.state.beginStage()
 		if err := req.attempt(endpoint.Layouts[:n], boundary.Stage); err != nil {
 			req.state.rollbackTo(boundaryMark)
+			req.state.restartLive()
 			rt.reportError(req.r, http.StatusInternalServerError, err)
 			buf.Reset()
 			status = http.StatusInternalServerError
@@ -437,6 +439,9 @@ func isCrossOriginRedirect(r *http.Request, location string) bool {
 func (req *request) write(w http.ResponseWriter, status int) {
 	customETag, hasCustomETag := req.state.applyHeaders(w)
 	req.showFlash(w.Header())
+	if hasLiveAddress(req.r) {
+		w.Header()["Cache-Control"] = noStoreHeader
+	}
 	req.send(w, status, "text/html; charset=utf-8", customETag, hasCustomETag)
 }
 

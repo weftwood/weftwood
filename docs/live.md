@@ -58,6 +58,10 @@ at once, and costs next to nothing when nobody looks at the value.
 in a layout, in a `<tbody>` or in an `await` block. It can hold components and islands. It
 cannot hold another live block, an `await` block or `{children}` (`WEFT0027`).
 
+An update shows what loading the page again would show. So a message for one time does not
+belong in a block: put the fields and errors of a [form](routing.md#forms-and-actions) and a `Flashed`
+message outside it. For the state of a form, the compiler tells you (`WEFT0027`).
+
 ## The key says who may see it
 
 After a change, the source loads the value once for each key, however many pages show it.
@@ -82,7 +86,8 @@ are reading the same one.
 
 The browser changes only what is different between the old and the new markup of the server.
 So the text in a field, the place of the cursor, an open `<details>`, scrolling and the
-focus stay, unless the server changes that very thing.
+focus stay, unless the server changes that very thing. Even then, a field keeps what
+someone is typing in it.
 
 - Give the items of a list an `id`, or `data-k` with a unique value. Then an item that
   moves keeps its state.
@@ -116,7 +121,7 @@ matters, inside the block, and not to a whole list.
 | `on` | The page is up to date. |
 | `off` | The server cannot be reached. The page keeps trying. |
 | `paused` | The visitor has paused the updates. |
-| `ended` | The page, or the visitor's access to it, is gone. |
+| `ended` | The page, or the visitor's access to it, is gone. The page asks once more when its tab is shown again. |
 
 ```css
 [data-weft-live="off"] main::before { content: "Reconnecting…"; }
@@ -140,7 +145,7 @@ All blocks of a page share one connection.
 - **Many changes.** Changes less than a tenth of a second apart are shown together.
 - **Slow networks and proxies.** Some networks hold a stream back until it is complete.
   The browser notices after ten seconds, asks every five seconds instead, and tries a
-  stream again later.
+  stream again later. It does the same where streams are cut off.
 - **Hidden tabs** close their connection after ten seconds and catch up when they are
   shown. Over HTTP/1.1, browsers allow only six connections to a site for all tabs together,
   so serve the app over HTTP/2, which nearly every proxy does.
@@ -148,7 +153,7 @@ All blocks of a page share one connection.
   `route.Options.OnError`, pages keep what they show, and the source tries again. When the
   function returns `route.NotFound()`, pages keep what they show and stop.
 
-The module for this is under 2 kB, and only pages with live blocks load it. An open page
+The module for this is about 2 kB, and only pages with live blocks load it. An open page
 costs the server less than 80 kB of memory, and a change reaches 1,000 open pages in about
 20 milliseconds on a laptop.
 

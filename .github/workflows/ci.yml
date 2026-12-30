@@ -153,7 +153,7 @@ jobs:
           npx --yes esbuild@0.28.2 src/live.js --bundle --minify --format=esm --target=es2020 --external:./index.js --outfile=/tmp/live.js
           live_bytes=$(gzip -9c < /tmp/live.js | wc -c)
           echo "live: $(wc -c < /tmp/live.js) B min, $live_bytes B min+gzip"
-          test "$live_bytes" -le 2000
+          test "$live_bytes" -le 2250
       - name: Check shader module size
         run: |
           npx --yes esbuild@0.28.2 src/shader.js --bundle --minify --format=esm --target=es2020 --external:./index.js --outfile=/tmp/shader.js

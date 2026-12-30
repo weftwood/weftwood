@@ -514,6 +514,7 @@ class Attr {
   set value(v) { if (this.ownerElement) this.ownerElement.setAttribute(this.name, v); else this._value = String(v); }
   get nodeValue() { return this.value; }
   get textContent() { return this.value; }
+  cloneNode() { const a = new Attr(null, this.name); a.value = this.value; return a; }
 }
 class NamedNodeMap extends Array {
   item(i) { return this[i] ?? null; }
