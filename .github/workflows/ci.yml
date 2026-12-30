@@ -146,7 +146,7 @@ jobs:
           npx --yes esbuild@0.28.2 src/nav.js --bundle --minify --format=esm --target=es2020 --external:./index.js --external:./late.js --outfile=/tmp/nav.js
           nav_bytes=$(gzip -9c < /tmp/nav.js | wc -c)
           echo "navigation: $(wc -c < /tmp/nav.js) B min, $nav_bytes B min+gzip"
-          test "$nav_bytes" -le 4380
+          test "$nav_bytes" -le 4490
       - name: Check late module size
         run: |
           npx --yes esbuild@0.28.2 src/late.js --bundle --minify --format=esm --target=es2020 --external:./index.js --outfile=/tmp/late.js

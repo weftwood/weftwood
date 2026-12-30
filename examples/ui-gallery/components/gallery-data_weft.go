@@ -30,7 +30,7 @@ const galleryPageSize = 5
 
 // DataShowcase demonstrates DatePicker and Table with real server sorting and paging.
 
-//line gallery-data.weft:134:1
+//line gallery-data.weft:138:1
 type invoicePage struct {
 	Rows        []galleryInvoice
 	Sort        TableSorting
@@ -200,7 +200,7 @@ func DataShowcase(__weftW __weftIO.Writer, __weftProps DataShowcaseProps, __weft
 		return __weftErr
 	}
 	if __weftErr := /*line gallery-data.weft:47:3*/ Card(__weftW, CardProps{}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 9, "<section class=\"grid gap-4\" aria-labelledby=\"invoices-heading\"><div class=\"flex flex-wrap items-end justify-between gap-4\"><div><h3 id=\"invoices-heading\" class=\"text-base font-semibold\">Invoices</h3><p class=\"mt-1 text-sm text-ui-muted-foreground\">Sorting and pages are links, and need no JavaScript.</p></div><form class=\"flex flex-wrap items-end gap-2\" method=\"get\" action=\"/\"><div class=\"gallery-field\">"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 9, "<section class=\"grid gap-4\" aria-labelledby=\"invoices-heading\"><div class=\"flex flex-wrap items-end justify-between gap-4\"><div><h3 id=\"invoices-heading\" class=\"text-base font-semibold\">Invoices</h3><p class=\"mt-1 text-sm text-ui-muted-foreground\">Sorting and pages are links, and need no JavaScript.</p></div><form class=\"flex flex-wrap items-end gap-2\" method=\"get\" action=\"/\" data-weft-scroll=\"off\"><div class=\"gallery-field\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := /*line gallery-data.weft:56:8*/ Label(__weftW, LabelProps{
@@ -307,7 +307,7 @@ func DataShowcase(__weftW __weftIO.Writer, __weftProps DataShowcaseProps, __weft
 			if __weftErr := /*line gallery-data.weft:78:6*/ Table(__weftW, TableProps{
 				/*line gallery-data.weft:78:12*/ Label: /*line gallery-data.weft:78:19*/ "Invoices",
 			}, func(__weftW __weftIO.Writer) __weftError {
-				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 29, "<thead><tr><th scope=\"col\">Invoice</th><th scope=\"col\">Customer</th><th scope=\"col\">Date</th><th scope=\"col\">Status</th><th scope=\"col\" class=\"ui-num\">Amount</th></tr></thead><tbody><tr><td colspan=\"5\">No invoices match this filter. <a class=\"underline\" href=\"/\">Clear filters</a> to see all invoices.</td></tr></tbody>"); __weftErr != __weftOK {
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 29, "<thead><tr><th scope=\"col\">Invoice</th><th scope=\"col\">Customer</th><th scope=\"col\">Date</th><th scope=\"col\">Status</th><th scope=\"col\" class=\"ui-num\">Amount</th></tr></thead><tbody><tr><td colspan=\"5\">No invoices match this filter. <a class=\"underline\" href=\"/\" data-weft-scroll=\"off\">Clear filters</a> to see all invoices.</td></tr></tbody>"); __weftErr != __weftOK {
 					return __weftErr
 				}
 				return __weftOK
@@ -381,104 +381,123 @@ func DataShowcase(__weftW __weftIO.Writer, __weftProps DataShowcaseProps, __weft
 					return __weftErr
 				}
 				for /*line gallery-data.weft:110:11*/ _, row := range view.Rows {
-					if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 37, "<tr><td>"); __weftErr != __weftOK {
-						return __weftErr
-					}
-					if __weftErr := /*line gallery-data.weft:113:11*/ Checkbox(__weftW, CheckboxProps{
-						/*line gallery-data.weft:113:20*/ ID:/*line gallery-data.weft:113:24*/ "pick-" + row.ID,
-						/*line gallery-data.weft:113:42*/ Name:/*line gallery-data.weft:113:48*/ "pick",
-					}, func(__weftW __weftIO.Writer) __weftError {
-						if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 38, "<span class=\"ui-sr-only\">Select "); __weftErr != __weftOK {
-							return __weftErr
-						}
-						if __weftErr := __weftRender.Value /*line gallery-data.weft:114:44*/ (__weftW, ( /*line gallery-data.weft:114:44*/ row.ID)); __weftErr != __weftOK {
-							return __weftErr
-						}
-						if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 39, "</span>"); __weftErr != __weftOK {
-							return __weftErr
-						}
-						return __weftOK
-					}); __weftErr != __weftOK {
-						return __weftErr
-					}
-					if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 40, "</td><td class=\"whitespace-nowrap font-medium\">"); __weftErr != __weftOK {
-						return __weftErr
-					}
-					if __weftErr := __weftRender.Value /*line gallery-data.weft:117:52*/ (__weftW, ( /*line gallery-data.weft:117:52*/ row.ID)); __weftErr != __weftOK {
-						return __weftErr
-					}
-					if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 41, "</td><td class=\"whitespace-nowrap\">"); __weftErr != __weftOK {
-						return __weftErr
-					}
-					if __weftErr := __weftRender.Value /*line gallery-data.weft:118:40*/ (__weftW, ( /*line gallery-data.weft:118:40*/ row.Customer)); __weftErr != __weftOK {
-						return __weftErr
-					}
-					if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 42, "</td><td class=\"whitespace-nowrap tabular-nums\">"); __weftErr != __weftOK {
-						return __weftErr
-					}
-					if __weftErr := __weftRender.Value /*line gallery-data.weft:119:53*/ (__weftW, ( /*line gallery-data.weft:119:53*/ row.Date)); __weftErr != __weftOK {
-						return __weftErr
-					}
-					if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 43, "</td><td>"); __weftErr != __weftOK {
-						return __weftErr
-					}
-					if __weftErr := /*line gallery-data.weft:120:14*/ Badge(__weftW, BadgeProps{
-						/*line gallery-data.weft:120:20*/ Variant: /*line gallery-data.weft:120:29*/ invoiceBadge(row.Status),
-					}, func(__weftW __weftIO.Writer) __weftError {
-						if __weftErr := __weftRender.Value /*line gallery-data.weft:120:56*/ (__weftW, ( /*line gallery-data.weft:120:56*/ row.Status)); __weftErr != __weftOK {
-							return __weftErr
-						}
-						return __weftOK
-					}); __weftErr != __weftOK {
-						return __weftErr
-					}
-					if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 44, "</td><td class=\"ui-num\">"); __weftErr != __weftOK {
-						return __weftErr
-					}
-					if __weftErr := __weftRender.Value /*line gallery-data.weft:121:29*/ (__weftW, ( /*line gallery-data.weft:121:29*/ formatCents(row.Cents))); __weftErr != __weftOK {
-						return __weftErr
-					}
-					if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 45, "</td><td class=\"text-end\">"); __weftErr != __weftOK {
-						return __weftErr
-					}
-					if __weftErr := /*line gallery-data.weft:122:31*/ Button(__weftW, ButtonProps{
-						/*line gallery-data.weft:122:38*/ Variant: /*line gallery-data.weft:122:47*/ "outline",
-					}, func(__weftW __weftIO.Writer) __weftError {
-						if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 46, "Inspect"); __weftErr != __weftOK {
-							return __weftErr
-						}
-						return __weftOK
-					}); __weftErr != __weftOK {
-						return __weftErr
-					}
-					if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 47, "</td></tr>"); __weftErr != __weftOK {
+					if __weftErr := /*line gallery-data.weft:111:9*/ InvoiceRow(__weftW, InvoiceRowProps{
+						/*line gallery-data.weft:111:20*/ Invoice: /*line gallery-data.weft:111:29*/ row,
+					}, __weftRender.NoChildren()); __weftErr != __weftOK {
 						return __weftErr
 					}
 				}
-				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 48, "</tbody>"); __weftErr != __weftOK {
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 37, "</tbody>"); __weftErr != __weftOK {
 					return __weftErr
 				}
 				return __weftOK
 			}); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := /*line gallery-data.weft:127:6*/ Pagination(__weftW, PaginationProps{
-				/*line gallery-data.weft:127:17*/ Page:/*line gallery-data.weft:127:23*/ view.Page,
-				/*line gallery-data.weft:127:34*/ Pages:/*line gallery-data.weft:127:41*/ view.Pages,
-				/*line gallery-data.weft:127:53*/ Query:/*line gallery-data.weft:127:60*/ Query,
-				/*line gallery-data.weft:127:67*/ Label:/*line gallery-data.weft:127:74*/ "Pages of invoices",
+			if __weftErr := /*line gallery-data.weft:115:6*/ Pagination(__weftW, PaginationProps{
+				/*line gallery-data.weft:115:17*/ Page:/*line gallery-data.weft:115:23*/ view.Page,
+				/*line gallery-data.weft:115:34*/ Pages:/*line gallery-data.weft:115:41*/ view.Pages,
+				/*line gallery-data.weft:115:53*/ Query:/*line gallery-data.weft:115:60*/ Query,
+				/*line gallery-data.weft:115:67*/ Label:/*line gallery-data.weft:115:74*/ "Pages of invoices",
 			}, __weftRender.NoChildren()); __weftErr != __weftOK {
 				return __weftErr
 			}
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 49, "</section>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 38, "</section>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		return __weftOK
 	}); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 50, "</section>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 39, "</section>"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	return __weftOK
+}
+
+// InvoiceRowProps holds the props for InvoiceRow.
+type InvoiceRowProps struct {
+	/*line gallery-data.weft:122:21*/ Invoice /*line gallery-data.weft:122:29*/ galleryInvoice
+}
+
+//line gallery-data.weft:122:6
+func InvoiceRow(__weftW __weftIO.Writer, __weftProps InvoiceRowProps, __weftChildren __weftRender.Children) error {
+	type __weftError = error
+	var __weftOK __weftError
+	Invoice := __weftProps.Invoice
+	_ = Invoice
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 40, "<tr><td>"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := /*line gallery-data.weft:125:4*/ Checkbox(__weftW, CheckboxProps{
+		/*line gallery-data.weft:125:13*/ ID:/*line gallery-data.weft:125:17*/ "pick-" + Invoice.ID,
+		/*line gallery-data.weft:125:39*/ Name:/*line gallery-data.weft:125:45*/ "pick",
+	}, func(__weftW __weftIO.Writer) __weftError {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 41, "<span class=\"ui-sr-only\">Select "); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.Value /*line gallery-data.weft:126:37*/ (__weftW, ( /*line gallery-data.weft:126:37*/ Invoice.ID)); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 42, "</span>"); __weftErr != __weftOK {
+			return __weftErr
+		}
+		return __weftOK
+	}); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 43, "</td><td class=\"whitespace-nowrap font-medium\">"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.Value /*line gallery-data.weft:129:45*/ (__weftW, ( /*line gallery-data.weft:129:45*/ Invoice.ID)); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 44, "</td><td class=\"whitespace-nowrap\">"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.Value /*line gallery-data.weft:130:33*/ (__weftW, ( /*line gallery-data.weft:130:33*/ Invoice.Customer)); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 45, "</td><td class=\"whitespace-nowrap tabular-nums\">"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.Value /*line gallery-data.weft:131:46*/ (__weftW, ( /*line gallery-data.weft:131:46*/ Invoice.Date)); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 46, "</td><td>"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := /*line gallery-data.weft:132:7*/ Badge(__weftW, BadgeProps{
+		/*line gallery-data.weft:132:13*/ Variant: /*line gallery-data.weft:132:22*/ invoiceBadge(Invoice.Status),
+	}, func(__weftW __weftIO.Writer) __weftError {
+		if __weftErr := __weftRender.Value /*line gallery-data.weft:132:53*/ (__weftW, ( /*line gallery-data.weft:132:53*/ Invoice.Status)); __weftErr != __weftOK {
+			return __weftErr
+		}
+		return __weftOK
+	}); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 47, "</td><td class=\"ui-num\">"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.Value /*line gallery-data.weft:133:22*/ (__weftW, ( /*line gallery-data.weft:133:22*/ formatCents(Invoice.Cents))); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 48, "</td><td class=\"text-end\">"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := /*line gallery-data.weft:134:24*/ Button(__weftW, ButtonProps{
+		/*line gallery-data.weft:134:31*/ Variant: /*line gallery-data.weft:134:40*/ "outline",
+	}, func(__weftW __weftIO.Writer) __weftError {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 49, "Inspect"); __weftErr != __weftOK {
+			return __weftErr
+		}
+		return __weftOK
+	}); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 50, "</td></tr>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

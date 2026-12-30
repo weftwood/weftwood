@@ -18,6 +18,7 @@ func newHandler() http.Handler {
 	pages := app.Routes(route.Options{
 		Assets: webassets.Build,
 		Styles: []string{"style"}, Scripts: []string{"gallery"},
+		Navigation: true,
 	})
 	mux := http.NewServeMux()
 	mux.Handle("/theme", route.ThemeHandler("/"))

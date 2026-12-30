@@ -312,8 +312,9 @@ always a page that exists. Then write the table as usual:
 <Pagination Page={data.Page} Pages={data.Pages} Query={data.Query} Label="Pages of orders" />
 ```
 
-The links keep the rest of the address, such as filters. A new order starts at the first
-page. Cells with `class="ui-num"` line up their digits.
+The links keep the rest of the address, such as filters, and the page does not scroll. A
+form with filters can [do the same](navigation.md#focus-scroll-and-announcements). A new
+order starts at the first page. A row can be a component of its own. Cells with `class="ui-num"` line up their digits.
 
 ### Dates
 
@@ -384,9 +385,13 @@ For eager mounting, your entry can use:
 ```typescript
 import { mountCombobox } from "../components/combobox.ts";
 
-for (const widget of document.querySelectorAll<HTMLElement>("[data-ui-combobox]")) {
-  mountCombobox(widget);
+let cleanups: (() => void)[] = [];
+function mount() {
+  for (const cleanup of cleanups) cleanup();
+  cleanups = [...document.querySelectorAll<HTMLElement>("[data-ui-combobox]")].map(mountCombobox);
 }
+mount();
+addEventListener("weft:change", mount); // after enhanced navigation
 ```
 
 The adapter manages the listbox with DOM attributes and text properties.

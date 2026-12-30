@@ -207,7 +207,7 @@ const tests = {
     await click('[data-date="2026-01-15"]');
     await check("choosing a date", `document.querySelector("[name=due]").value === "2026-01-15" && document.activeElement.matches(".ui-date-trigger")`);
     await click('.ui-sort[href*="sort=amount"]');
-    await check("sorting a table", `location.search === "?due=2026-01-31&sort=amount&status=Paid" && !!document.querySelector("[aria-sort=ascending] [href*=desc]")`);
+    await check("sorting a table", `scrollY > 0 && document.activeElement.textContent === "Amount" && location.search === "?due=2026-01-31&sort=amount&status=Paid" && !!document.querySelector("[aria-sort=ascending] [href*=desc]")`);
   },
 
   async live() {
