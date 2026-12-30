@@ -89,7 +89,7 @@ on save.
 - Lines are indented with tabs, one more for each line with an open tag or block.
 - Your line breaks stay, whatever the length of the lines. Several blank lines become
   one. A `}` and its `else`, `pending` or `failed` go on one line.
-- Go code, expressions and headers of `if`, `for` and `await` look as gofmt writes
+- Go code, expressions and headers of `if`, `for`, `await` and `live` look as gofmt writes
   them. Expressions and headers with comments stay as they are.
 - Tags have one space between attributes and before `/>`, and none around `=`.
 - An island's `<script>` moves as a whole to one tab below its tag. Its own style
@@ -384,7 +384,7 @@ diagnostic on stderr. Filesystem and staleness messages still use plain text.
 | WEFT0024 | Error | Invalid form struct field or constraint tag |
 | WEFT0025 | Error | Invalid use of a generated form control, or of `value={...}` on a `<select>` |
 | WEFT0026 | Error | Invalid GLSL shader fence, directive, or uniform declaration |
-| WEFT0027 | Error | `await` block used inside an island component |
+| WEFT0027 | Error | `await` or `live` block used inside an island component, or something in a `live` block that cannot be there |
 | WEFT0028 | Warning | Attribute that browsers ignore, such as `className`, or `value` on a `<textarea>` |
 | WEFT0029 | Error | `server` declaration that does not name a function that islands can call |
 | WEFT0030 | Warning | Button, link, heading, field, or `<iframe>` without a name, or `<html>` without `lang` |

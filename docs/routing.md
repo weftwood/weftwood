@@ -94,7 +94,8 @@ A layout declares `component Layout(...)` and renders its descendants using
 `Params` contains the parameters at the layout's own location, including its
 ancestor parameters. Loaders run from the outermost layout to the page. For
 slow queries that should not block the rest of the page, start work with
-`route.Go` and render it with `await`; see [streaming](streaming.md).
+`route.Go` and render it with `await`; see [streaming](streaming.md). For a part that updates itself, see
+[live blocks](live.md).
 
 The root layout owns the document. Give it `head render.Children` and place
 `{head}` inside `<head>` to emit the selected metadata, stylesheet links,

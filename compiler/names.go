@@ -319,7 +319,11 @@ func (w *nameWriter) nodes(nodes []node) {
 			} else {
 				w.add(" := ")
 			}
-			w.add(w.prefix, "Late.AwaitValue(", value, ")\n")
+			if n.live() {
+				w.add(w.prefix, "Late.LiveValue(", value, ")\n")
+			} else {
+				w.add(w.prefix, "Late.AwaitValue(", value, ")\n")
+			}
 			for i, body := range [][]node{n.body, n.pending, n.failed} {
 				if i > 0 {
 					w.add("{\n")

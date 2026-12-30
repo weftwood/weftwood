@@ -17,6 +17,7 @@ var Topics = []struct{ Name, About string }{
 	{"testing", "test pages, forms and islands without a browser"},
 	{"editor", "weft lsp and editor setup"},
 	{"streaming", "send slow parts of a page later with await"},
+	{"live", "parts of a page that update themselves"},
 	{"navigation", "navigation without full page loads, prefetching"},
 	{"packages", "npm packages and web workers in islands"},
 	{"shaders", "WebGL shaders in islands"},

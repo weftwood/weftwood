@@ -707,8 +707,8 @@ func (f *formatter) sequence() {
 		case f.has("{"):
 			f.expression()
 		case f.controlAt(f.i):
-			if kind := f.name().text; kind == "await" {
-				f.await()
+			if kind := f.name().text; kind == "await" || kind == "live" {
+				f.await(kind)
 			} else {
 				f.control(kind)
 			}
@@ -813,7 +813,7 @@ func (f *formatter) control(kind string) {
 	}
 }
 
-func (f *formatter) await() {
+func (f *formatter) await(kind string) {
 	start := f.i
 	f.horizontalSpace()
 	name := f.i
@@ -821,18 +821,21 @@ func (f *formatter) await() {
 	binding := f.src[name:f.i]
 	f.horizontalSpace()
 	f.i += len(":=")
-	expr, _ := f.awaitExpr(start)
+	expr, _ := f.awaitExpr(fragment{kind, start})
 	f.begin(false)
 	if f.commentIn(start, f.i-1) {
-		f.put("await")
+		f.put(kind)
 		f.keep(start)
 	} else {
-		f.put("await " + binding + " := ")
+		f.put(kind + " " + binding + " := ")
 		f.goCode("_ = ", expr, "")
 		f.put(" {")
 	}
 	f.i--
 	f.body(false)
+	if kind == "live" {
+		return // What follows is text that starts with such a word.
+	}
 	for _, word := range []string{"pending", "failed"} {
 		end := f.i
 		if _, ok := f.takeClause(word); !ok {

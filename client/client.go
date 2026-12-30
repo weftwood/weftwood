@@ -44,6 +44,14 @@ const LateImportPath = ImportPath + "/late"
 //go:embed src/late.js
 var LateSource string
 
+// LiveImportPath is the module specifier for live blocks.
+const LiveImportPath = ImportPath + "/live"
+
+// LiveSource is the module that keeps live blocks up to date (client/src/live.js).
+//
+//go:embed src/live.js
+var LiveSource string
+
 // ServerImportPath is the module specifier for calls of Go functions.
 const ServerImportPath = ImportPath + "/server"
 

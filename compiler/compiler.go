@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"go/token"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -94,7 +95,8 @@ func compile(filename string, src []byte, siblings packageReader) (Output, []Dia
 		Go:           out,
 		Client:       client,
 		islands:      islandNames(program),
-		hasAwait:     programHasAwait(program),
+		hasAwait:     programHas(program, false),
+		hasLive:      programHas(program, true),
 		calls:        serverCalls(program),
 		mapped:       mapped,
 		FileID:       p.fileID,
@@ -139,6 +141,7 @@ type Output struct {
 	SkeletonHash [32]byte
 	islands      []string
 	hasAwait     bool
+	hasLive      bool
 	calls        []serverCall
 	mapped       []clientMapping
 }
@@ -207,6 +210,7 @@ type control struct {
 	prelude *islandDecl
 }
 
+// awaitNode is an await block, or a live block, which has only a body.
 type awaitNode struct {
 	keyword fragment
 	name    fragment
@@ -236,32 +240,23 @@ func (element) templateNode()       {}
 func (control) templateNode()       {}
 func (awaitNode) templateNode()     {}
 
-func programHasAwait(prog program) bool {
-	for _, c := range prog.components {
-		if nodesHaveAwait(c.body) {
-			return true
-		}
-	}
-	return false
+func (a awaitNode) live() bool { return a.keyword.text == "live" }
+
+// programHas reports whether a program has await blocks, or live blocks.
+func programHas(prog program, live bool) bool {
+	return slices.ContainsFunc(prog.components, func(c component) bool { return nodesHave(c.body, live) })
 }
 
-func nodesHaveAwait(nodes []node) bool {
-	for _, n := range nodes {
+func nodesHave(nodes []node, live bool) bool {
+	return slices.ContainsFunc(nodes, func(n node) bool {
 		switch n := n.(type) {
 		case awaitNode:
-			return true
+			return n.live() == live || nodesHave(n.body, live) || nodesHave(n.pending, live) || nodesHave(n.failed, live)
 		case element:
-			if nodesHaveAwait(n.body) {
-				return true
-			}
+			return nodesHave(n.body, live)
 		case control:
-			if nodesHaveAwait(n.body) {
-				return true
-			}
-			if n.other != nil && nodesHaveAwait([]node{*n.other}) {
-				return true
-			}
+			return nodesHave(n.body, live) || n.other != nil && nodesHave([]node{*n.other}, live)
 		}
-	}
-	return false
+		return false
+	})
 }

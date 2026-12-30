@@ -76,6 +76,7 @@ type Stage struct {
 	Prepare func(*http.Request, *Document) (View, error)
 	Entry   string
 	ID      string
+	Live    bool // it has live blocks
 }
 
 // Boundary describes a status component and the number of enclosing layouts.
@@ -309,6 +310,10 @@ func (rt *router) serve(w http.ResponseWriter, r *http.Request, endpoint *Endpoi
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
+	if isLiveRequest(r) {
+		rt.serveLive(w, r, endpoint, unmatched)
+		return
+	}
 	rb := buffers.Get().(*renderBuf)
 	defer releaseBuffer(rb)
 
@@ -361,6 +366,7 @@ func (rt *router) renderStatus(req *request, endpoint *Endpoint, status int) int
 	buf.Reset()
 	req.noStream = true
 	req.state.setErrorStatus(status)
+	req.state.restartLive() // The visitor may not see those of the page.
 	boundary := endpoint.Error
 	if status == http.StatusNotFound {
 		boundary = endpoint.NotFound
@@ -381,6 +387,7 @@ func (rt *router) renderStatus(req *request, endpoint *Endpoint, status int) int
 		boundaryMark := req.state.beginStage()
 		if err := req.attempt(endpoint.Layouts[:n], boundary.Stage); err != nil {
 			req.state.rollbackTo(boundaryMark)
+			req.state.restartLive()
 			rt.reportError(req.r, http.StatusInternalServerError, err)
 			buf.Reset()
 			status = http.StatusInternalServerError
@@ -432,6 +439,9 @@ func isCrossOriginRedirect(r *http.Request, location string) bool {
 func (req *request) write(w http.ResponseWriter, status int) {
 	customETag, hasCustomETag := req.state.applyHeaders(w)
 	req.showFlash(w.Header())
+	if hasLiveAddress(req.r) {
+		w.Header()["Cache-Control"] = noStoreHeader
+	}
 	req.send(w, status, "text/html; charset=utf-8", customETag, hasCustomETag)
 }
 
@@ -578,11 +588,12 @@ func (req *request) attempt(layouts []Stage, leaf Stage) error {
 		c.collecting = !req.noStream
 		c.blocking = req.noStream
 	}
+	req.state.restartLive()
 	req.document.reset()
 	for i, layout := range layouts {
-		req.document.add(req.layouts[i].view.Metadata, layout.Entry)
+		req.document.add(req.layouts[i].view.Metadata, layout)
 	}
-	req.document.add(view.Metadata, leaf.Entry)
+	req.document.add(view.Metadata, leaf)
 	if image := req.document.meta.Image.URL; req.rt.opts.BaseURL == "" && strings.HasPrefix(image, "/") {
 		req.rt.warnBase.Do(func() {
 			req.rt.opts.Logger.Warn("route: link previews will not show the picture without Options.BaseURL", "image", image)
@@ -773,10 +784,30 @@ func (req *request) patchShellHash(layoutStart, openStart, closeEnd, layoutEnd, 
 
 func writeExcluding(h hash.Hash, b []byte, start, end, exclStart, exclEnd int) {
 	if exclStart >= start && exclEnd <= end && exclEnd >= exclStart {
-		_, _ = h.Write(b[start:exclStart])
+		writeWithoutLive(h, b[start:exclStart])
 		_, _ = h.Write(shellHashSep[:])
-		_, _ = h.Write(b[exclEnd:end])
+		writeWithoutLive(h, b[exclEnd:end])
 		return
 	}
-	_, _ = h.Write(b[start:end])
+	writeWithoutLive(h, b[start:end])
+}
+
+// writeWithoutLive leaves out the content of live blocks. It changes without a
+// navigation, which should then not replace the layout and its islands.
+func writeWithoutLive(h hash.Hash, b []byte) {
+	for {
+		start := bytes.Index(b, liveOpen)
+		if start < 0 {
+			break
+		}
+		end := bytes.Index(b[start:], liveClose)
+		if end < 0 {
+			break
+		}
+		content := start + len(liveOpen) + bytes.IndexByte(b[start+len(liveOpen):], '>') + 1
+		_, _ = h.Write(b[:content])
+		b = b[start+end:]
+		b = b[bytes.IndexByte(b, '>')+1:]
+	}
+	_, _ = h.Write(b)
 }

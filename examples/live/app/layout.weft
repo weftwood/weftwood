@@ -1,0 +1,48 @@
+package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/render"
+	"github.com/weftwood/weftwood/route"
+)
+
+type Data struct {
+	Auctions route.Live[[]Auction]
+}
+
+func load(r *http.Request, _ Params) (Data, error) {
+	auctions, err := liveAuctions.Get(r, struct{}{})
+	return Data{Auctions: auctions}, err
+}
+
+func bids(auctions []Auction) int {
+	n := 0
+	for _, a := range auctions {
+		n += len(a.Bids)
+	}
+	return n
+}
+
+component Layout(data Data, head render.Children) {
+	<!doctype html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8">
+			<meta name="viewport" content="width=device-width, initial-scale=1">
+			{head}
+		</head>
+		<body>
+			<header>
+				<nav aria-label="Main"><a href={Path.Root()}>Auctions</a></nav>
+				<p>
+					live auctions := data.Auctions {
+						<span id="total">{bids(auctions)} bids so far</span>
+					}
+				</p>
+				<button type="button" data-weft-pause="live">Pause updates</button>
+			</header>
+			<main>{children}</main>
+		</body>
+	</html>
+}

@@ -137,6 +137,10 @@ func generateRoutes(root string, compiled compileCache, check bool, report func(
 		outputs[filepath.Join(root, routeLateJSFile)] = []byte(routeHeader +
 			"import { startLate } from \"@weftwood/runtime/late\";\nstartLate();\n")
 	}
+	if graph.live {
+		outputs[filepath.Join(root, routeLiveJSFile)] = []byte(routeHeader +
+			"import { startLive } from \"@weftwood/runtime/live\";\nstartLive();\n")
+	}
 	for _, path := range slices.Sorted(maps.Keys(outputs)) {
 		if err := checkRouteOutput(path); err != nil {
 			fail(err)
@@ -297,6 +301,9 @@ func writeRouteStage(out *strings.Builder, src *routeSource, withID bool) {
 	}
 	if withID {
 		fmt.Fprintf(out, ", ID: %q", src.id)
+	}
+	if src.live {
+		out.WriteString(", Live: true")
 	}
 	out.WriteString("}")
 }

@@ -30,6 +30,7 @@ type reqState struct {
 	values      map[any]any
 	snaps       []stateSnapshot
 	late        atomic.Pointer[lateCollector]
+	liveConn    *liveConn
 	stage       int32
 	errorStatus int32
 	inLayout    bool

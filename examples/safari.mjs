@@ -185,6 +185,37 @@ const tests = {
     await check("a tooltip opens", `document.getElementById("language-help").matches(":popover-open")`);
   },
 
+  async live() {
+    const { origin } = await start("live");
+    const page = `${origin}/auctions/clock`;
+    const highest = (amount) => `document.querySelector("#highest").textContent === "$${amount}"`;
+    const bid = async (amount) => {
+      const res = await fetch(page, { method: "POST", body: new URLSearchParams({ name: "Node", amount }), redirect: "manual" });
+      if (res.status !== 303) throw new Error(`the bid got status ${res.status}`);
+    };
+    await open(page);
+    await check("a live block connects", `document.documentElement.dataset.weftLive === "on"`);
+    await run(`document.querySelector("details").open = true;
+      document.querySelector("#notes").value = "a gift";
+      document.querySelector("#notes").focus();
+      document.querySelector(".watch").click();`);
+    await bid(500);
+    await check("an update keeps what the visitor did", `${highest(500)} && document.querySelector("details").open
+      && document.querySelector("#notes").value === "a gift" && document.activeElement.id === "notes"
+      && document.querySelector(".watch").ariaPressed === "true"`);
+    await click("[data-weft-pause]");
+    await check("pausing", `document.documentElement.dataset.weftLive === "paused"`);
+    await bid(600);
+    await click("[data-weft-pause]");
+    await check("resuming catches up", highest(600));
+    await run(`globalThis.sameDocument = true`);
+    await click("nav a");
+    await check("live rows after a link", `globalThis.sameDocument && document.querySelector("#row-clock")?.textContent.includes("$600")
+      && document.documentElement.dataset.weftLive === "on"`);
+    await bid(700);
+    await check("a live row", `document.querySelector("#row-clock").textContent.includes("$700")`);
+  },
+
   async shader() {
     const { origin } = await start("shader");
     await open(origin);

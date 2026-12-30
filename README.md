@@ -47,7 +47,7 @@ The new app has a layout, a page with an interactive part, a form, error pages, 
 and a CI workflow. Its README explains the rest. From there:
 
 - [Pages, forms and uploads](docs/routing.md), [streaming](docs/streaming.md),
-  [components and islands](docs/compiler.md), [UI kit](docs/ui.md),
+  [live updates](docs/live.md), [components and islands](docs/compiler.md), [UI kit](docs/ui.md),
   [npm packages](docs/packages.md), [shaders](docs/shaders.md),
   [testing](docs/testing.md), [editor support](docs/editor.md)
 - [Database](docs/database.md),

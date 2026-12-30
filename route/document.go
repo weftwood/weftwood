@@ -23,6 +23,9 @@ const NavEntry = "weft-route-nav"
 // LateEntry is the generated streaming late-section runtime module.
 const LateEntry = "weft-route-late"
 
+// LiveEntry is the generated module that keeps live blocks up to date.
+const LiveEntry = "weft-route-live"
+
 // Metadata describes a page to browsers, search engines and the apps that show
 // previews of links. The router merges it from the outermost layout to the
 // selected page or boundary; each field says how.
@@ -96,6 +99,7 @@ type Document struct {
 	meta      Metadata
 	jsonLD    []any
 	entries   []string
+	live      bool
 	buf       *bytes.Buffer
 	headStart int
 	headEnd   int
@@ -105,11 +109,12 @@ func (d *Document) reset() {
 	d.meta = Metadata{}
 	d.jsonLD = nil
 	d.entries = d.entries[:0]
+	d.live = false
 	d.headStart = -1
 	d.headEnd = -1
 }
 
-func (d *Document) add(meta Metadata, entry string) {
+func (d *Document) add(meta Metadata, stage Stage) {
 	if meta.Title != "" {
 		d.meta.Title = meta.Title
 	}
@@ -123,9 +128,10 @@ func (d *Document) add(meta Metadata, entry string) {
 	if meta.JSONLD != nil {
 		d.jsonLD = append(d.jsonLD, meta.JSONLD)
 	}
-	if entry != "" {
-		d.entries = append(d.entries, entry)
+	if stage.Entry != "" {
+		d.entries = append(d.entries, stage.Entry)
 	}
+	d.live = d.live || stage.Live
 }
 
 // merge copies src to dst, which belongs to the document.
@@ -242,8 +248,12 @@ func (d *Document) Head(w io.Writer) error {
 		}
 		entries := d.opts.Scripts
 		hasNav := d.opts.Navigation && d.opts.Assets.URL(NavEntry) != ""
-		if len(d.entries) != 0 || hasNav {
+		hasLive := d.live && d.opts.Assets.URL(LiveEntry) != ""
+		if len(d.entries) != 0 || hasNav || hasLive {
 			entries = slices.Clone(entries)
+			if hasLive { // which looks at the page before the islands start
+				entries = append(entries, LiveEntry)
+			}
 			entries = append(entries, d.entries...)
 			if hasNav {
 				entries = append(entries, NavEntry)

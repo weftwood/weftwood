@@ -69,6 +69,9 @@ island component Counter(props CounterProps) {
         for _, t := range props.Tasks key={t.ID} {
             <li>{t.Title}</li>
         }
+        live bid := props.Bid {
+            <b>{bid.Amount}</b>
+        }
     </section>
 }
 
@@ -90,6 +93,7 @@ func after() {}
   is("else", "keyword.control.weft");
   is("for", "keyword.control.weft");
   is("key", "keyword.control.weft");
+  is("live", "keyword.control.weft");
   is("range", "keyword.control.go");
   assert.doesNotMatch(scopeOf(tokens, "Count if you like:"), /keyword|embedded/);
   assert.doesNotMatch(scopeOf(tokens, "func after() {}"), /html/);

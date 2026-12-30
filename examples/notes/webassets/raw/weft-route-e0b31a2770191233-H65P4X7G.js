@@ -1,0 +1,1 @@
+import{a as e,b as i,c as a,d as m}from"/assets/chunks/chunk-DM7Q4LOR.js";import{b as n,d as f}from"/assets/chunks/chunk-3VRZKMDL.js";f("weftRoutee0b31a2770191233_Like",(r,s)=>{let t=n(e(s.Start)),_=i(r);m(_.element(1),"click",(()=>t.update(w=>w+1))),a(_.range("t2"),()=>e(t()))});

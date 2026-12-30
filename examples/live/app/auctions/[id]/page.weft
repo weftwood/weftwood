@@ -1,0 +1,77 @@
+package app
+
+import (
+	"errors"
+	"net/http"
+	"strconv"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+type Data struct {
+	Title   string
+	Auction route.Live[Auction]
+}
+
+func load(r *http.Request, p Params) (Data, error) {
+	auction, err := liveAuction.Get(r, p.ID)
+	return Data{Title: auction.Value().Title, Auction: auction}, err
+}
+
+func metadata(_ Params, data Data) route.Metadata {
+	return route.Metadata{Title: data.Title}
+}
+
+type Form struct {
+	Name   string `required:"true" maxlength:"40"`
+	Amount int    `required:"true" min:"1" max:"1000000"`
+}
+
+func action(_ *http.Request, p Params, form Form, errs *route.FormErrors) error {
+	err := PlaceBid(p.ID, form.Name, form.Amount)
+	if errors.Is(err, errTooLow) {
+		errs.SetField(FormFieldNames().Amount, "Someone has bid as much already.")
+		return nil
+	}
+	return err
+}
+
+type WatchProps struct {
+	Title string `json:"title"`
+}
+
+// Watch keeps its state while the live block around it changes.
+island component Watch(props WatchProps) {
+	state on = false
+	<button type="button" class="watch" aria-pressed={on} on:click={() => on.set(!on())}>Watch {props.Title}</button>
+}
+
+component Page(data Data, form FormState) {
+	<h1>{data.Title}</h1>
+	live auction := data.Auction {
+		<section id="bids">
+			<p>Highest bid: <strong id="highest" aria-live="polite">${auction.Highest()}</strong></p>
+			<Watch Title={auction.Title} />
+			<p><label>Your notes <input id="notes" name="notes"></label></p>
+			<details>
+				<summary>{len(auction.Bids)} bids</summary>
+				<ol>
+					for _, bid := range auction.Bids {
+						<li id={"bid-" + strconv.Itoa(bid.N)}>${bid.Amount} by {bid.Name}</li>
+					}
+				</ol>
+			</details>
+		</section>
+	}
+	<form method="post" action={form.URL}>
+		<p>
+			<label for={form.Fields.Name.ID()}>Name</label>
+			<input weft:field={form.Fields.Name}>
+		</p>
+		<p>
+			<label for={form.Fields.Amount.ID()}>Bid in dollars</label>
+			<input weft:field={form.Fields.Amount}>
+		</p>
+		<button type="submit">Place bid</button>
+	</form>
+}

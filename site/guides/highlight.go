@@ -30,7 +30,7 @@ func set(words string) map[string]bool {
 
 const (
 	goWords = "break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var nil true false " +
-		"component island state computed await key children"
+		"component island state computed await live key children"
 	jsWords = "async await break case catch class const continue default delete do else export extends finally for from function if import in instanceof let new null of return static super switch this throw true false try typeof undefined var void while yield as type interface"
 )
 

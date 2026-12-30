@@ -1,0 +1,25 @@
+@view-transition { navigation: auto; }
+
+:root { color-scheme: light dark; }
+
+body {
+	margin: 0 auto;
+	max-width: 42rem;
+	padding: 1rem;
+	font: 1rem/1.5 system-ui, sans-serif;
+}
+
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 0.5rem 0; text-align: start; border-block-end: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
+td, #highest, #total { font-variant-numeric: tabular-nums; }
+button, input { font: inherit; }
+button { min-height: 2.75rem; padding-inline: 1rem; }
+[aria-pressed="true"] { font-weight: 600; }
+
+/* Without the script, or once updates have stopped for good, there is nothing to pause. */
+html:not([data-weft-live]) [data-weft-pause],
+[data-weft-live="ended"] [data-weft-pause] { display: none; }
+
+/* Say so when the page may be behind. */
+[data-weft-live="off"] main::before { content: "Reconnecting…"; }
