@@ -266,11 +266,11 @@ func (p *pipeline) run(ctx context.Context, batches <-chan edits) {
 func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 	p.tailwindFailed = false
 	var log tail
-	fail := func(stage string, err error) bool {
+	// output is what the app has printed, which is in the terminal already.
+	fail := func(stage string, err error, output ...byte) bool {
 		if ctx.Err() == nil {
-			result := buildFailure(stage, err, string(log))
-			p.pool.events.setFailure(result)
-			p.log.Print(result.Log)
+			p.pool.events.setFailure(buildFailure(stage, err, string(log)+string(output)))
+			p.log.Print(strings.TrimSpace(string(log) + "\n" + err.Error()))
 		}
 		return false
 	}
@@ -477,8 +477,7 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 	if err == nil {
 		err = errors.New("app exited before swap")
 	}
-	log.Write(next.log)
-	return fail("APP", fmt.Errorf("app readiness: %w", err))
+	return fail("APP", fmt.Errorf("app readiness: %w", err), next.log...)
 }
 
 func (p *pipeline) saveFiles(tree map[string][]byte) error {

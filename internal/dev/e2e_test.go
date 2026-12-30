@@ -391,7 +391,7 @@ func TestE2EDevRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	work := t.TempDir()
-	for _, name := range []string{"assets", "render", "route", "serve", "internal/negotiate", "examples/notes"} {
+	for _, name := range []string{"assets", "render", "route", "serve", "internal/negotiate", "internal/timing", "examples/notes"} {
 		if err := os.CopyFS(filepath.Join(work, name), os.DirFS(filepath.Join(root, name))); err != nil {
 			t.Fatal(err)
 		}
@@ -511,6 +511,60 @@ island component Tick(props TickProps) {
 	write("widgets/box.weft", "package widgets\ncomponent Box() { <p>Box two</p><Tick Start={3}/> }\n")
 	if body := waitFor("/shared", "<p>Box two</p>", 200); strings.Count(body, "/assets/weft-route-") <= base {
 		t.Fatalf("the shared island has no browser entry:\n%s", body)
+	}
+
+	// The terminal shows what the app prints, its errors, and why a page is slow.
+	writePage(filepath.Join(appDir, "app", "slow"), `package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"time"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+type Data struct{ Rows route.Later[string] }
+
+func load(r *http.Request, _ Params) (Data, error) {
+	fmt.Println("printed by the loader")
+	if r.URL.RawQuery != "" {
+		return Data{}, errors.New("the database is gone")
+	}
+	defer route.Time(r.Context(), "archive")()
+	rows := route.Go(r, func(context.Context) (string, error) { return "rows", nil })
+	time.Sleep(210 * time.Millisecond)
+	return Data{rows}, nil
+}
+
+component Page(data Data) {
+	<h1>Slow page</h1>
+	await rows := data.Rows {
+		<p>{rows}</p>
+	} pending {
+		<p>Wait</p>
+	}
+}
+`)
+	waitFor("/slow", "<h1>Slow page</h1>", 200)
+	waitFor("/slow?broken", "", 500)
+	res, err := client.Get("http://" + address + "/slow")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if h := res.Header.Get("Server-Timing"); !strings.Contains(h, "late slow/page.weft:") || !strings.Contains(h, "archive;dur=2") {
+		t.Errorf("Server-Timing is %q", h)
+	}
+	for _, want := range []string{"printed by the loader\n", `error="the database is gone"`, "slow: GET /slow took 2"} {
+		if !strings.Contains(log.String(), want) {
+			t.Errorf("the terminal does not show %q:\n%s", want, log.String())
+		}
+	}
+	if strings.Contains(log.String(), "server listening") {
+		t.Errorf("the terminal shows the app's own address:\n%s", log.String())
 	}
 
 	write("public/note.txt", "first")

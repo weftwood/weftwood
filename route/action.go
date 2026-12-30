@@ -63,7 +63,11 @@ func (rt *router) servePost(w http.ResponseWriter, r *http.Request, endpoint *En
 	var req request
 	req.init(rt, r, rb)
 	req.noStream = true
-	defer req.finishLate()
+	req.startTrace(endpoint.Pattern)
+	defer func() {
+		req.finishLate()
+		req.finishTrace()
+	}()
 
 	var uploads uploadCleanup
 	defer uploads.removeAll()
@@ -85,6 +89,7 @@ func (rt *router) servePost(w http.ResponseWriter, r *http.Request, endpoint *En
 		req.write(w, status)
 	default:
 		req.state.apply(w)
+		req.sending(w.Header(), status)
 		http.Error(w, http.StatusText(status), status)
 	}
 }
@@ -118,7 +123,7 @@ func (req *request) submit(w http.ResponseWriter, endpoint *Endpoint, formLimit,
 	if len(files) != 0 {
 		req.r = withSubmittedFiles(original, files)
 	}
-	state, err := req.runAction(action, values)
+	state, err := req.runAction(name, action, values)
 	req.r = original
 	if err != nil {
 		return 0, err
@@ -138,7 +143,9 @@ func (req *request) submit(w http.ResponseWriter, endpoint *Endpoint, formLimit,
 	return http.StatusUnprocessableEntity, req.attempt(endpoint.Layouts, endpoint.Page)
 }
 
-func (req *request) runAction(action Action, values url.Values) (state any, err error) {
+func (req *request) runAction(name string, action Action, values url.Values) (state any, err error) {
+	rec := req.state.trace.Load()
+	defer rec.Add("action", name, rec.Now())
 	err = req.protect("action", func() (err error) {
 		state, err = action(req.r, values)
 		return err

@@ -15,9 +15,16 @@ change.
 - `webtest.SkipIslands("Chart")` leaves out an island that needs a real browser, so that the
   rest of its page [can be tested](docs/testing.md#what-needs-a-real-browser). Packages that
   make an `Intl` formatter when they load no longer break a page before it is used.
+- [Why a page is slow](docs/routing.md#why-a-page-is-slow): under `weft dev`, the browser's
+  developer tools show how long each loader, query and late value of a request took, and the
+  terminal names the slowest parts of a request over 200 ms. In production, `OnTrace` gets the
+  same times, and `route.SendTiming(r)` sends them to a person you choose. `route.Time` adds
+  parts of your own.
 
 **Fixed**
 
+- `weft dev` shows what the app prints. Before, its logs, the errors of its pages and your own
+  `fmt.Println` were only visible after a crash.
 - A space beside a tag or an expression was lost in a text of several lines: `Updated by {name}`
   became "Updated bySam". Where you wrote `&#32;` in such a place, there can now be two spaces,
   which browsers show as one.

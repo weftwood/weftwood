@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/weftwood/weftwood/internal/timing"
 )
 
 const (
@@ -221,8 +223,12 @@ func Go[T any](r *http.Request, fn func(context.Context) (T, error)) Later[T] {
 			ctx = r.Context()
 		}
 		box.node.stageCtx = ctx
-		go runLate(box, ctx, fn, nil)
+		go runLate(box, ctx, fn, nil, nil, "")
 		return Later[T]{box: box}
+	}
+	rec, at := s.trace.Load(), ""
+	if rec != nil {
+		at = timing.Caller(1)
 	}
 	c, stageID, fromLayout := s.acquireLate()
 	c.mu.Lock()
@@ -240,15 +246,17 @@ func Go[T any](r *http.Request, fn func(context.Context) (T, error)) Later[T] {
 	}
 	c.wg.Add(1)
 	c.mu.Unlock()
-	go runLate(box, ctx, fn, c)
+	go runLate(box, ctx, fn, c, rec, at)
 	return Later[T]{box: box}
 }
 
-func runLate[T any](box *lateBox[T], ctx context.Context, fn func(context.Context) (T, error), c *lateCollector) {
+func runLate[T any](box *lateBox[T], ctx context.Context, fn func(context.Context) (T, error), c *lateCollector, rec *timing.Recorder, at string) {
+	started := rec.Now()
 	defer func() {
 		if value := recover(); value != nil {
 			box.node.err = &PanicError{where: "late", Value: value, Stack: debug.Stack()}
 		}
+		rec.Add("late", at, started)
 		close(box.node.done)
 		if c != nil {
 			select {
@@ -484,6 +492,7 @@ func (rt *router) writeOrStream(req *request, w http.ResponseWriter, endpoint *E
 		// Holding a prefetch open would make the click wait for the slow parts.
 		// Without a page to keep, the click makes its own request and streams.
 		w.Header()["Cache-Control"] = noStoreHeader
+		req.sending(w.Header(), http.StatusNoContent)
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
@@ -664,6 +673,7 @@ func (req *request) stream(w http.ResponseWriter, c *lateCollector) {
 	}
 
 	if err := writeAndFlush(func() error {
+		req.sending(w.Header(), http.StatusOK)
 		w.WriteHeader(http.StatusOK)
 		if _, err := out.Write(b[:headEnd]); err != nil {
 			return err

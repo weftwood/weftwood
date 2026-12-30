@@ -72,7 +72,7 @@ type Options struct {
 	MaxHeaderBytes int
 
 	// Logger receives lifecycle messages and net/http errors. Nil uses
-	// slog.Default.
+	// slog.Default. Under weft dev, lifecycle messages have the debug level.
 	Logger *slog.Logger
 }
 
@@ -131,6 +131,12 @@ func Serve(ctx context.Context, ln net.Listener, handler http.Handler, opts Opti
 	if logger == nil {
 		logger = slog.Default()
 	}
+	lifecycle := slog.LevelInfo
+	if os.Getenv("WEFT_DEV") == "1" {
+		// weft dev starts the app anew after each change, at an address that
+		// is not for people.
+		lifecycle = slog.LevelDebug
+	}
 	draining := make(chan struct{})
 	probes := &probes{next: handler, opts: opts, logger: logger}
 	server := &http.Server{
@@ -148,7 +154,7 @@ func Serve(ctx context.Context, ln net.Listener, handler http.Handler, opts Opti
 
 	served := make(chan error, 1)
 	go func() { served <- server.Serve(ln) }()
-	logger.Info("server listening", "url", "http://"+ln.Addr().String())
+	logger.Log(ctx, lifecycle, "server listening", "url", "http://"+ln.Addr().String())
 
 	var err error
 	var deadline time.Time
@@ -159,7 +165,7 @@ func Serve(ctx context.Context, ln net.Listener, handler http.Handler, opts Opti
 		deadline = time.Now().Add(shutdownTimeout(opts))
 	case <-ctx.Done():
 		probes.stopping.Store(true)
-		logger.Info("server shutting down", "drain_delay", opts.DrainDelay)
+		logger.Log(ctx, lifecycle, "server shutting down", "drain_delay", opts.DrainDelay)
 		if opts.DrainDelay > 0 {
 			select {
 			case <-time.After(opts.DrainDelay):
@@ -174,7 +180,7 @@ func Serve(ctx context.Context, ln net.Listener, handler http.Handler, opts Opti
 		err = errors.Join(err, runOnShutdown(opts, deadline))
 	}
 	if err == nil {
-		logger.Info("server stopped")
+		logger.Log(ctx, lifecycle, "server stopped")
 	}
 	return err
 }

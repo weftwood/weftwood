@@ -50,34 +50,39 @@ func (rt *router) serveCall(w http.ResponseWriter, r *http.Request, endpoint *En
 	var req request
 	req.init(rt, r, rb)
 	req.noStream = true
-	defer req.finishLate()
+	req.startTrace(endpoint.Pattern)
+	defer func() {
+		req.finishLate()
+		req.finishTrace()
+	}()
 
 	result, err := req.call(w, endpoint)
 	h := w.Header()
-	apply := func() {
+	apply := func(status int) {
 		req.state.apply(w)
 		h.Del("Weft-Redirect") // only a redirect opens another page
+		req.sending(h, status)
 	}
 	var target redirect
 	var bad badCall
 	switch {
 	case errors.As(err, &bad):
-		apply()
+		apply(bad.status)
 		http.Error(w, bad.Error(), bad.status)
 	case errors.As(err, &target) && isControlError(err):
 		// fetch would follow a redirect and hand the page to the script.
-		apply()
+		apply(http.StatusNoContent)
 		h.Set("Weft-Redirect", target.location)
 		w.WriteHeader(http.StatusNoContent)
 	case err != nil:
 		status := rt.handleError(&req, w, err)
-		apply()
+		apply(status)
 		http.Error(w, http.StatusText(status), status)
 	case result == nil:
-		apply()
+		apply(http.StatusNoContent)
 		w.WriteHeader(http.StatusNoContent)
 	default:
-		apply()
+		apply(http.StatusOK)
 		h.Set("Content-Type", "application/json")
 		h.Set("Content-Length", strconv.Itoa(len(result)))
 		_, _ = w.Write(result)
@@ -95,7 +100,8 @@ func (req *request) call(w http.ResponseWriter, endpoint *Endpoint) ([]byte, err
 	if err := req.prepareLayouts(endpoint.Layouts); err != nil {
 		return nil, err
 	}
-	fn, ok := endpoint.Calls[req.r.Header.Get(callHeader)]
+	name := req.r.Header.Get(callHeader)
+	fn, ok := endpoint.Calls[name]
 	if !ok {
 		return nil, badCall{http.StatusNotFound, errors.New("this page has no such server function; the app may have a new version")}
 	}
@@ -115,6 +121,8 @@ func (req *request) call(w http.ResponseWriter, endpoint *Endpoint) ([]byte, err
 		return nil, badCall{http.StatusBadRequest, err}
 	}
 	var result []byte
+	rec := req.state.trace.Load()
+	defer rec.Add("call", name, rec.Now())
 	err = req.protect("server function", func() error {
 		out := fn.fn.Call(append([]reflect.Value{reflect.ValueOf(req.r)}, args...))
 		if err, _ := out[len(out)-1].Interface().(error); err != nil || len(out) == 1 {
