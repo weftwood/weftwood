@@ -195,7 +195,7 @@ func metadata(p Params, boat Data) route.Metadata {
 | `JSONLD` | [structured data](https://schema.org) for search engines, from any value that `encoding/json` can encode | all of them |
 
 - With an `Image` or a `Property`, the router adds `og:title`, `og:description`,
-  `og:url` (from `Canonical`) and `og:type`, and with an `Image` also `twitter:card`.
+  `og:type`, and `og:url` from `Canonical`. With an `Image` it also adds `twitter:card`.
   Set one of them yourself to change it. In a layout, that changes it for every page
   below, so leave out `og:title` there.
 - Use a PNG or JPEG file. Most apps show no SVG. The router adds the content hash of a

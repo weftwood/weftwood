@@ -161,7 +161,9 @@ func (d *Document) preview() {
 	add(&m.Property, "og:title", m.Title)
 	add(&m.Property, "og:description", m.Meta["description"])
 	add(&m.Property, "og:type", "website")
-	add(&m.Property, "og:url", d.absolute(m.Canonical))
+	if url := d.absolute(m.Canonical); !strings.HasPrefix(url, "/") { // of no use as a path
+		add(&m.Property, "og:url", url)
+	}
 	if m.Image.URL == "" {
 		return
 	}

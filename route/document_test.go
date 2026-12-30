@@ -89,8 +89,8 @@ func TestMetadata(t *testing.T) {
 		{"a page does not get the canonical address of its layout", site,
 			Metadata{Canonical: "/"}, Metadata{}, nil},
 		{"addresses stay as they are without a base", Options{},
-			Metadata{}, Metadata{Canonical: "/red?a=1&b=2"},
-			[]string{`<link rel="canonical" href="/red?a=1&amp;b=2">`}},
+			Metadata{}, Metadata{Canonical: "/red?a=1&b=2", Property: map[string]string{"og:type": "article"}},
+			[]string{`<meta property="og:type" content="article">`, `<link rel="canonical" href="/red?a=1&amp;b=2">`}},
 		{"alternates and data of layouts and the page add up", site,
 			Metadata{Alternates: []Alternate{{URL: "/feed", Type: "application/rss+xml", Title: "News"}}, JSONLD: map[string]any{"@type": "Organization"}},
 			Metadata{
