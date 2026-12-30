@@ -222,7 +222,7 @@ func expressionHint(expr string) string {
 	return ""
 }
 
-func (p *parser) awaitExpr(keywordAt int) (fragment, bool) {
+func (p *parser) awaitExpr(keyword fragment) (fragment, bool) {
 	start := p.i
 	next := p.goScanner(start)
 	depth := 0
@@ -255,7 +255,7 @@ func (p *parser) awaitExpr(keywordAt int) (fragment, bool) {
 			fallthrough
 		case token.EOF:
 			p.i = t.at
-			p.error(keywordAt, goSyntaxError, "expected { after await expression")
+			p.error(keyword.at, goSyntaxError, "expected { after %s expression", keyword.text)
 			return fragment{}, false
 		case token.LPAREN, token.LBRACK, token.LBRACE:
 			depth++

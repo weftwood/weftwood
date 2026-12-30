@@ -461,7 +461,7 @@ class EventSource extends EventTarget {
     const req = new Request(this.url, { headers: { accept: "text/event-stream", "cache-control": "no-cache", ...(this._last ? { "last-event-id": this._last } : {}) } });
     const { cancel } = send(req, true, (head, stream) => {
       const type = new Headers(head.headers).get("content-type") ?? "";
-      if (head.status !== 200 || !type.startsWith("text/event-stream")) { this.close(); fire(this, "error"); return; }
+      if (head.status !== 200 || !/^text\/event-stream\b/i.test(type)) { this.close(); fire(this, "error"); return; }
       this.readyState = 1;
       fire(this, "open");
       this._read(stream);

@@ -30,6 +30,7 @@ const (
 	routeJSFile     = "routes_weft.client.ts"
 	routeNavJSFile  = "routes_nav_weft.client.ts"
 	routeLateJSFile = "routes_late_weft.client.ts"
+	routeLiveJSFile = "routes_live_weft.client.ts"
 )
 
 type routeKind string
@@ -72,6 +73,7 @@ type routeSource struct {
 	node          *routeNode
 	entry         string
 	late          bool // it or something it uses has a late section
+	live          bool // or a live block
 	calls         []serverCall
 	actions       []routeAction
 	methods       []string // that a route.weft file has functions for
@@ -391,6 +393,7 @@ type RoutePage struct {
 	Path    string   // the URL with parameters as in the folder names: /notes/[id]
 	Entries []string // of its layouts and the page itself
 	Late    bool     // it can stream late sections
+	Live    bool     // it has live blocks
 }
 
 func (t routeTree) routePages() []RoutePage {
@@ -403,6 +406,7 @@ func (t routeTree) routePages() []RoutePage {
 		add := func(src *routeSource) {
 			if src != nil {
 				page.Late = page.Late || src.late
+				page.Live = page.Live || src.live
 				if src.entry != "" {
 					page.Entries = append(page.Entries, src.entry)
 				}
@@ -478,6 +482,14 @@ func RouteEntries(root string) (map[string]string, error) {
 	}
 	if ownedLate {
 		entries[route.LateEntry] = lateFile
+	}
+	liveFile := filepath.Join(root, routeLiveJSFile)
+	ownedLive, err := hasHeader(liveFile, routeHeader)
+	if err != nil {
+		return nil, err
+	}
+	if ownedLive {
+		entries[route.LiveEntry] = liveFile
 	}
 	return entries, nil
 }

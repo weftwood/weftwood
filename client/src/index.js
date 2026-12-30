@@ -406,6 +406,7 @@ function capture(ev) {
 
 /** Schedule and activate islands within root without re-attaching listeners. */
 export function activateTree(root = document) {
+  dispatchEvent(new Event("weft:change")); // live.js looks at the page as the server sent it
   for (const el of root.querySelectorAll("[data-island]")) {
     if (active.has(el) || cancel.has(el) || !compatible(el)) continue;
     const on = el.dataset.on || "load";

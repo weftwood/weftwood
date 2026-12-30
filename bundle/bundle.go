@@ -310,7 +310,7 @@ func installHint(text string) string {
 var runtimePlugin = api.Plugin{
 	Name: "weftwood-runtime",
 	Setup: func(b api.PluginBuild) {
-		b.OnResolve(api.OnResolveOptions{Filter: `^(@weftwood/runtime(/(dom|nav|shader|late|server|dev))?|\./(index|late)\.js)$`},
+		b.OnResolve(api.OnResolveOptions{Filter: `^(@weftwood/runtime(/(dom|nav|shader|late|live|server|dev))?|\./(index|late)\.js)$`},
 			func(args api.OnResolveArgs) (api.OnResolveResult, error) {
 				switch {
 				case args.Path == client.DOMImportPath:
@@ -323,6 +323,8 @@ var runtimePlugin = api.Plugin{
 					return api.OnResolveResult{Path: "shader.js", Namespace: "weftwood"}, nil
 				case args.Path == client.ServerImportPath:
 					return api.OnResolveResult{Path: "server.js", Namespace: "weftwood"}, nil
+				case args.Path == client.LiveImportPath:
+					return api.OnResolveResult{Path: "live.js", Namespace: "weftwood"}, nil
 				case args.Path == client.LateImportPath || (args.Path == "./late.js" && args.Namespace == "weftwood"):
 					return api.OnResolveResult{Path: "late.js", Namespace: "weftwood"}, nil
 				case args.Path == client.ImportPath || (args.Path == "./index.js" && args.Namespace == "weftwood"):
@@ -346,6 +348,8 @@ var runtimePlugin = api.Plugin{
 					src = client.ServerSource
 				case "late.js":
 					src = client.LateSource
+				case "live.js":
+					src = client.LiveSource
 				}
 				return api.OnLoadResult{Contents: &src, Loader: api.LoaderJS}, nil
 			})

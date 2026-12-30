@@ -474,6 +474,26 @@ class DocumentFragment extends Node {
 }
 mixin(DocumentFragment, parentMethods);
 
+// Range only parses markup, since nothing here has a place on a screen.
+class Range {
+  constructor() {
+    this.startContainer = document;
+    return new Proxy(this, { get(r, k) { if (k in r || typeof k === "symbol") return r[k]; throw missing(`Range.${k}`); } });
+  }
+  selectNode(n) {
+    if (!n.parentNode) throw new DOMException("The given Node has no parent.", "InvalidNodeTypeError");
+    this.startContainer = n.parentNode;
+  }
+  selectNodeContents(n) { this.startContainer = n; }
+  createContextualFragment(html) {
+    let at = this.startContainer;
+    if (at.nodeType !== 1) at = at.parentElement;
+    const f = new DocumentFragment();
+    f.append(...parseFragment(html, !at || at.localName === "html" ? document.body : at));
+    return f;
+  }
+}
+
 const byId = (root, id) => {
   let found = null;
   id = String(id);
@@ -1001,7 +1021,7 @@ class Document extends Node {
   createAttribute(name) { return new Attr(null, lower(name)); }
   createEvent() { return new Event(""); }
   createTreeWalker(root, show = 0xffffffff, filter = null) { return new TreeWalker(root, show, filter); }
-  createRange() { throw missing("Range"); }
+  createRange() { return new Range(); }
   getSelection() { return null; }
   elementFromPoint() { return null; }
   execCommand() { return false; }

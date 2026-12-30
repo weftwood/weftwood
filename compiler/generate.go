@@ -44,7 +44,7 @@ func generateWith(p parser, program program, imports, extra string) ([]byte, []s
 	g.emit("%s\n%s\n", generatedHeader, program.header.text)
 	if len(program.components) > 0 {
 		g.emit("import (\n%sIO %q\n%sRender %q\n", prefix, "io", prefix, "github.com/weftwood/weftwood/render")
-		if programHasAwait(program) {
+		if programHas(program, false) || programHas(program, true) {
 			g.emit("%sLate %q\n", prefix, routeImport)
 		}
 		g.emit(")\n")
@@ -157,6 +157,10 @@ func (g *generator) nodes(nodes []node) {
 
 func (g *generator) await(a awaitNode) {
 	g.flush()
+	if a.live() {
+		g.live(a)
+		return
+	}
 	g.awaitID++
 	tmp := fmt.Sprintf("%sAwait%d", g.prefix, g.awaitID)
 	g.emit("%s := (%s)\n", tmp, g.mapped(a.expr))
@@ -175,6 +179,23 @@ func (g *generator) await(a awaitNode) {
 	g.emit(", ")
 	g.awaitBranch(a.failed)
 	g.emit("); %[1]sErr != %[1]sOK { return %[1]sErr }\n", g.prefix)
+}
+
+func (g *generator) live(a awaitNode) {
+	g.awaitID++
+	tmp := fmt.Sprintf("%sLive%d", g.prefix, g.awaitID)
+	g.emit("%s := (%s)\n", tmp, g.mapped(a.expr))
+	open := g.mapped(fragment{"(", a.expr.at})
+	g.emit("if %[1]sErr := %[1]sLate.LiveBlock %[2]s%[1]sW, %[3]s, %[4]q, func(%[1]sW %[1]sIO.Writer) %[1]sError {\n",
+		g.prefix, open, tmp, fmt.Sprintf("%s:%d", g.fileID, g.awaitID))
+	if a.name.text == "_" {
+		g.emit("_ = %[1]sLate.LiveValue %[2]s%[3]s)\n", g.prefix, open, tmp)
+	} else {
+		g.emit("%[1]s := %[2]sLate.LiveValue %[3]s%[4]s)\n", g.mapped(a.name), g.prefix, open, tmp)
+	}
+	g.nodes(a.body)
+	g.flush()
+	g.emit("return %[1]sOK\n}); %[1]sErr != %[1]sOK { return %[1]sErr }\n", g.prefix)
 }
 
 func (g *generator) awaitBranch(body []node) {

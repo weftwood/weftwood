@@ -35,6 +35,7 @@ type islandGraph struct {
 	sources   map[*routeSource]*islandFile
 	named     map[string][]string // files of the used islands outside root
 	late      bool
+	live      bool
 }
 
 type islandPackage struct {
@@ -49,6 +50,7 @@ type islandFile struct {
 	islands  []string
 	prefix   string // of the names that a route file's islands have in the browser
 	hasAwait bool
+	hasLive  bool
 	calls    []serverCall
 	pkg      *islandPackage
 	syntax   *ast.File
@@ -98,7 +100,7 @@ func newIslandGraph(root string, compiled compileCache) (*islandGraph, error) {
 }
 
 func (g *islandGraph) addRoute(src *routeSource, out Output) error {
-	file := &islandFile{path: src.path, hasAwait: out.hasAwait, calls: out.calls, islands: out.islands, prefix: src.prefix() + "_"}
+	file := &islandFile{path: src.path, hasAwait: out.hasAwait, hasLive: out.hasLive, calls: out.calls, islands: out.islands, prefix: src.prefix() + "_"}
 	if out.Client != nil {
 		client, err := filepath.Abs(src.clientFile())
 		if err != nil {
@@ -117,9 +119,8 @@ func (p *islandPackage) add(file *islandFile, src []byte) error {
 	}
 	p.name = syntax.Name.Name
 	file.pkg, file.syntax = p, syntax
-	if !file.hasAwait && usesRouteAwait(syntax) {
-		file.hasAwait = true
-	}
+	file.hasAwait = file.hasAwait || usesRoute(syntax, "Await")
+	file.hasLive = file.hasLive || usesRoute(syntax, "LiveBlock")
 	declare := func(name string) { p.decls[name] = append(p.decls[name], file) }
 	for _, decl := range syntax.Decls {
 		switch decl := decl.(type) {
@@ -205,7 +206,7 @@ func (g *islandGraph) load(dir string, pkg *islandPackage) error {
 				continue
 			}
 			src = out.Go
-			file.hasAwait, file.calls = out.hasAwait, out.calls
+			file.hasAwait, file.hasLive, file.calls = out.hasAwait, out.hasLive, out.calls
 			if out.Client != nil {
 				file.client = filepath.Join(dir, strings.TrimSuffix(name, ".weft")) + "_weft.client.ts"
 				file.islands = out.islands
@@ -489,6 +490,9 @@ func (g *islandGraph) modules(src *routeSource) (islandModules, error) {
 		if file.hasAwait {
 			g.late, src.late = true, true
 		}
+		if file.hasLive {
+			g.live, src.live = true, true
+		}
 		src.calls = append(src.calls, file.calls...)
 		if file.client != "" {
 			files = append(files, file)
@@ -601,7 +605,8 @@ func findModule(dir string) (root, module string) {
 	}
 }
 
-func usesRouteAwait(file *ast.File) bool {
+// usesRoute reports whether a file has a call of a function of package route.
+func usesRoute(file *ast.File, function string) bool {
 	aliases := make(map[string]bool)
 	for _, spec := range file.Imports {
 		path, err := strconv.Unquote(spec.Path.Value)
@@ -622,7 +627,7 @@ func usesRouteAwait(file *ast.File) bool {
 		if found {
 			return false
 		}
-		if sel, ok := n.(*ast.SelectorExpr); ok && sel.Sel.Name == "Await" {
+		if sel, ok := n.(*ast.SelectorExpr); ok && sel.Sel.Name == function {
 			if id, ok := sel.X.(*ast.Ident); ok && id.Obj == nil && aliases[id.Name] {
 				found = true
 				return false

@@ -189,7 +189,7 @@ func (a *a11y) nodes(nodes []node, at place) {
 				a.nodes(c.body, in(n.kind))
 			}
 		case awaitNode:
-			a.nodes(n.body, in("await"))
+			a.nodes(n.body, in("await")) // or live, which renders once, too
 			a.nodes(n.pending, in("await"))
 			a.nodes(n.failed, in("await"))
 		}

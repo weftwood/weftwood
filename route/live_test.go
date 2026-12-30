@@ -1,0 +1,557 @@
+package route
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"regexp"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/weftwood/weftwood/render"
+)
+
+// liveValue is a value in a store, with its source.
+type liveValue struct {
+	mu     sync.Mutex
+	values map[string]string
+	err    error
+	loads  atomic.Int32
+	source *LiveSource[string, string]
+}
+
+func newLiveValue() *liveValue {
+	v := &liveValue{values: make(map[string]string)}
+	v.source = NewLive("value", func(ctx context.Context, key string) (string, error) {
+		v.loads.Add(1)
+		if ctx.Value(reqStateKey{}) != nil || ctx.Value(http.ServerContextKey) != nil {
+			return "", errors.New("the loader can see the request")
+		}
+		v.mu.Lock()
+		defer v.mu.Unlock()
+		if v.err != nil {
+			return "", v.err
+		}
+		value, ok := v.values[key]
+		if !ok {
+			return "", NotFound()
+		}
+		return value, nil
+	})
+	return v
+}
+
+func (v *liveValue) set(key, value string) {
+	v.mu.Lock()
+	v.values[key] = value
+	v.mu.Unlock()
+	v.source.Changed(key)
+}
+
+func (v *liveValue) fail(err error) {
+	v.mu.Lock()
+	v.err = err
+	v.mu.Unlock()
+}
+
+func (v *liveValue) topics() int {
+	v.source.mu.Lock()
+	defer v.source.mu.Unlock()
+	return len(v.source.topics)
+}
+
+func showLive(l Live[string], place string) func(io.Writer) error {
+	return func(w io.Writer) error {
+		return LiveBlock(w, l, place, func(w io.Writer) error {
+			_, err := io.WriteString(w, "<b>"+LiveValue(l)+"</b>")
+			return err
+		})
+	}
+}
+
+// page is a page that shows the value of a key in a live block.
+func (v *liveValue) page(key string) Stage {
+	return Stage{Live: true, Prepare: func(r *http.Request, _ *Document) (View, error) {
+		l, err := v.source.Get(r, key)
+		return View{Render: func(w io.Writer, _ render.Children) error { return showLive(l, "page")(w) }}, err
+	}}
+}
+
+type livePatch struct{ ID, Hash, HTML string }
+
+// liveStream reads a live response.
+type liveStream struct {
+	t   *testing.T
+	res *http.Response
+	ch  chan livePatch // closed at the end
+}
+
+func openLive(t *testing.T, url, has string) *liveStream {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Weft-Live", "1"+has)
+	res, err := http.DefaultTransport.RoundTrip(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &liveStream{t: t, res: res, ch: make(chan livePatch, 100)}
+	t.Cleanup(func() { res.Body.Close() })
+	go func() {
+		defer close(s.ch)
+		lines := bufio.NewScanner(res.Body)
+		for lines.Scan() {
+			data, ok := strings.CutPrefix(lines.Text(), "data: ")
+			if !ok {
+				continue
+			}
+			var p [3]string
+			if err := json.Unmarshal([]byte(data), &p); err != nil {
+				t.Errorf("%s: %v", data, err)
+			}
+			s.ch <- livePatch{p[0], p[1], p[2]}
+		}
+	}()
+	return s
+}
+
+func (s *liveStream) next() livePatch {
+	s.t.Helper()
+	select {
+	case p, ok := <-s.ch:
+		if !ok {
+			s.t.Fatal("the stream ended")
+		}
+		return p
+	case <-time.After(5 * time.Second):
+		s.t.Fatal("no patch")
+	}
+	return livePatch{}
+}
+
+// until reads patches up to one with this markup.
+func (s *liveStream) until(html string) {
+	s.t.Helper()
+	for s.next().HTML != html {
+	}
+}
+
+func (s *liveStream) quiet(d time.Duration) {
+	s.t.Helper()
+	select {
+	case p, ok := <-s.ch:
+		s.t.Fatalf("got %+v (open: %v), want nothing", p, ok)
+	case <-time.After(d):
+	}
+}
+
+func (s *liveStream) ended() {
+	s.t.Helper()
+	select {
+	case p, ok := <-s.ch:
+		if ok {
+			s.t.Fatalf("got %+v, want the end", p)
+		}
+	case <-time.After(5 * time.Second):
+		s.t.Fatal("the stream did not end")
+	}
+}
+
+func eventually(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); !ok(); time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("not within five seconds: " + what)
+		}
+	}
+}
+
+func liveServer(t *testing.T, opts Options, endpoints ...Endpoint) *httptest.Server {
+	t.Helper()
+	if opts.OnError == nil {
+		opts.OnError = func(r *http.Request, status int, err error) { t.Errorf("%s: %d %v", r.URL, status, err) }
+	}
+	srv := httptest.NewServer(New(opts, endpoints, Endpoint{}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+var liveMark = regexp.MustCompile(`<!--w:v:([\w-]+)-->(.*?)<!--/w:v:([\w-]+):(\w+)-->`)
+
+func getPage(t *testing.T, url string) (status int, body, has string) {
+	t.Helper()
+	res, err := http.Get(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	b, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range liveMark.FindAllStringSubmatch(string(b), -1) {
+		if m[1] != m[3] {
+			t.Errorf("markers %s and %s", m[1], m[3])
+		}
+		has += "," + m[1] + ":" + m[4]
+	}
+	return res.StatusCode, string(b), has
+}
+
+func TestLiveSendsWhatChanged(t *testing.T) {
+	v := newLiveValue()
+	v.set("a", "one")
+	v.set("b", "other")
+	srv := liveServer(t, Options{}, Endpoint{Pattern: "/{$}", Page: v.page("a")})
+	_, body, has := getPage(t, srv.URL)
+	if !strings.Contains(body, "<b>one</b>") || strings.Count(has, ",") != 1 {
+		t.Fatalf("page %s", body)
+	}
+	if v.topics() != 0 {
+		t.Error("an ordinary page watches its values")
+	}
+
+	// A browser that has the newest gets nothing, and one that has not gets it at once.
+	s := openLive(t, srv.URL, has)
+	if got := s.res.Header.Get("Content-Type"); got != "text/event-stream; charset=utf-8" {
+		t.Errorf("Content-Type %q", got)
+	}
+	if got := s.res.Header.Get("Cache-Control"); got != "private, no-cache, no-store, no-transform" {
+		t.Errorf("Cache-Control %q", got)
+	}
+	s.quiet(100 * time.Millisecond)
+	if p := openLive(t, srv.URL, "").next(); p.HTML != "<b>one</b>" || !strings.Contains(has, p.ID+":"+p.Hash) {
+		t.Errorf("patch %+v, page has %s", p, has)
+	}
+
+	v.set("a", `two & "more"`+"\n\n<i>")
+	if p := s.next(); p.HTML != "<b>two & \"more\"\n\n<i></b>" {
+		t.Errorf("patch %+v", p)
+	}
+	v.source.Changed("a") // the same value
+	v.set("b", "of no page")
+	s.quiet(200 * time.Millisecond)
+
+	// Between loading the page and opening the stream, too.
+	_, _, has = getPage(t, srv.URL)
+	v.set("a", "three")
+	openLive(t, srv.URL, has).until("<b>three</b>")
+}
+
+func TestLiveLoadsOnceForAll(t *testing.T) {
+	v := newLiveValue()
+	v.set("a", "0")
+	srv := liveServer(t, Options{}, Endpoint{Pattern: "/{$}", Page: v.page("a")})
+	const visitors = 50
+	streams := make([]*liveStream, visitors)
+	for i := range streams {
+		streams[i] = openLive(t, srv.URL, "")
+		streams[i].until("<b>0</b>")
+	}
+	before := v.loads.Load()
+	v.set("a", "1")
+	for _, s := range streams {
+		s.until("<b>1</b>")
+	}
+	if n := v.loads.Load() - before; n != 1 {
+		t.Errorf("%d loads for one change", n)
+	}
+	// Many changes in a row are few loads, and the last one always arrives.
+	before = v.loads.Load()
+	for i := range 1000 {
+		v.set("a", fmt.Sprint("n", i))
+	}
+	for _, s := range streams {
+		s.until("<b>n999</b>")
+	}
+	if n := v.loads.Load() - before; n > 10 {
+		t.Errorf("%d loads for 1000 changes", n)
+	}
+	for _, s := range streams {
+		s.res.Body.Close()
+	}
+	eventually(t, "the source forgets the value", func() bool { return v.topics() == 0 })
+}
+
+// Changes while pages come and go: every page that stays ends up with the last one.
+func TestLiveMissesNoChange(t *testing.T) {
+	v := newLiveValue()
+	v.set("a", "start")
+	srv := liveServer(t, Options{}, Endpoint{Pattern: "/{$}", Page: v.page("a")})
+	stop := make(chan struct{})
+	var writer sync.WaitGroup
+	writer.Go(func() {
+		for i := 0; ; i++ {
+			select {
+			case <-stop:
+				v.set("a", "last")
+				return
+			default:
+				v.set("a", fmt.Sprint(i))
+				time.Sleep(time.Millisecond)
+			}
+		}
+	})
+	var streams []*liveStream
+	for i := range 40 {
+		_, _, has := getPage(t, srv.URL)
+		s := openLive(t, srv.URL, has)
+		if i%4 == 0 {
+			s.res.Body.Close()
+		} else {
+			streams = append(streams, s)
+		}
+	}
+	close(stop)
+	writer.Wait()
+	for _, s := range streams {
+		s.until("<b>last</b>")
+	}
+}
+
+func TestLiveRunsLayouts(t *testing.T) {
+	v := newLiveValue()
+	v.set("a", "secret")
+	var out atomic.Bool
+	var status atomic.Int32
+	guard := Stage{ID: "guard", Prepare: func(r *http.Request, _ *Document) (View, error) {
+		if out.Load() {
+			if s := int(status.Load()); s != 0 {
+				return View{}, Status(s)
+			}
+			return View{}, Redirect("/sign-in", http.StatusSeeOther)
+		}
+		SetCookie(r, &http.Cookie{Name: "seen", Value: "1"})
+		return View{Render: func(w io.Writer, c render.Children) error { return c(w) }}, nil
+	}}
+	srv := liveServer(t, Options{OnError: func(*http.Request, int, error) {}}, Endpoint{Pattern: "/{$}", Page: v.page("a"), Layouts: []Stage{guard}})
+	s := openLive(t, srv.URL, "")
+	s.until("<b>secret</b>")
+	if len(s.res.Cookies()) != 1 {
+		t.Error("the cookie of the layout is missing")
+	}
+
+	// Signed out: the browser is told not to come back, and learns nothing.
+	out.Store(true)
+	for want, code := range map[int]int{http.StatusNoContent: 0, http.StatusServiceUnavailable: 503} {
+		status.Store(int32(code))
+		s := openLive(t, srv.URL, "")
+		if s.res.StatusCode != want {
+			t.Errorf("status %d, want %d", s.res.StatusCode, want)
+		}
+		s.ended()
+	}
+	status.Store(403)
+	if s := openLive(t, srv.URL, ""); s.res.StatusCode != http.StatusNoContent {
+		t.Errorf("status %d for a page that is forbidden", s.res.StatusCode)
+	}
+
+	// Another site cannot ask: without the header, this is the page.
+	out.Store(false)
+	if _, body, _ := getPage(t, srv.URL+"/?weft-live=stream"); !strings.Contains(body, "<!--w:v:") {
+		t.Errorf("without the header: %s", body)
+	}
+}
+
+func TestLiveSessionEnds(t *testing.T) {
+	defer func(d time.Duration) { liveLifetime = d }(liveLifetime)
+	liveLifetime = 100 * time.Millisecond
+	v := newLiveValue()
+	v.set("a", "one")
+	srv := liveServer(t, Options{}, Endpoint{Pattern: "/{$}", Page: v.page("a")})
+	s := openLive(t, srv.URL, "")
+	s.next()
+	s.ended()
+}
+
+func TestLiveErrors(t *testing.T) {
+	defer func(d time.Duration) { liveRetry = d }(liveRetry)
+	liveRetry = 50 * time.Millisecond
+	v := newLiveValue()
+	v.set("a", "one")
+	var reports atomic.Int32
+	srv := liveServer(t, Options{OnError: func(*http.Request, int, error) { reports.Add(1) }}, Endpoint{Pattern: "/{$}", Page: v.page("a")})
+	s, other := openLive(t, srv.URL, ""), openLive(t, srv.URL, "")
+	s.next()
+	other.next()
+
+	// The page keeps what it shows, and gets the change once the store is back.
+	v.fail(errors.New("no connection"))
+	v.set("a", "two")
+	eventually(t, "a report", func() bool { return reports.Load() > 0 })
+	s.quiet(20 * time.Millisecond)
+	if n := reports.Load(); n > 2 {
+		t.Errorf("%d reports: one for each page?", n)
+	}
+	v.fail(nil)
+	s.until("<b>two</b>")
+	other.until("<b>two</b>")
+
+	// Once the thing is gone, a reload shows another page, so the browser asks again.
+	v.mu.Lock()
+	delete(v.values, "a")
+	v.mu.Unlock()
+	before := reports.Load()
+	v.source.Changed("a")
+	s.ended()
+	if s := openLive(t, srv.URL, ""); s.res.StatusCode != http.StatusNoContent {
+		t.Errorf("status %d for a page that is gone", s.res.StatusCode)
+	}
+	if reports.Load() != before {
+		t.Error("NotFound was reported as an error")
+	}
+}
+
+func TestLivePanics(t *testing.T) {
+	var bad atomic.Bool
+	source := NewLive("panics", func(context.Context, int) (int, error) {
+		if bad.Load() {
+			panic("in the loader")
+		}
+		return 1, nil
+	})
+	var shown atomic.Int32
+	var reported atomic.Pointer[PanicError]
+	srv := liveServer(t, Options{OnError: func(_ *http.Request, _ int, err error) {
+		var p *PanicError
+		if errors.As(err, &p) {
+			reported.Store(p)
+		}
+	}}, Endpoint{Pattern: "/{$}", Page: Stage{Prepare: func(r *http.Request, _ *Document) (View, error) {
+		l, err := source.Get(r, 7)
+		return View{Render: func(w io.Writer, _ render.Children) error {
+			return LiveBlock(w, l, "p", func(w io.Writer) error {
+				if shown.Add(1) == 3 {
+					panic("in the markup")
+				}
+				_, err := fmt.Fprint(w, shown.Load())
+				return err
+			})
+		}}, err
+	}}})
+	s := openLive(t, srv.URL, "")
+	s.next()
+	source.Changed(7)
+	eventually(t, "a report", func() bool { return reported.Load() != nil && reported.Load().Value == "in the markup" })
+	bad.Store(true)
+	source.Changed(7)
+	eventually(t, "a report", func() bool { return reported.Load().Value == "in the loader" })
+	s.res.Body.Close()
+}
+
+func TestLiveBlocks(t *testing.T) {
+	v := newLiveValue()
+	v.set("a", "x")
+	v.set("b", "y")
+	page := Stage{Prepare: func(r *http.Request, _ *Document) (View, error) {
+		a, err := v.source.Get(r, "a")
+		if err != nil {
+			return View{}, err
+		}
+		b, err := v.source.Get(r, "b")
+		if err != nil {
+			return View{}, err
+		}
+		return View{Render: func(w io.Writer, _ render.Children) error {
+			fmt.Fprintf(w, "<p>%s</p>", r.URL.String())
+			for _, show := range []func(io.Writer) error{
+				showLive(a, "1"), showLive(b, "1"), showLive(a, "2"), showLive(a, "1"),
+				// One block in another belongs to it.
+				func(w io.Writer) error {
+					return LiveBlock(w, a, "outer", func(w io.Writer) error {
+						fmt.Fprintf(w, "%s(", LiveValue(a))
+						defer fmt.Fprint(w, r.URL.String()+")")
+						return showLive(b, "inner")(w)
+					})
+				},
+			} {
+				if err := show(w); err != nil {
+					return err
+				}
+			}
+			return nil
+		}}, nil
+	}}
+	srv := liveServer(t, Options{}, Endpoint{Pattern: "/{$}", Page: page})
+	_, body, has := getPage(t, srv.URL+"/?q=%20+&z=1")
+	marks := liveMark.FindAllStringSubmatch(body, -1)
+	if len(marks) != 5 {
+		t.Fatalf("%d blocks in %s", len(marks), body)
+	}
+	seen := make(map[string]bool)
+	for _, m := range marks {
+		if seen[m[1]] {
+			t.Errorf("block %s twice", m[1])
+		}
+		seen[m[1]] = true
+	}
+	// The page does not see how the browser asks.
+	s := openLive(t, srv.URL+"/?q=%20+&z=1&weft-live=stream", has)
+	s.quiet(50 * time.Millisecond)
+	v.set("b", "Y")
+	got := []string{s.next().HTML, s.next().HTML}
+	if got[0] != "<b>Y</b>" || got[1] != "x(<b>Y</b>/?q=%20+&z=1)" {
+		t.Errorf("patches %q", got)
+	}
+	s.quiet(50 * time.Millisecond)
+}
+
+func TestLiveOnce(t *testing.T) {
+	v := newLiveValue()
+	v.set("a", "one")
+	srv := liveServer(t, Options{}, Endpoint{Pattern: "/{$}", Page: v.page("a")})
+	_, _, has := getPage(t, srv.URL)
+	openLive(t, srv.URL+"/?weft-live=once", has).ended()
+	v.set("a", "two")
+	s := openLive(t, srv.URL+"/?weft-live=once", has)
+	s.until("<b>two</b>")
+	s.ended()
+}
+
+func TestLiveOutsideTheRouter(t *testing.T) {
+	v := newLiveValue()
+	v.set("a", "one")
+	for _, r := range []*http.Request{nil, httptest.NewRequest(http.MethodGet, "/", nil)} {
+		l, err := v.source.Get(r, "a")
+		if err != nil || l.Value() != "one" {
+			t.Fatalf("Get: %q, %v", l.Value(), err)
+		}
+		var b strings.Builder
+		if err := showLive(l, "p")(&b); err != nil || b.String() != "<b>one</b>" {
+			t.Errorf("block %q, %v", b.String(), err)
+		}
+	}
+	if err := showLive(Live[string]{}, "p")(io.Discard); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestLiveBeatsWhenQuiet(t *testing.T) {
+	defer func(d time.Duration) { liveHeartbeat = d }(liveHeartbeat)
+	liveHeartbeat = 20 * time.Millisecond
+	v := newLiveValue()
+	v.set("a", "one")
+	srv := liveServer(t, Options{}, Endpoint{Pattern: "/{$}", Page: v.page("a")})
+	_, _, has := getPage(t, srv.URL)
+	req, _ := http.NewRequest(http.MethodGet, srv.URL, nil)
+	req.Header.Set("Weft-Live", "1"+has)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	b := make([]byte, 9)
+	if _, err := io.ReadFull(res.Body, b); err != nil || string(b) != ":\n\n:\n\n:\n\n" {
+		t.Errorf("%q, %v", b, err)
+	}
+}

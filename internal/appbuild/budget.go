@@ -115,6 +115,9 @@ func weighPages(cfg Config, routes []compiler.RoutePage, tree map[string][]byte,
 		if r.Late {
 			entries = append(entries, route.LateEntry)
 		}
+		if r.Live {
+			entries = append(entries, route.LiveEntry)
+		}
 		pages = append(pages, weigh(r.Path, entries, tree, app))
 	}
 	slices.SortFunc(pages, func(a, b page) int { return strings.Compare(a.path, b.path) })

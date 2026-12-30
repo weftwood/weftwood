@@ -76,6 +76,7 @@ type Stage struct {
 	Prepare func(*http.Request, *Document) (View, error)
 	Entry   string
 	ID      string
+	Live    bool // it has live blocks
 }
 
 // Boundary describes a status component and the number of enclosing layouts.
@@ -307,6 +308,10 @@ func (rt *router) serve(w http.ResponseWriter, r *http.Request, endpoint *Endpoi
 		applyCacheControl(h, noStoreHeader)
 		h.Set("Allow", allow)
 		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	if isLiveRequest(r) {
+		rt.serveLive(w, r, endpoint, unmatched)
 		return
 	}
 	rb := buffers.Get().(*renderBuf)
@@ -578,11 +583,12 @@ func (req *request) attempt(layouts []Stage, leaf Stage) error {
 		c.collecting = !req.noStream
 		c.blocking = req.noStream
 	}
+	req.state.restartLive()
 	req.document.reset()
 	for i, layout := range layouts {
-		req.document.add(req.layouts[i].view.Metadata, layout.Entry)
+		req.document.add(req.layouts[i].view.Metadata, layout)
 	}
-	req.document.add(view.Metadata, leaf.Entry)
+	req.document.add(view.Metadata, leaf)
 	if image := req.document.meta.Image.URL; req.rt.opts.BaseURL == "" && strings.HasPrefix(image, "/") {
 		req.rt.warnBase.Do(func() {
 			req.rt.opts.Logger.Warn("route: link previews will not show the picture without Options.BaseURL", "image", image)

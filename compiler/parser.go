@@ -19,6 +19,7 @@ type parser struct {
 	ancestors    []string
 	island       bool
 	svg          bool
+	inLive       bool
 	masked       []byte
 	packageName  string
 	lineName     string
@@ -312,7 +313,11 @@ func (p *parser) sequence(inElement bool) []node {
 			if p.svg {
 				p.error(start, svgError, "SVG text must be static")
 			}
-			nodes = append(nodes, interpolation{p.expression()})
+			value := p.expression()
+			if p.inLive && value.text == "children" {
+				p.span(value, awaitError, "{children} cannot be in a live block, whose content the server renders again")
+			}
+			nodes = append(nodes, interpolation{value})
 		case p.controlAt(p.i):
 			kind := p.name()
 			if p.svg {
@@ -321,7 +326,7 @@ func (p *parser) sequence(inElement bool) []node {
 			switch kind.text {
 			case "if", "for":
 				nodes = append(nodes, p.parseControl(kind))
-			case "await":
+			case "await", "live":
 				nodes = append(nodes, p.parseAwait(kind))
 			case "state", "computed":
 				p.span(kind, islandError, "declare %s before the markup of an island or keyed row", kind.text)
@@ -393,7 +398,7 @@ func (p *parser) controlAt(at int) bool {
 	if p.island && p.stateDeclarationAt(at) {
 		return true
 	}
-	if p.head(at, "if") || p.head(at, "for") || p.awaitAt(at) || p.isWordAt(at, "island") ||
+	if p.head(at, "if") || p.head(at, "for") || p.awaitAt(at, "await") || p.awaitAt(at, "live") || p.isWordAt(at, "island") ||
 		(p.isWordAt(at, "signal") && p.followedByParen(at+len("signal"))) {
 		return true
 	}
@@ -408,8 +413,16 @@ func (p *parser) controlAt(at int) bool {
 }
 
 func (p *parser) parseAwait(kind fragment) awaitNode {
-	if p.island {
+	live := kind.text == "live"
+	switch {
+	case p.island && live:
+		p.span(kind, awaitError, "live is not supported in island components; put the island in a live block of a server component")
+	case p.island:
 		p.span(kind, awaitError, "await is not supported in island components; await the value in a server component and pass it as a prop")
+	case p.inLive && live:
+		p.span(kind, awaitError, "a live block cannot be in another one; put one after the other, or load both values in one source")
+	case p.inLive:
+		p.span(kind, awaitError, "await cannot be in a live block, which waits for its data; put the live block in the await block")
 	}
 	a := awaitNode{keyword: kind}
 	p.horizontalSpace()
@@ -420,12 +433,25 @@ func (p *parser) parseAwait(kind fragment) awaitNode {
 	a.name = fragment{p.src[nameStart:p.i], nameStart}
 	p.horizontalSpace()
 	if !p.take(":=") {
-		p.error(p.i, syntaxError, "expected := after await binding %s", a.name.text)
+		p.error(p.i, syntaxError, "expected := after %s binding %s", kind.text, a.name.text)
 		return a
 	}
-	expr, ok := p.awaitExpr(kind.at)
+	expr, ok := p.awaitExpr(kind)
 	a.expr = expr
 	if !ok {
+		return a
+	}
+	if live {
+		outer := p.inLive
+		p.inLive = true
+		a.body = p.block()
+		p.inLive = outer
+		for _, word := range []string{"pending", "failed"} {
+			if kw, ok := p.takeClause(word); ok {
+				p.span(kw, awaitError, "a live block has no %s part, since its value is there when the page is sent; for a slow one, put the live block in an await block", word)
+				_ = p.block()
+			}
+		}
 		return a
 	}
 	a.body = p.block()
@@ -458,9 +484,11 @@ func (p *parser) takeClause(word string) (fragment, bool) {
 	return kw, true
 }
 
-func (p *parser) awaitAt(at int) bool {
-	end := at + len("await")
-	if !strings.HasPrefix(p.src[at:], "await") || end >= len(p.src) || (p.src[end] != ' ' && p.src[end] != '\t') {
+// awaitAt reports whether an await or live block starts at an offset, so not text
+// that starts with this word.
+func (p *parser) awaitAt(at int, word string) bool {
+	end := at + len(word)
+	if !strings.HasPrefix(p.src[at:], word) || end >= len(p.src) || (p.src[end] != ' ' && p.src[end] != '\t') {
 		return false
 	}
 	rest := strings.TrimLeft(p.src[end:], " \t")
