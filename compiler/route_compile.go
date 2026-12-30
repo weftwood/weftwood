@@ -24,17 +24,28 @@ const (
 type parsedRoute struct {
 	*parser
 	program    program
-	component  *component
+	component  *component // nil in route.weft
 	load, meta bool
 }
 
 // scoped lists the names that the file keeps to itself.
 func (f *parsedRoute) scoped(src *routeSource) []string {
+	if src.kind == handlerRoute {
+		return append([]string{"Params", "Data"}, src.methods...)
+	}
 	names := []string{"Params", "Data", "load", "metadata", f.component.name.text, f.component.name.text + "Props"}
 	for _, action := range src.actions {
 		names = append(names, action.function, action.form, action.state, action.fieldsType, action.fieldNames)
 	}
 	return names
+}
+
+// adapter returns the code that connects a route file to the router.
+func (f *parsedRoute) adapter(src *routeSource) (imports, body string) {
+	if src.kind == handlerRoute {
+		return handlerAdapter(f.parser, src)
+	}
+	return routeAdapter(f.parser, src, *f.component, f.load, f.meta)
 }
 
 // parseRoute reads a route file. After an error, the parser has the diagnostics.
@@ -62,6 +73,12 @@ func parseRoute(src *routeSource, pkg string, input []byte) *parsedRoute {
 	pos := func(n ast.Node) int { return fs.PositionFor(n.Pos(), false).Offset }
 	if obj := file.Scope.Lookup("Params"); obj != nil {
 		p.error(pos(obj.Decl.(ast.Node)), routeParamError, "Params is generated for each route file; remove this declaration")
+	}
+
+	if src.kind == handlerRoute {
+		parseHandlers(p, src, file, pos, program)
+		route.program = program
+		return route
 	}
 
 	load := validateRouteFunc(p, file, pos, "load", "func load(r *http.Request, p Params) (Data, error)",
@@ -138,7 +155,7 @@ func compileRoute(src *routeSource, root, pkg string, input []byte) (Output, []D
 	// Component bodies and embedded Go share the same compiler. Scope the
 	// reserved objects in the complete Go file so lexical shadows, fields
 	// and qualified names retain ordinary Go semantics.
-	goImports, adapter := routeAdapter(p, src, *route.component, route.load, route.meta)
+	goImports, adapter := route.adapter(src)
 	output, literals, prefix, err := generateWith(*p, program, goImports, adapter)
 	if err == nil {
 		output, err = scopeRoute(output, src.prefix(), route.scoped(src))
@@ -147,7 +164,11 @@ func compileRoute(src *routeSource, root, pkg string, input []byte) (Output, []D
 		p.error(0, goSyntaxError, "cannot generate route Go: %v", err)
 		return Output{}, p.diagnostics
 	}
-	p.checkAccessibility(program, route.component.name.text)
+	outermost := ""
+	if route.component != nil {
+		outermost = route.component.name.text
+	}
+	p.checkAccessibility(program, outermost)
 	output = withRouteHeader(output)
 	return Output{
 		mapped:       mapped,
@@ -226,17 +247,8 @@ func routeAdapter(p *parser, src *routeSource, c component, load, meta bool) (im
 	var b strings.Builder
 	prefix := compilerPrefix(p.src)
 	imports = fmt.Sprintf("import (\n %[1]sHTTP %[2]q\n %[1]sRoute %[3]q\n )\n", prefix, "net/http", routeImport)
-	fmt.Fprintf(&b, "\n//line route_%s_weft.go:1\ntype Params struct {\n", src.id)
-	for _, segment := range src.node.segments {
-		if segment.param != "" {
-			typ := "string"
-			if segment.multi {
-				typ = "[]string"
-			}
-			fmt.Fprintf(&b, "%s %s\n", segment.field, typ)
-		}
-	}
-	fmt.Fprintf(&b, "}\nfunc %[2]sPrepare(r *%[1]sHTTP.Request, document *%[1]sRoute.Document) (%[1]sRoute.View, error) {\n", prefix, src.prefix())
+	writeRouteParamsType(&b, src)
+	fmt.Fprintf(&b, "func %[2]sPrepare(r *%[1]sHTTP.Request, document *%[1]sRoute.Document) (%[1]sRoute.View, error) {\n", prefix, src.prefix())
 	hasProp := func(name string) bool {
 		return slices.ContainsFunc(c.params, func(param parameter) bool { return param.name.text == name })
 	}
@@ -281,6 +293,20 @@ func routeAdapter(p *parser, src *routeSource, c component, load, meta bool) (im
 		imports += writeRouteActions(&b, src, prefix)
 	}
 	return imports, b.String()
+}
+
+func writeRouteParamsType(b *strings.Builder, src *routeSource) {
+	fmt.Fprintf(b, "\n//line route_%s_weft.go:1\ntype Params struct {\n", src.id)
+	for _, segment := range src.node.segments {
+		if segment.param != "" {
+			typ := "string"
+			if segment.multi {
+				typ = "[]string"
+			}
+			fmt.Fprintf(b, "%s %s\n", segment.field, typ)
+		}
+	}
+	b.WriteString("}\n")
 }
 
 func writeRouteParams(b *strings.Builder, src *routeSource, prefix string) {

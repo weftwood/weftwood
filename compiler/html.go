@@ -16,6 +16,9 @@ var rawTags = words("script style iframe xmp noembed noframes noscript")
 var paragraphClosers = words("address article aside blockquote center details dialog dir div dl fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr li listing main menu nav ol p plaintext pre search section summary table ul xmp")
 var buttonContent = words("a audio button details embed iframe input label select textarea video object")
 var booleanAttrs = words("allowfullscreen async autofocus autoplay checked controls default defer disabled formnovalidate hidden inert ismap itemscope loop multiple muted nomodule novalidate open playsinline readonly required reversed selected")
+
+// optionalAttrs have a value that can be left out in HTML.
+var optionalAttrs = words("contenteditable crossorigin download popover")
 var urlAttrs = words("action background cite classid codebase data dynsrc formaction href icon itemid longdesc lowsrc manifest poster profile src usemap")
 var specializedAttrs = words("archive attributionsrc imagesrcset itemtype ping srcdoc srcset style")
 
@@ -233,7 +236,7 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 	if !p.take("=") {
 		p.i = end
 		a.bare = true
-		if !el.call && !el.svg && !booleanAttrs[name.text] && name.text != formFieldAttr {
+		if !el.call && !el.svg && !booleanAttrs[name.text] && !optionalAttrs[name.text] && name.text != formFieldAttr {
 			p.error(name.at, syntaxError, "attribute %q needs a quoted or dynamic value", name.text)
 		}
 		return a, true

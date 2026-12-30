@@ -75,7 +75,7 @@ type Boundary struct {
 	Layouts int
 }
 
-// Endpoint describes one page and its enclosing components.
+// Endpoint describes one page or route.weft file and its enclosing components.
 type Endpoint struct {
 	Pattern         string
 	Page            Stage
@@ -88,6 +88,9 @@ type Endpoint struct {
 	// Calls are the server functions of the islands on the page, by their name
 	// in the browser.
 	Calls map[string]Call
+	// Handlers answer the requests for a route.weft file, by method. Such an
+	// endpoint has no page or actions.
+	Handlers map[string]Handler
 }
 
 var notFound = errors.New("route not found")
@@ -271,6 +274,10 @@ func (rt *router) serve(w http.ResponseWriter, r *http.Request, endpoint *Endpoi
 		rt.serveCall(w, r, endpoint)
 		return
 	}
+	if endpoint.Handlers != nil {
+		rt.serveHandler(w, r, endpoint)
+		return
+	}
 	if !unmatched && r.Method != http.MethodGet && r.Method != http.MethodHead {
 		allow := "GET, HEAD"
 		if len(endpoint.Actions) != 0 {
@@ -407,8 +414,13 @@ func isCrossOriginRedirect(r *http.Request, location string) bool {
 }
 
 func (req *request) write(w http.ResponseWriter, status int) {
-	buf := req.buf
 	customETag, hasCustomETag := req.state.applyHeaders(w)
+	req.send(w, status, "text/html; charset=utf-8", customETag, hasCustomETag)
+}
+
+// send answers with the contents of the buffer.
+func (req *request) send(w http.ResponseWriter, status int, contentType string, customETag []string, hasCustomETag bool) {
+	buf := req.buf
 	header := w.Header()
 
 	isCacheable := status == http.StatusOK && (req.r.Method == http.MethodGet || req.r.Method == http.MethodHead)
@@ -449,7 +461,7 @@ func (req *request) write(w http.ResponseWriter, status int) {
 		header.Del(etagHeader)
 	}
 
-	header.Set("Content-Type", "text/html; charset=utf-8")
+	header.Set("Content-Type", contentType)
 	if gzipped {
 		header.Set("Content-Encoding", "gzip")
 		if req.r.Method == http.MethodHead {

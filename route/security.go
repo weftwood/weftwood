@@ -2,6 +2,7 @@ package route
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"strings"
 )
@@ -162,6 +163,14 @@ func (w *secureResponseWriter) Write(p []byte) (int, error) {
 		w.WriteHeader(http.StatusOK)
 	}
 	return w.ResponseWriter.Write(p)
+}
+
+// ReadFrom lets the operating system send files.
+func (w *secureResponseWriter) ReadFrom(src io.Reader) (int64, error) {
+	if !w.wroteHeader {
+		w.WriteHeader(http.StatusOK)
+	}
+	return io.Copy(w.ResponseWriter, src)
 }
 
 // FlushError applies the security headers before the first flush, so a

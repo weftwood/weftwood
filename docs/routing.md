@@ -12,12 +12,13 @@ for Go generation or `weft build` for Go and embedded assets.
 | `layout.weft` | Wraps pages and status components beneath this directory |
 | `not-found.weft` | Nearest 404 component |
 | `error.weft` | Nearest 500 component |
+| `route.weft` | Answers one URL without a page: [a file, JSON or a webhook](#files-json-and-webhooks) |
 | `[id]` | One parameter, with a generated `string` field |
 | `[...slug]` | One or more terminal segments, with a generated `[]string` field |
 | `(group)` | Groups layouts and pages while leaving their URLs unchanged |
 | `_private`, `.hidden` | Ignored directories |
 
-Only these four `.weft` filenames participate in the route tree. Keep shared
+Only these five `.weft` filenames participate in the route tree. Keep shared
 Go in the routes root and keep separately compiled components in an ordinary
 Go package. Go import paths disallow brackets and parentheses, so all route
 Go output goes in the routes root, even when the source is deeply nested.
@@ -461,6 +462,123 @@ edit, delete, and image upload flows in the
 [notes example](../examples/notes/app/notes/page.weft) and
 [attachments example](../examples/notes/app/attachments/page.weft).
 
+## Files, JSON and webhooks
+
+A `route.weft` file answers a URL without a page, like `route.ts` in Next.js. It has one
+Go function for each HTTP method. This one is `app/notes/export.csv/route.weft`:
+
+```go
+package app
+
+import (
+    "encoding/csv"
+    "net/http"
+)
+
+func GET(w http.ResponseWriter, r *http.Request, _ Params) error {
+    w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+    w.Header().Set("Content-Disposition", `attachment; filename="notes.csv"`)
+    out := csv.NewWriter(w)
+    for _, note := range notesOf(r) {
+        if err := out.Write([]string{note.ID, note.Title}); err != nil {
+            return err
+        }
+    }
+    out.Flush()
+    return out.Error()
+}
+```
+
+Link to it like to a page, and tell the browser that it is a file:
+
+```weft
+<a href={Path.NotesExportCsv()} download>Download all notes</a>
+```
+
+- The functions are `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE` and `OPTIONS`. `GET`
+  also answers `HEAD`, and other methods get a 405.
+- **The layouts above the file run first**, as they do for pages and actions. A layout that
+  asks people to sign in guards the files, too, and values it shares with
+  [`route.Key`](#passing-data-from-layouts) are there. For a URL that needs no sign-in, put
+  the file outside the group with that layout.
+- A directory has either a `page.weft` or a `route.weft`.
+- `w` is an ordinary `http.ResponseWriter`, so `http.ServeContent`, `http.ServeFile`,
+  flushing for server-sent events, and libraries for WebSockets work.
+
+Return errors as in a loader: `route.NotFound()`, `route.Status(code)`, `route.Redirect(...)`,
+or any other error for a 500. If nothing has been written yet, a browser that asked for a page
+sees the nearest `not-found.weft` or `error.weft`, and a program gets one line of text. After
+that the status can no longer change, so the router reports the error and breaks the
+connection. A download then fails, instead of looking complete. A function that returns `nil`
+and writes nothing answers with a 204.
+
+`route.Header` and `route.SetCookie` work here, too. What the function sets with
+`w.Header()` wins. Answers to `GET` get `Cache-Control: private, no-cache` and others
+`no-store`, unless you [choose something else](caching.md).
+
+### JSON
+
+`route.JSON` writes a value, and `route.ReadJSON` reads one from the request:
+
+```go
+func GET(w http.ResponseWriter, r *http.Request, p Params) error {
+    note, ok := findNote(r, p.ID)
+    if !ok {
+        return route.NotFound()
+    }
+    return route.JSON(w, http.StatusOK, note)
+}
+
+func PUT(w http.ResponseWriter, r *http.Request, p Params) error {
+    var change NoteChange
+    if err := route.ReadJSON(r, &change); err != nil {
+        return err // 400, 413 or 415
+    }
+    ...
+}
+```
+
+Answers to `GET` get an `ETag` and are compressed, as pages are. `ReadJSON` accepts only
+requests that say they are JSON, which a form on another site cannot do.
+
+This is for other programs, such as a phone app. The pages of this app do not need it: use a
+loader and an [action](#forms-and-actions), or let an island
+[call a Go function](compiler.md#calling-the-server).
+
+### Webhooks
+
+A webhook is a `POST` from another service, which has no session. Put the file outside
+layouts that ask for one, such as `app/hooks/payments/route.weft`, and check the signature
+of the exact bytes that arrived. How it is made differs between services:
+
+```go
+func POST(w http.ResponseWriter, r *http.Request, _ Params) error {
+    body, err := io.ReadAll(r.Body)
+    if err != nil {
+        return err
+    }
+    mac := hmac.New(sha256.New, []byte(os.Getenv("PAYMENTS_SECRET")))
+    mac.Write(body)
+    signature, err := hex.DecodeString(r.Header.Get("X-Signature"))
+    if err != nil || !hmac.Equal(signature, mac.Sum(nil)) {
+        return route.Status(http.StatusUnauthorized)
+    }
+    var event Event
+    if err := json.Unmarshal(body, &event); err != nil {
+        return route.Status(http.StatusBadRequest)
+    }
+    return handle(r.Context(), event) // nil answers 204
+}
+```
+
+Services send an event again when the answer is late or an error, so make handling it twice
+harmless, and give slow work to a [job](jobs.md). `http.NewCrossOriginProtection` lets
+webhooks through, because it only stops requests from browsers.
+
+The body can have `Options.MaxFormBytes`, which is 1 MiB if you do not set it. Reading more
+fails, and returning that error answers 413. A function that takes larger files calls
+`route.MaxBody(r, 50<<20)` before it reads.
+
 ## Typed links
 
 Use `app.Path.NotesByID(id)` from another Go package and `Path.NotesByID(id)`
@@ -516,7 +634,7 @@ names; `weft gen` reports a clash. And the generator cannot see a component that
 first, mention the component in the route file, as in `var _ = parts.Banner`.
 Copy a component of another module into the app.
 
-`.weft` files in the routes directory must be named `page`, `layout`,
+`.weft` files in the routes directory must be named `page`, `route`, `layout`,
 `not-found` or `error`. The router includes
 entries for the rendered layout chain and the selected page or status
 component, followed by one startup module. The build splits the runtime and

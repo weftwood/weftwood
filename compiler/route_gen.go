@@ -221,9 +221,18 @@ func routeTable(pkg string, tree routeTree) ([]byte, error) {
 	out.WriteString("func Routes(opts weftRouting.Options) weftHTTP.Handler {\nreturn weftRouting.New(opts, []weftRouting.Endpoint{\n")
 	for _, page := range tree.pages {
 		out.WriteString("{\n")
-		fmt.Fprintf(&out, "Pattern: %q, Page: ", routePattern(page.node.segments))
-		writeRouteStage(&out, page, false)
-		out.WriteString(",\n")
+		fmt.Fprintf(&out, "Pattern: %q, ", routePattern(page.node.segments))
+		if page.kind == handlerRoute {
+			out.WriteString("Handlers: map[string]weftRouting.Handler{\n")
+			for _, method := range page.methods {
+				fmt.Fprintf(&out, "%q: %sHandle%s,\n", method, page.prefix(), method)
+			}
+			out.WriteString("},\n")
+		} else {
+			out.WriteString("Page: ")
+			writeRouteStage(&out, page, false)
+			out.WriteString(",\n")
+		}
 		if len(page.actions) != 0 {
 			out.WriteString("Actions: map[string]weftRouting.Action{\n")
 			for _, action := range page.actions {

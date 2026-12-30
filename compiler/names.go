@@ -124,11 +124,13 @@ func readRouteNames(root string, read func(string) ([]byte, error)) (*PackageNam
 			result.Files = append(result.Files, Names{Path: src.path, Failed: route.parser.firstError()})
 			continue
 		}
-		imports, extra := routeAdapter(route.parser, src, *route.component, route.load, route.meta)
+		imports, extra := route.adapter(src)
 		names := route.names(route.program, imports, extra)
 		names.Scope, names.Router = src.prefix(), route.scoped(src)
-		for _, param := range route.component.params {
-			names.Props = append(names.Props, param.name.at)
+		if route.component != nil {
+			for _, param := range route.component.params {
+				names.Props = append(names.Props, param.name.at)
+			}
 		}
 		for _, action := range src.actions {
 			names.Forms = append(names.Forms, action.form)

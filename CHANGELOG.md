@@ -3,6 +3,29 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
+## Unreleased
+
+**New**
+
+- Downloads, JSON and webhooks have a place in `app/`: a `route.weft` file with Go functions
+  such as `GET` and `POST`, like `route.ts` in Next.js. The layouts above it run first, so a
+  layout that asks people to sign in guards files and data as it guards pages. See
+  [files, JSON and webhooks](docs/routing.md#files-json-and-webhooks).
+- `route.JSON` answers with JSON, with an `ETag` and compression, and `route.ReadJSON` reads it.
+- `<a download>`, `popover`, `crossorigin` and `contenteditable` can stand without a value, as
+  in HTML.
+
+**Fixed**
+
+- With enhanced navigation, a link to a download without the `download` attribute left the
+  address of the file in the address bar, and the next pages loaded in full. Links and forms
+  that lead to another site no longer leave an extra entry in the history.
+
+**Faster**
+
+- `route.SecureHeaders` lets the operating system send files, which takes less work for large
+  ones.
+
 ## v0.4.1
 
 To upgrade: run `go get github.com/weftwood/weftwood@v0.4.1`, `weft update` and
