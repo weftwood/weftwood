@@ -3,7 +3,11 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
-## Unreleased
+## v0.8.0
+
+To upgrade: run `go get github.com/weftwood/weftwood@v0.8.0`, `weft update` and
+`weft build`, and deploy your app again. Your code needs no changes. If your pages have late
+sections, upgrade soon: see the first fix below.
 
 **New**
 
@@ -31,7 +35,8 @@ change.
 **Fixed**
 
 - A page with several [late sections](docs/streaming.md) could repeat or lose a part
-  of its HTML, or fail, if one of them was ready within 20 ms and another was not.
+  of its HTML, or fail, if one of them was ready within 20 ms and another was not. This
+  affects v0.2.0 to v0.7.1.
 - `weft dev` shows what the app prints. Before, its logs, the errors of its pages and your own
   `fmt.Println` were only visible after a crash.
 - A space beside a tag or an expression was lost in a text of several lines: `Updated by {name}`
