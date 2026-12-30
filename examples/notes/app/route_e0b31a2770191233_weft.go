@@ -23,14 +23,17 @@ import (
 	"github.com/weftwood/weftwood/route"
 )
 
-type weftRoutee0b31a2770191233Data = Note
+type weftRoutee0b31a2770191233Data struct {
+	Note
+	Message route.FlashMessage
+}
 
 func weftRoutee0b31a2770191233load(r *http.Request, p weftRoutee0b31a2770191233Params) (weftRoutee0b31a2770191233Data, error) {
 	note, ok := notebookFor(r).get(p.ID)
 	if !ok {
 		return weftRoutee0b31a2770191233Data{}, route.NotFound()
 	}
-	return note, nil
+	return weftRoutee0b31a2770191233Data{note, route.Flashed(r)}, nil
 }
 
 type weftRoutee0b31a2770191233EditForm struct {
@@ -50,6 +53,9 @@ func weftRoutee0b31a2770191233actionEdit(r *http.Request, p weftRoutee0b31a27701
 	if err == noteTitleTaken {
 		errs.SetField(weftRoutee0b31a2770191233EditFormFieldNames().Title, err.Error())
 		return nil
+	}
+	if err == nil {
+		route.Flash(r, "success", "Your changes are saved.")
 	}
 	return err
 }
@@ -75,18 +81,18 @@ func weftRoutee0b31a2770191233metadata(p weftRoutee0b31a2770191233Params, data w
 	}
 }
 
-//line notes/[id]/page.weft:101:1
+//line notes/[id]/page.weft:110:1
 type LikeProps struct{ Start int }
 
 // PageProps holds the props for Page.
 type weftRoutee0b31a2770191233PageProps struct {
-	/*line notes/[id]/page.weft:62:15*/ data/*line notes/[id]/page.weft:62:20*/ weftRoutee0b31a2770191233Data
-	/*line notes/[id]/page.weft:62:26*/ params/*line notes/[id]/page.weft:62:33*/ weftRoutee0b31a2770191233Params
-	/*line notes/[id]/page.weft:62:41*/ editForm/*line notes/[id]/page.weft:62:50*/ weftRoutee0b31a2770191233EditFormState
-	/*line notes/[id]/page.weft:62:65*/ deleteForm/*line notes/[id]/page.weft:62:76*/ weftRoutee0b31a2770191233DeleteFormState
+	/*line notes/[id]/page.weft:68:15*/ data/*line notes/[id]/page.weft:68:20*/ weftRoutee0b31a2770191233Data
+	/*line notes/[id]/page.weft:68:26*/ params/*line notes/[id]/page.weft:68:33*/ weftRoutee0b31a2770191233Params
+	/*line notes/[id]/page.weft:68:41*/ editForm/*line notes/[id]/page.weft:68:50*/ weftRoutee0b31a2770191233EditFormState
+	/*line notes/[id]/page.weft:68:65*/ deleteForm/*line notes/[id]/page.weft:68:76*/ weftRoutee0b31a2770191233DeleteFormState
 }
 
-//line notes/[id]/page.weft:62:6
+//line notes/[id]/page.weft:68:6
 func weftRoutee0b31a2770191233Page(__weftW __weftIO.Writer, __weftProps weftRoutee0b31a2770191233PageProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -101,58 +107,72 @@ func weftRoutee0b31a2770191233Page(__weftW __weftIO.Writer, __weftProps weftRout
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 0, "<article data-note=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:63:21*/ (__weftW, ( /*line notes/[id]/page.weft:63:21*/ params.ID)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:69:21*/ (__weftW, ( /*line notes/[id]/page.weft:69:21*/ params.ID)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 1, "\"><h1>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:64:7*/ (__weftW, ( /*line notes/[id]/page.weft:64:7*/ data.Title)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:70:7*/ (__weftW, ( /*line notes/[id]/page.weft:70:7*/ data.Title)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 2, "</h1><p>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 2, "</h1>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:65:6*/ (__weftW, ( /*line notes/[id]/page.weft:65:6*/ data.Text)); __weftErr != __weftOK {
+	if /*line notes/[id]/page.weft:71:5*/ data.Message.Text != "" {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 3, "<p role=\"status\">"); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:72:21*/ (__weftW, ( /*line notes/[id]/page.weft:72:21*/ data.Message.Text)); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 4, "</p>"); __weftErr != __weftOK {
+			return __weftErr
+		}
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 5, "<p>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 3, "</p>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:74:6*/ (__weftW, ( /*line notes/[id]/page.weft:74:6*/ data.Text)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line notes/[id]/page.weft:66:3*/ Like(__weftW, LikeProps{
-		/*line notes/[id]/page.weft:66:8*/ Start: /*line notes/[id]/page.weft:66:15*/ 0,
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 6, "</p>"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := /*line notes/[id]/page.weft:75:3*/ Like(__weftW, LikeProps{
+		/*line notes/[id]/page.weft:75:8*/ Start: /*line notes/[id]/page.weft:75:15*/ 0,
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 4, "</article>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 7, "</article>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line notes/[id]/page.weft:68:2*/ EditNote(__weftW, EditNoteProps{
-		/*line notes/[id]/page.weft:68:11*/ form: /*line notes/[id]/page.weft:68:17*/ editForm.WithInitial(weftRoutee0b31a2770191233EditForm{Title: data.Title, Text: data.Text}),
+	if __weftErr := /*line notes/[id]/page.weft:77:2*/ EditNote(__weftW, EditNoteProps{
+		/*line notes/[id]/page.weft:77:11*/ form: /*line notes/[id]/page.weft:77:17*/ editForm.WithInitial(weftRoutee0b31a2770191233EditForm{Title: data.Title, Text: data.Text}),
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 5, "<form method=\"post\" action=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 8, "<form method=\"post\" action=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.URL /*line notes/[id]/page.weft:69:29*/ (__weftW, ( /*line notes/[id]/page.weft:69:29*/ deleteForm.URL)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.URL /*line notes/[id]/page.weft:78:29*/ (__weftW, ( /*line notes/[id]/page.weft:78:29*/ deleteForm.URL)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 6, "\" id=\"delete-note\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 9, "\" id=\"delete-note\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line notes/[id]/page.weft:70:5*/ deleteForm.Error != "" {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 7, "<p role=\"alert\">"); __weftErr != __weftOK {
+	if /*line notes/[id]/page.weft:79:5*/ deleteForm.Error != "" {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 10, "<p role=\"alert\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:71:20*/ (__weftW, ( /*line notes/[id]/page.weft:71:20*/ deleteForm.Error)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:80:20*/ (__weftW, ( /*line notes/[id]/page.weft:80:20*/ deleteForm.Error)); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 8, "</p>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 11, "</p>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 9, "<button type=\"submit\">Delete note</button></form>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 12, "<button type=\"submit\">Delete note</button></form>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK
@@ -160,127 +180,127 @@ func weftRoutee0b31a2770191233Page(__weftW __weftIO.Writer, __weftProps weftRout
 
 // EditNoteProps holds the props for EditNote.
 type EditNoteProps struct {
-	/*line notes/[id]/page.weft:77:19*/ form /*line notes/[id]/page.weft:77:24*/ weftRoutee0b31a2770191233EditFormState
+	/*line notes/[id]/page.weft:86:19*/ form /*line notes/[id]/page.weft:86:24*/ weftRoutee0b31a2770191233EditFormState
 }
 
-//line notes/[id]/page.weft:77:6
+//line notes/[id]/page.weft:86:6
 func EditNote(__weftW __weftIO.Writer, __weftProps EditNoteProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
 	form := __weftProps.form
 	_ = form
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 10, "<h2>Edit note</h2><form method=\"post\" action=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 13, "<h2>Edit note</h2><form method=\"post\" action=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.URL /*line notes/[id]/page.weft:79:29*/ (__weftW, ( /*line notes/[id]/page.weft:79:29*/ form.URL)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.URL /*line notes/[id]/page.weft:88:29*/ (__weftW, ( /*line notes/[id]/page.weft:88:29*/ form.URL)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 11, "\" id=\"edit-note\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 14, "\" id=\"edit-note\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line notes/[id]/page.weft:80:5*/ form.Error != "" {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 12, "<p role=\"alert\">"); __weftErr != __weftOK {
+	if /*line notes/[id]/page.weft:89:5*/ form.Error != "" {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 15, "<p role=\"alert\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:81:20*/ (__weftW, ( /*line notes/[id]/page.weft:81:20*/ form.Error)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:90:20*/ (__weftW, ( /*line notes/[id]/page.weft:90:20*/ form.Error)); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 13, "</p>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 16, "</p>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 14, "<p><label for=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 17, "<p><label for=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:84:15*/ (__weftW, ( /*line notes/[id]/page.weft:84:15*/ form.Fields.Title.ID())); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:93:15*/ (__weftW, ( /*line notes/[id]/page.weft:93:15*/ form.Fields.Title.ID())); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 15, "\">Title</label><input"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 18, "\">Title</label><input"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.FormControl(__weftW, "input", ( /*line notes/[id]/page.weft:85:22*/ form.Fields.Title)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.FormControl(__weftW, "input", ( /*line notes/[id]/page.weft:94:22*/ form.Fields.Title)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 16, ">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 19, ">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line notes/[id]/page.weft:86:6*/ form.Fields.Title.Error() != "" {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 17, "<span id=\""); __weftErr != __weftOK {
+	if /*line notes/[id]/page.weft:95:6*/ form.Fields.Title.Error() != "" {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 20, "<span id=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:87:14*/ (__weftW, ( /*line notes/[id]/page.weft:87:14*/ form.Fields.Title.ErrorID())); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:96:14*/ (__weftW, ( /*line notes/[id]/page.weft:96:14*/ form.Fields.Title.ErrorID())); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 18, "\" role=\"alert\">"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 21, "\" role=\"alert\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:87:57*/ (__weftW, ( /*line notes/[id]/page.weft:87:57*/ form.Fields.Title.Error())); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:96:57*/ (__weftW, ( /*line notes/[id]/page.weft:96:57*/ form.Fields.Title.Error())); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 19, "</span>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 22, "</span>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 20, "</p><p><label for=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 23, "</p><p><label for=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:91:15*/ (__weftW, ( /*line notes/[id]/page.weft:91:15*/ form.Fields.Text.ID())); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:100:15*/ (__weftW, ( /*line notes/[id]/page.weft:100:15*/ form.Fields.Text.ID())); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 21, "\">Text</label><textarea"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 24, "\">Text</label><textarea"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.FormTextarea /*line notes/[id]/page.weft:92:25*/ (__weftW, ( /*line notes/[id]/page.weft:92:25*/ form.Fields.Text)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.FormTextarea /*line notes/[id]/page.weft:101:25*/ (__weftW, ( /*line notes/[id]/page.weft:101:25*/ form.Fields.Text)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line notes/[id]/page.weft:93:6*/ form.Fields.Text.Error() != "" {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 22, "<span id=\""); __weftErr != __weftOK {
+	if /*line notes/[id]/page.weft:102:6*/ form.Fields.Text.Error() != "" {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 25, "<span id=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:94:14*/ (__weftW, ( /*line notes/[id]/page.weft:94:14*/ form.Fields.Text.ErrorID())); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:103:14*/ (__weftW, ( /*line notes/[id]/page.weft:103:14*/ form.Fields.Text.ErrorID())); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 23, "\" role=\"alert\">"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 26, "\" role=\"alert\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:94:56*/ (__weftW, ( /*line notes/[id]/page.weft:94:56*/ form.Fields.Text.Error())); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line notes/[id]/page.weft:103:56*/ (__weftW, ( /*line notes/[id]/page.weft:103:56*/ form.Fields.Text.Error())); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 24, "</span>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 27, "</span>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 25, "</p><button type=\"submit\">Save note</button></form>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 28, "</p><button type=\"submit\">Save note</button></form>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK
 }
 
-//line notes/[id]/page.weft:103:13
-func Like(__weftW __weftIO.Writer /*line notes/[id]/page.weft:103:22*/, props /*line notes/[id]/page.weft:103:28*/ LikeProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
+//line notes/[id]/page.weft:112:13
+func Like(__weftW __weftIO.Writer /*line notes/[id]/page.weft:112:22*/, props /*line notes/[id]/page.weft:112:28*/ LikeProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
 	__weftWire, __weftErr := __weftRender.WireState(props, "Start")
 	if __weftErr != __weftOK {
 		return __weftErr
 	}
-	__weftState0 := /*line notes/[id]/page.weft:104:15*/ int64(props.Start)
+	__weftState0 := /*line notes/[id]/page.weft:113:15*/ int64(props.Start)
 	_ = __weftState0
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 26, "<div"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 29, "<div"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.GeneratedIslandAttrs(__weftW, "weftRoutee0b31a2770191233_Like", __weftWire, __weftChildren, __weftConfig); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 27, "><button data-w-b=\"1\" type=\"button\">Like</button><output aria-live=\"polite\"><!--w:t2-->"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 30, "><button data-w-b=\"1\" type=\"button\">Like</button><output aria-live=\"polite\"><!--w:t2-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line notes/[id]/page.weft:107:30*/ int64(__weftState0)),
+		( /*line notes/[id]/page.weft:116:30*/ int64(__weftState0)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 28, "<!--/w:t2--></output></div>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/[id]/page.weft", 31, "<!--/w:t2--></output></div>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

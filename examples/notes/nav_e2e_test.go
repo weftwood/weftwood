@@ -179,6 +179,41 @@ func TestE2EChromeNavShadowRoot(t *testing.T) {
 	}
 }
 
+// The message after a saved form shows once: not again after Back, and a page
+// loaded ahead of a click does not use it up.
+func TestE2EChromeFlash(t *testing.T) {
+	srv, server, b, _ := startNav(t)
+	const message = `(document.querySelector("article [role=status]")?.textContent ?? "")`
+	see := func(where, want string) {
+		t.Helper()
+		var got string
+		b.Eval(message, &got)
+		if got != want || !b.Marked() {
+			t.Fatalf("%s: message %q, want %q, same document %t", where, got, want, b.Marked())
+		}
+	}
+	const saved = "Your changes are saved."
+	b.Load(server.URL + "/notes/welcome")
+	b.Mark()
+	b.Do(chromedp.Click("#edit-note button", chromedp.ByQuery))
+	see("after saving", saved)
+	b.Do(chromedp.Click(`section > p > a[href="/notes"]`, chromedp.ByQuery))
+	b.Eval(`navigation.back().finished.then(() => "")`, nil)
+	b.Settle()
+	see("after Back", "")
+
+	// Leave a message behind, then load the page that shows it ahead of a click.
+	b.Do(chromedp.Click(`section > p > a[href="/notes"]`, chromedp.ByQuery))
+	b.Eval(`fetch("/notes/welcome?action=edit", { method: "POST", redirect: "manual",
+		body: new URLSearchParams({ title: "Welcome", text: "Again" }) }).then(() => "")`, nil)
+	before := srv.Count("prefetch", "/notes/welcome")
+	hover(b, `main li a[href="/notes/welcome"]`)
+	waitCount(t, srv, "prefetch", "/notes/welcome", before+1)
+	b.Do(chromedp.Click(`main li a[href="/notes/welcome"]`, chromedp.ByQuery))
+	see("after a page loaded ahead", saved)
+	noProblems(t, b, "messages")
+}
+
 // TestE2EChromeNavPreserve proves unchanged layouts keep their DOM nodes and
 // island state, changed layouts are replaced, and focus, title announcement,
 // and scroll restoration work.

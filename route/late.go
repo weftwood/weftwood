@@ -605,6 +605,7 @@ func (req *request) stream(w http.ResponseWriter, c *lateCollector) {
 
 	req.state.applyHeaders(w)
 	header := w.Header()
+	req.showFlash(header)
 	applyCacheControl(header, privateNoCacheHeader)
 	header.Del(etagHeader)
 	header.Del("Content-Length")
