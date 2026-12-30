@@ -564,8 +564,7 @@
   .ui-menu [data-variant="destructive"]:focus-visible { outline-color: var(--ui-destructive); }
   .ui-menu hr { margin: .25rem -.25rem; border: 0; border-block-start: 1px solid var(--ui-border); }
 
-  /* The page behind it does not scroll, and does not move where scrollbars take space. */
-  html:has(.ui-sheet:is(:modal, :popover-open)) { overflow: hidden; scrollbar-gutter: stable; }
+  html:has(.ui-sheet:is(:modal, :popover-open)) { overflow: hidden; }
 
   .ui-sheet {
     --ui-sheet-shift: 100% 0;
