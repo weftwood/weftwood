@@ -3,6 +3,16 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
+## Unreleased
+
+**New**
+
+- [Tables and dates](docs/ui.md#tables) in the copy-in UI kit (`weft add table date-picker`):
+  `Table`, `SortHeader`, and `Pagination` with server-driven sort/page links and URL helpers
+  that work without JavaScript; `DatePicker` over a native `weft:field` date input with a
+  lazy keyboard-accessible calendar popover on desktop and the native picker on touch screens
+  and without JavaScript.
+
 ## v0.8.0
 
 To upgrade: run `go get github.com/weftwood/weftwood@v0.8.0`, `weft update` and

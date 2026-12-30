@@ -14,7 +14,7 @@ go run ./examples/ui-gallery
 From your app directory, with the `weft` CLI installed:
 
 ```sh
-weft add button input label textarea select card badge alert checkbox switch dialog tabs tooltip combobox theme-toggle
+weft add button input label textarea select card badge alert checkbox switch dialog tabs tooltip combobox table date-picker theme-toggle
 weft build
 weft diff
 weft diff combobox
@@ -146,6 +146,8 @@ and layout.
 | Tabs, Tab | `Tabs` takes a `Label` for the group. Each `Tab` in it takes `Group`, `Title`, `Open`, and its panel as child content. |
 | Tooltip | `ID`, `Label`, and child content. A small button that explains something. |
 | Combobox | `ID`, `Name`, `Label`, `Options []string`, plus optional `Value` and `Error`. `DatalistID` and `ErrorID` can override the generated IDs. |
+| Table, SortHeader, Pagination | `Table` takes `Label` and wraps your `<thead>` and `<tbody>` in a focusable scroll region. `SortHeader` takes `Column`, `Sort`, `Dir`, `Base`, `Query`, and `Numeric`. `Pagination` takes `Page`, `Total`, `Base`, `Query`, and `Label`. |
+| DatePicker | `Field render.FormField`, `Disabled`, and optional `Locale DateLocale`. Renders a bound date input with a lazy calendar popover on desktop. |
 | ThemeToggle | `Action` and `Theme route.Theme` render a native POST form. |
 
 Give Dialog, Tooltip and Combobox distinct ID bases within a document. Combobox
@@ -200,6 +202,80 @@ Escape or a press outside it. Chrome 142 and later open it for the mouse and the
 focus too. Browsers without
 [anchor positioning](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Anchor_positioning)
 show it in the middle of the window. Put anything that people need in the page itself.
+
+### Tables
+
+`Table` wraps a native `<table>` in a horizontally scrollable region that keyboard users
+can focus. The server sorts and pages through plain links, so tables need no JavaScript,
+can be bookmarked, and update in place with [enhanced navigation](navigation.md).
+
+Use `TableSort` and `TablePage` in your loader to read `sort`, `dir`, and `page` safely.
+Give numeric columns `Numeric` on `SortHeader` and `class="ui-num"` on their cells so
+numbers line up at the end. When there are no rows, tell people what to do next in plain
+markup:
+
+```weft
+<Table Label="Orders">
+	<thead>
+		<tr>
+			<SortHeader Column="name" Sort={data.Sort} Dir={data.Dir} Base="/orders" Query={data.Query}>Customer</SortHeader>
+			<SortHeader Column="amount" Sort={data.Sort} Dir={data.Dir} Base="/orders" Query={data.Query} Numeric>Amount</SortHeader>
+		</tr>
+	</thead>
+	<tbody>
+		if len(data.Rows) == 0 {
+			<tr>
+				<td colspan="2">No orders yet. <a href="/orders/new">Create the first order</a>.</td>
+			</tr>
+		} else {
+			for _, row := range data.Rows {
+				<tr>
+					<td>{row.Customer}</td>
+					<td class="ui-num">{row.Amount}</td>
+				</tr>
+			}
+		}
+	</tbody>
+</Table>
+<Pagination Page={data.Page} Total={data.TotalPages} Base="/orders" Query={data.Query} Label="Orders pages" />
+```
+
+Clicking an active `SortHeader` flips the direction, keeps filter parameters in `Query`,
+and returns to page 1. `Pagination` keeps the same parameters, marks the current page with
+`aria-current="page"`, and renders plain text where there is no previous or next page.
+
+### Dates
+
+`DatePicker` renders a native `<input type="date">` bound with `weft:field` and its
+`FieldError`. Declare a `time.Time`, `*time.Time`, or `string` field with `type:"date"`
+and optional `min` and `max` tags in your [form struct](routing.md#forms-and-actions):
+
+```go
+type Form struct {
+	Due time.Time `required:"true" type:"date" min:"2026-01-01" max:"2026-12-31"`
+}
+```
+
+```weft
+<Label For={form.Fields.Due.ID()}>Due date</Label>
+<DatePicker Field={form.Fields.Due} />
+```
+
+On desktop browsers with JavaScript enabled, a calendar button opens a popover following
+the [WAI-ARIA date picker dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/examples/datepicker-dialog/).
+Its script loads on first interaction without losing the first click. Typing into the
+native input keeps working, and the calendar writes back to it and dispatches `input` and
+`change` events. Without JavaScript, in browsers without the
+[`scripting`](https://developer.mozilla.org/en-US/docs/Web/CSS/@media/scripting) media
+feature (before Chrome 120, Firefox 113, Safari 17), or on touch screens, the browser's
+own picker stays in place. Browsers without
+[anchor positioning](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Anchor_positioning)
+and `anchor-scope` (before Chrome 131, Firefox 147, Safari 26) center the popover in the
+window.
+
+Pass `Locale` (`DateLocale`) to supply month names, weekday names (Sunday first), button
+labels, or a different first day of the week (`1` for Monday through `7` for Sunday). The
+default is English with Monday first.
 
 ### Typed form fields
 
