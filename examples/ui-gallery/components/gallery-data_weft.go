@@ -32,11 +32,9 @@ const galleryPageSize = 5
 
 //line gallery-data.weft:134:1
 type invoicePage struct {
-	Rows       []galleryInvoice
-	Sort       string
-	Dir        string
-	Page       int
-	TotalPages int
+	Rows        []galleryInvoice
+	Sort        TableSorting
+	Page, Pages int
 }
 
 func queryInvoices(q url.Values) invoicePage {
@@ -52,10 +50,10 @@ func queryInvoices(q url.Values) invoicePage {
 		}
 		filtered = append(filtered, inv)
 	}
-	sortCol, sortDir := TableSort(q, "id", "id", "customer", "date", "status", "amount")
+	sort := TableSort(q, "id", "customer", "date", "status", "amount")
 	slices.SortStableFunc(filtered, func(a, b galleryInvoice) int {
 		var d int
-		switch sortCol {
+		switch sort.Column {
 		case "customer":
 			d = cmp.Compare(a.Customer, b.Customer)
 		case "date":
@@ -67,25 +65,15 @@ func queryInvoices(q url.Values) invoicePage {
 		default:
 			d = cmp.Compare(a.ID, b.ID)
 		}
-		if sortDir == "desc" {
+		if sort.Desc {
 			return -d
 		}
 		return d
 	})
-	totalPages := (len(filtered) + galleryPageSize - 1) / galleryPageSize
-	page := TablePage(q, totalPages)
-	if len(filtered) == 0 {
-		return invoicePage{Sort: sortCol, Dir: sortDir, Page: 1, TotalPages: 0}
-	}
+	pages := (len(filtered) + galleryPageSize - 1) / galleryPageSize
+	page := TablePage(q, pages)
 	start := (page - 1) * galleryPageSize
-	end := min(start+galleryPageSize, len(filtered))
-	return invoicePage{
-		Rows:       filtered[start:end],
-		Sort:       sortCol,
-		Dir:        sortDir,
-		Page:       page,
-		TotalPages: totalPages,
-	}
+	return invoicePage{filtered[start:min(start+galleryPageSize, len(filtered))], sort, page, pages}
 }
 
 func invoiceBadge(status string) string {
@@ -156,7 +144,7 @@ func DataShowcase(__weftW __weftIO.Writer, __weftProps DataShowcaseProps, __weft
 		return __weftErr
 	}
 	if __weftErr := /*line gallery-data.weft:27:3*/ Card(__weftW, CardProps{}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 1, "<section class=\"gallery-settings\" aria-labelledby=\"schedule-heading\"><div><h3 id=\"schedule-heading\" class=\"text-base font-semibold\">Schedule</h3><p>Native date input underneath, with a keyboard-accessible calendar popover on desktop.</p></div><form class=\"gallery-form\" action=\""); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 1, "<section class=\"gallery-settings\" aria-labelledby=\"schedule-heading\"><div><h3 id=\"schedule-heading\" class=\"text-base font-semibold\">Schedule</h3><p>The browser&#39;s own date field, with a calendar on computers.</p></div><form class=\"gallery-form\" action=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.URL /*line gallery-data.weft:33:39*/ (__weftW, ( /*line gallery-data.weft:33:39*/ DateAction)); __weftErr != __weftOK {
@@ -212,7 +200,7 @@ func DataShowcase(__weftW __weftIO.Writer, __weftProps DataShowcaseProps, __weft
 		return __weftErr
 	}
 	if __weftErr := /*line gallery-data.weft:47:3*/ Card(__weftW, CardProps{}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 9, "<section class=\"grid gap-4\" aria-labelledby=\"invoices-heading\"><div class=\"flex flex-wrap items-end justify-between gap-4\"><div><h3 id=\"invoices-heading\" class=\"text-base font-semibold\">Invoices</h3><p class=\"mt-1 text-sm text-ui-muted-foreground\">Sorting and paging use plain links that work without JavaScript.</p></div><form class=\"flex flex-wrap items-end gap-2\" method=\"get\" action=\"/\"><div class=\"gallery-field\">"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 9, "<section class=\"grid gap-4\" aria-labelledby=\"invoices-heading\"><div class=\"flex flex-wrap items-end justify-between gap-4\"><div><h3 id=\"invoices-heading\" class=\"text-base font-semibold\">Invoices</h3><p class=\"mt-1 text-sm text-ui-muted-foreground\">Sorting and pages are links, and need no JavaScript.</p></div><form class=\"flex flex-wrap items-end gap-2\" method=\"get\" action=\"/\"><div class=\"gallery-field\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := /*line gallery-data.weft:56:8*/ Label(__weftW, LabelProps{
@@ -330,15 +318,12 @@ func DataShowcase(__weftW __weftIO.Writer, __weftProps DataShowcaseProps, __weft
 			if __weftErr := /*line gallery-data.weft:97:6*/ Table(__weftW, TableProps{
 				/*line gallery-data.weft:97:12*/ Label: /*line gallery-data.weft:97:19*/ "Invoices",
 			}, func(__weftW __weftIO.Writer) __weftError {
-				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 30, "<thead><tr><th scope=\"col\"><span class=\"ui-sr-only\">Select</span></th>"); __weftErr != __weftOK {
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 30, "<thead><tr><th scope=\"col\" class=\"w-0\"><span class=\"ui-sr-only\">Select</span></th>"); __weftErr != __weftOK {
 					return __weftErr
 				}
 				if __weftErr := /*line gallery-data.weft:101:9*/ SortHeader(__weftW, SortHeaderProps{
 					/*line gallery-data.weft:101:20*/ Column:/*line gallery-data.weft:101:28*/ "id",
 					/*line gallery-data.weft:101:32*/ Sort:/*line gallery-data.weft:101:38*/ view.Sort,
-					/*line gallery-data.weft:101:49*/ Dir:/*line gallery-data.weft:101:54*/ view.Dir,
-					/*line gallery-data.weft:101:64*/ Base:/*line gallery-data.weft:101:70*/ "/",
-					/*line gallery-data.weft:101:73*/ Query:/*line gallery-data.weft:101:80*/ Query,
 				}, func(__weftW __weftIO.Writer) __weftError {
 					if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 31, "Invoice"); __weftErr != __weftOK {
 						return __weftErr
@@ -350,9 +335,6 @@ func DataShowcase(__weftW __weftIO.Writer, __weftProps DataShowcaseProps, __weft
 				if __weftErr := /*line gallery-data.weft:102:9*/ SortHeader(__weftW, SortHeaderProps{
 					/*line gallery-data.weft:102:20*/ Column:/*line gallery-data.weft:102:28*/ "customer",
 					/*line gallery-data.weft:102:38*/ Sort:/*line gallery-data.weft:102:44*/ view.Sort,
-					/*line gallery-data.weft:102:55*/ Dir:/*line gallery-data.weft:102:60*/ view.Dir,
-					/*line gallery-data.weft:102:70*/ Base:/*line gallery-data.weft:102:76*/ "/",
-					/*line gallery-data.weft:102:79*/ Query:/*line gallery-data.weft:102:86*/ Query,
 				}, func(__weftW __weftIO.Writer) __weftError {
 					if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 32, "Customer"); __weftErr != __weftOK {
 						return __weftErr
@@ -364,9 +346,6 @@ func DataShowcase(__weftW __weftIO.Writer, __weftProps DataShowcaseProps, __weft
 				if __weftErr := /*line gallery-data.weft:103:9*/ SortHeader(__weftW, SortHeaderProps{
 					/*line gallery-data.weft:103:20*/ Column:/*line gallery-data.weft:103:28*/ "date",
 					/*line gallery-data.weft:103:34*/ Sort:/*line gallery-data.weft:103:40*/ view.Sort,
-					/*line gallery-data.weft:103:51*/ Dir:/*line gallery-data.weft:103:56*/ view.Dir,
-					/*line gallery-data.weft:103:66*/ Base:/*line gallery-data.weft:103:72*/ "/",
-					/*line gallery-data.weft:103:75*/ Query:/*line gallery-data.weft:103:82*/ Query,
 				}, func(__weftW __weftIO.Writer) __weftError {
 					if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 33, "Date"); __weftErr != __weftOK {
 						return __weftErr
@@ -378,9 +357,6 @@ func DataShowcase(__weftW __weftIO.Writer, __weftProps DataShowcaseProps, __weft
 				if __weftErr := /*line gallery-data.weft:104:9*/ SortHeader(__weftW, SortHeaderProps{
 					/*line gallery-data.weft:104:20*/ Column:/*line gallery-data.weft:104:28*/ "status",
 					/*line gallery-data.weft:104:36*/ Sort:/*line gallery-data.weft:104:42*/ view.Sort,
-					/*line gallery-data.weft:104:53*/ Dir:/*line gallery-data.weft:104:58*/ view.Dir,
-					/*line gallery-data.weft:104:68*/ Base:/*line gallery-data.weft:104:74*/ "/",
-					/*line gallery-data.weft:104:77*/ Query:/*line gallery-data.weft:104:84*/ Query,
 				}, func(__weftW __weftIO.Writer) __weftError {
 					if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 34, "Status"); __weftErr != __weftOK {
 						return __weftErr
@@ -392,10 +368,7 @@ func DataShowcase(__weftW __weftIO.Writer, __weftProps DataShowcaseProps, __weft
 				if __weftErr := /*line gallery-data.weft:105:9*/ SortHeader(__weftW, SortHeaderProps{
 					/*line gallery-data.weft:105:20*/ Column:/*line gallery-data.weft:105:28*/ "amount",
 					/*line gallery-data.weft:105:36*/ Sort:/*line gallery-data.weft:105:42*/ view.Sort,
-					/*line gallery-data.weft:105:53*/ Dir:/*line gallery-data.weft:105:58*/ view.Dir,
-					/*line gallery-data.weft:105:68*/ Base:/*line gallery-data.weft:105:74*/ "/",
-					/*line gallery-data.weft:105:77*/ Query:/*line gallery-data.weft:105:84*/ Query,
-					/*line gallery-data.weft:105:91*/ Numeric: true,
+					/*line gallery-data.weft:105:53*/ Numeric: true,
 				}, func(__weftW __weftIO.Writer) __weftError {
 					if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-data.weft", 35, "Amount"); __weftErr != __weftOK {
 						return __weftErr
@@ -491,10 +464,9 @@ func DataShowcase(__weftW __weftIO.Writer, __weftProps DataShowcaseProps, __weft
 			}
 			if __weftErr := /*line gallery-data.weft:127:6*/ Pagination(__weftW, PaginationProps{
 				/*line gallery-data.weft:127:17*/ Page:/*line gallery-data.weft:127:23*/ view.Page,
-				/*line gallery-data.weft:127:34*/ Total:/*line gallery-data.weft:127:41*/ view.TotalPages,
-				/*line gallery-data.weft:127:58*/ Base:/*line gallery-data.weft:127:64*/ "/",
-				/*line gallery-data.weft:127:67*/ Query:/*line gallery-data.weft:127:74*/ Query,
-				/*line gallery-data.weft:127:81*/ Label:/*line gallery-data.weft:127:88*/ "Invoices pages",
+				/*line gallery-data.weft:127:34*/ Pages:/*line gallery-data.weft:127:41*/ view.Pages,
+				/*line gallery-data.weft:127:53*/ Query:/*line gallery-data.weft:127:60*/ Query,
+				/*line gallery-data.weft:127:67*/ Label:/*line gallery-data.weft:127:74*/ "Pages of invoices",
 			}, __weftRender.NoChildren()); __weftErr != __weftOK {
 				return __weftErr
 			}

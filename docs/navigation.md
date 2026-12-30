@@ -193,8 +193,10 @@ constructed stylesheet (`adoptedStyleSheets`).
 
 ## Focus, scroll, and announcements
 
+- Open menus and dialogs close, also those in a layout that stays. A
+  `popover="manual"` stays open.
 - After a navigation, focus moves to the first `[autofocus]` in the new
-  content, otherwise its first `<h1>`, otherwise the swapped container. A
+  content that is not in a dialog or popover, otherwise its first `<h1>`, otherwise the swapped container. A
   temporary `tabindex="-1"` is removed on blur, and mouse users see no focus
   ring.
 - After a `422`, focus moves to the first `[aria-invalid="true"]` field (or

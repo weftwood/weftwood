@@ -13,8 +13,10 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 		{
 			Pattern: "/{$}", Page: weftRouting.Stage{Prepare: weftRouteed57407ef0415afbPrepare, Entry: "weft-route-ed57407ef0415afb"},
 			Actions: map[string]weftRouting.Action{
-				"":     weftRouteed57407ef0415afbFormSubmit,
-				"date": weftRouteed57407ef0415afbDateFormSubmit,
+				"":          weftRouteed57407ef0415afbFormSubmit,
+				"duplicate": weftRouteed57407ef0415afbDuplicateFormSubmit,
+				"delete":    weftRouteed57407ef0415afbDeleteFormSubmit,
+				"date":      weftRouteed57407ef0415afbDateFormSubmit,
 			},
 			Layouts: []weftRouting.Stage{
 				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, ID: "e276ac0e29ff9ae6"},
@@ -47,4 +49,10 @@ func (weftActions) Root() weftRouteed57407ef0415afbActions {
 	return weftRouteed57407ef0415afbActions{Path.Root()}
 }
 func (a weftRouteed57407ef0415afbActions) Default() string { return weftRouting.ActionURL(a.path, "") }
-func (a weftRouteed57407ef0415afbActions) Date() string    { return weftRouting.ActionURL(a.path, "date") }
+func (a weftRouteed57407ef0415afbActions) Duplicate() string {
+	return weftRouting.ActionURL(a.path, "duplicate")
+}
+func (a weftRouteed57407ef0415afbActions) Delete() string {
+	return weftRouting.ActionURL(a.path, "delete")
+}
+func (a weftRouteed57407ef0415afbActions) Date() string { return weftRouting.ActionURL(a.path, "date") }

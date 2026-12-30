@@ -51,6 +51,45 @@ func TestGallery(t *testing.T) {
 	}
 }
 
+func TestOverlays(t *testing.T) {
+	page := webtest.Open(t, newHandler(), "/")
+	overlays := page.Within("section", "Menus, side panels and toasts")
+
+	// Menu opens, closes with Escape, and submits a native POST action that flashes a toast.
+	overlays.DontSee("Turn updates on")
+	overlays.Click("Row actions")
+	overlays.See("Turn updates on")
+	overlays.See("Duplicate")
+	page.Press("Escape")
+	overlays.DontSee("Turn updates on")
+
+	overlays.Click("Row actions")
+	overlays.Click("Duplicate")
+	page.See("Entry duplicated.")
+	page.Within("dialog[open]").Click("Dismiss")
+	page.DontSee("Entry duplicated.")
+
+	// Destructive menu action posts and flashes an error toast.
+	overlays = page.Within("section", "Menus, side panels and toasts")
+	overlays.Click("Row actions")
+	overlays.Click("Delete")
+	page.See("Could not delete a protected item.")
+	page.Within("dialog[open]").Click("Dismiss")
+	page.DontSee("Could not delete a protected item.")
+
+	// Sheet opens as a dialog and closes with Escape and its Close button.
+	overlays = page.Within("section", "Menus, side panels and toasts")
+	overlays.DontSee("Include archived")
+	overlays.Click("Open sheet")
+	page.Within("dialog").See("Include archived")
+	page.Press("Escape")
+	page.DontSee("Include archived")
+
+	overlays.Click("Open sheet")
+	page.Within("dialog").Click("Close")
+	page.DontSee("Include archived")
+}
+
 func TestTableAndDatePickerWebtest(t *testing.T) {
 	t.Run("table sorts, pages, and keeps filters", func(t *testing.T) {
 		page := webtest.Open(t, newHandler(), "/")
@@ -66,7 +105,7 @@ func TestTableAndDatePickerWebtest(t *testing.T) {
 		nav.See("5")
 		nav.See("6")
 		nav.See("9")
-		if !strings.Contains(nav.HTML(), `aria-current="page"`) || !strings.Contains(nav.HTML(), `href="/?page=5">5</a>`) {
+		if !strings.Contains(nav.HTML(), `aria-current="page"`) || !strings.Contains(nav.HTML(), `href="?page=5"`) {
 			t.Errorf("expected aria-current on page 5:\n%s", nav.HTML())
 		}
 		if strings.Count(nav.HTML(), `ui-page-gap`) != 2 {
@@ -77,7 +116,7 @@ func TestTableAndDatePickerWebtest(t *testing.T) {
 		page.Open("/?status=Paid&page=2")
 		invoices = page.Within("section", "Invoices")
 		invoices.Click("Amount")
-		if got := page.URL(); !strings.Contains(got, "status=Paid") || !strings.Contains(got, "sort=amount") || !strings.Contains(got, "dir=asc") || strings.Contains(got, "page=") {
+		if got := page.URL(); !strings.Contains(got, "status=Paid") || !strings.Contains(got, "sort=amount") || strings.Contains(got, "dir=") || strings.Contains(got, "page=") {
 			t.Errorf("URL after sort = %q", got)
 		}
 		// Clicking the active sort header flips asc -> desc.

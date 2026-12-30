@@ -59,7 +59,7 @@
     },
     "components/date-picker.weft": {
       "component": "date-picker",
-      "sha256": "c9e8fd87608fccebeab921108994b8fdd79e68204c744bc7f197ec610c131653",
+      "sha256": "bd026c09e30407e21f3381c18a9bc9537b5eba27f67ea2cfddd78c7abec0b2bf",
       "registryVersion": "0.8.0",
       "source": "github.com/weftwood/weftwood/ui/registry/date-picker.weft.tmpl",
       "license": "MIT"
@@ -92,11 +92,25 @@
       "source": "github.com/weftwood/weftwood/ui/registry/label.weft.tmpl",
       "license": "MIT"
     },
+    "components/menu.weft": {
+      "component": "menu",
+      "sha256": "788bde720f0e410ae9d4f8fc181e713b5df04bf8e2b411649d60afc2550e14db",
+      "registryVersion": "0.8.0",
+      "source": "github.com/weftwood/weftwood/ui/registry/menu.weft.tmpl",
+      "license": "MIT"
+    },
     "components/select.weft": {
       "component": "select",
       "sha256": "06b19f9f938d37f523bcc8f7b3b169f65f983ef84abe328a1b9415acaab13bcf",
       "registryVersion": "0.8.0",
       "source": "github.com/weftwood/weftwood/ui/registry/select.weft.tmpl",
+      "license": "MIT"
+    },
+    "components/sheet.weft": {
+      "component": "sheet",
+      "sha256": "b4c412d5a06193fa2107a5ab967de7325b4a8976515fcb29aa1309ca1a63d316",
+      "registryVersion": "0.8.0",
+      "source": "github.com/weftwood/weftwood/ui/registry/sheet.weft.tmpl",
       "license": "MIT"
     },
     "components/switch.weft": {
@@ -108,7 +122,7 @@
     },
     "components/table.weft": {
       "component": "table",
-      "sha256": "ceafce80e0a38f115d5c36ec6178c51583bed1ea43bc4b5452e869b35f0e634c",
+      "sha256": "6e25cb067369868082d677658971b6499baba9466dbec4edfe6c76696a7a2ef2",
       "registryVersion": "0.8.0",
       "source": "github.com/weftwood/weftwood/ui/registry/table.weft.tmpl",
       "license": "MIT"
@@ -134,6 +148,13 @@
       "source": "github.com/weftwood/weftwood/ui/registry/theme-toggle.weft.tmpl",
       "license": "MIT"
     },
+    "components/toast.weft": {
+      "component": "toast",
+      "sha256": "f41d76d1d8e98460b2c7fe6553e40507f0740d06bfd89b96db3504a8ed821f77",
+      "registryVersion": "0.8.0",
+      "source": "github.com/weftwood/weftwood/ui/registry/toast.weft.tmpl",
+      "license": "MIT"
+    },
     "components/tooltip.weft": {
       "component": "tooltip",
       "sha256": "dabd05be9f1d342f1388851e9a842ff1c3b1ca9ce64e5df0896ce0ed0a987464",
@@ -143,7 +164,7 @@
     },
     "components/ui.css": {
       "component": "theme",
-      "sha256": "05d6857560da872d186f57ded126fec87ff55bdf0c2e955a90dbef721dc4f779",
+      "sha256": "2ff18b242f1e9823a7ed5e685c1be4cf585d8c2f939ac0f14b5782960fcc9e54",
       "registryVersion": "0.8.0",
       "source": "github.com/weftwood/weftwood/ui/registry/ui.css",
       "license": "MIT"

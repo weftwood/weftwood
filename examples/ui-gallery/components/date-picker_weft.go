@@ -32,7 +32,7 @@ type DatePickerCalendarProps struct {
 	Locale   DateLocale `json:"locale"`
 }
 
-//line date-picker.weft:238:1
+//line date-picker.weft:244:1
 func datePickerID(id string) string {
 	if id == "" {
 		return "date"
@@ -113,19 +113,19 @@ func DatePickerCalendar(__weftW __weftIO.Writer /*line date-picker.weft:33:36*/,
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/date-picker.weft", 5, " class=\"ui-date-island\"><button class=\"ui-date-trigger\" type=\"button\" aria-label=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line date-picker.weft:210:60*/ (__weftW, ( /*line date-picker.weft:210:60*/ datePickerLabel(props.Locale.Choose, "Choose date"))); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line date-picker.weft:216:60*/ (__weftW, ( /*line date-picker.weft:216:60*/ datePickerLabel(props.Locale.Choose, "Choose date"))); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/date-picker.weft", 6, "\" aria-haspopup=\"dialog\" aria-expanded=\"false\" aria-controls=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line date-picker.weft:210:173*/ (__weftW, ( /*line date-picker.weft:210:173*/ datePickerID(props.InputID) + "-calendar")); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line date-picker.weft:216:173*/ (__weftW, ( /*line date-picker.weft:216:173*/ datePickerID(props.InputID) + "-calendar")); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/date-picker.weft", 7, "\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line date-picker.weft:210:226*/ bool(props.Disabled) {
+	if /*line date-picker.weft:216:226*/ bool(props.Disabled) {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/date-picker.weft", 8, " disabled"); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -133,37 +133,37 @@ func DatePickerCalendar(__weftW __weftIO.Writer /*line date-picker.weft:33:36*/,
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/date-picker.weft", 9, "><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden=\"true\"><rect x=\"2\" y=\"3\" width=\"12\" height=\"11\" rx=\"1.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\"/><path d=\"M5 1.75v2.5M11 1.75v2.5M2 6.5h12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\"/></svg></button><div class=\"ui-date-popover\" id=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line date-picker.weft:216:35*/ (__weftW, ( /*line date-picker.weft:216:35*/ datePickerID(props.InputID) + "-calendar")); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line date-picker.weft:222:35*/ (__weftW, ( /*line date-picker.weft:222:35*/ datePickerID(props.InputID) + "-calendar")); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/date-picker.weft", 10, "\" popover=\"auto\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line date-picker.weft:216:142*/ (__weftW, ( /*line date-picker.weft:216:142*/ datePickerID(props.InputID) + "-month")); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line date-picker.weft:222:142*/ (__weftW, ( /*line date-picker.weft:222:142*/ datePickerID(props.InputID) + "-month")); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/date-picker.weft", 11, "\"><div class=\"ui-date-head\"><button class=\"ui-date-nav\" type=\"button\" aria-label=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line date-picker.weft:218:58*/ (__weftW, ( /*line date-picker.weft:218:58*/ datePickerLabel(props.Locale.PreviousMonth, "Previous month"))); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line date-picker.weft:224:58*/ (__weftW, ( /*line date-picker.weft:224:58*/ datePickerLabel(props.Locale.PreviousMonth, "Previous month"))); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/date-picker.weft", 12, "\"><svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" aria-hidden=\"true\"><path d=\"M10 3.5L5.5 8 10 12.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button><div class=\"ui-date-title\" id=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line date-picker.weft:223:35*/ (__weftW, ( /*line date-picker.weft:223:35*/ datePickerID(props.InputID) + "-month")); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line date-picker.weft:229:35*/ (__weftW, ( /*line date-picker.weft:229:35*/ datePickerID(props.InputID) + "-month")); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/date-picker.weft", 13, "\" aria-live=\"polite\"></div><button class=\"ui-date-nav\" type=\"button\" aria-label=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line date-picker.weft:224:58*/ (__weftW, ( /*line date-picker.weft:224:58*/ datePickerLabel(props.Locale.NextMonth, "Next month"))); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line date-picker.weft:230:58*/ (__weftW, ( /*line date-picker.weft:230:58*/ datePickerLabel(props.Locale.NextMonth, "Next month"))); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/date-picker.weft", 14, "\"><svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" aria-hidden=\"true\"><path d=\"M6 3.5L10.5 8 6 12.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button></div><table class=\"ui-date-grid\" role=\"grid\" aria-labelledby=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line date-picker.weft:230:60*/ (__weftW, ( /*line date-picker.weft:230:60*/ datePickerID(props.InputID) + "-month")); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line date-picker.weft:236:60*/ (__weftW, ( /*line date-picker.weft:236:60*/ datePickerID(props.InputID) + "-month")); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/date-picker.weft", 15, "\"><thead><tr data-ui-weekdays=\"\"></tr></thead><tbody data-ui-days=\"\"></tbody></table></div></span>"); __weftErr != __weftOK {

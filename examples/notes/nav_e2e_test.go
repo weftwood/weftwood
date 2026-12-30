@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"maps"
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
@@ -176,6 +177,41 @@ func TestE2EChromeNavShadowRoot(t *testing.T) {
 	b.Eval(`document.querySelector("x-card")?.shadowRoot?.textContent + " " + globalThis.bodyScript`, &got)
 	if !b.Marked() || got != "in shadow undefined" {
 		t.Fatalf("shadow root and body script after enhanced navigation = %q", got)
+	}
+}
+
+// A menu, a dialog, and a dialog that opened as a popover are in the layout, which
+// stays. The new page has a closed dialog, whose button must not get the focus.
+func TestE2EChromeNavOverlays(t *testing.T) {
+	b := navtest.New(t, 60*time.Second)
+	setMotion(b, "reduce")
+	next := newHandler()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Del("Accept-Encoding")
+		rec := httptest.NewRecorder()
+		next.ServeHTTP(rec, r)
+		link := `<a href="` + app.Path.About() + `">About</a>`
+		body := strings.Replace(rec.Body.String(), "<main>", `<div id="menu" popover>`+link+`</div><dialog id="modal">`+link+
+			`</dialog><dialog id="both" popover>`+link+`</dialog><div id="player" popover="manual">Player</div><main>`, 1)
+		body = strings.Replace(body, "<h1", `<dialog><button autofocus>Close</button></dialog><h1`, 1)
+		maps.Copy(w.Header(), rec.Header())
+		w.Header().Del("Content-Length")
+		w.WriteHeader(rec.Code)
+		io.WriteString(w, body)
+	}))
+	t.Cleanup(server.Close)
+	for id, open := range map[string]string{"menu": "showPopover()", "modal": "showModal()", "both": "showPopover()"} {
+		b.Load(server.URL + app.Path.Root())
+		b.Mark()
+		b.Eval(`document.getElementById("player").showPopover(); document.getElementById("`+id+`").`+open, nil)
+		b.Do(chromedp.Click("#"+id+" a", chromedp.ByQuery))
+		b.WaitURL(server.URL + app.Path.About())
+		var got string
+		b.Eval(`[...document.querySelectorAll(":popover-open, :modal")].map(e => e.id) + " " + document.activeElement.tagName`, &got)
+		if !b.Marked() || got != "player H1" {
+			t.Errorf("%s: open elements and focus after a link = %q, want the player and H1", id, got)
+		}
+		noProblems(t, b, id)
 	}
 }
 

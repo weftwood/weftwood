@@ -16,13 +16,18 @@ type Data struct {
 	Saved, Digest, Updates bool
 	Query                  url.Values
 	Due                    string
+	Message                route.FlashMessage
 }
 
 func load(r *http.Request, _ Params) (Data, error) {
 	q := r.URL.Query()
 	return Data{
-		Saved: q.Get("saved") == "1", Digest: q.Get("digest") == "true", Updates: q.Get("updates") == "true",
-		Query: q, Due: q.Get("due"),
+		Saved:   q.Get("saved") == "1",
+		Digest:  q.Get("digest") == "true",
+		Updates: q.Get("updates") == "true",
+		Message: route.Flashed(r),
+		Query:   q,
+		Due:     q.Get("due"),
 	}, nil
 }
 
@@ -52,6 +57,20 @@ func action(_ *http.Request, _ Params, form Form, errs *route.FormErrors) error 
 	return route.Redirect("/?"+query.Encode(), http.StatusSeeOther)
 }
 
+type DuplicateForm struct{}
+
+func actionDuplicate(r *http.Request, _ Params, _ DuplicateForm, _ *route.FormErrors) error {
+	route.Flash(r, "success", "Entry duplicated.")
+	return nil
+}
+
+type DeleteForm struct{}
+
+func actionDelete(r *http.Request, _ Params, _ DeleteForm, _ *route.FormErrors) error {
+	route.Flash(r, "error", "Could not delete a protected item.")
+	return nil
+}
+
 type DateForm struct {
 	Due time.Time `name:"due" required:"true" type:"date" min:"2026-01-01" max:"2026-12-31"`
 }
@@ -65,12 +84,16 @@ var Preferences = components.Preferences
 
 type PreferencesProps = components.PreferencesProps
 
+var Overlays = components.Overlays
+
+type OverlaysProps = components.OverlaysProps
+
 var ThemePreview = components.ThemePreview
 
 type ThemePreviewProps = components.ThemePreviewProps
 
-component Page(data Data, form FormState, dateForm DateFormState) {
-	<GalleryPage Data={data} Form={form.WithInitial(Form{Digest: data.Digest, Updates: data.Updates})} DateForm={initialDateForm(dateForm, data.Due)} />
+component Page(data Data, form FormState, duplicateForm DuplicateFormState, deleteForm DeleteFormState, dateForm DateFormState) {
+	<GalleryPage Data={data} Form={form.WithInitial(Form{Digest: data.Digest, Updates: data.Updates})} DuplicateAction={duplicateForm.URL} DeleteAction={deleteForm.URL} DateForm={initialDateForm(dateForm, data.Due)} />
 }
 
 func initialDateForm(state DateFormState, raw string) DateFormState {
@@ -80,7 +103,7 @@ func initialDateForm(state DateFormState, raw string) DateFormState {
 	return state
 }
 
-component GalleryPage(Data Data, Form FormState, DateForm DateFormState) {
+component GalleryPage(Data Data, Form FormState, DuplicateAction, DeleteAction string, DateForm DateFormState) {
 	<header class="gallery-intro">
 		<h1>Component gallery</h1>
 		<p>Every part of the UI kit, in light and dark. The app owns the source and can change it.</p>
@@ -88,6 +111,7 @@ component GalleryPage(Data Data, Form FormState, DateForm DateFormState) {
 	<Preferences Action={Form.URL} DisplayName={Form.Fields.DisplayName} Notes={Form.Fields.Notes} Language={Form.Fields.Language}
 		Digest={Form.Values.Digest} Updates={Form.Values.Updates} Saved={Data.Saved && Form.Fields.DisplayName.Error() == "" && Form.Fields.Notes.Error() == "" && Form.Fields.Language.Error() == ""}
 		SavedDigest={Data.Digest} SavedUpdates={Data.Updates} />
+	<Overlays DuplicateAction={DuplicateAction} DeleteAction={DeleteAction} Message={Data.Message} />
 	<components.DataShowcase Query={Data.Query} DateAction={DateForm.URL} Due={DateForm.Fields.Due} SavedDue={Data.Due} />
 	<section aria-labelledby="appearance-heading" class="gallery-comparison">
 		<h2 id="appearance-heading">Appearance</h2>

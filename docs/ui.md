@@ -14,7 +14,7 @@ go run ./examples/ui-gallery
 From your app directory, with the `weft` CLI installed:
 
 ```sh
-weft add button input label textarea select card badge alert checkbox switch dialog tabs tooltip combobox table date-picker theme-toggle
+weft add button input label textarea select date-picker card badge alert checkbox switch dialog tabs tooltip menu sheet toast table combobox theme-toggle
 weft build
 weft diff
 weft diff combobox
@@ -145,12 +145,15 @@ and layout.
 | Dialog | `ID`, `Title`, `Trigger`, and child content. Uses declarative `commandfor` buttons and native modal focus handling. |
 | Tabs, Tab | `Tabs` takes a `Label` for the group. Each `Tab` in it takes `Group`, `Title`, `Open`, and its panel as child content. |
 | Tooltip | `ID`, `Label`, and child content. A small button that explains something. |
+| Menu, MenuItem, MenuSeparator | `Menu` takes `ID`, `Label`, and items as child content. `MenuItem` takes `Href`, `Action` (a POST form), and optional `Variant` (`destructive`). |
+| Sheet | `ID`, `Title`, `Trigger`, optional `Side` (`end`, `start` or `bottom`), and child content. Slides in from an edge and scrolls inside. |
+| Toast | `Kind` (`success`, `warning`, `error` or `info`) and child content. Shows a brief corner message for `route.Flash`. |
 | Combobox | `ID`, `Name`, `Label`, `Options []string`, plus optional `Value` and `Error`. `DatalistID` and `ErrorID` can override the generated IDs. |
-| Table, SortHeader, Pagination | `Table` takes `Label` and wraps your `<thead>` and `<tbody>` in a focusable scroll region. `SortHeader` takes `Column`, `Sort`, `Dir`, `Base`, `Query`, and `Numeric`. `Pagination` takes `Page`, `Total`, `Base`, `Query`, and `Label`. |
-| DatePicker | `Field render.FormField`, `Disabled`, and optional `Locale DateLocale`. Renders a bound date input with a lazy calendar popover on desktop. |
+| Table, SortHeader, Pagination | `Table` takes a `Label` and your `<thead>` and `<tbody>`. `SortHeader` takes `Column`, `Sort`, and `Numeric`. `Pagination` takes `Page`, `Pages`, `Query`, and a `Label`. |
+| DatePicker | `Field render.FormField`, `Disabled`, and `Locale`. A native date field with a calendar on computers. |
 | ThemeToggle | `Action` and `Theme route.Theme` render a native POST form. |
 
-Give Dialog, Tooltip and Combobox distinct ID bases within a document. Combobox
+Give Dialog, Sheet, Menu, Tooltip and Combobox distinct ID bases within a document. Combobox
 option values should be unique.
 
 Dialog works without JavaScript. Browsers with
@@ -203,56 +206,123 @@ focus too. Browsers without
 [anchor positioning](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Anchor_positioning)
 show it in the middle of the window. Put anything that people need in the page itself.
 
+### Menus, side panels and toasts
+
+A Menu opens a popover of links and buttons next to its trigger. Give each menu in a list
+its own `ID`. A `MenuItem` is a link with `Href`, or a button that posts to an `Action`.
+You can also put a `<button>` or `<form>` of your own in the menu, for example a button with
+`command="show-modal"` that opens a Dialog. People move through the items with Tab and
+close the menu with Escape, which returns the focus to its button:
+
+```weft
+<Menu ID={"row-" + row.ID} Label="Actions">
+	<MenuItem Href={Path.NotesByID(row.ID)}>Edit</MenuItem>
+	<MenuItem Action={Action.NotesByID(row.ID).Duplicate()}>Duplicate</MenuItem>
+	<MenuSeparator />
+	<MenuItem Action={Action.NotesByID(row.ID).Delete()} Variant="destructive">Delete</MenuItem>
+</Menu>
+```
+
+Browsers with
+[`position-area`](https://developer.mozilla.org/en-US/docs/Web/CSS/position-area#browser_compatibility)
+(Chrome 129, Firefox 147, Safari 26) place the menu under its button and flip it at the
+edges of the window. Older browsers show it in the middle of the window.
+
+A Sheet uses the same modal dialog and popover fallback as Dialog, sliding in from `end`
+(the default), `start` or `bottom`. Its content scrolls, and the page behind it does not.
+In a layout, it can hold the links of your app on phones:
+
+```weft
+<Sheet ID="pages" Title="Pages" Trigger="Menu" Side="start">
+	<nav aria-label="Pages">
+		<a href={Path.Root()}>Home</a>
+		<a href={Path.Notes()}>Notes</a>
+	</nav>
+</Sheet>
+```
+
+A link to another page closes the menu, panel or dialog that it is in, also with
+[enhanced navigation](navigation.md). A link to a place in the same page leaves it open.
+
+Browsers with
+[`@starting-style`](https://developer.mozilla.org/en-US/docs/Web/CSS/@starting-style#browser_compatibility)
+and
+[`transition-behavior`](https://developer.mozilla.org/en-US/docs/Web/CSS/transition-behavior#browser_compatibility)
+(Chrome 117, Firefox 129, Safari 17.5) slide it both in and out; older browsers show and
+hide it at once.
+
+A Toast shows a [`route.Flash`](routing.md#messages-after-a-redirect) message in the corner
+without taking focus, and closes through a native `<form method="dialog">` without
+JavaScript:
+
+```weft
+if data.Message.Text != "" {
+	<Toast Kind={data.Message.Kind}>{data.Message.Text}</Toast>
+}
+```
+
+`success` and `info` fade out after six seconds, but not while the pointer or the focus is
+on them. `warning` and `error` stay until they are closed. Show one toast at a time: two
+would cover each other. A toast is easy to miss, so say what people must know in the page.
 ### Tables
 
-`Table` wraps a native `<table>` in a horizontally scrollable region that keyboard users
-can focus. The server sorts and pages through plain links, so tables need no JavaScript,
-can be bookmarked, and update in place with [enhanced navigation](navigation.md).
+The server sorts a Table and splits it into pages. The headers and page numbers are links
+that change the address, so they work without JavaScript, and people can share what they
+see. Read the order and the page in the loader:
 
-Use `TableSort` and `TablePage` in your loader to read `sort`, `dir`, and `page` safely.
-Give numeric columns `Numeric` on `SortHeader` and `class="ui-num"` on their cells so
-numbers line up at the end. When there are no rows, tell people what to do next in plain
-markup:
+```go
+var columns = []string{"date", "customer", "amount"} // the first is the default
+
+func load(r *http.Request, _ Params) (Data, error) {
+	query := r.URL.Query()
+	count, err := countOrders(r.Context(), query.Get("status"))
+	if err != nil {
+		return Data{}, err
+	}
+	pages := (count + 19) / 20
+	sort, page := components.TableSort(query, columns...), components.TablePage(query, pages)
+	rows, err := orders(r.Context(), query.Get("status"), sort.Column, sort.Desc, page)
+	return Data{Rows: rows, Query: query, Sort: sort, Page: page, Pages: pages}, err
+}
+```
+
+`Sort.Column` is always one of your columns, whatever the address says, and `Page` is
+always a page that exists. Then write the table as usual:
 
 ```weft
 <Table Label="Orders">
 	<thead>
 		<tr>
-			<SortHeader Column="name" Sort={data.Sort} Dir={data.Dir} Base="/orders" Query={data.Query}>Customer</SortHeader>
-			<SortHeader Column="amount" Sort={data.Sort} Dir={data.Dir} Base="/orders" Query={data.Query} Numeric>Amount</SortHeader>
+			<SortHeader Column="customer" Sort={data.Sort}>Customer</SortHeader>
+			<SortHeader Column="amount" Sort={data.Sort} Numeric>Amount</SortHeader>
 		</tr>
 	</thead>
 	<tbody>
-		if len(data.Rows) == 0 {
+		for _, row := range data.Rows {
 			<tr>
-				<td colspan="2">No orders yet. <a href="/orders/new">Create the first order</a>.</td>
+				<td>{row.Customer}</td>
+				<td class="ui-num">{row.Amount}</td>
 			</tr>
-		} else {
-			for _, row := range data.Rows {
-				<tr>
-					<td>{row.Customer}</td>
-					<td class="ui-num">{row.Amount}</td>
-				</tr>
-			}
+		}
+		if len(data.Rows) == 0 {
+			<tr><td colspan="2">No orders yet. <a href="/orders/new">Create the first order</a>.</td></tr>
 		}
 	</tbody>
 </Table>
-<Pagination Page={data.Page} Total={data.TotalPages} Base="/orders" Query={data.Query} Label="Orders pages" />
+<Pagination Page={data.Page} Pages={data.Pages} Query={data.Query} Label="Pages of orders" />
 ```
 
-Clicking an active `SortHeader` flips the direction, keeps filter parameters in `Query`,
-and returns to page 1. `Pagination` keeps the same parameters, marks the current page with
-`aria-current="page"`, and renders plain text where there is no previous or next page.
+The links keep the rest of the address, such as filters. A new order starts at the first
+page. Cells with `class="ui-num"` line up their digits.
 
 ### Dates
 
-`DatePicker` renders a native `<input type="date">` bound with `weft:field` and its
-`FieldError`. Declare a `time.Time`, `*time.Time`, or `string` field with `type:"date"`
-and optional `min` and `max` tags in your [form struct](routing.md#forms-and-actions):
+A DatePicker is a native date field with its error. The field of the form can be a
+`time.Time`, and `min` and `max` are optional:
 
 ```go
 type Form struct {
-	Due time.Time `required:"true" type:"date" min:"2026-01-01" max:"2026-12-31"`
+	Due time.Time `type:"date" required:"true" min:"2026-01-01" max:"2026-12-31"`
 }
 ```
 
@@ -261,21 +331,25 @@ type Form struct {
 <DatePicker Field={form.Fields.Due} />
 ```
 
-On desktop browsers with JavaScript enabled, a calendar button opens a popover following
-the [WAI-ARIA date picker dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/examples/datepicker-dialog/).
-Its script loads on first interaction without losing the first click. Typing into the
-native input keeps working, and the calendar writes back to it and dispatches `input` and
-`change` events. Without JavaScript, in browsers without the
-[`scripting`](https://developer.mozilla.org/en-US/docs/Web/CSS/@media/scripting) media
-feature (before Chrome 120, Firefox 113, Safari 17), or on touch screens, the browser's
-own picker stays in place. Browsers without
-[anchor positioning](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Anchor_positioning)
-and `anchor-scope` (before Chrome 131, Firefox 147, Safari 26) center the popover in the
-window.
+On computers, a button in the field opens a calendar in the kit's look. It works with the
+[keys that screen reader users expect](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/examples/datepicker-dialog/),
+and people can still type the date. Its script, about 2.3 kB, loads when someone uses it.
+Phones and tablets show their own calendar, and so do browsers without JavaScript.
 
-Pass `Locale` (`DateLocale`) to supply month names, weekday names (Sunday first), button
-labels, or a different first day of the week (`1` for Monday through `7` for Sunday). The
-default is English with Monday first.
+The calendar speaks English and starts on Monday. For another language, pass a `Locale`:
+
+```go
+var german = components.DateLocale{
+	Months:        []string{"Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"},
+	Weekdays:      []string{"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"},
+	Choose:        "Datum wählen",
+	PreviousMonth: "Voriger Monat",
+	NextMonth:     "Nächster Monat",
+}
+```
+
+`Weekdays` starts with Sunday. `FirstDay: 7` starts the weeks on Sunday, and
+`WeekdaysShort` replaces the first two letters above the days.
 
 ### Typed form fields
 

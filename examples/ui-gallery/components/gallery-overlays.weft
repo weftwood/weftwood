@@ -1,0 +1,43 @@
+package components
+
+import "github.com/weftwood/weftwood/route"
+
+component Overlays(DuplicateAction, DeleteAction string, Message route.FlashMessage) {
+	<Card>
+		<section class="gallery-settings" aria-labelledby="overlays-heading">
+			<div>
+				<h2 id="overlays-heading">Menus, side panels and toasts</h2>
+				<p>They work without JavaScript. The menu's actions show a toast.</p>
+			</div>
+			<div class="gallery-actions">
+				<Menu ID="overlay-menu" Label="Row actions">
+					<MenuItem Href="/?updates=true">Turn updates on</MenuItem>
+					<MenuItem Action={DuplicateAction}>Duplicate</MenuItem>
+					<MenuSeparator />
+					<MenuItem Action={DeleteAction} Variant="destructive">Delete</MenuItem>
+				</Menu>
+				<Sheet ID="overlay-sheet" Title="Filters" Trigger="Open sheet">
+					<div class="gallery-sample">
+						<p>Panels slide in from the end, start or bottom and keep scroll inside.</p>
+						<div class="gallery-field">
+							<Label For="sheet-filter">Language</Label>
+							<Select Field={previewField("sheet", "filter", "en")} Options={languages} />
+						</div>
+						<div class="gallery-choices">
+							<Checkbox ID="sheet-archived" Name="archived">Include archived</Checkbox>
+						</div>
+					</div>
+				</Sheet>
+				<Sheet ID="overlay-sheet-start" Title="Navigation" Trigger="Start sheet" Side="start">
+					<p>The links of an app fit here on phones.</p>
+				</Sheet>
+				<Sheet ID="overlay-sheet-bottom" Title="Details" Trigger="Bottom sheet" Side="bottom">
+					<p>A bottom panel for quick details on phones.</p>
+				</Sheet>
+			</div>
+		</section>
+	</Card>
+	if Message.Text != "" {
+		<Toast Kind={Message.Kind}>{Message.Text}</Toast>
+	}
+}

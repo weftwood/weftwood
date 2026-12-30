@@ -1,0 +1,20 @@
+package components
+
+// Sheet is a panel that slides in from the end (default), start, or bottom of the window.
+component Sheet(ID, Title, Trigger, Side string) {
+	<button class="ui-button" data-variant="outline" type="button" command="show-modal" commandfor={ID} popovertarget={ID} popovertargetaction="show" aria-haspopup="dialog">{Trigger}</button>
+	<dialog class="ui-sheet" id={ID} data-side={sheetSide(Side)} popover="auto" closedby="any" aria-labelledby={ID + "-title"}>
+		<header class="ui-sheet-header">
+			<h2 id={ID + "-title"}>{Title}</h2>
+			<button class="ui-button ui-sheet-close" data-variant="ghost" type="button" command="close" commandfor={ID} popovertarget={ID} popovertargetaction="hide" aria-label="Close" autofocus>&times;</button>
+		</header>
+		<div class="ui-sheet-body">{children}</div>
+	</dialog>
+}
+
+func sheetSide(side string) string {
+	if side == "start" || side == "bottom" {
+		return side
+	}
+	return "end"
+}

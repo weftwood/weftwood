@@ -165,7 +165,13 @@ island component DatePickerCalendar(props DatePickerCalendarProps) {
 		const on = (el: EventTarget, ev: string, fn: (e: Event) => void) => el.addEventListener(ev, fn, { signal: ac.signal });
 		$onCleanup(() => ac.abort());
 
-		on(trigger, "click", () => isOpen() ? close(true) : open());
+		// A press on the button closes an open calendar before the click arrives.
+		let pressed = false;
+		on(trigger, "pointerdown", () => { pressed = isOpen(); });
+		on(trigger, "click", () => {
+			isOpen() || pressed ? close(true) : open();
+			pressed = false;
+		});
 		on(navBtns[0], "click", () => shiftMonth(-1));
 		on(navBtns[1], "click", () => shiftMonth(1));
 		on(popover, "toggle", (e) => {

@@ -28,7 +28,7 @@ component DataShowcase(Query url.Values, DateAction string, Due render.FormField
 			<section class="gallery-settings" aria-labelledby="schedule-heading">
 				<div>
 					<h3 id="schedule-heading" class="text-base font-semibold">Schedule</h3>
-					<p>Native date input underneath, with a keyboard-accessible calendar popover on desktop.</p>
+					<p>The browser's own date field, with a calendar on computers.</p>
 				</div>
 				<form class="gallery-form" action={DateAction} method="post">
 					<div class="gallery-field max-w-xs">
@@ -49,7 +49,7 @@ component DataShowcase(Query url.Values, DateAction string, Due render.FormField
 				<div class="flex flex-wrap items-end justify-between gap-4">
 					<div>
 						<h3 id="invoices-heading" class="text-base font-semibold">Invoices</h3>
-						<p class="mt-1 text-sm text-ui-muted-foreground">Sorting and paging use plain links that work without JavaScript.</p>
+						<p class="mt-1 text-sm text-ui-muted-foreground">Sorting and pages are links, and need no JavaScript.</p>
 					</div>
 					<form class="flex flex-wrap items-end gap-2" method="get" action="/">
 						<div class="gallery-field">
@@ -97,12 +97,12 @@ component DataShowcase(Query url.Values, DateAction string, Due render.FormField
 					<Table Label="Invoices">
 						<thead>
 							<tr>
-								<th scope="col"><span class="ui-sr-only">Select</span></th>
-								<SortHeader Column="id" Sort={view.Sort} Dir={view.Dir} Base="/" Query={Query}>Invoice</SortHeader>
-								<SortHeader Column="customer" Sort={view.Sort} Dir={view.Dir} Base="/" Query={Query}>Customer</SortHeader>
-								<SortHeader Column="date" Sort={view.Sort} Dir={view.Dir} Base="/" Query={Query}>Date</SortHeader>
-								<SortHeader Column="status" Sort={view.Sort} Dir={view.Dir} Base="/" Query={Query}>Status</SortHeader>
-								<SortHeader Column="amount" Sort={view.Sort} Dir={view.Dir} Base="/" Query={Query} Numeric>Amount</SortHeader>
+								<th scope="col" class="w-0"><span class="ui-sr-only">Select</span></th>
+								<SortHeader Column="id" Sort={view.Sort}>Invoice</SortHeader>
+								<SortHeader Column="customer" Sort={view.Sort}>Customer</SortHeader>
+								<SortHeader Column="date" Sort={view.Sort}>Date</SortHeader>
+								<SortHeader Column="status" Sort={view.Sort}>Status</SortHeader>
+								<SortHeader Column="amount" Sort={view.Sort} Numeric>Amount</SortHeader>
 								<th scope="col"><span class="ui-sr-only">Action</span></th>
 							</tr>
 						</thead>
@@ -124,7 +124,7 @@ component DataShowcase(Query url.Values, DateAction string, Due render.FormField
 							}
 						</tbody>
 					</Table>
-					<Pagination Page={view.Page} Total={view.TotalPages} Base="/" Query={Query} Label="Invoices pages" />
+					<Pagination Page={view.Page} Pages={view.Pages} Query={Query} Label="Pages of invoices" />
 				}
 			</section>
 		</Card>
@@ -132,11 +132,9 @@ component DataShowcase(Query url.Values, DateAction string, Due render.FormField
 }
 
 type invoicePage struct {
-	Rows       []galleryInvoice
-	Sort       string
-	Dir        string
-	Page       int
-	TotalPages int
+	Rows        []galleryInvoice
+	Sort        TableSorting
+	Page, Pages int
 }
 
 func queryInvoices(q url.Values) invoicePage {
@@ -152,10 +150,10 @@ func queryInvoices(q url.Values) invoicePage {
 		}
 		filtered = append(filtered, inv)
 	}
-	sortCol, sortDir := TableSort(q, "id", "id", "customer", "date", "status", "amount")
+	sort := TableSort(q, "id", "customer", "date", "status", "amount")
 	slices.SortStableFunc(filtered, func(a, b galleryInvoice) int {
 		var d int
-		switch sortCol {
+		switch sort.Column {
 		case "customer":
 			d = cmp.Compare(a.Customer, b.Customer)
 		case "date":
@@ -167,25 +165,15 @@ func queryInvoices(q url.Values) invoicePage {
 		default:
 			d = cmp.Compare(a.ID, b.ID)
 		}
-		if sortDir == "desc" {
+		if sort.Desc {
 			return -d
 		}
 		return d
 	})
-	totalPages := (len(filtered) + galleryPageSize - 1) / galleryPageSize
-	page := TablePage(q, totalPages)
-	if len(filtered) == 0 {
-		return invoicePage{Sort: sortCol, Dir: sortDir, Page: 1, TotalPages: 0}
-	}
+	pages := (len(filtered) + galleryPageSize - 1) / galleryPageSize
+	page := TablePage(q, pages)
 	start := (page - 1) * galleryPageSize
-	end := min(start+galleryPageSize, len(filtered))
-	return invoicePage{
-		Rows:       filtered[start:end],
-		Sort:       sortCol,
-		Dir:        sortDir,
-		Page:       page,
-		TotalPages: totalPages,
-	}
+	return invoicePage{filtered[start:min(start+galleryPageSize, len(filtered))], sort, page, pages}
 }
 
 func invoiceBadge(status string) string {

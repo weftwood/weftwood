@@ -7,11 +7,20 @@ change.
 
 **New**
 
-- [Tables and dates](docs/ui.md#tables) in the copy-in UI kit (`weft add table date-picker`):
-  `Table`, `SortHeader`, and `Pagination` with server-driven sort/page links and URL helpers
-  that work without JavaScript; `DatePicker` over a native `weft:field` date input with a
-  lazy keyboard-accessible calendar popover on desktop and the native picker on touch screens
-  and without JavaScript.
+- [Tables](docs/ui.md#tables) in the UI kit, with sorting and pages by links:
+  `weft add table`. They need no JavaScript.
+- [Dates](docs/ui.md#dates) in the UI kit: `weft add date-picker` puts a calendar on the
+  browser's own date field. Phones keep theirs.
+- [Menus, side panels and toasts](docs/ui.md#menus-side-panels-and-toasts) in the UI kit:
+  `weft add menu sheet toast`. All three work without JavaScript.
+
+**Fixed**
+
+- With enhanced navigation, a menu or dialog in a layout stayed open after a click on a link
+  in it, and an open dialog kept the new page out of reach. `popover="manual"` still stays.
+- With enhanced navigation, the focus did not move to the heading of a page that has a Dialog.
+- In browsers without anchor positioning, such as Safari before 26, a Tooltip opened in the
+  corner of the window instead of its middle. Run `weft update`.
 
 ## v0.8.0
 

@@ -185,6 +185,29 @@ const tests = {
     await check("a tab opens and the others close", `[...document.querySelector(".ui-tabs").children].map((tab) => tab.open).join() === "false,true,false"`);
     await click('[popovertarget="language-help"]');
     await check("a tooltip opens", `document.getElementById("language-help").matches(":popover-open")`);
+    await click('[popovertarget="overlay-menu"]');
+    await check("a menu opens at its button", `document.getElementById("overlay-menu").matches(":popover-open") && (!CSS.supports("position-area", "top")
+      || Math.abs(document.getElementById("overlay-menu").getBoundingClientRect().left - document.querySelector("[popovertarget=overlay-menu]").getBoundingClientRect().left) < 2)`);
+    await click("#overlay-menu [type=submit]");
+    await check("a toast", `document.querySelector(".ui-toast").open && document.querySelector(".ui-toast").innerText.includes("Entry duplicated.")`);
+    await click(".ui-toast-close");
+    await check("a toast closes", `!document.querySelector(".ui-toast").checkVisibility()`);
+    await click('[commandfor="overlay-sheet"][command="show-modal"]');
+    await check("a side panel slides in", `Math.abs(document.getElementById("overlay-sheet").getBoundingClientRect().right - innerWidth) < 2`);
+    await click('#overlay-sheet [command="close"]');
+    await check("a side panel closes", `!document.getElementById("overlay-sheet").checkVisibility()`);
+    await open(origin + "/?due=2026-01-31&status=Paid");
+    // The page may not have started its islands yet.
+    await until(async () => {
+      if (await read(`document.querySelector(".ui-date-popover").matches(":popover-open")`)) return true;
+      await click(".ui-date-trigger");
+      await sleep(300);
+    });
+    await check("a calendar opens at the date", `document.activeElement.dataset.date === "2026-01-31"`);
+    await click('[data-date="2026-01-15"]');
+    await check("choosing a date", `document.querySelector("[name=due]").value === "2026-01-15" && document.activeElement.matches(".ui-date-trigger")`);
+    await click('.ui-sort[href*="sort=amount"]');
+    await check("sorting a table", `location.search === "?due=2026-01-31&sort=amount&status=Paid" && !!document.querySelector("[aria-sort=ascending] [href*=desc]")`);
   },
 
   async live() {
