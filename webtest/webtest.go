@@ -39,11 +39,28 @@ type Page struct {
 	scope [][]string
 }
 
+// Option changes what a visitor of Open gets.
+type Option func(*browser)
+
+// SkipIslands leaves out islands that need a real browser, such as a chart. Their
+// HTML from the server stays as it is, and the rest of the page works. The test
+// fails if a name is on none of the pages that it opens.
+func SkipIslands(names ...string) Option {
+	return func(b *browser) {
+		for _, name := range names {
+			b.skip[name] = false
+		}
+	}
+}
+
 // Open visits path as a new visitor, with no cookies. Two calls are two
 // visitors.
-func Open(t testing.TB, app http.Handler, path string) *Page {
+func Open(t testing.TB, app http.Handler, path string, options ...Option) *Page {
 	t.Helper()
 	p := &Page{b: newBrowser(t, app), scope: [][]string{}}
+	for _, option := range options {
+		option(p.b)
+	}
 	p.Open(path)
 	return p
 }

@@ -671,15 +671,23 @@ func (p *parser) htmlComment() string {
 	return p.src[start:p.i]
 }
 
+// normalizeText joins the lines of a text. Space at the start and end of a line is
+// layout of the source, but not space beside a tag or an expression in the line.
 func normalizeText(s string) string {
 	if !strings.ContainsAny(s, "\r\n") {
 		return s
 	}
 	var text strings.Builder
-	for line := range strings.SplitSeq(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
-		line = strings.Trim(line, " \t\r")
-		if line == "" {
+	lines := strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n")
+	for i, line := range lines {
+		if strings.Trim(line, " \t\r") == "" {
 			continue
+		}
+		if i > 0 {
+			line = strings.TrimLeft(line, " \t\r")
+		}
+		if i < len(lines)-1 {
+			line = strings.TrimRight(line, " \t\r")
 		}
 		if text.Len() > 0 {
 			text.WriteByte(' ')

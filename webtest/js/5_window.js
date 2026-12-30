@@ -212,7 +212,12 @@ Number.prototype.toLocaleString = function (locales, options = {}) {
   return (n < 0 && /[1-9]/.test(whole + part) ? "-" : "") + whole + (part && "." + part);
 };
 for (const k of ["toLocaleString", "toLocaleDateString", "toLocaleTimeString"]) Date.prototype[k] = function () { throw missing(`Date.${k}`); };
-Object.defineProperty(global, "Intl", { get() { throw missing("Intl"); }, configurable: true });
+// Packages make formatters when they load, so only the use of one is an error.
+global.Intl = new Proxy({}, {
+  get: (_, name) => typeof name === "symbol" ? undefined : function () {
+    return new Proxy({}, { get(_, method) { if (typeof method !== "symbol") throw missing(`Intl.${name}`); } });
+  },
+});
 
 // ---------- scripts ----------
 

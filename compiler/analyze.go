@@ -70,14 +70,13 @@ type State struct {
 // AnalyzePackage compiles the .weft files of the package that dir belongs to.
 // read returns the current text of a .weft or Go file, saved or not.
 func AnalyzePackage(dir string, read func(path string) ([]byte, error)) (*Package, error) {
-	root, err := owningRoutes(dir)
+	dir, routes, err := packageDir(dir)
 	if err != nil {
 		return nil, err
 	}
-	if root != "" {
-		return analyzeRoutes(filepath.Clean(root), read)
+	if routes {
+		return analyzeRoutes(dir, read)
 	}
-	dir = filepath.Clean(dir)
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
@@ -107,6 +106,21 @@ func AnalyzePackage(dir string, read func(path string) ([]byte, error)) (*Packag
 		})
 	}
 	return result, nil
+}
+
+// PackageDir returns the directory of the package that AnalyzePackage reads for dir.
+// All routes of an app are one package.
+func PackageDir(dir string) (string, error) {
+	dir, _, err := packageDir(dir)
+	return dir, err
+}
+
+func packageDir(dir string) (pkg string, routes bool, err error) {
+	root, err := owningRoutes(dir)
+	if err != nil || root == "" {
+		return filepath.Clean(dir), false, err
+	}
+	return filepath.Clean(root), true, nil
 }
 
 func analyzeRoutes(root string, read func(string) ([]byte, error)) (*Package, error) {

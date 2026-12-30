@@ -12,6 +12,20 @@ change.
   condition in a layout, it [keeps the layout](docs/navigation.md#marking-the-current-link)
   in place from page to page.
 - A warning (`WEFT0035`) if an app has live blocks and no control to pause them.
+- `webtest.SkipIslands("Chart")` leaves out an island that needs a real browser, so that the
+  rest of its page [can be tested](docs/testing.md#what-needs-a-real-browser). Packages that
+  make an `Intl` formatter when they load no longer break a page before it is used.
+
+**Fixed**
+
+- A space beside a tag or an expression was lost in a text of several lines: `Updated by {name}`
+  became "Updated bySam". Where you wrote `&#32;` in such a place, there can now be two spaces,
+  which browsers show as one.
+- `weft check` analyzed all routes again for each directory. With 250 pages it takes 1.5
+  seconds now, and took more than a minute.
+- Live sources that nothing uses any more, as in tests that make a new handler each time, are
+  no longer kept in memory.
+- The chart example in the guide about packages did not pass the type check.
 
 ## v0.7.1
 

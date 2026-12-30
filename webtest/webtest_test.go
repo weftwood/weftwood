@@ -131,6 +131,7 @@ func TestScriptErrors(t *testing.T) {
 		{"in a timer", `setTimeout(() => { throw new RangeError("late") }, 1)`, "RangeError: late"},
 		{"in a promise", `Promise.reject(new Error("lost"))`, "Unhandled promise rejection: Error: lost"},
 		{"missing global", `new WebGLRenderingThing()`, "If WebGLRenderingThing works in a browser, webtest does not have it"},
+		{"formatter", `const f = new Intl.NumberFormat("en"); document.title = "loaded"; f.format(1)`, "webtest has no Intl.NumberFormat; test this part in Chrome"},
 		{"known gap", `new WebSocket("wss://x")`, "webtest has no WebSocket; test this part in Chrome"},
 		{"syntax", `let = = 1`, "https://example.com/s.js:1:"},
 		{"missing module", `import "/nope.js"`, "GET /nope.js answered 404"},
@@ -160,6 +161,35 @@ func TestScriptErrors(t *testing.T) {
 			t.Errorf("failures %q, logs %q", got, logs)
 		}
 	})
+}
+
+func TestSkipIslands(t *testing.T) {
+	const start = `js:new Intl.NumberFormat("en");
+		const run = () => { for (const el of document.querySelectorAll("[data-island]")) {
+			if (el.dataset.island.endsWith("Chart")) throw new Error("no canvas");
+			el.append(" started");
+		} };
+		run();
+		document.querySelector("button").addEventListener("click", () => { document.querySelector("#late").innerHTML = '<p data-island="Chart">late chart</p>'; run(); });`
+	pages := app(map[string]string{
+		"/": `<div data-island="weftRoute12ab_Chart">12 sales<p data-island="Legend">legend</p></div><p data-island="BarChart2">bars</p>
+			<div id="late"></div><button type="button">More</button><script type="module" src="/s.js"></script>`,
+		"/s.js": start,
+	})
+	page := webtest.Open(t, pages, "/", webtest.SkipIslands("Chart"))
+	page.See("12 sales")
+	page.See("legend started")
+	page.See("bars started")
+	page.Click("More")
+	page.See("late chart")
+
+	if got, _ := record(func(tb testing.TB) { webtest.Open(tb, pages, "/") }); !strings.Contains(got, "no canvas") {
+		t.Errorf("without the option: %s", got)
+	}
+	got, _ := record(func(tb testing.TB) { webtest.Open(tb, pages, "/", webtest.SkipIslands("Chart", "Chrat")) })
+	if got != `SkipIslands("Chrat"): there was no such island on the pages of this test` {
+		t.Errorf("a wrong name: %s", got)
+	}
 }
 
 func TestPolicy(t *testing.T) {

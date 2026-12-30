@@ -87,7 +87,7 @@ func renameAll(t *testing.T, app string) {
 			return ""
 		}
 		var packages []*compiler.Package
-		if err := eachPackage(dir, readDisk, func(pkg *compiler.Package) error {
+		if err := eachPackage(dir, readDisk, nil, func(pkg *compiler.Package) error {
 			if hasScripts(pkg) {
 				packages = append(packages, pkg)
 			}

@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"html"
 	"iter"
+	"maps"
 	"mime"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -44,6 +46,7 @@ type browser struct {
 	referrer string
 
 	next       *navigation
+	skip       map[string]bool // islands to leave out: true once there was one
 	skipChecks bool
 	quietForms bool // set by tests of this package
 	blocked    string
@@ -71,9 +74,14 @@ func newBrowser(t testing.TB, app http.Handler) *browser {
 	jar, _ := cookiejar.New(nil)
 	b := &browser{
 		t: t, app: app, ctx: ctx, jar: jar, httpOnly: map[string]bool{}, started: time.Now(), url: origin, at: -1,
-		storage: map[string]*store{"local": {}, "session": {}}, sheets: map[string]string{},
+		storage: map[string]*store{"local": {}, "session": {}}, sheets: map[string]string{}, skip: map[string]bool{},
 	}
 	t.Cleanup(func() {
+		for _, name := range slices.Sorted(maps.Keys(b.skip)) {
+			if !b.skip[name] {
+				t.Errorf("SkipIslands(%q): there was no such island on the pages of this test", name)
+			}
+		}
 		cancel()
 		done := make(chan struct{})
 		go func() { b.running.Wait(); close(done) }()
@@ -86,6 +94,18 @@ func newBrowser(t testing.TB, app http.Handler) *browser {
 		}
 	})
 	return b
+}
+
+// skipped reports whether an island is one that the test leaves out. In a route
+// file, a prefix makes its name different from those of other pages.
+func (b *browser) skipped(island string) bool {
+	for name := range b.skip {
+		if island == name || strings.HasPrefix(island, "weftRoute") && strings.HasSuffix(island, "_"+name) {
+			b.skip[name] = true
+			return true
+		}
+	}
+	return false
 }
 
 func (b *browser) time() time.Time { return time.Now().Add(b.clock) }
@@ -218,7 +238,7 @@ func (b *browser) open(req request, replace bool) {
 		}
 		body = []byte("<pre>" + text + "</pre>")
 	}
-	w.script(func() error { _, err := w.load(goja.Undefined(), w.tree(parseDocument(body))); return err })
+	w.script(func() error { _, err := w.load(goja.Undefined(), w.tree(parseDocument(body, b.skipped))); return err })
 }
 
 // visit sends req. A redirect to another site ends there, with an empty page.

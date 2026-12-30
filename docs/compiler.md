@@ -195,8 +195,9 @@ Each run of text between markup nodes is normalized independently. A
 single-line run is preserved, including spaces. For a run containing a newline,
 the compiler trims indentation and trailing horizontal whitespace from each
 line, discards empty lines, and joins the remaining lines with one space. Hence
-newline-only indentation around tags and Go blocks disappears. Add an explicit
-`&#32;` when a significant space would otherwise be trimmed at a node boundary.
+newline-only indentation around tags and Go blocks disappears. A space beside a tag
+or an expression in the same line stays, as in `Updated by {name}`. Add an explicit
+`&#32;` for a space between a line and a tag or expression in the next one.
 `title` and `textarea` preserve their literal whitespace and allow text and
 interpolation only. Raw-text elements retain literal whitespace.
 

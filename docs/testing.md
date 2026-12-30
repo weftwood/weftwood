@@ -122,7 +122,12 @@ The app's own work, such as a background job, runs in real time.
   so an island in a layout starts again on each page.
 
 Test those in Chrome. When a page uses something that is missing, the test fails and names
-it.
+it. To test the rest of such a page here, leave the island out. Its HTML from the server
+stays as it is:
+
+```go
+page := webtest.Open(t, newHandler(), "/sales", webtest.SkipIslands("Chart"))
+```
 
 The clicks, keys, form fields, selectors and other browser features in `webtest` are
 themselves tested against Chrome, which has to give the same answers.
