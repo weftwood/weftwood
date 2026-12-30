@@ -136,15 +136,15 @@ func Workbench(__weftW __weftIO.Writer /*line board.weft:9:27*/, props /*line bo
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/workbench/board.weft", 14, "\"><label><input data-w-b=\"11\" type=\"checkbox\" name=\"done\" value=\"true\""); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/workbench/board.weft", 14, "\"><label class=\"ui-choice\"><input data-w-b=\"11\" class=\"ui-checkbox\" type=\"checkbox\" name=\"done\" value=\"true\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if /*line board.weft:164:72*/ bool(__weftItem5.Task.Done) {
+		if /*line board.weft:164:110*/ bool(__weftItem5.Task.Done) {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/workbench/board.weft", 15, " checked"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		}
-		if /*line board.weft:164:97*/ bool(__weftItem5State2) {
+		if /*line board.weft:164:135*/ bool(__weftItem5State2) {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/workbench/board.weft", 16, " disabled"); __weftErr != __weftOK {
 				return __weftErr
 			}

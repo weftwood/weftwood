@@ -98,6 +98,10 @@ A few habits keep pages calm:
 - Separate the rows of a list with lines or space, and do not put a Card in a Card.
 - An empty list says what to do next.
 
+When a form takes longer than 120 ms to send, its submit button shows a spinner in place
+of the text. This needs [enhanced navigation](navigation.md#pending-state), and no code in
+your app.
+
 On touch screens, controls grow to 44 pixels and fields use 16 pixel text, so that
 iPhones do not zoom in.
 

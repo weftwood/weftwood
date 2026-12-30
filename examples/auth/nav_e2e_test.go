@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -147,5 +148,35 @@ func TestE2EChromeAuthPrefetch(t *testing.T) {
 	b.Do(chromedp.Click(`.site-nav a[href="/login"]`, chromedp.ByQuery))
 	if p, n := counts.Count("prefetch", "/login"), counts.Count("nav", "/login"); p != 1 || n != 1 || !b.Marked() {
 		t.Fatalf("no-store page: %d prefetch and %d nav requests, marked %v", p, n, b.Marked())
+	}
+}
+
+// TestE2EChromeSending checks that the pressed button shows a slow form, and
+// that the login form is as it was after the reply.
+func TestE2EChromeSending(t *testing.T) {
+	b := navtest.New(t, 60*time.Second)
+	handler, _ := newTestServer(t, handlerOptions{mail: &mail.Recorder{}})
+	pages := navtest.NewServer(handler.Config.Handler)
+	srv := httptest.NewServer(pages)
+	t.Cleanup(srv.Close)
+	b.Load(srv.URL + "/login")
+	state := func() (s string) {
+		b.Eval(`(b => getComputedStyle(b).color + " " + getComputedStyle(b, "::after").animationName + " " + b.offsetWidth)(document.querySelector('form button[type="submit"]'))`, &s)
+		return s
+	}
+	before := state()
+	release := pages.Hold("POST /login")
+	b.Run(chromedp.SetValue(`form input[name="email"]`, "ada@example.com", chromedp.ByQuery),
+		chromedp.SetValue(`form input[name="password"]`, "not the password", chromedp.ByQuery),
+		chromedp.Click(`form button[type="submit"]`, chromedp.ByQuery))
+	b.WaitJS(`document.documentElement.hasAttribute("data-weft-slow") && document.querySelector('form button[type="submit"]').getAnimations({ subtree: true }).every(a => a.animationName)`)
+	width := before[strings.LastIndex(before, " "):]
+	if got := state(); got != "rgba(0, 0, 0, 0) ui-spin"+width {
+		t.Errorf("while sending: %q, before %q", got, before)
+	}
+	release()
+	b.Settle()
+	if got := state(); got != before || pages.Posts() != 1 {
+		t.Errorf("after the reply: %q, want %q; %d posts", got, before, pages.Posts())
 	}
 }

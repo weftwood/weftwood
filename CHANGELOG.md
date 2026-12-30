@@ -10,13 +10,22 @@ variables in your own CSS stay.
 
 **Better**
 
-- The UI kit and new apps look calmer: neutral grays with one accent color, lighter text
+- The UI kit and new apps look calmer: neutral grays with one clear blue, lighter text
   weights, softer alerts and badges, drawn checkboxes and switches, and feedback on hover and
   press. Fields and controls are larger on touch screens. Field borders now have the contrast
   that WCAG asks for. See
   [change the look](docs/ui.md#change-the-look).
+- The submit button of a form that takes a while to send shows a spinner.
+- A `<select>` or `<textarea>` with only the class `ui-control` gets the kit's full style.
+- Tooltips start at their button, so they stay inside its column.
 - Buttons have the variants `ghost` and `destructive`, and links can use the class
   `ui-button`.
+
+**Fixed**
+
+- A field with an error keeps its red border while the pointer is over it.
+- With forced colors, such as Windows contrast themes, the focus shows on the open tab and
+  on the chosen theme button.
 
 ## v0.6.0
 

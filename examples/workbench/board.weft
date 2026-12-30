@@ -161,7 +161,7 @@ island component Workbench(props boardWire) {
 						</div>
 						<div class="actions">
 							<form method="post" data-action="toggle" action={"/tasks/" + row.Task.ID + "/toggle"} on:submit={submit}>
-								<label><input type="checkbox" name="done" value="true" checked={row.Task.Done} disabled={pending} on:change={(event) => event.currentTarget.form!.requestSubmit()}> Done</label>
+								<label class="ui-choice"><input class="ui-checkbox" type="checkbox" name="done" value="true" checked={row.Task.Done} disabled={pending} on:change={(event) => event.currentTarget.form!.requestSubmit()}> Done</label>
 								<button type="submit" disabled={pending}>Save status</button>
 							</form>
 							<form method="post" data-action="rename" action={"/tasks/" + row.Task.ID + "/rename"} on:submit={submit}>

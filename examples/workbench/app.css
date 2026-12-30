@@ -15,9 +15,9 @@ section { background: var(--ui-card); border: 1px solid var(--ui-border); border
 #create-task { display: grid; grid-template-columns: 2fr 1fr 1.5fr auto; align-items: start; gap: .75rem; margin-block-start: 1.25rem; font-size: .875rem; }
 #create-task > button { margin-block-start: 1.625rem; }
 #create-task label:not(.ui-label) { margin-block-end: .375rem; font-weight: 500; line-height: 1.25rem; }
-label { display: block; }
-input, select, button { font: inherit; color: inherit; }
-input:not([type="checkbox"], .ui-control), select, button {
+label:not(.ui-choice) { display: block; }
+input, button { font: inherit; color: inherit; }
+input:not([type="checkbox"], .ui-control), button {
   box-sizing: border-box;
   min-height: 2.25rem;
   padding: .375rem .75rem;
@@ -28,7 +28,6 @@ input:not([type="checkbox"], .ui-control), select, button {
   font-weight: 400;
   line-height: 1.25rem;
 }
-input[type="checkbox"] { accent-color: var(--ui-primary); }
 #create-task input, #create-task select { width: 100%; }
 button { border-color: var(--ui-border); font-weight: 500; cursor: pointer; transition: background-color .12s; }
 button:hover:not(:disabled), [aria-pressed="true"] { background: var(--ui-muted); }
@@ -44,7 +43,9 @@ button:disabled { cursor: wait; opacity: .5; }
 #tasks > li { border-top: 1px solid var(--ui-border); padding: 1rem 0; }
 #tasks > li:last-child { padding-block-end: 0; }
 .actions { margin-block-start: .5rem; font-size: .875rem; }
-.actions input[name="title"] { width: 13rem; max-width: 65vw; }
+.actions input[name="title"] { width: 18rem; max-width: 65vw; }
+.actions form[data-action="delete"] { margin-inline-start: auto; }
+.actions form[data-action="delete"] button { color: var(--ui-destructive); }
 .error, [data-row-error], [data-create-error] { color: var(--ui-destructive); font-size: .8125rem; margin: .25rem 0 0; }
 [role="status"]:empty:not(.ui-sr-only) { margin: 0; }
 @media (max-width: 40rem) {

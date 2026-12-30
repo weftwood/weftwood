@@ -14,11 +14,11 @@
     --ui-muted-foreground: light-dark(oklch(0.49 0.01 265), oklch(0.72 0.01 265));
     --ui-border: light-dark(oklch(0.91 0.003 265), oklch(0.295 0.007 265));
     --ui-input: light-dark(oklch(0.65 0.008 265), oklch(0.51 0.01 265));
-    --ui-primary: light-dark(oklch(0.41 0.15 266), oklch(0.8 0.095 262));
+    --ui-primary: light-dark(oklch(0.49 0.215 263), oklch(0.72 0.145 258));
     --ui-primary-foreground: light-dark(oklch(0.99 0.002 265), oklch(0.2 0.04 265));
-    --ui-destructive: light-dark(oklch(0.49 0.18 26), oklch(0.76 0.13 24));
-    --ui-success: light-dark(oklch(0.5 0.13 152), oklch(0.79 0.13 155));
-    --ui-warning: light-dark(oklch(0.54 0.125 62), oklch(0.82 0.12 80));
+    --ui-destructive: light-dark(oklch(0.51 0.2 27), oklch(0.71 0.17 23));
+    --ui-success: light-dark(oklch(0.51 0.14 152), oklch(0.78 0.16 153));
+    --ui-warning: light-dark(oklch(0.54 0.13 60), oklch(0.82 0.145 78));
     --ui-shadow: light-dark(oklch(0.2 0.02 265 / 0.07), oklch(0 0 0 / 0.35));
     --ui-radius: .5rem;
   }
@@ -33,11 +33,11 @@
       --ui-muted-foreground: oklch(0.49 0.01 265);
       --ui-border: oklch(0.91 0.003 265);
       --ui-input: oklch(0.65 0.008 265);
-      --ui-primary: oklch(0.41 0.15 266);
+      --ui-primary: oklch(0.49 0.215 263);
       --ui-primary-foreground: oklch(0.99 0.002 265);
-      --ui-destructive: oklch(0.49 0.18 26);
-      --ui-success: oklch(0.5 0.13 152);
-      --ui-warning: oklch(0.54 0.125 62);
+      --ui-destructive: oklch(0.51 0.2 27);
+      --ui-success: oklch(0.51 0.14 152);
+      --ui-warning: oklch(0.54 0.13 60);
       --ui-shadow: oklch(0.2 0.02 265 / 0.07);
     }
     [data-theme="dark"] {
@@ -48,11 +48,11 @@
       --ui-muted-foreground: oklch(0.72 0.01 265);
       --ui-border: oklch(0.295 0.007 265);
       --ui-input: oklch(0.51 0.01 265);
-      --ui-primary: oklch(0.8 0.095 262);
+      --ui-primary: oklch(0.72 0.145 258);
       --ui-primary-foreground: oklch(0.2 0.04 265);
-      --ui-destructive: oklch(0.76 0.13 24);
-      --ui-success: oklch(0.79 0.13 155);
-      --ui-warning: oklch(0.82 0.12 80);
+      --ui-destructive: oklch(0.71 0.17 23);
+      --ui-success: oklch(0.78 0.16 153);
+      --ui-warning: oklch(0.82 0.145 78);
       --ui-shadow: oklch(0 0 0 / 0.35);
     }
     @media (prefers-color-scheme: dark) {
@@ -64,11 +64,11 @@
         --ui-muted-foreground: oklch(0.72 0.01 265);
         --ui-border: oklch(0.295 0.007 265);
         --ui-input: oklch(0.51 0.01 265);
-        --ui-primary: oklch(0.8 0.095 262);
+        --ui-primary: oklch(0.72 0.145 258);
         --ui-primary-foreground: oklch(0.2 0.04 265);
-        --ui-destructive: oklch(0.76 0.13 24);
-        --ui-success: oklch(0.79 0.13 155);
-        --ui-warning: oklch(0.82 0.12 80);
+        --ui-destructive: oklch(0.71 0.17 23);
+        --ui-success: oklch(0.78 0.16 153);
+        --ui-warning: oklch(0.82 0.145 78);
         --ui-shadow: oklch(0 0 0 / 0.35);
       }
     }
@@ -90,10 +90,8 @@
 }
 
 @layer components {
-  .ui-button, .ui-control, .ui-choice input {
-    font: inherit;
-    touch-action: manipulation;
-  }
+  .ui-button, .ui-control, .ui-choice input { font: inherit; }
+  .ui-button, .ui-control, .ui-choice, .ui-tab > summary, .ui-tooltip-button { touch-action: manipulation; }
 
   .ui-button:focus-visible, .ui-control:focus-visible, .ui-choice input:focus-visible, .ui-tooltip-button:focus-visible {
     outline: 2px solid var(--ui-primary);
@@ -131,18 +129,41 @@
   .ui-button:is([data-variant="secondary"], [data-variant="outline"], [data-variant="ghost"]) {
     --ui-hover: 5%;
     --ui-active: 10%;
+    --ui-spinner: var(--ui-foreground);
     color: var(--ui-foreground);
   }
 
-  .ui-button[data-variant="secondary"] { --ui-button: var(--ui-muted); }
+  .ui-button[data-variant="secondary"] { --ui-button: color-mix(in oklab, var(--ui-muted), var(--ui-foreground) 4%); }
   .ui-button[data-variant="outline"] {
     --ui-button: var(--ui-card);
-    border-color: color-mix(in oklab, var(--ui-border), var(--ui-foreground) 8%);
+    border-color: color-mix(in oklab, var(--ui-border), var(--ui-foreground) 14%);
     box-shadow: 0 1px 2px var(--ui-shadow);
   }
 
   .ui-button[data-variant="ghost"] { --ui-button: transparent; }
-  .ui-button[data-variant="destructive"] { --ui-button: var(--ui-destructive); color: var(--ui-card); }
+  .ui-button[data-variant="destructive"] { --ui-button: var(--ui-destructive); --ui-spinner: var(--ui-card); color: var(--ui-card); }
+
+  /* A form that takes a while to send shows it where the visitor pressed. */
+  [data-weft-slow] form[data-weft-pending] button.ui-button:not([type="button"], [type="reset"]) {
+    position: relative;
+    color: transparent;
+    cursor: progress;
+  }
+
+  [data-weft-slow] form[data-weft-pending] button.ui-button:not([type="button"], [type="reset"])::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    inline-size: 1rem;
+    block-size: 1rem;
+    margin: auto;
+    border: 2px solid var(--ui-spinner, var(--ui-primary-foreground));
+    border-inline-end-color: transparent;
+    border-radius: 50%;
+    animation: ui-spin .7s linear infinite;
+  }
+
+  @keyframes ui-spin { to { rotate: 1turn; } }
 
   .ui-control {
     box-sizing: border-box;
@@ -159,16 +180,16 @@
     transition: border-color .12s;
   }
 
-  .ui-control:hover:not(:disabled) { border-color: var(--ui-muted-foreground); }
+  .ui-control:hover:where(:not(:disabled)) { border-color: var(--ui-muted-foreground); }
   .ui-control:focus-visible { border-color: var(--ui-primary); outline-offset: -1px; }
-  .ui-control:read-only:not(select) { background: var(--ui-muted); }
+  .ui-control:read-only:not(select, :disabled) { background: var(--ui-muted); }
   .ui-control::placeholder { color: var(--ui-muted-foreground); opacity: 1; }
   .ui-control[aria-invalid="true"] { border-color: var(--ui-destructive); }
   .ui-control[aria-invalid="true"]:focus-visible { outline-color: var(--ui-destructive); }
-  .ui-textarea { min-block-size: 5rem; resize: vertical; }
+  textarea.ui-control { min-block-size: 5rem; resize: vertical; }
 
   /* The arrow is drawn, since a policy without data: images would block a picture. */
-  .ui-select {
+  select.ui-control:not([multiple], [size]) {
     appearance: none;
     padding-inline-end: 2.25rem;
     background-image:
@@ -179,7 +200,7 @@
     background-repeat: no-repeat;
   }
 
-  .ui-select:dir(rtl) { background-position: left .75rem center, left 1.0625rem center; }
+  select.ui-control:not([multiple], [size]):dir(rtl) { background-position: left .75rem center, left 1.0625rem center; }
 
   .ui-label { display: block; font-size: .875rem; font-weight: 500; line-height: 1.25rem; }
   .ui-error { margin-block: .125rem 0; color: var(--ui-destructive); font-size: .8125rem; line-height: 1.125rem; }
@@ -200,9 +221,9 @@
     align-items: start;
     gap: .625rem;
     padding: .75rem .875rem;
-    border: 1px solid color-mix(in oklab, var(--ui-alert) 28%, var(--ui-card));
+    border: 1px solid color-mix(in oklab, var(--ui-alert) 35%, var(--ui-card));
     border-radius: var(--ui-radius);
-    background: color-mix(in oklab, var(--ui-alert) 7%, var(--ui-card));
+    background: color-mix(in oklab, var(--ui-alert) 10%, var(--ui-card));
     color: var(--ui-foreground);
     font-size: .875rem;
     line-height: 1.25rem;
@@ -218,6 +239,7 @@
     content: "i" / "";
     flex: none;
     inline-size: 1rem;
+    block-size: 1rem;
     margin-block-start: .125rem;
     border-radius: 50%;
     background: var(--ui-alert);
@@ -240,7 +262,7 @@
     border: 1px solid transparent;
     border-radius: 999px;
     padding: .0625rem .5rem;
-    background: color-mix(in oklab, var(--ui-primary) 11%, var(--ui-card));
+    background: color-mix(in oklab, var(--ui-primary) 13%, var(--ui-card));
     color: var(--ui-primary);
     font-size: .75rem;
     font-weight: 500;
@@ -265,7 +287,7 @@
     cursor: pointer;
   }
 
-  .ui-choice:has(input:disabled) { cursor: not-allowed; }
+  .ui-choice:has(input:disabled) { color: var(--ui-muted-foreground); cursor: not-allowed; }
   .ui-choice input {
     appearance: none;
     flex: none;
@@ -293,7 +315,7 @@
     opacity: 0;
   }
 
-  .ui-choice:hover .ui-checkbox:enabled:not(:checked) { border-color: var(--ui-muted-foreground); }
+  .ui-choice:hover .ui-checkbox:enabled:not(:checked, :indeterminate) { border-color: var(--ui-muted-foreground); }
   .ui-checkbox:is(:checked, :indeterminate) { border-color: var(--ui-primary); background: var(--ui-primary); }
   .ui-checkbox:is(:checked, :indeterminate)::before { opacity: 1; }
   .ui-checkbox:indeterminate::before { clip-path: inset(40% 5%); }
@@ -313,13 +335,13 @@
     inline-size: 1rem;
     block-size: 1rem;
     border-radius: 50%;
-    background: var(--ui-card);
+    background: oklch(0.99 0.002 265);
     box-shadow: 0 1px 2px var(--ui-shadow);
-    transition: translate .16s ease-out;
+    transition: translate .16s ease-out, background-color .16s;
   }
 
   .ui-switch:checked { background: var(--ui-primary); }
-  .ui-switch:checked::before { translate: .875rem; }
+  .ui-switch:checked::before { translate: .875rem; background: var(--ui-primary-foreground); }
   .ui-switch:checked:dir(rtl)::before { translate: -.875rem; }
 
   .ui-dialog {
@@ -424,9 +446,9 @@
   @supports (position-area: top) {
     .ui-tooltip {
       inset: auto;
-      margin: .5rem;
-      position-area: top;
-      position-try-fallbacks: flip-block;
+      margin: .5rem 0;
+      position-area: block-start span-inline-end;
+      position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
       position-visibility: anchors-visible;
     }
   }
@@ -453,7 +475,7 @@
   .ui-theme-toggle .ui-button:hover { color: var(--ui-foreground); }
   .ui-theme-toggle .ui-button[aria-pressed="true"] {
     --ui-button: color-mix(in oklab, var(--ui-card), white 14%);
-    border-color: var(--ui-border);
+    border-color: color-mix(in oklab, var(--ui-border), var(--ui-foreground) 8%);
     color: var(--ui-foreground);
     box-shadow: 0 1px 2px var(--ui-shadow);
   }
@@ -499,23 +521,27 @@
   /* Fingers need larger controls, and iPhones zoom in on text below 16 pixels. */
   @media (pointer: coarse) {
     .ui-button, .ui-control, .ui-choice { min-block-size: 2.75rem; }
+    .ui-button { min-inline-size: 2.75rem; }
     .ui-control { font-size: 1rem; }
     .ui-theme-toggle .ui-button { min-block-size: 2.5rem; }
     .ui-tab > summary, .ui-options li { padding-block: .75rem; }
-    .ui-tooltip-button::before { inset: -.8125rem; }
+    .ui-tooltip-button::before { inset: -.8125rem -.8125rem -.375rem; }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .ui-dialog, .ui-tooltip { animation: none !important; }
     .ui-switch::before { transition: none; }
+    [data-weft-pending] .ui-button::after { animation-duration: 3s !important; }
   }
 
   /* The system's own colors replace the drawn parts. */
   @media (forced-colors: active) {
-    .ui-select, .ui-choice input { appearance: auto; }
+    select.ui-control:not([multiple], [size]) { appearance: auto; padding-inline-end: .75rem; background-image: none; }
+    .ui-choice input { appearance: auto; }
+    .ui-tooltip { border: 1px solid; }
     .ui-switch { inline-size: 1rem; block-size: 1rem; }
-    .ui-choice input::before { content: none; }
-    .ui-tab[open] > summary, .ui-options li[data-highlighted], .ui-theme-toggle .ui-button[aria-pressed="true"] {
+    .ui-choice input::before, [data-weft-pending] .ui-button::after { content: none !important; }
+    .ui-tab[open] > summary:not(:focus-visible), .ui-options li[data-highlighted], .ui-theme-toggle .ui-button[aria-pressed="true"]:not(:focus-visible) {
       outline: 2px solid Highlight;
       outline-offset: -2px;
     }
