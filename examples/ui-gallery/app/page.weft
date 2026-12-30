@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/weftwood/weftwood/examples/ui-gallery/components"
@@ -13,11 +14,16 @@ import (
 
 type Data struct {
 	Saved, Digest, Updates bool
+	Query                  url.Values
+	Due                    string
 }
 
 func load(r *http.Request, _ Params) (Data, error) {
 	q := r.URL.Query()
-	return Data{Saved: q.Get("saved") == "1", Digest: q.Get("digest") == "true", Updates: q.Get("updates") == "true"}, nil
+	return Data{
+		Saved: q.Get("saved") == "1", Digest: q.Get("digest") == "true", Updates: q.Get("updates") == "true",
+		Query: q, Due: q.Get("due"),
+	}, nil
 }
 
 type Form struct {
@@ -46,6 +52,15 @@ func action(_ *http.Request, _ Params, form Form, errs *route.FormErrors) error 
 	return route.Redirect("/?"+query.Encode(), http.StatusSeeOther)
 }
 
+type DateForm struct {
+	Due time.Time `name:"due" required:"true" type:"date" min:"2026-01-01" max:"2026-12-31"`
+}
+
+func actionDate(_ *http.Request, _ Params, form DateForm, _ *route.FormErrors) error {
+	query := url.Values{"due": {form.Due.Format("2006-01-02")}}
+	return route.Redirect("/?"+query.Encode(), http.StatusSeeOther)
+}
+
 var Preferences = components.Preferences
 
 type PreferencesProps = components.PreferencesProps
@@ -54,11 +69,18 @@ var ThemePreview = components.ThemePreview
 
 type ThemePreviewProps = components.ThemePreviewProps
 
-component Page(data Data, form FormState) {
-	<GalleryPage Data={data} Form={form.WithInitial(Form{Digest: data.Digest, Updates: data.Updates})} />
+component Page(data Data, form FormState, dateForm DateFormState) {
+	<GalleryPage Data={data} Form={form.WithInitial(Form{Digest: data.Digest, Updates: data.Updates})} DateForm={initialDateForm(dateForm, data.Due)} />
 }
 
-component GalleryPage(Data Data, Form FormState) {
+func initialDateForm(state DateFormState, raw string) DateFormState {
+	if t, err := time.Parse("2006-01-02", raw); err == nil {
+		return state.WithInitial(DateForm{Due: t})
+	}
+	return state
+}
+
+component GalleryPage(Data Data, Form FormState, DateForm DateFormState) {
 	<header class="gallery-intro">
 		<h1>Component gallery</h1>
 		<p>Every part of the UI kit, in light and dark. The app owns the source and can change it.</p>
@@ -66,6 +88,7 @@ component GalleryPage(Data Data, Form FormState) {
 	<Preferences Action={Form.URL} DisplayName={Form.Fields.DisplayName} Notes={Form.Fields.Notes} Language={Form.Fields.Language}
 		Digest={Form.Values.Digest} Updates={Form.Values.Updates} Saved={Data.Saved && Form.Fields.DisplayName.Error() == "" && Form.Fields.Notes.Error() == "" && Form.Fields.Language.Error() == ""}
 		SavedDigest={Data.Digest} SavedUpdates={Data.Updates} />
+	<components.DataShowcase Query={Data.Query} DateAction={DateForm.URL} Due={DateForm.Fields.Due} SavedDue={Data.Due} />
 	<section aria-labelledby="appearance-heading" class="gallery-comparison">
 		<h2 id="appearance-heading">Appearance</h2>
 		<div class="gallery-grid">

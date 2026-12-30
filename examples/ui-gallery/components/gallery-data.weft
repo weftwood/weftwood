@@ -1,0 +1,233 @@
+package components
+
+import (
+	"cmp"
+	"fmt"
+	"net/url"
+	"slices"
+	"strings"
+
+	"github.com/weftwood/weftwood/render"
+)
+
+type galleryInvoice struct {
+	ID       string
+	Customer string
+	Date     string
+	Status   string
+	Cents    int
+}
+
+const galleryPageSize = 5
+
+// DataShowcase demonstrates DatePicker and Table with real server sorting and paging.
+component DataShowcase(Query url.Values, DateAction string, Due render.FormField, SavedDue string) {
+	<section class="grid gap-6" aria-labelledby="data-heading">
+		<h2 id="data-heading">Dates and tables</h2>
+		<Card>
+			<section class="gallery-settings" aria-labelledby="schedule-heading">
+				<div>
+					<h3 id="schedule-heading" class="text-base font-semibold">Schedule</h3>
+					<p>Native date input underneath, with a keyboard-accessible calendar popover on desktop.</p>
+				</div>
+				<form class="gallery-form" action={DateAction} method="post">
+					<div class="gallery-field max-w-xs">
+						<Label For={Due.ID()}>Due date</Label>
+						<DatePicker Field={Due} />
+					</div>
+					<div class="gallery-actions">
+						<Button Type="submit">Save date</Button>
+						if SavedDue != "" && Due.Error() == "" {
+							<p id="due-saved" role="status">Scheduled for {SavedDue}.</p>
+						}
+					</div>
+				</form>
+			</section>
+		</Card>
+		<Card>
+			<section class="grid gap-4" aria-labelledby="invoices-heading">
+				<div class="flex flex-wrap items-end justify-between gap-4">
+					<div>
+						<h3 id="invoices-heading" class="text-base font-semibold">Invoices</h3>
+						<p class="mt-1 text-sm text-ui-muted-foreground">Sorting and paging use plain links that work without JavaScript.</p>
+					</div>
+					<form class="flex flex-wrap items-end gap-2" method="get" action="/">
+						<div class="gallery-field">
+							<Label For="invoice-filter">Filter</Label>
+							<input class="ui-control" id="invoice-filter" name="q" type="search" value={Query.Get("q")} placeholder="Customer or ID">
+						</div>
+						<div class="gallery-field">
+							<Label For="invoice-status">Status</Label>
+							<select class="ui-control" id="invoice-status" name="status">
+								<option value="" selected={Query.Get("status") == ""}>All statuses</option>
+								<option value="Paid" selected={Query.Get("status") == "Paid"}>Paid</option>
+								<option value="Pending" selected={Query.Get("status") == "Pending"}>Pending</option>
+								<option value="Overdue" selected={Query.Get("status") == "Overdue"}>Overdue</option>
+							</select>
+						</div>
+						if sortCol := Query.Get("sort"); sortCol != "" {
+							<input type="hidden" name="sort" value={sortCol}>
+						}
+						if sortDir := Query.Get("dir"); sortDir != "" {
+							<input type="hidden" name="dir" value={sortDir}>
+						}
+						<Button Type="submit" Variant="outline">Apply</Button>
+					</form>
+				</div>
+				if view := queryInvoices(Query); len(view.Rows) == 0 {
+					<Table Label="Invoices">
+						<thead>
+							<tr>
+								<th scope="col">Invoice</th>
+								<th scope="col">Customer</th>
+								<th scope="col">Date</th>
+								<th scope="col">Status</th>
+								<th scope="col" class="ui-num">Amount</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td colspan="5">
+									No invoices match this filter. <a class="underline" href="/">Clear filters</a> to see all invoices.
+								</td>
+							</tr>
+						</tbody>
+					</Table>
+				} else {
+					<Table Label="Invoices">
+						<thead>
+							<tr>
+								<th scope="col"><span class="ui-sr-only">Select</span></th>
+								<SortHeader Column="id" Sort={view.Sort} Dir={view.Dir} Base="/" Query={Query}>Invoice</SortHeader>
+								<SortHeader Column="customer" Sort={view.Sort} Dir={view.Dir} Base="/" Query={Query}>Customer</SortHeader>
+								<SortHeader Column="date" Sort={view.Sort} Dir={view.Dir} Base="/" Query={Query}>Date</SortHeader>
+								<SortHeader Column="status" Sort={view.Sort} Dir={view.Dir} Base="/" Query={Query}>Status</SortHeader>
+								<SortHeader Column="amount" Sort={view.Sort} Dir={view.Dir} Base="/" Query={Query} Numeric>Amount</SortHeader>
+								<th scope="col"><span class="ui-sr-only">Action</span></th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, row := range view.Rows {
+								<tr>
+									<td>
+										<Checkbox ID={"pick-" + row.ID} Name="pick">
+											<span class="ui-sr-only">Select {row.ID}</span>
+										</Checkbox>
+									</td>
+									<td class="whitespace-nowrap font-medium">{row.ID}</td>
+									<td class="whitespace-nowrap">{row.Customer}</td>
+									<td class="whitespace-nowrap tabular-nums">{row.Date}</td>
+									<td><Badge Variant={invoiceBadge(row.Status)}>{row.Status}</Badge></td>
+									<td class="ui-num">{formatCents(row.Cents)}</td>
+									<td class="text-end"><Button Variant="outline">Inspect</Button></td>
+								</tr>
+							}
+						</tbody>
+					</Table>
+					<Pagination Page={view.Page} Total={view.TotalPages} Base="/" Query={Query} Label="Invoices pages" />
+				}
+			</section>
+		</Card>
+	</section>
+}
+
+type invoicePage struct {
+	Rows       []galleryInvoice
+	Sort       string
+	Dir        string
+	Page       int
+	TotalPages int
+}
+
+func queryInvoices(q url.Values) invoicePage {
+	needle := strings.ToLower(strings.TrimSpace(q.Get("q")))
+	status := q.Get("status")
+	filtered := make([]galleryInvoice, 0, len(galleryInvoices))
+	for _, inv := range galleryInvoices {
+		if status != "" && inv.Status != status {
+			continue
+		}
+		if needle != "" && !strings.Contains(strings.ToLower(inv.Customer), needle) && !strings.Contains(strings.ToLower(inv.ID), needle) {
+			continue
+		}
+		filtered = append(filtered, inv)
+	}
+	sortCol, sortDir := TableSort(q, "id", "id", "customer", "date", "status", "amount")
+	slices.SortStableFunc(filtered, func(a, b galleryInvoice) int {
+		var d int
+		switch sortCol {
+		case "customer":
+			d = cmp.Compare(a.Customer, b.Customer)
+		case "date":
+			d = cmp.Compare(a.Date, b.Date)
+		case "status":
+			d = cmp.Compare(a.Status, b.Status)
+		case "amount":
+			d = cmp.Compare(a.Cents, b.Cents)
+		default:
+			d = cmp.Compare(a.ID, b.ID)
+		}
+		if sortDir == "desc" {
+			return -d
+		}
+		return d
+	})
+	totalPages := (len(filtered) + galleryPageSize - 1) / galleryPageSize
+	page := TablePage(q, totalPages)
+	if len(filtered) == 0 {
+		return invoicePage{Sort: sortCol, Dir: sortDir, Page: 1, TotalPages: 0}
+	}
+	start := (page - 1) * galleryPageSize
+	end := min(start+galleryPageSize, len(filtered))
+	return invoicePage{
+		Rows:       filtered[start:end],
+		Sort:       sortCol,
+		Dir:        sortDir,
+		Page:       page,
+		TotalPages: totalPages,
+	}
+}
+
+func invoiceBadge(status string) string {
+	switch status {
+	case "Pending":
+		return "secondary"
+	case "Overdue":
+		return "outline"
+	default:
+		return ""
+	}
+}
+
+func formatCents(cents int) string {
+	dollars := cents / 100
+	rem := cents % 100
+	if dollars >= 1000 {
+		return fmt.Sprintf("$%d,%03d.%02d", dollars/1000, dollars%1000, rem)
+	}
+	return fmt.Sprintf("$%d.%02d", dollars, rem)
+}
+
+var galleryInvoices = buildGalleryInvoices()
+
+func buildGalleryInvoices() []galleryInvoice {
+	customers := []string{
+		"Northwind Press", "Harbor Works", "Loom & Reed", "Kestrel Labs", "Cedar Mill",
+		"Alder Studio", "Bramble Co.", "Fjord Systems", "Tidepool Media", "Spruce Freight",
+		"Cairn Logistics", "Grove Robotics", "Vellum Books", "Quartz Audio", "Cobalt Energy",
+	}
+	statuses := []string{"Paid", "Pending", "Paid", "Overdue", "Paid"}
+	rows := make([]galleryInvoice, 45)
+	for i := range rows {
+		month := (i % 12) + 1
+		day := ((i * 7) % 27) + 1
+		rows[i] = galleryInvoice{
+			ID:       fmt.Sprintf("INV-%04d", 1001+i),
+			Customer: customers[i%len(customers)],
+			Date:     fmt.Sprintf("2026-%02d-%02d", month, day),
+			Status:   statuses[i%len(statuses)],
+			Cents:    12500 + ((i*173)%45)*1450,
+		}
+	}
+	return rows
+}

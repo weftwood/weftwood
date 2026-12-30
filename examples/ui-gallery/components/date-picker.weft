@@ -1,0 +1,250 @@
+package components
+
+import "github.com/weftwood/weftwood/render"
+
+// DateLocale configures month names, weekday names (Sunday first), and week
+// start (1 = Monday .. 7 = Sunday) for DatePicker. Zero fields use English
+// defaults with Monday first.
+type DateLocale struct {
+	Months        []string `json:"months"`
+	Weekdays      []string `json:"weekdays"`
+	WeekdaysShort []string `json:"weekdaysShort"`
+	FirstDay      int      `json:"firstDay"`
+	Choose        string   `json:"choose"`
+	PreviousMonth string   `json:"previousMonth"`
+	NextMonth     string   `json:"nextMonth"`
+}
+
+// DatePicker renders a bound native date input with a progressive calendar popover.
+component DatePicker(Field render.FormField, Disabled bool, Locale DateLocale) {
+	<div class="ui-date-picker">
+		<input class="ui-control ui-date-input" weft:field={Field} disabled={Disabled}>
+		<DatePickerCalendar InputID={Field.ID()} Disabled={Disabled} Locale={Locale} weft:load="interaction" />
+	</div>
+	<FieldError Field={Field} />
+}
+
+type DatePickerCalendarProps struct {
+	InputID  string     `json:"inputId"`
+	Disabled bool       `json:"disabled"`
+	Locale   DateLocale `json:"locale"`
+}
+
+island component DatePickerCalendar(props DatePickerCalendarProps) {
+	<script lang="ts">
+		type YMD = [number, number, number];
+		const loc = props.locale;
+		const months = loc.months.length === 12 ? loc.months : "January February March April May June July August September October November December".split(" ");
+		const weekdays = loc.weekdays.length === 7 ? loc.weekdays : "Sunday Monday Tuesday Wednesday Thursday Friday Saturday".split(" ");
+		const shortDays = loc.weekdaysShort.length === 7 ? loc.weekdaysShort : weekdays.map(w => [...w].slice(0, 2).join(""));
+		const firstDay = (loc.firstDay >= 1 && loc.firstDay <= 7 ? loc.firstDay : 1) % 7;
+
+		const utc = (y: number, m: number, d: number) => {
+			const dt = new Date(0);
+			dt.setUTCFullYear(y, m - 1, d);
+			return dt;
+		};
+		const ymd = (dt: Date): YMD => [dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate()];
+		const dim = (y: number, m: number) => utc(y, m + 1, 0).getUTCDate();
+		const iso = (d: YMD) => utc(...d).toISOString().slice(0, 10);
+		const parse = (s: string): YMD | null => {
+			const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+			if (!m) return null;
+			const y = +m[1], mo = +m[2], d = +m[3];
+			return mo >= 1 && mo <= 12 && d >= 1 && d <= dim(y, mo) ? [y, mo, d] : null;
+		};
+		const addMonths = ([y, m, d]: YMD, n: number): YMD => {
+			const t = y * 12 + m - 1 + n, ny = Math.floor(t / 12), nm = ((t % 12) + 12) % 12 + 1;
+			return [ny, nm, Math.min(d, dim(ny, nm))];
+		};
+		const set = (el: Element, k: string, v: string | null) => v === null ? el.removeAttribute(k) : el.setAttribute(k, v);
+		const q = <T extends Element>(s: string) => $root.querySelector<T>(s)!;
+
+		const trigger = q<HTMLButtonElement>(".ui-date-trigger");
+		const popover = q<HTMLElement>(".ui-date-popover");
+		const title = q<HTMLElement>(".ui-date-title");
+		const navBtns = $root.querySelectorAll<HTMLButtonElement>(".ui-date-nav");
+		const body = q<HTMLTableSectionElement>("[data-ui-days]");
+		const findInput = () => (props.inputId ? document.getElementById(props.inputId) : $root.previousElementSibling) as HTMLInputElement | null;
+		const isOpen = () => popover.matches(":popover-open");
+
+		const cells: [HTMLTableCellElement, HTMLButtonElement][] = [];
+		let viewY = 2000, viewM = 1, focusDate: YMD = [2000, 1, 1];
+		let selected = "", minISO = "", maxISO = "", todayISO = "";
+		let activeBtn: HTMLButtonElement | null = null;
+		const outOfRange = (v: string) => (minISO !== "" && v < minISO) || (maxISO !== "" && v > maxISO);
+
+		const build = () => {
+			if (cells.length) return;
+			const make = <K extends keyof HTMLElementTagNameMap>(t: K) => $root.ownerDocument.createElement(t);
+			const headRow = q<HTMLTableRowElement>("[data-ui-weekdays]");
+			for (let i = 0; i < 7; i++) {
+				const idx = (firstDay + i) % 7, th = make("th");
+				set(th, "scope", "col");
+				set(th, "abbr", weekdays[idx]);
+				th.textContent = shortDays[idx];
+				headRow.append(th);
+			}
+			for (let r = 0; r < 6; r++) {
+				const tr = make("tr");
+				for (let c = 0; c < 7; c++) {
+					const td = make("td"), btn = make("button");
+					set(td, "role", "gridcell");
+					btn.type = "button";
+					btn.className = "ui-date-day";
+					td.append(btn);
+					tr.append(td);
+					cells.push([td, btn]);
+				}
+				body.append(tr);
+			}
+		};
+
+		const render = (moveFocus: boolean) => {
+			title.textContent = `${months[viewM - 1]} ${viewY}`;
+			const lead = (utc(viewY, viewM, 1).getUTCDay() - firstDay + 7) % 7;
+			const focusKey = iso(focusDate);
+			activeBtn = null;
+			for (let i = 0; i < 42; i++) {
+				const dt = utc(viewY, viewM, 1 - lead + i), d = ymd(dt), key = dt.toISOString().slice(0, 10), [td, btn] = cells[i];
+				const isFocus = key === focusKey;
+				btn.textContent = String(d[2]);
+				btn.dataset.date = key;
+				btn.tabIndex = isFocus ? 0 : -1;
+				set(btn, "aria-label", `${weekdays[(firstDay + i) % 7]}, ${months[d[1] - 1]} ${d[2]}, ${d[0]}`);
+				set(td, "aria-selected", key === selected ? "true" : null);
+				set(btn, "data-outside", d[1] !== viewM ? "" : null);
+				set(btn, "aria-current", key === todayISO ? "date" : null);
+				set(btn, "aria-disabled", outOfRange(key) ? "true" : null);
+				if (isFocus) activeBtn = btn;
+			}
+			if (moveFocus) activeBtn?.focus();
+		};
+
+		const close = (refocus: boolean) => {
+			if (isOpen()) popover.hidePopover();
+			set(trigger, "aria-expanded", "false");
+			if (refocus) trigger.focus();
+		};
+
+		const choose = (key: string) => {
+			if (outOfRange(key)) return;
+			const input = findInput();
+			if (input) {
+				input.value = key;
+				for (const ev of ["input", "change"]) input.dispatchEvent(new Event(ev, { bubbles: true }));
+			}
+			close(true);
+		};
+
+		const open = () => {
+			const input = findInput();
+			if (!input || input.disabled || input.readOnly) return;
+			build();
+			const minD = parse(input.min), maxD = parse(input.max), parsed = parse(input.value);
+			minISO = minD ? iso(minD) : "";
+			maxISO = maxD ? iso(maxD) : "";
+			selected = parsed ? iso(parsed) : "";
+			const now = new Date(), td: YMD = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
+			todayISO = iso(td);
+			focusDate = parsed ?? (minD && todayISO < minISO ? minD : maxD && todayISO > maxISO ? maxD : td);
+			[viewY, viewM] = focusDate;
+			render(false);
+			popover.showPopover();
+			set(trigger, "aria-expanded", "true");
+			activeBtn?.focus();
+		};
+
+		const shiftMonth = (delta: number) => {
+			focusDate = addMonths([viewY, viewM, focusDate[2]], delta);
+			[viewY, viewM] = focusDate;
+			render(false);
+		};
+
+		const ac = new AbortController();
+		const on = (el: EventTarget, ev: string, fn: (e: Event) => void) => el.addEventListener(ev, fn, { signal: ac.signal });
+		$onCleanup(() => ac.abort());
+
+		on(trigger, "click", () => isOpen() ? close(true) : open());
+		on(navBtns[0], "click", () => shiftMonth(-1));
+		on(navBtns[1], "click", () => shiftMonth(1));
+		on(popover, "toggle", (e) => {
+			if ((e as ToggleEvent).newState === "closed") set(trigger, "aria-expanded", "false");
+		});
+		on(body, "click", (e) => {
+			const btn = (e.target as Element).closest<HTMLButtonElement>(".ui-date-day");
+			if (btn?.dataset.date) choose(btn.dataset.date);
+		});
+		on(popover, "keydown", (ev) => {
+			const e = ev as KeyboardEvent, k = e.key;
+			if (k === "Escape") {
+				e.preventDefault();
+				e.stopPropagation();
+				return close(true);
+			}
+			if (k === "Tab" && activeBtn) {
+				if (!e.shiftKey && document.activeElement === activeBtn) {
+					e.preventDefault();
+					navBtns[0].focus();
+				} else if (e.shiftKey && document.activeElement === navBtns[0]) {
+					e.preventDefault();
+					activeBtn.focus();
+				}
+				return;
+			}
+			if (!body.contains(e.target as Node)) return;
+			const rtl = getComputedStyle(popover).direction === "rtl" ? -1 : 1;
+			const off = (utc(...focusDate).getUTCDay() - firstDay + 7) % 7;
+			const step: Record<string, number> = { ArrowLeft: -rtl, ArrowRight: rtl, ArrowUp: -7, ArrowDown: 7, Home: -off, End: 6 - off };
+			let next: YMD;
+			if (k in step) next = ymd(utc(focusDate[0], focusDate[1], focusDate[2] + step[k]));
+			else if (k === "PageUp" || k === "PageDown") next = addMonths(focusDate, (k === "PageDown" ? 1 : -1) * (e.shiftKey ? 12 : 1));
+			else return;
+			e.preventDefault();
+			focusDate = next;
+			[viewY, viewM] = next;
+			render(true);
+		});
+	</script>
+	<span class="ui-date-island">
+		<button class="ui-date-trigger" type="button" aria-label={datePickerLabel(props.Locale.Choose, "Choose date")} aria-haspopup="dialog" aria-expanded="false" aria-controls={datePickerID(props.InputID) + "-calendar"} disabled={props.Disabled}>
+			<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+				<rect x="2" y="3" width="12" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4" />
+				<path d="M5 1.75v2.5M11 1.75v2.5M2 6.5h12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+			</svg>
+		</button>
+		<div class="ui-date-popover" id={datePickerID(props.InputID) + "-calendar"} popover="auto" role="dialog" aria-modal="true" aria-labelledby={datePickerID(props.InputID) + "-month"}>
+			<div class="ui-date-head">
+				<button class="ui-date-nav" type="button" aria-label={datePickerLabel(props.Locale.PreviousMonth, "Previous month")}>
+					<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+						<path d="M10 3.5L5.5 8 10 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+					</svg>
+				</button>
+				<div class="ui-date-title" id={datePickerID(props.InputID) + "-month"} aria-live="polite"></div>
+				<button class="ui-date-nav" type="button" aria-label={datePickerLabel(props.Locale.NextMonth, "Next month")}>
+					<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+						<path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+					</svg>
+				</button>
+			</div>
+			<table class="ui-date-grid" role="grid" aria-labelledby={datePickerID(props.InputID) + "-month"}>
+				<thead><tr data-ui-weekdays=""></tr></thead>
+				<tbody data-ui-days=""></tbody>
+			</table>
+		</div>
+	</span>
+}
+
+func datePickerID(id string) string {
+	if id == "" {
+		return "date"
+	}
+	return id
+}
+
+func datePickerLabel(value, fallback string) string {
+	if value == "" {
+		return fallback
+	}
+	return value
+}

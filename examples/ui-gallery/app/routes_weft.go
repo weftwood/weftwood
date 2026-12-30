@@ -11,9 +11,10 @@ import (
 func Routes(opts weftRouting.Options) weftHTTP.Handler {
 	return weftRouting.New(opts, []weftRouting.Endpoint{
 		{
-			Pattern: "/{$}", Page: weftRouting.Stage{Prepare: weftRouteed57407ef0415afbPrepare},
+			Pattern: "/{$}", Page: weftRouting.Stage{Prepare: weftRouteed57407ef0415afbPrepare, Entry: "weft-route-ed57407ef0415afb"},
 			Actions: map[string]weftRouting.Action{
-				"": weftRouteed57407ef0415afbFormSubmit,
+				"":     weftRouteed57407ef0415afbFormSubmit,
+				"date": weftRouteed57407ef0415afbDateFormSubmit,
 			},
 			Layouts: []weftRouting.Stage{
 				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, ID: "e276ac0e29ff9ae6"},
@@ -46,3 +47,4 @@ func (weftActions) Root() weftRouteed57407ef0415afbActions {
 	return weftRouteed57407ef0415afbActions{Path.Root()}
 }
 func (a weftRouteed57407ef0415afbActions) Default() string { return weftRouting.ActionURL(a.path, "") }
+func (a weftRouteed57407ef0415afbActions) Date() string    { return weftRouting.ActionURL(a.path, "date") }
