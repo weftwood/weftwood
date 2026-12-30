@@ -910,7 +910,7 @@
 
   .ui-date-trigger:hover:not(:disabled) { background: var(--ui-muted); color: var(--ui-foreground); }
   .ui-date-trigger:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 1px; }
-  .ui-date-trigger:disabled { cursor: not-allowed; opacity: .5; }
+  .ui-date-trigger:disabled { cursor: not-allowed; color: color-mix(in oklab, var(--ui-muted-foreground) 50%, var(--ui-card)); }
 
   @supports selector(:popover-open) {
     @media (scripting: enabled) and (not (pointer: coarse)) {
