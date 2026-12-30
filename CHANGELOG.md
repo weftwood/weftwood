@@ -27,6 +27,8 @@ change.
 
 **Fixed**
 
+- A page with several [late sections](docs/streaming.md) could repeat or lose a part
+  of its HTML, or fail, if one of them was ready within 20 ms and another was not.
 - `weft dev` shows what the app prints. Before, its logs, the errors of its pages and your own
   `fmt.Println` were only visible after a crash.
 - A space beside a tag or an expression was lost in a text of several lines: `Updated by {name}`

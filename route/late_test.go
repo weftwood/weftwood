@@ -227,6 +227,69 @@ func TestLateStreamingRealHTTPAndGzip(t *testing.T) {
 	}
 }
 
+// Sections that are ready in time take their place in the page, whichever they
+// are. The rest of the page arrives as it was rendered.
+func TestLateSomeSectionsReady(t *testing.T) {
+	const sections = 3
+	layout := Stage{Prepare: func(_ *http.Request, doc *Document) (View, error) {
+		return View{Render: func(w io.Writer, children render.Children) error {
+			_ = doc.Head(w)
+			io.WriteString(w, "</head>")
+			return render.WriteChildren(w, children)
+		}}, nil
+	}}
+	for ready := range 1<<sections - 1 {
+		for _, content := range []string{"x", strings.Repeat("long ", 40)} {
+			t.Run(fmt.Sprintf("%03b, %d bytes", ready, len(content)), func(t *testing.T) {
+				t.Parallel()
+				page := Stage{Prepare: func(r *http.Request, _ *Document) (View, error) {
+					var values [sections]Later[string]
+					for i := range values {
+						values[i] = Go(r, func(context.Context) (string, error) {
+							if ready&(1<<i) == 0 {
+								time.Sleep(5 * lateGrace)
+							}
+							return content, nil
+						})
+					}
+					return View{Render: func(w io.Writer, _ render.Children) error {
+						for i, value := range values {
+							fmt.Fprintf(w, "<h2>%d</h2>", i)
+							err := Await(w, value,
+								func(w io.Writer) error { _, err := io.WriteString(w, AwaitValue(value)); return err },
+								func(w io.Writer) error { _, err := io.WriteString(w, "wait"); return err }, nil)
+							if err != nil {
+								return err
+							}
+						}
+						_, err := io.WriteString(w, "<footer>end</footer>")
+						return err
+					}}, nil
+				}}
+				h := New(Options{}, []Endpoint{{Pattern: "/{$}", Page: page, Layouts: []Stage{layout}}}, Endpoint{})
+				w := httptest.NewRecorder()
+				h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+				_, shell, _ := strings.Cut(w.Body.String(), "</head>")
+				shell, _, _ = strings.Cut(shell, "<weft-late shell>")
+				shell = regexp.MustCompile(`<\?(start|end) name="[^"]*">`).ReplaceAllString(shell, "|")
+				var want strings.Builder
+				for i := range sections {
+					fmt.Fprintf(&want, "<h2>%d</h2>", i)
+					if ready&(1<<i) != 0 {
+						want.WriteString(content)
+					} else {
+						want.WriteString("|wait|")
+					}
+				}
+				want.WriteString("<footer>end</footer>")
+				if shell != want.String() {
+					t.Errorf("got %s\nwant %s", shell, &want)
+				}
+			})
+		}
+	}
+}
+
 func readUntil(t *testing.T, r io.Reader, delim string) string {
 	t.Helper()
 	br := bufio.NewReaderSize(r, 1)
