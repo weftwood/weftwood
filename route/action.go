@@ -132,6 +132,7 @@ func (req *request) submit(w http.ResponseWriter, endpoint *Endpoint, formLimit,
 		return 0, nil
 	}
 
+	Flash(original, "", "") // "Saved." does not go with form errors
 	req.r = original.WithContext(context.WithValue(original.Context(), submittedFormKey{}, state))
 	defer func() { req.r = original }()
 	return http.StatusUnprocessableEntity, req.attempt(endpoint.Layouts, endpoint.Page)

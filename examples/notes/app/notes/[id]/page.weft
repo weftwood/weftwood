@@ -7,14 +7,17 @@ import (
 	"github.com/weftwood/weftwood/route"
 )
 
-type Data = Note
+type Data struct {
+	Note
+	Message route.FlashMessage
+}
 
 func load(r *http.Request, p Params) (Data, error) {
 	note, ok := notebookFor(r).get(p.ID)
 	if !ok {
 		return Data{}, route.NotFound()
 	}
-	return note, nil
+	return Data{note, route.Flashed(r)}, nil
 }
 
 type EditForm struct {
@@ -34,6 +37,9 @@ func actionEdit(r *http.Request, p Params, form EditForm, errs *route.FormErrors
 	if err == noteTitleTaken {
 		errs.SetField(EditFormFieldNames().Title, err.Error())
 		return nil
+	}
+	if err == nil {
+		route.Flash(r, "success", "Your changes are saved.")
 	}
 	return err
 }
@@ -62,6 +68,9 @@ func metadata(p Params, data Data) route.Metadata {
 component Page(data Data, params Params, editForm EditFormState, deleteForm DeleteFormState) {
 	<article data-note={params.ID}>
 		<h1>{data.Title}</h1>
+		if data.Message.Text != "" {
+			<p role="status">{data.Message.Text}</p>
+		}
 		<p>{data.Text}</p>
 		<Like Start={0} />
 	</article>

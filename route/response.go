@@ -23,6 +23,7 @@ type stateSnapshot struct {
 
 type reqState struct {
 	context.Context
+	r           *http.Request
 	mu          sync.Mutex
 	header      http.Header
 	cookies     []string
@@ -32,6 +33,7 @@ type reqState struct {
 	stage       int32
 	errorStatus int32
 	inLayout    bool
+	begun       bool // the headers have been written
 	formMessage func(*http.Request, FormProblem) string
 }
 
@@ -44,7 +46,8 @@ func (s *reqState) Value(key any) any {
 
 func withState(r *http.Request) (*http.Request, *reqState) {
 	s := &reqState{Context: r.Context()}
-	return r.WithContext(s), s
+	s.r = r.WithContext(s)
+	return s.r, s
 }
 
 func stateFromRequest(r *http.Request) *reqState {
@@ -189,8 +192,10 @@ func (s *reqState) applyHeaders(w http.ResponseWriter) (customETag []string, has
 	if s == nil {
 		return nil, false
 	}
+	sendFlash(w.Header(), s.r)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.begun = true
 	if len(s.header) == 0 && len(s.cookies) == 0 {
 		return nil, false
 	}

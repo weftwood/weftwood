@@ -431,6 +431,7 @@ func isCrossOriginRedirect(r *http.Request, location string) bool {
 
 func (req *request) write(w http.ResponseWriter, status int) {
 	customETag, hasCustomETag := req.state.applyHeaders(w)
+	req.showFlash(w.Header())
 	req.send(w, status, "text/html; charset=utf-8", customETag, hasCustomETag)
 }
 

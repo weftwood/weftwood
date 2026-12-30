@@ -12,6 +12,9 @@ To upgrade, run `weft build` after `go get`: the generated Go code calls new fun
 - Form errors can be in the visitor's language, or in other words: set
   `route.Options.FormMessage`. See
   [error messages](docs/routing.md#error-messages-in-other-words-or-languages).
+- `route.Flash` leaves a message such as "Saved." for the page after a redirect, and
+  `route.Flashed` shows it once. See
+  [messages after a redirect](docs/routing.md#messages-after-a-redirect).
 - Form errors name the limit: "Enter at least 3 characters." instead of "Enter a longer
   value."
 

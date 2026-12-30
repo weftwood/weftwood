@@ -21,9 +21,16 @@ func TestNotes(t *testing.T) {
 	page.SkipBrowserChecks()
 	page.Click("Save note")
 	page.Status(422)
+	page.Fill("Title", "Shopping")
+	page.Click("Save note")
+	page.See("Your changes are saved.")
+	page.Click("Notebook index")
+	page.Click("Shopping")
+	page.Within("article").See("Milk")
+	page.DontSee("Your changes are saved.")
 	page.Click("Delete note")
 	page.At("/notes")
-	page.DontSee("Groceries")
+	page.DontSee("Shopping")
 
 	// Another visitor.
 	webtest.Open(t, newHandler(), "/nowhere").Status(404)

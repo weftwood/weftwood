@@ -527,6 +527,53 @@ return nil for a 303 to the same page with the submitted query preserved
 except for the action selector. Use `route.Redirect(location, http.StatusSeeOther)`
 for a different destination. The page loader runs on the follow-up GET.
 
+### Messages after a redirect
+
+To say "Saved." on the page that follows a form, leave a message with `route.Flash`:
+
+```go
+func action(r *http.Request, p Params, form Form, errs *route.FormErrors) error {
+    if err := save(r.Context(), form); err != nil {
+        return err
+    }
+    route.Flash(r, "success", "Your changes are saved.")
+    return nil
+}
+```
+
+The next page shows it with `route.Flashed`, once:
+
+```go
+type Data struct {
+    Message route.FlashMessage
+}
+
+func load(r *http.Request, _ Params) (Data, error) {
+    return Data{Message: route.Flashed(r)}, nil
+}
+
+component Page(data Data) {
+    <h1>Settings</h1>
+    if data.Message.Text != "" {
+        <p class={"message-" + data.Message.Kind} role="status">{data.Message.Text}</p>
+    }
+}
+```
+
+- The first argument after the request is a word of your choice for the look, such as
+  `success` or `error`.
+- A page that does not call `Flashed` leaves the message for the next one, for up to a
+  minute. A page loaded ahead of a click does, too.
+- The message is lost when the form has errors or the action fails.
+- `Flash` also works in `route.weft` handlers and server functions that redirect.
+- Show it in the page, or in the innermost layout that all these pages share. With
+  [enhanced navigation](navigation.md), a layout that shows a message is replaced, and
+  its islands start again.
+- After the `<h1>` is a good place: enhanced navigation moves the focus there, so a
+  screen reader reads the message next.
+- The text travels in a cookie that scripts cannot read, but the visitor can. Up to
+  2000 bytes fit.
+
 POST accepts URL-encoded bodies and multipart bodies. For forms without file
 fields, the default body limit is 1 MiB and can be set with
 `route.Options.MaxFormBytes`; any file part on such a form receives 415. Forms
