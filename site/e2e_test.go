@@ -15,6 +15,8 @@ import (
 	cdplog "github.com/chromedp/cdproto/log"
 	cdpruntime "github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
+
+	"github.com/weftwood/weftwood/internal/navtest"
 )
 
 // TestE2EChrome checks what webtest cannot see: the shader, the widths and the
@@ -109,4 +111,56 @@ func TestE2EChrome(t *testing.T) {
 	for _, p := range problems {
 		t.Error("console: ", p)
 	}
+}
+
+// TestE2EChromeMenus checks how the menus show where the visitor is, and the
+// bar for a page that takes a while.
+func TestE2EChromeMenus(t *testing.T) {
+	b := navtest.New(t, 60*time.Second)
+	pages := navtest.NewServer(newHandler())
+	srv := httptest.NewServer(pages)
+	t.Cleanup(srv.Close)
+	b.Run(emulation.SetDeviceMetricsOverride(1440, 900, 1, false))
+	b.Load(srv.URL + "/")
+	marked := func(want string) {
+		t.Helper()
+		var got string
+		b.Eval(`[...document.querySelectorAll(".top nav a")].filter(a => getComputedStyle(a).boxShadow.includes(" -2px ")).map(a => a.textContent).join()`, &got)
+		if got != want {
+			t.Errorf("%s: the top menu marks %q, want %q", b.Location(), got, want)
+		}
+	}
+	bar := func() (name string) {
+		b.Eval(`getComputedStyle(document.body, "::before").animationName`, &name)
+		return name
+	}
+	marked("")
+	release := pages.Hold("GET /docs")
+	b.Run(chromedp.Click(`.top nav a[href="/docs"]`, chromedp.ByQuery))
+	b.WaitJS(`document.documentElement.hasAttribute("data-weft-slow")`)
+	if got := bar(); got != "load" {
+		t.Errorf("no bar while the page loads: %q", got)
+	}
+	release()
+	b.WaitURL(srv.URL + "/docs")
+	b.Settle()
+	marked("Docs")
+	if got := bar(); got != "none" {
+		t.Errorf("the bar stays: %q", got)
+	}
+
+	// The bars at the top and the bottom are kept inside a part of the site.
+	b.Eval(`document.querySelector(".top").kept = true`, nil)
+	b.Do(chromedp.Click(`.menu a[href="/docs/navigation"]`, chromedp.ByQuery))
+	b.WaitJS(`document.querySelector(".top").kept && location.pathname === "/docs/navigation"`)
+	marked("Docs")
+
+	var known bool
+	b.Eval(`CSS.supports("scroll-target-group: auto")`, &known)
+	if !known {
+		t.Log("this Chrome does not mark the section being read")
+		return
+	}
+	b.Eval(`document.getElementById("pending-state").scrollIntoView()`, nil)
+	b.WaitJS(`[...document.querySelectorAll(".toc a:target-current")].map(a => a.textContent).join() === "Pending state"`)
 }

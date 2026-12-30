@@ -1,13 +1,26 @@
 package app
 
 import (
+	"net/http"
+	"strconv"
+	"strings"
+
 	"github.com/weftwood/weftwood/render"
 	"github.com/weftwood/weftwood/route"
 	ui "github.com/weftwood/weftwood/site/components"
 	"github.com/weftwood/weftwood/site/webassets"
 )
 
-func metadata(_ Params) route.Metadata {
+// Data has the part of the site that the page belongs to. The bars stay in place
+// between pages of the same part, because the layout is the same for them.
+type Data struct{ Part string }
+
+func load(r *http.Request, _ Params) (Data, error) {
+	part, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
+	return Data{Part: part}, nil
+}
+
+func metadata(_ Params, _ Data) route.Metadata {
 	return route.Metadata{
 		Title: "Weftwood",
 		Meta: map[string]string{
@@ -21,7 +34,7 @@ func metadata(_ Params) route.Metadata {
 	}
 }
 
-component Layout(head render.Children) {
+component Layout(data Data, head render.Children) {
 	<!doctype html>
 	<html lang="en">
 		<head>
@@ -37,8 +50,8 @@ component Layout(head render.Children) {
 			<header class="top">
 				<a class="brand" href="/"><ui.Mark Size={22} /> Weftwood</a>
 				<nav aria-label="Main">
-					<a href="/docs">Docs</a>
-					<a href="/benchmarks">Benchmarks</a>
+					<a href="/docs" aria-current={strconv.FormatBool(data.Part == "docs")}>Docs</a>
+					<a href="/benchmarks" aria-current={strconv.FormatBool(data.Part == "benchmarks")}>Benchmarks</a>
 					<a href="https://github.com/weftwood/weftwood">GitHub</a>
 				</nav>
 				<ui.Search />

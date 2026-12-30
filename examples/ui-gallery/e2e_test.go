@@ -150,7 +150,8 @@ func TestE2EChromeGallery(t *testing.T) {
 		document.activeElement.matches('button[commandfor="dark-dialog"][command="show-modal"]')`)
 	run("open and close a native dialog with scripts disabled and restore opener focus",
 		click(trigger), opened, click(closeButton), closed,
-		click(trigger), opened, chromedp.KeyEvent(kb.Escape), closed)
+		click(trigger), opened, chromedp.KeyEvent(kb.Escape), closed,
+		click(trigger), opened, chromedp.MouseClickXY(4, 4), closed)
 
 	// Browsers without command buttons ignore these attributes and open the
 	// same dialog as a popover.
