@@ -521,7 +521,12 @@ func TestE2EChromeNavRandomWalk(t *testing.T) {
 		case r < 5 && len(links) != 0:
 			href := links[rng.IntN(len(links))]
 			step = "click " + href
-			b.Do(chromedp.Evaluate(`[...document.querySelectorAll("a[href]")].find(a => a.getAttribute("href") === `+strconv.Quote(href)+`).click(); true`, nil))
+			click := chromedp.Evaluate(`[...document.querySelectorAll("a[href]")].find(a => a.getAttribute("href") === `+strconv.Quote(href)+`).click(); true`, nil)
+			if href == app.Path.NotesExportCsv() {
+				b.Run(click, chromedp.Sleep(100*time.Millisecond)) // no navigation to wait for
+			} else {
+				b.Do(click)
+			}
 		case r == 5 || r == 6:
 			step = "back"
 			if r == 6 {
@@ -577,9 +582,14 @@ func TestE2EChromeNavRandomWalk(t *testing.T) {
 			t.Fatalf("step %d %s: full load happened", i, step)
 		}
 		loc := b.Location()
-		// An island click does not navigate: the page must still equal the
-		// last expected document (island outputs are not compared).
-		if !strings.HasPrefix(step, "island") {
+		// An island click and a download do not navigate: the page must still
+		// equal the last expected document, such as a form with errors (island
+		// outputs are not compared).
+		if strings.HasSuffix(step, app.Path.NotesExportCsv()) {
+			if loc != before {
+				t.Fatalf("step %d %s: went to %s", i, step, loc)
+			}
+		} else if !strings.HasPrefix(step, "island") {
 			if replay != nil {
 				fresh.Load(before)
 				fresh.Do(replay...)
