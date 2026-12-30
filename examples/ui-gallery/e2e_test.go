@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chromedp/cdproto/animation"
 	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/cdproto/network"
@@ -318,8 +319,9 @@ func TestE2EChromeOverlays(t *testing.T) {
 		}
 	})
 
+	// Animations run four times faster, so a toast fades after 1.5 seconds.
 	run("load gallery with scripts disabled at 1200x600",
-		network.Enable(),
+		network.Enable(), animation.Enable(), animation.SetPlaybackRate(4),
 		emulation.SetScriptExecutionDisabled(true),
 		emulation.SetDeviceMetricsOverride(1200, 600, 1, false),
 		chromedp.Navigate(server.URL),
@@ -446,7 +448,7 @@ func TestE2EChromeOverlays(t *testing.T) {
 	run("verify toast covers input before fade, then faded toast is unfocusable and lets clicks through",
 		// Before fading, the toast covers the point over #dark-name.
 		wait(`document.elementFromPoint(`+pt+`)?.closest(".ui-toast") !== null`),
-		// Wait for the real 6s CSS fade to finish.
+		// Wait for the fade to finish.
 		wait(`getComputedStyle(document.querySelector("dialog.ui-toast")).visibility === "hidden"`),
 		// Faded toast is not focusable and clicks pass through to #dark-name underneath.
 		wait(`(() => {
@@ -472,7 +474,7 @@ func TestE2EChromeOverlays(t *testing.T) {
 				body?.textContent === "Could not delete a protected item." &&
 				document.activeElement === document.body;
 		})()`),
-		chromedp.Sleep(6500*time.Millisecond),
+		chromedp.Sleep(2*time.Second),
 		wait(`(() => {
 			const toast = document.querySelector("dialog.ui-toast[open]");
 			const st = getComputedStyle(toast);
@@ -496,4 +498,177 @@ func TestE2EChromeOverlays(t *testing.T) {
 
 func formatPoint(p [2]float64) string {
 	return strconv.FormatFloat(p[0], 'f', 1, 64) + "," + strconv.FormatFloat(p[1], 'f', 1, 64)
+}
+
+func TestE2EChromeData(t *testing.T) {
+	server := httptest.NewServer(newHandler())
+	defer server.Close()
+	ctx := chromeContext(t)
+	run := func(label string, actions ...chromedp.Action) {
+		t.Helper()
+		if err := chromedp.Run(ctx, actions...); err != nil {
+			t.Fatalf("%s: %v", label, err)
+		}
+	}
+	wait := func(expression string) chromedp.Action {
+		return chromedp.Poll(expression, nil, chromedp.WithPollingTimeout(5*time.Second))
+	}
+	click := func(selector string) chromedp.Action { return chromedp.Click(selector, chromedp.ByQuery) }
+	shiftKey := func(key string) chromedp.Action {
+		return chromedp.Tasks{
+			input.DispatchKeyEvent(input.KeyDown).WithKey(key).WithCode(key).WithModifiers(input.ModifierShift),
+			input.DispatchKeyEvent(input.KeyUp).WithKey(key).WithCode(key).WithModifiers(input.ModifierShift),
+		}
+	}
+	navClick := func(selector string) chromedp.Action {
+		return chromedp.ActionFunc(func(ctx context.Context) error {
+			_, err := chromedp.RunResponse(ctx, click(selector))
+			return err
+		})
+	}
+
+	// 1. Table sorting & paging + plain DatePicker input with JavaScript disabled.
+	run("sort and page the table with scripts disabled while keeping filters",
+		emulation.SetScriptExecutionDisabled(true),
+		chromedp.Navigate(server.URL+"/?status=Paid"),
+		wait(`document.querySelector('.ui-table-wrap[role="region"][aria-label="Invoices"][tabindex="0"]') !== null &&
+			!document.querySelector('.ui-date-trigger').checkVisibility()`),
+		navClick(`th a.ui-sort[href*="sort=amount"]`),
+		wait(`(() => {
+			const u = new URL(location.href);
+			return u.searchParams.get("status") === "Paid" &&
+				u.searchParams.get("sort") === "amount" &&
+				!u.searchParams.has("dir") &&
+				!u.searchParams.has("page") &&
+				document.querySelector('th[aria-sort="ascending"] a[href*="sort=amount"]') !== null;
+		})()`),
+		navClick(`th[aria-sort="ascending"] a.ui-sort`),
+		wait(`(() => {
+			const u = new URL(location.href);
+			return u.searchParams.get("status") === "Paid" &&
+				u.searchParams.get("sort") === "amount" &&
+				u.searchParams.get("dir") === "desc" &&
+				document.querySelector('th[aria-sort="descending"] a[href*="sort=amount"]') !== null;
+		})()`),
+		navClick(`nav.ui-pagination a.ui-page[rel="next"]`),
+		wait(`(() => {
+			const u = new URL(location.href);
+			return u.searchParams.get("status") === "Paid" &&
+				u.searchParams.get("sort") === "amount" &&
+				u.searchParams.get("dir") === "desc" &&
+				u.searchParams.get("page") === "2" &&
+				document.querySelector('nav.ui-pagination a[aria-current="page"]')?.textContent === "2";
+		})()`),
+		navClick(`th a.ui-sort[href*="sort=customer"]`),
+		wait(`(() => {
+			const u = new URL(location.href);
+			return u.searchParams.get("status") === "Paid" &&
+				u.searchParams.get("sort") === "customer" &&
+				!u.searchParams.has("dir") &&
+				!u.searchParams.has("page");
+		})()`))
+
+	run("submit the plain date input with JavaScript disabled",
+		chromedp.Evaluate(`(() => {
+			const el = document.querySelector('input[name="due"]');
+			el.value = "2026-06-15";
+		})()`, nil),
+		navClick(`section[aria-labelledby="schedule-heading"] button[type="submit"]`),
+		wait(`document.querySelector("#due-saved")?.textContent === "Scheduled for 2026-06-15." &&
+			document.querySelector('input[name="due"]').value === "2026-06-15"`))
+
+	// 2. DatePicker enhanced calendar in real Chrome (keyboard, mouse, Escape focus, min/max, CSP).
+	const trigger = `.ui-date-trigger`
+	const popover = `.ui-date-popover`
+	run("open lazy date picker on the very first click and navigate by keyboard",
+		emulation.SetScriptExecutionDisabled(false),
+		chromedp.ActionFunc(func(ctx context.Context) error {
+			_, err := page.AddScriptToEvaluateOnNewDocument(`
+				window.violations = [];
+				addEventListener("securitypolicyviolation", e => violations.push(e.blockedURI));
+			`).Do(ctx)
+			return err
+		}),
+		chromedp.Navigate(server.URL+"/?due=2026-01-31"),
+		wait(`document.querySelector('`+trigger+`').checkVisibility()`),
+		click(trigger),
+		wait(`(() => {
+			const p = document.querySelector('`+popover+`');
+			const inp = document.querySelector('input[name="due"]').getBoundingClientRect();
+			const box = p.getBoundingClientRect();
+			return p.matches(":popover-open") &&
+				document.activeElement?.dataset?.date === "2026-01-31" &&
+				Math.min(Math.abs(box.top - inp.bottom), Math.abs(inp.top - box.bottom)) < 24;
+		})()`),
+		// PageDown from 31 Jan 2026 -> 28 Feb 2026.
+		chromedp.KeyEvent(kb.PageDown),
+		wait(`document.activeElement?.dataset?.date === "2026-02-28"`),
+		// ArrowRight -> 2026-03-01, Home -> Monday 2026-02-23, End -> Sunday 2026-03-01.
+		chromedp.KeyEvent(kb.ArrowRight),
+		wait(`document.activeElement?.dataset?.date === "2026-03-01"`),
+		chromedp.KeyEvent(kb.Home),
+		wait(`document.activeElement?.dataset?.date === "2026-02-23"`),
+		chromedp.KeyEvent(kb.End),
+		wait(`document.activeElement?.dataset?.date === "2026-03-01"`),
+		// Escape closes popover and returns focus to trigger without changing input.
+		chromedp.KeyEvent(kb.Escape),
+		wait(`!document.querySelector('`+popover+`').matches(":popover-open") &&
+			document.activeElement === document.querySelector('`+trigger+`') &&
+			document.querySelector('input[name="due"]').value === "2026-01-31"`))
+
+	run("reopen date picker and listen for input/change events",
+		chromedp.Evaluate(`(() => {
+			window.dateEvents = [];
+			const el = document.querySelector('input[name="due"]');
+			el.addEventListener("input", () => window.dateEvents.push("input"));
+			el.addEventListener("change", () => window.dateEvents.push("change"));
+		})()`, nil),
+		click(trigger),
+		wait(`document.activeElement?.dataset?.date === "2026-01-31"`))
+	run("Shift+PageDown moves to out-of-range 2027-01-31 and Enter is ignored",
+		shiftKey("PageDown"),
+		wait(`document.activeElement?.dataset?.date === "2027-01-31" && document.activeElement.getAttribute("aria-disabled") === "true"`),
+		chromedp.KeyEvent(kb.Enter),
+		wait(`document.querySelector('`+popover+`').matches(":popover-open") && document.querySelector('input[name="due"]').value === "2026-01-31"`))
+	run("Shift+PageUp returns to 2026-01-31",
+		shiftKey("PageUp"),
+		wait(`document.activeElement?.dataset?.date === "2026-01-31"`))
+	run("PageDown moves to 2026-02-28",
+		chromedp.KeyEvent(kb.PageDown),
+		wait(`document.activeElement?.dataset?.date === "2026-02-28"`))
+	run("Enter chooses 2026-02-28 and returns focus",
+		chromedp.KeyEvent(kb.Enter),
+		wait(`!document.querySelector('`+popover+`').matches(":popover-open") &&
+			document.activeElement === document.querySelector('`+trigger+`') &&
+			document.querySelector('input[name="due"]').value === "2026-02-28" &&
+			window.dateEvents.join(",") === "input,change"`))
+	run("the button also closes the calendar",
+		click(trigger),
+		wait(`document.querySelector('`+popover+`').matches(":popover-open")`),
+		click(trigger),
+		chromedp.Sleep(200*time.Millisecond),
+		wait(`!document.querySelector('`+popover+`').matches(":popover-open")`))
+	run("submit chosen date",
+		navClick(`section[aria-labelledby="schedule-heading"] button[type="submit"]`),
+		wait(`document.querySelector("#due-saved")?.textContent === "Scheduled for 2026-02-28."`))
+
+	run("choose a date by mouse and ignore out-of-range clicks",
+		chromedp.Navigate(server.URL+"/?due=2026-01-02"),
+		click(trigger),
+		wait(`document.querySelector('`+popover+`').matches(":popover-open")`),
+		// 2025-12-31 is shown as an outside day in Jan 2026 and is before min 2026-01-01.
+		click(`.ui-date-day[data-date="2025-12-31"]`),
+		wait(`document.querySelector('`+popover+`').matches(":popover-open") && document.querySelector('input[name="due"]').value === "2026-01-02"`),
+		click(`.ui-date-day[data-date="2026-01-15"]`),
+		wait(`!document.querySelector('`+popover+`').matches(":popover-open") &&
+			document.querySelector('input[name="due"]').value === "2026-01-15" &&
+			document.activeElement === document.querySelector('`+trigger+`')`),
+		navClick(`section[aria-labelledby="schedule-heading"] button[type="submit"]`),
+		wait(`document.querySelector("#due-saved")?.textContent === "Scheduled for 2026-01-15." && window.violations.length === 0`))
+
+	run("hide custom calendar button on coarse pointers (touch devices)",
+		emulation.SetDeviceMetricsOverride(390, 844, 2, true),
+		emulation.SetTouchEmulationEnabled(true),
+		chromedp.Navigate(server.URL),
+		wait(`!document.querySelector('`+trigger+`').checkVisibility()`))
 }

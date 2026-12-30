@@ -21,6 +21,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/weftwood/weftwood/examples/ui-gallery/components"
@@ -29,6 +30,8 @@ import (
 
 type weftRouteed57407ef0415afbData struct {
 	Saved, Digest, Updates bool
+	Query                  url.Values
+	Due                    string
 	Message                route.FlashMessage
 }
 
@@ -39,6 +42,8 @@ func weftRouteed57407ef0415afbload(r *http.Request, _ weftRouteed57407ef0415afbP
 		Digest:  q.Get("digest") == "true",
 		Updates: q.Get("updates") == "true",
 		Message: route.Flashed(r),
+		Query:   q,
+		Due:     q.Get("due"),
 	}, nil
 }
 
@@ -82,6 +87,15 @@ func weftRouteed57407ef0415afbactionDelete(r *http.Request, _ weftRouteed57407ef
 	return nil
 }
 
+type weftRouteed57407ef0415afbDateForm struct {
+	Due time.Time `name:"due" required:"true" type:"date" min:"2026-01-01" max:"2026-12-31"`
+}
+
+func weftRouteed57407ef0415afbactionDate(_ *http.Request, _ weftRouteed57407ef0415afbParams, form weftRouteed57407ef0415afbDateForm, _ *route.FormErrors) error {
+	query := url.Values{"due": {form.Due.Format("2006-01-02")}}
+	return route.Redirect("/?"+query.Encode(), http.StatusSeeOther)
+}
+
 var Preferences = components.Preferences
 
 type PreferencesProps = components.PreferencesProps
@@ -94,15 +108,24 @@ var ThemePreview = components.ThemePreview
 
 type ThemePreviewProps = components.ThemePreviewProps
 
-// PageProps holds the props for Page.
-type weftRouteed57407ef0415afbPageProps struct {
-	/*line page.weft:81:15*/ data/*line page.weft:81:20*/ weftRouteed57407ef0415afbData
-	/*line page.weft:81:26*/ form/*line page.weft:81:31*/ weftRouteed57407ef0415afbFormState
-	/*line page.weft:81:42*/ duplicateForm/*line page.weft:81:56*/ weftRouteed57407ef0415afbDuplicateFormState
-	/*line page.weft:81:76*/ deleteForm/*line page.weft:81:87*/ weftRouteed57407ef0415afbDeleteFormState
+//line page.weft:99:1
+func initialDateForm(state weftRouteed57407ef0415afbDateFormState, raw string) weftRouteed57407ef0415afbDateFormState {
+	if t, err := time.Parse("2006-01-02", raw); err == nil {
+		return state.WithInitial(weftRouteed57407ef0415afbDateForm{Due: t})
+	}
+	return state
 }
 
-//line page.weft:81:6
+// PageProps holds the props for Page.
+type weftRouteed57407ef0415afbPageProps struct {
+	/*line page.weft:95:15*/ data/*line page.weft:95:20*/ weftRouteed57407ef0415afbData
+	/*line page.weft:95:26*/ form/*line page.weft:95:31*/ weftRouteed57407ef0415afbFormState
+	/*line page.weft:95:42*/ duplicateForm/*line page.weft:95:56*/ weftRouteed57407ef0415afbDuplicateFormState
+	/*line page.weft:95:76*/ deleteForm/*line page.weft:95:87*/ weftRouteed57407ef0415afbDeleteFormState
+	/*line page.weft:95:104*/ dateForm/*line page.weft:95:113*/ weftRouteed57407ef0415afbDateFormState
+}
+
+//line page.weft:95:6
 func weftRouteed57407ef0415afbPage(__weftW __weftIO.Writer, __weftProps weftRouteed57407ef0415afbPageProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -114,11 +137,14 @@ func weftRouteed57407ef0415afbPage(__weftW __weftIO.Writer, __weftProps weftRout
 	_ = duplicateForm
 	deleteForm := __weftProps.deleteForm
 	_ = deleteForm
-	if __weftErr := /*line page.weft:82:2*/ GalleryPage(__weftW, GalleryPageProps{
-		/*line page.weft:82:14*/ Data:/*line page.weft:82:20*/ data,
-		/*line page.weft:82:26*/ Form:/*line page.weft:82:32*/ form.WithInitial(weftRouteed57407ef0415afbForm{Digest: data.Digest, Updates: data.Updates}),
-		/*line page.weft:82:100*/ DuplicateAction:/*line page.weft:82:117*/ duplicateForm.URL,
-		/*line page.weft:82:136*/ DeleteAction:/*line page.weft:82:150*/ deleteForm.URL,
+	dateForm := __weftProps.dateForm
+	_ = dateForm
+	if __weftErr := /*line page.weft:96:2*/ GalleryPage(__weftW, GalleryPageProps{
+		/*line page.weft:96:14*/ Data:/*line page.weft:96:20*/ data,
+		/*line page.weft:96:26*/ Form:/*line page.weft:96:32*/ form.WithInitial(weftRouteed57407ef0415afbForm{Digest: data.Digest, Updates: data.Updates}),
+		/*line page.weft:96:100*/ DuplicateAction:/*line page.weft:96:117*/ duplicateForm.URL,
+		/*line page.weft:96:136*/ DeleteAction:/*line page.weft:96:150*/ deleteForm.URL,
+		/*line page.weft:96:166*/ DateForm:/*line page.weft:96:176*/ initialDateForm(dateForm, data.Due),
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -127,13 +153,14 @@ func weftRouteed57407ef0415afbPage(__weftW __weftIO.Writer, __weftProps weftRout
 
 // GalleryPageProps holds the props for GalleryPage.
 type GalleryPageProps struct {
-	/*line page.weft:85:22*/ Data/*line page.weft:85:27*/ weftRouteed57407ef0415afbData
-	/*line page.weft:85:33*/ Form/*line page.weft:85:38*/ weftRouteed57407ef0415afbFormState
-	/*line page.weft:85:49*/ DuplicateAction/*line page.weft:85:79*/ string
-	/*line page.weft:85:66*/ DeleteAction/*line page.weft:85:79*/ string
+	/*line page.weft:106:22*/ Data/*line page.weft:106:27*/ weftRouteed57407ef0415afbData
+	/*line page.weft:106:33*/ Form/*line page.weft:106:38*/ weftRouteed57407ef0415afbFormState
+	/*line page.weft:106:49*/ DuplicateAction/*line page.weft:106:79*/ string
+	/*line page.weft:106:66*/ DeleteAction/*line page.weft:106:79*/ string
+	/*line page.weft:106:87*/ DateForm/*line page.weft:106:96*/ weftRouteed57407ef0415afbDateFormState
 }
 
-//line page.weft:85:6
+//line page.weft:106:6
 func GalleryPage(__weftW __weftIO.Writer, __weftProps GalleryPageProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -145,41 +172,51 @@ func GalleryPage(__weftW __weftIO.Writer, __weftProps GalleryPageProps, __weftCh
 	_ = DuplicateAction
 	DeleteAction := __weftProps.DeleteAction
 	_ = DeleteAction
+	DateForm := __weftProps.DateForm
+	_ = DateForm
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/app/page.weft", 0, "<header class=\"gallery-intro\"><h1>Component gallery</h1><p>Every part of the UI kit, in light and dark. The app owns the source and can change it.</p></header>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line page.weft:90:2*/ Preferences(__weftW, PreferencesProps{
-		/*line page.weft:90:14*/ Action:/*line page.weft:90:22*/ Form.URL,
-		/*line page.weft:90:32*/ DisplayName:/*line page.weft:90:45*/ Form.Fields.DisplayName,
-		/*line page.weft:90:70*/ Notes:/*line page.weft:90:77*/ Form.Fields.Notes,
-		/*line page.weft:90:96*/ Language:/*line page.weft:90:106*/ Form.Fields.Language,
-		/*line page.weft:91:2*/ Digest:/*line page.weft:91:10*/ Form.Values.Digest,
-		/*line page.weft:91:30*/ Updates:/*line page.weft:91:39*/ Form.Values.Updates,
-		/*line page.weft:91:60*/ Saved:/*line page.weft:91:67*/ Data.Saved && Form.Fields.DisplayName.Error() == "" && Form.Fields.Notes.Error() == "" && Form.Fields.Language.Error() == "",
-		/*line page.weft:92:2*/ SavedDigest:/*line page.weft:92:15*/ Data.Digest,
-		/*line page.weft:92:28*/ SavedUpdates:/*line page.weft:92:42*/ Data.Updates,
+	if __weftErr := /*line page.weft:111:2*/ Preferences(__weftW, PreferencesProps{
+		/*line page.weft:111:14*/ Action:/*line page.weft:111:22*/ Form.URL,
+		/*line page.weft:111:32*/ DisplayName:/*line page.weft:111:45*/ Form.Fields.DisplayName,
+		/*line page.weft:111:70*/ Notes:/*line page.weft:111:77*/ Form.Fields.Notes,
+		/*line page.weft:111:96*/ Language:/*line page.weft:111:106*/ Form.Fields.Language,
+		/*line page.weft:112:2*/ Digest:/*line page.weft:112:10*/ Form.Values.Digest,
+		/*line page.weft:112:30*/ Updates:/*line page.weft:112:39*/ Form.Values.Updates,
+		/*line page.weft:112:60*/ Saved:/*line page.weft:112:67*/ Data.Saved && Form.Fields.DisplayName.Error() == "" && Form.Fields.Notes.Error() == "" && Form.Fields.Language.Error() == "",
+		/*line page.weft:113:2*/ SavedDigest:/*line page.weft:113:15*/ Data.Digest,
+		/*line page.weft:113:28*/ SavedUpdates:/*line page.weft:113:42*/ Data.Updates,
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line page.weft:93:2*/ Overlays(__weftW, OverlaysProps{
-		/*line page.weft:93:11*/ DuplicateAction:/*line page.weft:93:28*/ DuplicateAction,
-		/*line page.weft:93:45*/ DeleteAction:/*line page.weft:93:59*/ DeleteAction,
-		/*line page.weft:93:73*/ Message:/*line page.weft:93:82*/ Data.Message,
+	if __weftErr := /*line page.weft:114:2*/ Overlays(__weftW, OverlaysProps{
+		/*line page.weft:114:11*/ DuplicateAction:/*line page.weft:114:28*/ DuplicateAction,
+		/*line page.weft:114:45*/ DeleteAction:/*line page.weft:114:59*/ DeleteAction,
+		/*line page.weft:114:73*/ Message:/*line page.weft:114:82*/ Data.Message,
+	}, __weftRender.NoChildren()); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := /*line page.weft:115:2*/ components.DataShowcase(__weftW, components.DataShowcaseProps{
+		/*line page.weft:115:26*/ Query:/*line page.weft:115:33*/ Data.Query,
+		/*line page.weft:115:45*/ DateAction:/*line page.weft:115:57*/ DateForm.URL,
+		/*line page.weft:115:71*/ Due:/*line page.weft:115:76*/ DateForm.Fields.Due,
+		/*line page.weft:115:97*/ SavedDue:/*line page.weft:115:107*/ Data.Due,
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/app/page.weft", 1, "<section aria-labelledby=\"appearance-heading\" class=\"gallery-comparison\"><h2 id=\"appearance-heading\">Appearance</h2><div class=\"gallery-grid\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line page.weft:97:4*/ ThemePreview(__weftW, ThemePreviewProps{
-		/*line page.weft:97:17*/ ID:/*line page.weft:97:21*/ "light",
-		/*line page.weft:97:28*/ Title:/*line page.weft:97:35*/ "Light",
+	if __weftErr := /*line page.weft:119:4*/ ThemePreview(__weftW, ThemePreviewProps{
+		/*line page.weft:119:17*/ ID:/*line page.weft:119:21*/ "light",
+		/*line page.weft:119:28*/ Title:/*line page.weft:119:35*/ "Light",
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line page.weft:98:4*/ ThemePreview(__weftW, ThemePreviewProps{
-		/*line page.weft:98:17*/ ID:/*line page.weft:98:21*/ "dark",
-		/*line page.weft:98:27*/ Title:/*line page.weft:98:34*/ "Dark",
+	if __weftErr := /*line page.weft:120:4*/ ThemePreview(__weftW, ThemePreviewProps{
+		/*line page.weft:120:17*/ ID:/*line page.weft:120:21*/ "dark",
+		/*line page.weft:120:27*/ Title:/*line page.weft:120:34*/ "Dark",
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -202,6 +239,7 @@ func weftRouteed57407ef0415afbPrepare(r *__weftHTTP.Request, document *__weftRou
 	form := weftRouteed57407ef0415afbFormForPage(r)
 	duplicateForm := weftRouteed57407ef0415afbDuplicateFormForPage(r)
 	deleteForm := weftRouteed57407ef0415afbDeleteFormForPage(r)
+	dateForm := weftRouteed57407ef0415afbDateFormForPage(r)
 	return __weftRoute.View{
 		Render: func(w __weftIO.Writer, children __weftRender.Children) error {
 			return weftRouteed57407ef0415afbPage(w, weftRouteed57407ef0415afbPageProps{
@@ -209,6 +247,7 @@ func weftRouteed57407ef0415afbPrepare(r *__weftHTTP.Request, document *__weftRou
 				form:          form,
 				duplicateForm: duplicateForm,
 				deleteForm:    deleteForm,
+				dateForm:      dateForm,
 			}, children)
 		},
 	}, nil
@@ -446,4 +485,80 @@ func weftRouteed57407ef0415afbDeleteFormSubmit(r *__weftHTTP.Request, input __we
 		return nil, nil
 	}
 	return weftRouteed57407ef0415afbDeleteFormState{Values: values, Submitted: true, Error: errs.Form(), Fields: weftRouteed57407ef0415afbDeleteFormFields{}}, nil
+}
+
+var weftRouteed57407ef0415afbDateFormFieldHandles = [...]__weftRoute.Field{
+	__weftRoute.GeneratedFormField("due"),
+}
+
+type weftRouteed57407ef0415afbDateFormFieldSet struct {
+	Due __weftRoute.Field
+}
+
+func weftRouteed57407ef0415afbDateFormFieldNames() weftRouteed57407ef0415afbDateFormFieldSet {
+	return weftRouteed57407ef0415afbDateFormFieldSet{
+		Due: weftRouteed57407ef0415afbDateFormFieldHandles[0],
+	}
+}
+
+type weftRouteed57407ef0415afbDateFormFields struct {
+	Due __weftRender.FormField
+}
+type weftRouteed57407ef0415afbDateFormState struct {
+	Fields    weftRouteed57407ef0415afbDateFormFields
+	Values    weftRouteed57407ef0415afbDateForm
+	URL       string
+	Enctype   string
+	Error     string
+	Submitted bool
+}
+
+var weftRouteed57407ef0415afbDateForm_DueSpec = __weftRender.FormFieldSpec{Name: "due", ID: "weft-ed57407ef0415afb-Date-Due",
+	Type:     "date",
+	Min:      "2026-01-01",
+	Max:      "2026-12-31",
+	Required: true,
+}
+var weftRouteed57407ef0415afbDateForm_DueTime = __weftRoute.NewFormTimeRule("date", "2026-01-01", "2026-12-31", "")
+
+func (s weftRouteed57407ef0415afbDateFormState) WithInitial(values weftRouteed57407ef0415afbDateForm) weftRouteed57407ef0415afbDateFormState {
+	if s.Submitted {
+		return s
+	}
+	s.Values = values
+	s.Fields.Due = __weftRender.InitialFormField(&weftRouteed57407ef0415afbDateForm_DueSpec, __weftRoute.InitialFormTime("date", values.Due))
+	return s
+}
+func weftRouteed57407ef0415afbDateFormForPage(r *__weftHTTP.Request) weftRouteed57407ef0415afbDateFormState {
+	s, submitted := __weftRoute.SubmittedForm[weftRouteed57407ef0415afbDateFormState](r)
+	if !submitted {
+		s.Fields = weftRouteed57407ef0415afbDateFormFields{
+			Due: __weftRender.NewFormField(&weftRouteed57407ef0415afbDateForm_DueSpec, nil, ""),
+		}
+	}
+	s.URL = Action.Root().Date()
+	s.Enctype = "application/x-www-form-urlencoded"
+	return s
+}
+func weftRouteed57407ef0415afbDateFormSubmit(r *__weftHTTP.Request, input __weftURL.Values) (any, error) {
+	var values weftRouteed57407ef0415afbDateForm
+	errs := __weftRoute.NewFormErrors(r, weftRouteed57407ef0415afbDateFormFieldHandles[:])
+	fields := weftRouteed57407ef0415afbDateFormFieldNames()
+	if raw, ok := __weftRoute.ScalarFormValue(input["due"], true, false, &errs, fields.Due); ok {
+		parsed, problem := weftRouteed57407ef0415afbDateForm_DueTime.Parse(raw)
+		if errs.Report(fields.Due, problem) {
+			values.Due = parsed
+		}
+	}
+	if !errs.Any() {
+		if err := weftRouteed57407ef0415afbactionDate(r, weftRouteed57407ef0415afbParamsFor(r), values, &errs); err != nil {
+			return nil, err
+		}
+	}
+	if !errs.Any() {
+		return nil, nil
+	}
+	return weftRouteed57407ef0415afbDateFormState{Values: values, Submitted: true, Error: errs.Form(), Fields: weftRouteed57407ef0415afbDateFormFields{
+		Due: __weftRender.NewFormField(&weftRouteed57407ef0415afbDateForm_DueSpec, input["due"], errs.Field(fields.Due)),
+	}}, nil
 }

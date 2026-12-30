@@ -57,6 +57,13 @@
       "source": "github.com/weftwood/weftwood/ui/registry/combobox.weft.tmpl",
       "license": "MIT"
     },
+    "components/date-picker.weft": {
+      "component": "date-picker",
+      "sha256": "bd026c09e30407e21f3381c18a9bc9537b5eba27f67ea2cfddd78c7abec0b2bf",
+      "registryVersion": "0.8.0",
+      "source": "github.com/weftwood/weftwood/ui/registry/date-picker.weft.tmpl",
+      "license": "MIT"
+    },
     "components/dialog.weft": {
       "component": "dialog",
       "sha256": "8fd9d00057876291244b88a626f963bb4572ab62d2503995234a02038e5b4262",
@@ -113,6 +120,13 @@
       "source": "github.com/weftwood/weftwood/ui/registry/switch.weft.tmpl",
       "license": "MIT"
     },
+    "components/table.weft": {
+      "component": "table",
+      "sha256": "6e25cb067369868082d677658971b6499baba9466dbec4edfe6c76696a7a2ef2",
+      "registryVersion": "0.8.0",
+      "source": "github.com/weftwood/weftwood/ui/registry/table.weft.tmpl",
+      "license": "MIT"
+    },
     "components/tabs.weft": {
       "component": "tabs",
       "sha256": "d865c5c12aed2e318493826dee7b2d800f0aac6cc39c79dffcfda4db9705689f",
@@ -150,7 +164,7 @@
     },
     "components/ui.css": {
       "component": "theme",
-      "sha256": "a7b653635b34ebc9bcda24133226f3e728585c1c1770934e57602a9aad84e3d0",
+      "sha256": "2afdcbac42f9fe84f3850946c03ee3f594ec320ffc684e345fe44b39801d9ed8",
       "registryVersion": "0.8.0",
       "source": "github.com/weftwood/weftwood/ui/registry/ui.css",
       "license": "MIT"

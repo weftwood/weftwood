@@ -793,6 +793,228 @@
     box-shadow: 0 1px 2px var(--ui-shadow);
   }
 
+  .ui-table-wrap {
+    max-inline-size: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-card);
+  }
+
+  .ui-table-wrap:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
+
+  .ui-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: .875rem;
+    line-height: 1.25rem;
+    text-align: start;
+  }
+
+  .ui-table :is(th, td) {
+    padding: .625rem .875rem;
+    border-block-end: 1px solid var(--ui-border);
+    vertical-align: middle;
+  }
+
+  .ui-table th { text-align: start; }
+
+  .ui-table thead th {
+    background: var(--ui-muted);
+    color: var(--ui-muted-foreground);
+    font-size: .8125rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .ui-table tbody tr:last-child :is(td, th) { border-block-end: 0; }
+  .ui-table tbody tr:hover { background: color-mix(in oklab, var(--ui-muted) 55%, var(--ui-card)); }
+  .ui-table .ui-num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ui-table .ui-choice { min-block-size: auto; }
+  .ui-table .ui-button { min-block-size: 1.875rem; padding: .25rem .625rem; font-size: .8125rem; }
+
+  .ui-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    margin: -.25rem -.375rem;
+    padding: .25rem .375rem;
+    border-radius: calc(var(--ui-radius) / 2);
+    color: inherit;
+    text-decoration: none;
+    touch-action: manipulation;
+    transition: color .12s;
+  }
+
+  /* The arrow is beside the numbers, not in their way. */
+  .ui-num .ui-sort { flex-direction: row-reverse; }
+  .ui-sort:hover, th[aria-sort]:not([aria-sort="none"]) .ui-sort { color: var(--ui-foreground); }
+  .ui-sort:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
+  .ui-sort::after { content: "\2195"; content: "\2195" / ""; color: var(--ui-muted-foreground); font-size: .75rem; opacity: .65; }
+  th[aria-sort="ascending"] .ui-sort::after { content: "\2191"; content: "\2191" / ""; color: var(--ui-primary); opacity: 1; }
+  th[aria-sort="descending"] .ui-sort::after { content: "\2193"; content: "\2193" / ""; color: var(--ui-primary); opacity: 1; }
+
+  .ui-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem;
+    margin-block-start: 1rem;
+    font-size: .875rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ui-page {
+    display: inline-flex;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    align-items: center;
+    justify-content: center;
+    padding: .25rem .5rem;
+    border: 1px solid transparent;
+    border-radius: var(--ui-radius);
+    color: var(--ui-foreground);
+    font-weight: 500;
+    text-decoration: none;
+    touch-action: manipulation;
+    transition: background-color .12s, border-color .12s, color .12s;
+  }
+
+  a.ui-page:hover { background: var(--ui-muted); }
+  a.ui-page:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
+  .ui-page[aria-current="page"] { border-color: var(--ui-primary); background: var(--ui-primary); color: var(--ui-primary-foreground); }
+  a.ui-page[aria-current="page"]:hover { background: var(--ui-primary); }
+  .ui-page[aria-disabled="true"] { color: var(--ui-muted-foreground); opacity: .5; cursor: default; }
+  .ui-page-gap { display: inline-flex; min-inline-size: 1.75rem; justify-content: center; color: var(--ui-muted-foreground); }
+
+  .ui-date-picker { position: relative; display: block; anchor-scope: all; }
+  .ui-date-input { font-variant-numeric: tabular-nums; anchor-name: --ui-date; }
+  .ui-date-island { display: contents; }
+
+  .ui-date-trigger {
+    display: none;
+    position: absolute;
+    inset-block: .25rem;
+    inset-inline-end: .25rem;
+    inline-size: 1.75rem;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: calc(var(--ui-radius) - .1875rem);
+    background: var(--ui-card);
+    color: var(--ui-muted-foreground);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: color .12s, background-color .12s;
+  }
+
+  .ui-date-trigger:hover:not(:disabled) { background: var(--ui-muted); color: var(--ui-foreground); }
+  .ui-date-trigger:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 1px; }
+  .ui-date-trigger:disabled { cursor: not-allowed; color: color-mix(in oklab, var(--ui-muted-foreground) 50%, var(--ui-card)); }
+
+  @supports selector(:popover-open) {
+    @media (scripting: enabled) and (not (pointer: coarse)) {
+      /* The button takes the place of the browser's own. Firefox cannot hide its button, so it covers that. */
+      .ui-date-input::-webkit-calendar-picker-indicator { display: none; }
+      .ui-date-trigger { display: inline-grid; }
+    }
+  }
+
+  .ui-date-popover {
+    margin: auto;
+    padding: .75rem;
+    border: 1px solid color-mix(in oklab, var(--ui-border), var(--ui-foreground) 10%);
+    border-radius: var(--ui-radius);
+    background: var(--ui-card);
+    color: var(--ui-foreground);
+    box-shadow: 0 .75rem 2rem -.375rem var(--ui-shadow), 0 1px 2px var(--ui-shadow);
+  }
+
+  .ui-date-popover:popover-open { animation: ui-enter .14s ease-out; }
+
+  @supports (position-area: top) and (anchor-scope: all) {
+    .ui-date-popover {
+      inset: auto;
+      margin: .375rem 0;
+      position-anchor: --ui-date;
+      position-area: block-end span-inline-end;
+      position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+      position-visibility: anchors-visible;
+    }
+  }
+
+  .ui-date-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-block-end: .5rem; }
+  .ui-date-title { font-size: .875rem; font-weight: 600; line-height: 1.25rem; font-variant-numeric: tabular-nums; }
+
+  .ui-date-nav {
+    display: inline-grid;
+    inline-size: 1.875rem;
+    block-size: 1.875rem;
+    place-items: center;
+    padding: 0;
+    border: 1px solid var(--ui-border);
+    border-radius: calc(var(--ui-radius) - .125rem);
+    background: var(--ui-card);
+    color: var(--ui-foreground);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background-color .12s, border-color .12s;
+  }
+
+  .ui-date-nav:hover { background: var(--ui-muted); }
+  .ui-date-nav:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
+  .ui-date-nav svg:dir(rtl) { scale: -1 1; }
+
+  .ui-date-grid { border-collapse: separate; border-spacing: .125rem; font-variant-numeric: tabular-nums; }
+  .ui-date-grid th { inline-size: 2.125rem; block-size: 1.75rem; padding: 0; color: var(--ui-muted-foreground); font-size: .75rem; font-weight: 500; text-align: center; }
+  .ui-date-grid td { padding: 0; text-align: center; }
+
+  .ui-date-day {
+    position: relative;
+    display: inline-grid;
+    inline-size: 2.125rem;
+    block-size: 2.125rem;
+    place-items: center;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: calc(var(--ui-radius) - .125rem);
+    background: transparent;
+    color: var(--ui-foreground);
+    font: inherit;
+    font-size: .8125rem;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background-color .1s, border-color .1s, color .1s;
+  }
+
+  .ui-date-day:hover:not([aria-disabled="true"]) { background: var(--ui-muted); }
+  .ui-date-day:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 1px; }
+  .ui-date-day[data-outside] { color: var(--ui-muted-foreground); }
+  .ui-date-day[aria-current="date"] { padding-block-end: .25rem; border-color: var(--ui-input); font-weight: 600; }
+
+  .ui-date-day[aria-current="date"]::after {
+    content: "";
+    position: absolute;
+    inset-block-end: .2rem;
+    inline-size: .25rem;
+    block-size: .25rem;
+    border-radius: 50%;
+    background: var(--ui-primary);
+  }
+
+  td[aria-selected="true"] .ui-date-day {
+    border-color: var(--ui-primary);
+    background: var(--ui-primary);
+    color: var(--ui-primary-foreground);
+    font-weight: 600;
+    opacity: 1;
+  }
+
+  td[aria-selected="true"] .ui-date-day:hover { background: color-mix(in oklab, var(--ui-primary), var(--ui-foreground) 12%); }
+  td[aria-selected="true"] .ui-date-day[aria-current="date"]::after { background: var(--ui-primary-foreground); }
+  .ui-date-day[aria-disabled="true"] { color: var(--ui-muted-foreground); opacity: .35; text-decoration: line-through; cursor: not-allowed; }
+
   .ui-combobox { min-inline-size: 0; }
   .ui-combobox label { margin-block-end: .375rem; }
   .ui-options {
@@ -841,10 +1063,12 @@
     .ui-tooltip-button::before { inset: -.8125rem -.8125rem -.375rem; }
     .ui-menu :is(a, button) { min-block-size: 2.75rem; }
     .ui-toast > form { margin-block: -.5rem; margin-inline-end: -.25rem; }
+    .ui-page, .ui-sort, .ui-table .ui-button, .ui-table .ui-choice { min-block-size: 2.75rem; }
+    .ui-page, .ui-table .ui-button { min-inline-size: 2.75rem; }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .ui-dialog, .ui-tooltip, .ui-menu { animation: none !important; }
+    .ui-dialog, .ui-tooltip, .ui-menu, .ui-date-popover { animation: none !important; }
     .ui-sheet, .ui-sheet::backdrop { transition: none !important; }
     .ui-toast[open] { animation: none; }
     .ui-toast[open]:not([data-kind="warning"], [data-kind="error"]) { animation: ui-toast-hide .01s linear var(--ui-toast-duration) forwards; }
@@ -857,10 +1081,14 @@
   @media (forced-colors: active) {
     select.ui-control:not([multiple], [size]) { appearance: auto; padding-inline-end: .75rem; background-image: none; }
     .ui-choice input { appearance: auto; }
-    .ui-tooltip { border: 1px solid; }
+    .ui-tooltip, .ui-date-popover { border: 1px solid; }
     .ui-toast::before { border: 1px solid; }
     .ui-switch { inline-size: 1rem; block-size: 1rem; }
     .ui-choice input::before, [data-weft-pending] .ui-button::after { content: none !important; }
+    .ui-date-day[aria-current="date"] { border: 1px solid CanvasText; }
+    .ui-date-day[aria-current="date"]::after { background: CanvasText; }
+    td[aria-selected="true"] .ui-date-day, .ui-page[aria-current="page"] { background: Highlight; color: HighlightText; border-color: Highlight; }
+    td[aria-selected="true"] .ui-date-day[aria-current="date"]::after { background: HighlightText; }
     .ui-tab[open] > summary:not(:focus-visible), .ui-options li[data-highlighted], .ui-theme-toggle .ui-button[aria-pressed="true"]:not(:focus-visible) {
       outline: 2px solid Highlight;
       outline-offset: -2px;

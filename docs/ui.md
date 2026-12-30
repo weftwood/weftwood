@@ -14,7 +14,7 @@ go run ./examples/ui-gallery
 From your app directory, with the `weft` CLI installed:
 
 ```sh
-weft add button input label textarea select card badge alert checkbox switch dialog tabs tooltip menu sheet toast combobox theme-toggle
+weft add button input label textarea select date-picker card badge alert checkbox switch dialog tabs tooltip menu sheet toast table combobox theme-toggle
 weft build
 weft diff
 weft diff combobox
@@ -149,6 +149,8 @@ and layout.
 | Sheet | `ID`, `Title`, `Trigger`, optional `Side` (`end`, `start` or `bottom`), and child content. Slides in from an edge and scrolls inside. |
 | Toast | `Kind` (`success`, `warning`, `error` or `info`) and child content. Shows a brief corner message for `route.Flash`. |
 | Combobox | `ID`, `Name`, `Label`, `Options []string`, plus optional `Value` and `Error`. `DatalistID` and `ErrorID` can override the generated IDs. |
+| Table, SortHeader, Pagination | `Table` takes a `Label` and your `<thead>` and `<tbody>`. `SortHeader` takes `Column`, `Sort`, and `Numeric`. `Pagination` takes `Page`, `Pages`, `Query`, and a `Label`. |
+| DatePicker | `Field render.FormField`, `Disabled`, and `Locale`. A native date field with a calendar on computers. |
 | ThemeToggle | `Action` and `Theme route.Theme` render a native POST form. |
 
 Give Dialog, Sheet, Menu, Tooltip and Combobox distinct ID bases within a document. Combobox
@@ -262,6 +264,92 @@ if data.Message.Text != "" {
 `success` and `info` fade out after six seconds, but not while the pointer or the focus is
 on them. `warning` and `error` stay until they are closed. Show one toast at a time: two
 would cover each other. A toast is easy to miss, so say what people must know in the page.
+### Tables
+
+The server sorts a Table and splits it into pages. The headers and page numbers are links
+that change the address, so they work without JavaScript, and people can share what they
+see. Read the order and the page in the loader:
+
+```go
+var columns = []string{"date", "customer", "amount"} // the first is the default
+
+func load(r *http.Request, _ Params) (Data, error) {
+	query := r.URL.Query()
+	count, err := countOrders(r.Context(), query.Get("status"))
+	if err != nil {
+		return Data{}, err
+	}
+	pages := (count + 19) / 20
+	sort, page := components.TableSort(query, columns...), components.TablePage(query, pages)
+	rows, err := orders(r.Context(), query.Get("status"), sort.Column, sort.Desc, page)
+	return Data{Rows: rows, Query: query, Sort: sort, Page: page, Pages: pages}, err
+}
+```
+
+`Sort.Column` is always one of your columns, whatever the address says, and `Page` is
+always a page that exists. Then write the table as usual:
+
+```weft
+<Table Label="Orders">
+	<thead>
+		<tr>
+			<SortHeader Column="customer" Sort={data.Sort}>Customer</SortHeader>
+			<SortHeader Column="amount" Sort={data.Sort} Numeric>Amount</SortHeader>
+		</tr>
+	</thead>
+	<tbody>
+		for _, row := range data.Rows {
+			<tr>
+				<td>{row.Customer}</td>
+				<td class="ui-num">{row.Amount}</td>
+			</tr>
+		}
+		if len(data.Rows) == 0 {
+			<tr><td colspan="2">No orders yet. <a href="/orders/new">Create the first order</a>.</td></tr>
+		}
+	</tbody>
+</Table>
+<Pagination Page={data.Page} Pages={data.Pages} Query={data.Query} Label="Pages of orders" />
+```
+
+The links keep the rest of the address, such as filters. A new order starts at the first
+page. Cells with `class="ui-num"` line up their digits.
+
+### Dates
+
+A DatePicker is a native date field with its error. The field of the form can be a
+`time.Time`, and `min` and `max` are optional:
+
+```go
+type Form struct {
+	Due time.Time `type:"date" required:"true" min:"2026-01-01" max:"2026-12-31"`
+}
+```
+
+```weft
+<Label For={form.Fields.Due.ID()}>Due date</Label>
+<DatePicker Field={form.Fields.Due} />
+```
+
+On computers, a button in the field opens a calendar in the kit's look. It works with the
+[keys that screen reader users expect](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/examples/datepicker-dialog/),
+and people can still type the date. Its script, about 2.3 kB, loads when someone uses it.
+Phones and tablets show their own calendar, and so do browsers without JavaScript.
+
+The calendar speaks English and starts on Monday. For another language, pass a `Locale`:
+
+```go
+var german = components.DateLocale{
+	Months:        []string{"Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"},
+	Weekdays:      []string{"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"},
+	Choose:        "Datum wählen",
+	PreviousMonth: "Voriger Monat",
+	NextMonth:     "Nächster Monat",
+}
+```
+
+`Weekdays` starts with Sunday. `FirstDay: 7` starts the weeks on Sunday, and
+`WeekdaysShort` replaces the first two letters above the days.
 
 ### Typed form fields
 

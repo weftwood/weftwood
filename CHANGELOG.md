@@ -7,6 +7,10 @@ change.
 
 **New**
 
+- [Tables](docs/ui.md#tables) in the UI kit, with sorting and pages by links:
+  `weft add table`. They need no JavaScript.
+- [Dates](docs/ui.md#dates) in the UI kit: `weft add date-picker` puts a calendar on the
+  browser's own date field. Phones keep theirs.
 - [Menus, side panels and toasts](docs/ui.md#menus-side-panels-and-toasts) in the UI kit:
   `weft add menu sheet toast`. All three work without JavaScript.
 

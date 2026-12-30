@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/weftwood/weftwood/examples/ui-gallery/components"
@@ -13,6 +14,8 @@ import (
 
 type Data struct {
 	Saved, Digest, Updates bool
+	Query                  url.Values
+	Due                    string
 	Message                route.FlashMessage
 }
 
@@ -23,6 +26,8 @@ func load(r *http.Request, _ Params) (Data, error) {
 		Digest:  q.Get("digest") == "true",
 		Updates: q.Get("updates") == "true",
 		Message: route.Flashed(r),
+		Query:   q,
+		Due:     q.Get("due"),
 	}, nil
 }
 
@@ -66,6 +71,15 @@ func actionDelete(r *http.Request, _ Params, _ DeleteForm, _ *route.FormErrors) 
 	return nil
 }
 
+type DateForm struct {
+	Due time.Time `name:"due" required:"true" type:"date" min:"2026-01-01" max:"2026-12-31"`
+}
+
+func actionDate(_ *http.Request, _ Params, form DateForm, _ *route.FormErrors) error {
+	query := url.Values{"due": {form.Due.Format("2006-01-02")}}
+	return route.Redirect("/?"+query.Encode(), http.StatusSeeOther)
+}
+
 var Preferences = components.Preferences
 
 type PreferencesProps = components.PreferencesProps
@@ -78,11 +92,18 @@ var ThemePreview = components.ThemePreview
 
 type ThemePreviewProps = components.ThemePreviewProps
 
-component Page(data Data, form FormState, duplicateForm DuplicateFormState, deleteForm DeleteFormState) {
-	<GalleryPage Data={data} Form={form.WithInitial(Form{Digest: data.Digest, Updates: data.Updates})} DuplicateAction={duplicateForm.URL} DeleteAction={deleteForm.URL} />
+component Page(data Data, form FormState, duplicateForm DuplicateFormState, deleteForm DeleteFormState, dateForm DateFormState) {
+	<GalleryPage Data={data} Form={form.WithInitial(Form{Digest: data.Digest, Updates: data.Updates})} DuplicateAction={duplicateForm.URL} DeleteAction={deleteForm.URL} DateForm={initialDateForm(dateForm, data.Due)} />
 }
 
-component GalleryPage(Data Data, Form FormState, DuplicateAction, DeleteAction string) {
+func initialDateForm(state DateFormState, raw string) DateFormState {
+	if t, err := time.Parse("2006-01-02", raw); err == nil {
+		return state.WithInitial(DateForm{Due: t})
+	}
+	return state
+}
+
+component GalleryPage(Data Data, Form FormState, DuplicateAction, DeleteAction string, DateForm DateFormState) {
 	<header class="gallery-intro">
 		<h1>Component gallery</h1>
 		<p>Every part of the UI kit, in light and dark. The app owns the source and can change it.</p>
@@ -91,6 +112,7 @@ component GalleryPage(Data Data, Form FormState, DuplicateAction, DeleteAction s
 		Digest={Form.Values.Digest} Updates={Form.Values.Updates} Saved={Data.Saved && Form.Fields.DisplayName.Error() == "" && Form.Fields.Notes.Error() == "" && Form.Fields.Language.Error() == ""}
 		SavedDigest={Data.Digest} SavedUpdates={Data.Updates} />
 	<Overlays DuplicateAction={DuplicateAction} DeleteAction={DeleteAction} Message={Data.Message} />
+	<components.DataShowcase Query={Data.Query} DateAction={DateForm.URL} Due={DateForm.Fields.Due} SavedDue={Data.Due} />
 	<section aria-labelledby="appearance-heading" class="gallery-comparison">
 		<h2 id="appearance-heading">Appearance</h2>
 		<div class="gallery-grid">
