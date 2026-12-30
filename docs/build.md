@@ -100,7 +100,8 @@ late-section scripts if it uses them.
 - Eager entries under `js` in `weft.json` count for every page, since only your Go code
   knows where it uses them. Without file-based routes, the budget is for all of them
   together.
-- Code that loads later does not count: `deferred` entries, `import()` and workers.
+- Code that loads later does not count: islands with
+  [`weft:load`](compiler.md#when-an-island-loads), `deferred` entries, `import()` and workers.
 - `not-found.weft` and `error.weft` have no budget.
 - `weft dev` does not check it.
 

@@ -15,8 +15,19 @@ To upgrade, run `weft build` after `go get`: the generated Go code calls new fun
 - `route.Flash` leaves a message such as "Saved." for the page after a redirect, and
   `route.Flashed` shows it once. See
   [messages after a redirect](docs/routing.md#messages-after-a-redirect).
+- Islands can load later: `<Chart Points={data.Sales} weft:load="visible" />` downloads the
+  chart's code, npm packages included, shortly before the chart is scrolled into view.
+  `idle` and `interaction` work too. See
+  [when an island loads](docs/compiler.md#when-an-island-loads).
 - Form errors name the limit: "Enter at least 3 characters." instead of "Enter a longer
   value."
+
+**Better**
+
+- Pages no longer load an island's code because they use a type or function that is declared
+  beside it. The documentation pages of Weftwood's site lost 27% of their JavaScript.
+- Islands with `render.OnVisible` start half a screen before they are visible, so that they
+  are ready when they are.
 
 ## v0.5.0
 

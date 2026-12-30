@@ -171,6 +171,7 @@ func compileRoute(src *routeSource, root, pkg string, input []byte) (Output, []D
 	p.checkAccessibility(program, outermost)
 	output = withRouteHeader(output)
 	return Output{
+		islands:      islandNames(program),
 		mapped:       mapped,
 		Go:           output,
 		Client:       client,

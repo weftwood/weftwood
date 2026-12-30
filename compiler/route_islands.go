@@ -21,6 +21,10 @@ import (
 // file to file within the app's Go module: a file needs the files that declare
 // the names it uses. That can include an island that a page never renders, but
 // it does not miss one.
+//
+// A file with islands also has other declarations, so its own code counts only
+// if one of the used names leads to an island there. If all of those have
+// weft:load, the entry gets a function that imports the code later.
 type islandGraph struct {
 	root      string // routes directory, whose files are one Go package
 	app       string // directory of the app, as given on the command line
@@ -43,12 +47,36 @@ type islandFile struct {
 	path     string // .weft or .go source
 	client   string // generated module, if the file declares islands
 	islands  []string
+	prefix   string // of the names that a route file's islands have in the browser
 	hasAwait bool
 	calls    []serverCall
 	pkg      *islandPackage
 	syntax   *ast.File
-	uses     []*islandFile
+	uses     []islandUse
 	linked   bool
+	later    map[*ast.Ident]bool // names of islands in calls with weft:load
+	renders  map[string]bool     // declarations that lead to an island of this file: true without weft:load
+}
+
+type islandUse struct {
+	file *islandFile
+	load islandLoad
+}
+
+// islandLoad says when a page needs the code of a file's islands.
+type islandLoad int
+
+const (
+	loadNever islandLoad = iota
+	loadLater
+	loadNow
+)
+
+// islandModules are the client modules of a route's islands.
+type islandModules struct {
+	now      []string
+	later    []*islandFile
+	ownLater bool // later includes the route file itself
 }
 
 func newIslandGraph(root string, compiled compileCache) (*islandGraph, error) {
@@ -70,7 +98,7 @@ func newIslandGraph(root string, compiled compileCache) (*islandGraph, error) {
 }
 
 func (g *islandGraph) addRoute(src *routeSource, out Output) error {
-	file := &islandFile{path: src.path, hasAwait: out.hasAwait, calls: out.calls}
+	file := &islandFile{path: src.path, hasAwait: out.hasAwait, calls: out.calls, islands: out.islands, prefix: src.prefix() + "_"}
 	if out.Client != nil {
 		client, err := filepath.Abs(src.clientFile())
 		if err != nil {
@@ -230,7 +258,7 @@ func (g *islandGraph) link(file *islandFile) error {
 		if pkg == nil {
 			continue
 		}
-		file.uses = append(file.uses, pkg.inits...)
+		file.use(pkg.inits, "init", nil)
 		switch {
 		case spec.Name == nil:
 			imports[pkg.name] = pkg
@@ -242,19 +270,19 @@ func (g *islandGraph) link(file *islandFile) error {
 	}
 	for _, name := range file.syntax.Unresolved {
 		for _, pkg := range scopes {
-			file.uses = append(file.uses, pkg.decls[name.Name]...)
+			file.use(pkg.decls[name.Name], name.Name, name)
 		}
 	}
 	// Types declared here can have methods in another file.
 	for name, obj := range file.syntax.Scope.Objects {
 		if obj.Kind == ast.Typ {
-			file.uses = append(file.uses, file.pkg.decls[name]...)
+			file.use(file.pkg.decls[name], name, nil)
 		}
 	}
 	ast.Inspect(file.syntax, func(n ast.Node) bool {
 		if sel, ok := n.(*ast.SelectorExpr); ok {
 			if name, ok := sel.X.(*ast.Ident); ok && name.Obj == nil && imports[name.Name] != nil {
-				file.uses = append(file.uses, imports[name.Name].decls[sel.Sel.Name]...)
+				file.use(imports[name.Name].decls[sel.Sel.Name], sel.Sel.Name, sel.Sel)
 			}
 		}
 		return true
@@ -262,12 +290,197 @@ func (g *islandGraph) link(file *islandFile) error {
 	return nil
 }
 
-// modules returns the client modules that src needs in addition to its own.
-func (g *islandGraph) modules(src *routeSource) ([]string, error) {
+// use adds the files that declare name. ident is where file has the name.
+func (file *islandFile) use(decls []*islandFile, name string, ident *ast.Ident) {
+	file.find()
+	for _, decl := range decls {
+		load := decl.load(name)
+		if load == loadNow && file.later[ident] {
+			load = loadLater
+		}
+		file.uses = append(file.uses, islandUse{decl, load})
+	}
+}
+
+// load says when the islands that name leads to in its file load.
+func (file *islandFile) load(name string) islandLoad {
+	file.find()
+	switch now, ok := file.renders[name]; {
+	case now:
+		return loadNow
+	case ok:
+		return loadLater
+	}
+	return loadNever
+}
+
+// find fills later and renders.
+func (file *islandFile) find() {
+	if file.renders != nil {
+		return
+	}
+	file.later, file.renders = make(map[*ast.Ident]bool), make(map[string]bool)
+	ast.Inspect(file.syntax, func(n ast.Node) bool {
+		if call, ok := n.(*ast.CallExpr); ok && loadsLater(call) {
+			switch fun := call.Fun.(type) {
+			case *ast.Ident:
+				file.later[fun] = true
+			case *ast.SelectorExpr:
+				file.later[fun.Sel] = true
+			}
+		}
+		return true
+	})
+	if len(file.islands) == 0 {
+		return
+	}
+	type user struct {
+		name string
+		now  bool
+	}
+	users := make(map[string][]user) // by a name that they use
+	initial := false                 // a variable leads to an island, maybe to register it
+	for _, decl := range file.syntax.Decls {
+		for _, d := range declared(decl) {
+			ast.Inspect(d.node, func(n ast.Node) bool {
+				if id, ok := n.(*ast.Ident); ok && file.declares(id) {
+					users[id.Name] = append(users[id.Name], user{d.name, !file.later[id]})
+				}
+				return true
+			})
+		}
+	}
+	var visit func(name string, now bool)
+	visit = func(name string, now bool) {
+		if old, ok := file.renders[name]; ok && (old || !now) {
+			return
+		}
+		file.renders[name] = now
+		if obj := file.syntax.Scope.Objects[name]; name == "_" || obj != nil && obj.Kind == ast.Var {
+			initial = true
+		}
+		for _, u := range users[name] {
+			visit(u.name, now && u.now)
+		}
+	}
+	for _, name := range file.islands {
+		visit(name, true)
+	}
+	// Go runs the values of variables if anything uses the package.
+	if initial {
+		for name := range file.syntax.Scope.Objects {
+			file.renders[name] = true
+		}
+	}
+}
+
+// declares reports whether id is the name of a declaration of the file.
+func (file *islandFile) declares(id *ast.Ident) bool {
+	return id.Obj != nil && id.Obj == file.syntax.Scope.Objects[id.Name]
+}
+
+type declaration struct {
+	name string
+	node ast.Node // without the name itself
+}
+
+// declared returns what decl declares. A method belongs to its type.
+func declared(decl ast.Decl) []declaration {
+	var out []declaration
+	switch decl := decl.(type) {
+	case *ast.FuncDecl:
+		name := decl.Name.Name
+		if decl.Recv != nil {
+			name = receiverName(decl.Recv)
+		}
+		out = append(out, declaration{name, decl.Type})
+		if decl.Body != nil {
+			out = append(out, declaration{name, decl.Body})
+		}
+	case *ast.GenDecl:
+		for _, spec := range decl.Specs {
+			switch spec := spec.(type) {
+			case *ast.TypeSpec:
+				out = append(out, declaration{spec.Name.Name, spec.Type})
+			case *ast.ValueSpec:
+				for _, name := range spec.Names {
+					if spec.Type != nil {
+						out = append(out, declaration{name.Name, spec.Type})
+					}
+					for _, value := range spec.Values {
+						out = append(out, declaration{name.Name, value})
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
+// loadsLater reports whether a call has the options that weft:load generates.
+func loadsLater(call *ast.CallExpr) bool {
+	if len(call.Args) == 0 {
+		return false
+	}
+	options, ok := call.Args[len(call.Args)-1].(*ast.CompositeLit)
+	if !ok || len(options.Elts) != 1 || selected(options.Type) != "IslandOptions" {
+		return false
+	}
+	on, ok := options.Elts[0].(*ast.KeyValueExpr)
+	if !ok {
+		return false
+	}
+	mode := selected(on.Value)
+	for _, name := range loadModes {
+		if mode == name {
+			return true
+		}
+	}
+	return false
+}
+
+func selected(expr ast.Expr) string {
+	if sel, ok := expr.(*ast.SelectorExpr); ok {
+		return sel.Sel.Name
+	}
+	return ""
+}
+
+// ownLater reports whether every use of a route file's own islands has weft:load.
+func (file *islandFile) ownLater() bool {
+	file.find()
+	later := false
+	for id := range file.later {
+		later = later || slices.Contains(file.islands, id.Name) && file.declares(id)
+	}
+	for name, now := range file.renders {
+		if now && !slices.Contains(file.islands, name) {
+			return false
+		}
+	}
+	return later
+}
+
+// modules returns the client modules that src needs.
+func (g *islandGraph) modules(src *routeSource) (islandModules, error) {
 	start := g.sources[src]
+	load := map[*islandFile]islandLoad{start: loadNow}
+	if start.ownLater() {
+		load[start] = loadLater
+	}
+	var files []*islandFile
+	queue := []*islandFile{start}
+	reach := func(uses []islandUse) {
+		for _, use := range uses {
+			load[use.file] = max(load[use.file], use.load)
+			queue = append(queue, use.file)
+		}
+	}
+	for _, file := range g.packages[g.root].inits {
+		reach([]islandUse{{file, file.load("init")}})
+	}
 	seen := make(map[*islandFile]bool)
-	var modules []string
-	for queue := append([]*islandFile{start}, g.packages[g.root].inits...); len(queue) > 0; queue = queue[1:] {
+	for ; len(queue) > 0; queue = queue[1:] {
 		file := queue[0]
 		if seen[file] {
 			continue
@@ -277,20 +490,35 @@ func (g *islandGraph) modules(src *routeSource) ([]string, error) {
 			g.late, src.late = true, true
 		}
 		src.calls = append(src.calls, file.calls...)
-		if file != start && file.client != "" {
-			modules = append(modules, file.client)
-		}
-		for _, name := range file.islands {
-			if !slices.Contains(g.named[name], file.path) {
-				g.named[name] = append(g.named[name], file.path)
-			}
+		if file.client != "" {
+			files = append(files, file)
 		}
 		if err := g.link(file); err != nil {
-			return nil, err
+			return islandModules{}, err
 		}
-		queue = append(queue, file.uses...)
+		reach(file.uses)
 	}
-	slices.Sort(modules)
+	var modules islandModules
+	for _, file := range files {
+		if load[file] != loadNever && file.prefix == "" {
+			for _, name := range file.islands {
+				if !slices.Contains(g.named[name], file.path) {
+					g.named[name] = append(g.named[name], file.path)
+				}
+			}
+		}
+		switch load[file] {
+		case loadLater:
+			modules.later = append(modules.later, file)
+			modules.ownLater = modules.ownLater || file == start
+		case loadNow:
+			if file != start {
+				modules.now = append(modules.now, file.client)
+			}
+		}
+	}
+	slices.Sort(modules.now)
+	slices.SortFunc(modules.later, func(a, b *islandFile) int { return strings.Compare(a.client, b.client) })
 	return modules, nil
 }
 
@@ -308,27 +536,48 @@ func (g *islandGraph) conflicts() []Diagnostic {
 	return diags
 }
 
-// importIslands adds imports of modules to the client module of a route file.
-// They go after its code, so that its source map stays correct.
-func importIslands(src *routeSource, client []byte, modules []string) ([]byte, error) {
-	if len(modules) == 0 {
+// importIslands adds modules to the client module of a route file. They go after
+// its code, so that its source map stays correct.
+func importIslands(src *routeSource, client []byte, modules islandModules) ([]byte, error) {
+	if len(modules.now)+len(modules.later) == 0 {
 		return client, nil
 	}
 	dir, err := filepath.Abs(filepath.Dir(src.clientFile()))
 	if err != nil {
 		return nil, err
 	}
-	var imports bytes.Buffer
-	for _, module := range modules {
+	relative := func(module string) (string, error) {
 		rel, err := filepath.Rel(dir, module)
 		if err != nil {
-			return nil, err
+			return "", err
 		}
 		rel = filepath.ToSlash(rel)
 		if !strings.HasPrefix(rel, "../") {
 			rel = "./" + rel
 		}
+		return rel, nil
+	}
+	var imports bytes.Buffer
+	for _, module := range modules.now {
+		rel, err := relative(module)
+		if err != nil {
+			return nil, err
+		}
 		fmt.Fprintf(&imports, "import %q;\n", rel)
+	}
+	if len(modules.later) != 0 {
+		imports.WriteString("import { lazy as __weftLazy } from \"@weftwood/runtime\";\n")
+	}
+	for _, file := range modules.later {
+		rel, err := relative(file.client)
+		if err != nil {
+			return nil, err
+		}
+		fmt.Fprintf(&imports, "__weftLazy(() => import(%q)", rel)
+		for _, name := range file.islands {
+			fmt.Fprintf(&imports, ", %q", file.prefix+name)
+		}
+		imports.WriteString(");\n")
 	}
 	if client == nil {
 		return append([]byte(routeHeader), imports.Bytes()...), nil

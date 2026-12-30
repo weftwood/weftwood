@@ -25,6 +25,8 @@ declare module "@weftwood/runtime" {
   /** Apply pending updates now instead of in a microtask. */
   export function flush(): void;
   export function island<Root extends Element, Props>(name: string, setup: (root: Root, props: Props) => void): void;
+  /** Import the code of the named islands with load() once one of them activates. */
+  export function lazy(load: () => Promise<unknown>, ...names: string[]): void;
   export function isActive(el: Element): boolean;
   export function activate(el: Element): void;
   export function deactivate(el: Element): void;

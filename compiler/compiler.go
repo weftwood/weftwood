@@ -90,16 +90,10 @@ func compile(filename string, src []byte, siblings packageReader) (Output, []Dia
 		return Output{}, p.diagnostics
 	}
 	p.checkAccessibility(program, "")
-	var islands []string
-	for _, c := range program.components {
-		if c.island != nil {
-			islands = append(islands, c.name.text)
-		}
-	}
 	return Output{
 		Go:           out,
 		Client:       client,
-		islands:      islands,
+		islands:      islandNames(program),
 		hasAwait:     programHasAwait(program),
 		calls:        serverCalls(program),
 		mapped:       mapped,
@@ -107,6 +101,16 @@ func compile(filename string, src []byte, siblings packageReader) (Output, []Dia
 		Literals:     literals,
 		SkeletonHash: computeSkeletonHash(out, prefix),
 	}, p.diagnostics
+}
+
+func islandNames(program program) []string {
+	var names []string
+	for _, c := range program.components {
+		if c.island != nil {
+			names = append(names, c.name.text)
+		}
+	}
+	return names
 }
 
 func newParser(filename string, src []byte) *parser {
@@ -175,6 +179,7 @@ type element struct {
 	svg, selfClosing bool
 	call             bool
 	server           bool
+	load             fragment // when the code of an island loads: a key of loadModes
 }
 
 // attr returns the attribute with a name, or nil.

@@ -1,17 +1,17 @@
 {
   "generator": "weft build",
   "entries": {
-    "combobox": "/assets/combobox-D3ESNQYL.js",
-    "sort": "/assets/sort-BYYQ26CK.js",
+    "combobox": "/assets/combobox-PWC4MWX5.js",
+    "sort": "/assets/sort-62EM7XH3.js",
     "style": "/assets/style-258e9894f4b52079.css",
-    "workbench": "/assets/workbench-BJYOKVLT.js"
+    "workbench": "/assets/workbench-3VXW6BQX.js"
   },
   "preloads": {
     "sort": [
-      "/assets/chunks/chunk-RV43FQIZ.js"
+      "/assets/chunks/chunk-V6BRUYRV.js"
     ],
     "workbench": [
-      "/assets/chunks/chunk-RV43FQIZ.js"
+      "/assets/chunks/chunk-V6BRUYRV.js"
     ]
   }
 }

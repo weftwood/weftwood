@@ -229,6 +229,9 @@ func (g *generator) call(el element) {
 		g.flush()
 		g.emit("return %sOK\n}", g.prefix)
 	}
+	if el.load.text != "" {
+		g.emit(", %s", g.mapped(fragment{fmt.Sprintf("%[1]sRender.IslandOptions{On: %[1]sRender.%[2]s}", g.prefix, loadModes[el.load.text]), el.load.at}))
+	}
 	g.emit("); %[1]sErr != %[1]sOK { return %[1]sErr }\n", g.prefix)
 }
 

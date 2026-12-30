@@ -280,6 +280,7 @@ const loading = new WeakSet();
 const mismatches = new WeakSet();
 const listened = new WeakSet();
 const modules = new Map();
+const loaders = Object.create(null);
 
 function report(el, error) {
   pending.delete(el);
@@ -300,6 +301,11 @@ function compatible(el) {
 /** Register an island's setup function: setup(rootElement, state). */
 export function island(name, setup) {
   defs[name] = setup;
+}
+
+/** Import the code of the named islands with load() once one of them activates. */
+export function lazy(load, ...names) {
+  for (const name of names) loaders[name] = load;
 }
 
 /** True once the island element has been activated. */
@@ -343,6 +349,7 @@ export function activate(el) {
   stop(el);
   const { island: name, module } = el.dataset;
   const setup = defs[name];
+  let get = !setup && loaders[name];
   if (module) {
     let url;
     try {
@@ -354,20 +361,19 @@ export function activate(el) {
       report(el, error);
       return;
     }
-    if (!setup || modules.has(url.href)) {
-      loading.add(el);
-      load(url).then(() => {
-        if (!el.isConnected) return;
-        if (!defs[name]) throw new Error(`weftwood: module did not register ${name}`);
-        if (compatible(el)) mount(el, defs[name]);
-      }).then(() => loading.delete(el), (error) => {
-        loading.delete(el);
-        if (el.isConnected) report(el, error);
-      });
-      return;
-    }
+    if (!setup || modules.has(url.href)) get = () => load(url);
   }
-  if (setup) mount(el, setup);
+  if (get) {
+    loading.add(el);
+    get().then(() => {
+      if (!el.isConnected) return;
+      if (!defs[name]) throw new Error(`weftwood: module did not register ${name}`);
+      if (compatible(el)) mount(el, defs[name]);
+    }).then(() => loading.delete(el), (error) => {
+      loading.delete(el);
+      if (el.isConnected) report(el, error);
+    });
+  } else if (setup) mount(el, setup);
 }
 
 /** Dispose an active island's effects and cleanups, leaving its DOM in place. */
@@ -380,14 +386,15 @@ export function deactivate(el) {
 function capture(ev) {
   const el = ev.target.closest?.("[data-island]");
   if (!el || active.has(el) || !compatible(el)) return;
-  const lazy = el.hasAttribute("data-module");
-  if (ev.type === "pointerdown" && !lazy) return;
+  const { island: name, module } = el.dataset;
+  const later = module || (!defs[name] && loaders[name]);
+  if (ev.type === "pointerdown" && !later) return;
 
   // Focus and editing events keep their native behavior. Before a module is
   // available, only explicit type=button clicks can safely wait for replay.
-  const replay = lazy
+  const replay = later
     ? ev.type === "click" && el.contains(ev.target.closest('button[type="button"]'))
-    : defs[el.dataset.island] && (ev.type === "click" || ev.type === "submit");
+    : defs[name] && (ev.type === "click" || ev.type === "submit");
   if (replay) {
     ev.stopImmediatePropagation();
     ev.preventDefault();
@@ -412,7 +419,7 @@ export function activateTree(root = document) {
           stop(el);
           if (el.isConnected) activate(el);
         }
-      });
+      }, { rootMargin: "50%" }); // half a screen early, so that its code is there in time
       cancel.set(el, () => io.disconnect());
       io.observe(el);
     }

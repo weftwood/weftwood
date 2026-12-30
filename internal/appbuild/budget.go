@@ -165,6 +165,10 @@ func moduleName(file string) string {
 		return "@weftwood/runtime"
 	}
 	if source, ok := strings.CutSuffix(file, "_weft.client.ts"); ok {
+		// A route file whose own islands load later has an entry beside its module.
+		if route, ok := strings.CutSuffix(source, "_entry"); ok && slices.Contains([]string{"page", "layout", "error", "not-found"}, path.Base(route)) {
+			source = route
+		}
 		return source + ".weft"
 	}
 	return file
