@@ -139,9 +139,10 @@ func TestE2EChromeLiveNavigation(t *testing.T) {
 	b.WaitJS(`document.querySelector("tbody tr").id === "row-chair" && document.querySelector("#row-chair").textContent.includes("$5000")`)
 	b.WaitJS(`document.activeElement === link && document.querySelector("#row-chair a") === link`)
 
-	b.Eval(`globalThis.first = 1; true`, nil)
+	// The count in the layout has changed since then, but the layout stays.
+	b.Eval(`globalThis.first = 1; globalThis.header = document.querySelector("header"); true`, nil)
 	b.Do(chromedp.Click("#row-chair a"))
-	b.WaitJS(highest("$5000") + ` && first === 1`)
+	b.WaitJS(highest("$5000") + ` && first === 1 && header.isConnected`)
 	b.WaitJS(connected)
 	s.wait(t, 1)
 	bid(t, "chair", "Alan", 5001)

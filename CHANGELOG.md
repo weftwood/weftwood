@@ -16,6 +16,7 @@ variables in your own CSS stay.
   server. Write `live bid := data.Bid { … }` in markup and call `Changed` after a write. It
   reconnects by itself, asks every few seconds on networks that hold streams back, keeps typed
   text and the state of islands, and can be paused. Only pages that use it load its 2 kB.
+  An app that runs in several processes can pass changes on with `route.RelayLive`.
 
 **Better**
 

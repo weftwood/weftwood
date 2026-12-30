@@ -3,14 +3,16 @@ package route
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"math/rand/v2"
+	mathrand "math/rand/v2"
 	"net/http"
+	"net/url"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -43,6 +45,8 @@ var (
 	liveRetry       = time.Second
 )
 
+var liveOpen, liveClose = []byte("<!--w:v:"), []byte("<!--/w:v:")
+
 const liveWriteTimeout = 20 * time.Second
 
 // LiveSource loads the data of live blocks and tells the pages that show it when
@@ -71,7 +75,64 @@ func NewLive[K comparable, T any](name string, load func(context.Context, K) (T,
 	if load == nil {
 		panic("route: NewLive needs a function")
 	}
-	return &LiveSource[K, T]{name: name, load: load, topics: make(map[K]*liveTopic[T])}
+	s := &LiveSource[K, T]{name: name, load: load, topics: make(map[K]*liveTopic[T])}
+	relay.Lock()
+	defer relay.Unlock()
+	relay.sources[name] = append(relay.sources[name], func(data string) error {
+		var key K
+		if err := json.Unmarshal([]byte(data), &key); err != nil {
+			return err
+		}
+		s.changed(key)
+		return nil
+	})
+	return s
+}
+
+// relay tells the other processes of the app about changes.
+var relay = struct {
+	sync.RWMutex
+	process string
+	send    func(message string)
+	sources map[string][]func(key string) error
+}{process: rand.Text(), sources: make(map[string][]func(string) error)}
+
+// RelayLive has send called with a short message for every change that this
+// process tells a LiveSource about. An app that runs in several processes passes
+// it to the others, which call LiveChanged with it, for example with NOTIFY and
+// LISTEN in PostgreSQL. Changed returns after send does.
+//
+// Call it once, before the server starts. The keys of all sources must then be
+// values that encoding/json can encode and decode.
+func RelayLive(send func(message string)) {
+	relay.Lock()
+	defer relay.Unlock()
+	relay.send = send
+}
+
+// LiveChanged updates the pages of this process after a change in another one. It
+// takes a message from RelayLive, and ignores those that this process has sent.
+func LiveChanged(message string) error {
+	process, rest, _ := strings.Cut(message, " ")
+	name, key, ok := strings.Cut(rest, " ")
+	if !ok {
+		return errors.New("route: LiveChanged needs a message from RelayLive")
+	}
+	relay.RLock()
+	defer relay.RUnlock()
+	if process == relay.process {
+		return nil
+	}
+	name, err := url.QueryUnescape(name)
+	if err != nil {
+		return fmt.Errorf("route: LiveChanged: %w", err)
+	}
+	for _, changed := range relay.sources[name] { // none while a new version is being rolled out
+		if err := changed(key); err != nil {
+			return fmt.Errorf("route: LiveChanged: the key of %q: %w", name, err)
+		}
+	}
+	return nil
 }
 
 // Live is a value from a LiveSource. A live block in markup shows it and keeps it
@@ -158,6 +219,20 @@ func (s *LiveSource[K, T]) leave(key K, t *liveTopic[T], c *liveConn) {
 // committed, not in it. It returns at once, and costs next to nothing when no
 // page shows the value.
 func (s *LiveSource[K, T]) Changed(key K) {
+	s.changed(key)
+	relay.RLock()
+	send, process := relay.send, relay.process
+	relay.RUnlock()
+	if send != nil {
+		data, err := json.Marshal(key)
+		if err != nil {
+			panic(fmt.Sprintf("route: the key of the live source %q: %v", s.name, err))
+		}
+		send(process + " " + url.QueryEscape(s.name) + " " + string(data))
+	}
+}
+
+func (s *LiveSource[K, T]) changed(key K) {
 	s.mu.Lock()
 	t := s.topics[key]
 	s.mu.Unlock()
@@ -344,7 +419,7 @@ func LiveBlock[T any](w io.Writer, l Live[T], place string, body func(io.Writer)
 	if c.wake != nil {
 		c.blocks = append(c.blocks, block)
 	}
-	if _, err := io.WriteString(w, "<!--w:v:"+id+"-->"); err != nil {
+	if _, err := io.WriteString(w, string(liveOpen)+id+"-->"); err != nil {
 		return err
 	}
 	// The hash goes after the content, which is then written only once.
@@ -364,7 +439,7 @@ func LiveBlock[T any](w io.Writer, l Live[T], place string, body func(io.Writer)
 			return err
 		}
 	}
-	_, err := io.WriteString(w, "<!--/w:v:"+id+":"+block.hash+"-->")
+	_, err := io.WriteString(w, string(liveClose)+id+":"+block.hash+"-->")
 	return err
 }
 
@@ -478,7 +553,7 @@ func (rt *router) serveLive(w http.ResponseWriter, r *http.Request, endpoint *En
 	beat := time.NewTicker(liveHeartbeat)
 	defer beat.Stop()
 	// Not all at the same time.
-	end := time.NewTimer(liveLifetime + rand.N(liveLifetime/5))
+	end := time.NewTimer(liveLifetime + mathrand.N(liveLifetime/5))
 	defer end.Stop()
 	draining := serve.Draining(r.Context())
 	for {

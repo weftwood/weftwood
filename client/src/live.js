@@ -2,7 +2,7 @@
 import { activateTree, deactivate, move } from "./index.js";
 
 const PAUSE = "[data-weft-pause=live]";
-let blocks = new Map(), paused, on, ctl, hide, wake;
+let blocks = new Map(), paused, on, ctl, hide, wake, at;
 // How often to ask before trying a stream again, on a network that holds streams back.
 let polls = 0, probe = 12;
 
@@ -73,6 +73,7 @@ const start = () => { ctl || paused || document.hidden || !blocks.size || run();
 const run = async () => {
   const { signal } = (ctl = new AbortController());
   await 0; // nav.js sets the address after it has changed the page
+  at = location.href.split("#")[0];
   for (let fails = 0; !signal.aborted; ) {
     const req = new AbortController(), once = polls > 0, t = Date.now();
     let timer, got, late;
@@ -133,7 +134,8 @@ const find = () => {
       found.set(id, b);
     }
   }
-  const same = found.size === blocks.size && [...found].every(([id, b]) => blocks.get(id) === b);
+  // A block in a layout can use the address, too.
+  const same = at === location.href.split("#")[0] && found.size === blocks.size && [...found].every(([id, b]) => blocks.get(id) === b);
   blocks = found;
   mark();
   if (!same) {

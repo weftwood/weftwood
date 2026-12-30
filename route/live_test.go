@@ -555,3 +555,93 @@ func TestLiveBeatsWhenQuiet(t *testing.T) {
 		t.Errorf("%q, %v", b, err)
 	}
 }
+
+func TestLiveLayoutStays(t *testing.T) {
+	v := newLiveValue()
+	v.set("a", "one")
+	var title atomic.Pointer[string]
+	set := func(s string) { title.Store(&s) }
+	set("Shop")
+	layout := Stage{ID: "l", Prepare: func(r *http.Request, _ *Document) (View, error) {
+		l, err := v.source.Get(r, "a")
+		return View{Render: func(w io.Writer, c render.Children) error {
+			fmt.Fprint(w, "<nav>", *title.Load())
+			if err := showLive(l, "1")(w); err != nil {
+				return err
+			}
+			fmt.Fprint(w, "|")
+			if err := showLive(l, "2")(w); err != nil {
+				return err
+			}
+			fmt.Fprint(w, "</nav>")
+			return c(w)
+		}}, err
+	}}
+	page := Stage{Prepare: func(*http.Request, *Document) (View, error) {
+		return View{Render: func(w io.Writer, _ render.Children) error { return nil }}, nil
+	}}
+	srv := liveServer(t, Options{Navigation: true}, Endpoint{Pattern: "/{$}", Page: page, Layouts: []Stage{layout}})
+	hash := func() string {
+		_, body, _ := getPage(t, srv.URL)
+		m := regexp.MustCompile(`<!--w:l:l:(\w+)-->`).FindStringSubmatch(body)
+		if m == nil {
+			t.Fatalf("no layout in %s", body)
+		}
+		return m[1]
+	}
+	first := hash()
+	v.set("a", "two")
+	if hash() != first {
+		t.Error("a change in a live block replaces the layout")
+	}
+	set("Store")
+	if hash() == first {
+		t.Error("a change outside the live blocks does not replace the layout")
+	}
+}
+
+func TestLiveRelay(t *testing.T) {
+	type key struct{ Team, User int }
+	var n atomic.Int32
+	source := NewLive("a name with spaces", func(_ context.Context, k key) (string, error) {
+		return fmt.Sprint(k.User, " ", n.Add(1)), nil
+	})
+	srv := liveServer(t, Options{}, Endpoint{Pattern: "/{$}", Page: Stage{Prepare: func(r *http.Request, _ *Document) (View, error) {
+		l, err := source.Get(r, key{1, 2})
+		return View{Render: func(w io.Writer, _ render.Children) error { return showLive(l, "p")(w) }}, err
+	}}})
+	var messages []string
+	RelayLive(func(m string) { messages = append(messages, m) })
+	defer RelayLive(nil)
+	s := openLive(t, srv.URL, "")
+	s.until("<b>2 1</b>")
+	source.Changed(key{1, 2})
+	s.until("<b>2 2</b>")
+	if len(messages) != 1 {
+		t.Fatalf("messages %q", messages)
+	}
+	// Its own message comes back, and then the same from another process.
+	if err := LiveChanged(messages[0]); err != nil {
+		t.Error(err)
+	}
+	s.quiet(3 * liveGap / 2)
+	_, rest, _ := strings.Cut(messages[0], " ")
+	if err := LiveChanged("other " + rest); err != nil {
+		t.Error(err)
+	}
+	s.until("<b>2 3</b>")
+	if len(messages) != 1 {
+		t.Errorf("a change from another process was sent again: %q", messages)
+	}
+	for message, want := range map[string]string{
+		"":                                   "needs a message",
+		"other x":                            "needs a message",
+		"other a+name+with+spaces [1]":       "the key of",
+		"other %zz 1":                        "invalid URL escape",
+		"other of+a+newer+version {\"a\":1}": "",
+	} {
+		if err := LiveChanged(message); want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+			t.Errorf("%q: %v, want %q", message, err, want)
+		}
+	}
+}

@@ -244,6 +244,17 @@ test("keeps the connection while the blocks stay", async () => {
   await tick();
   assert.equal(connections[0].open, false);
   assert.equal(asked[1].has, "1,a:h0,b:h0");
+  // On another page, a block in the layout may show something else.
+  history.pushState(null, "", "/other");
+  rt.activateTree();
+  await tick();
+  assert.deepEqual(asked[2], { url: "/other?&weft-live=stream", has: "1,a:h0,b:h0" });
+  assert.equal(connections[1].open, false);
+  history.pushState(null, "", "/other#part");
+  rt.activateTree();
+  await tick();
+  assert.equal(asked.length, 3);
+  history.pushState(null, "", "/list?page=2");
 });
 
 test("stops for good when the server says so, and comes back after an error", async () => {

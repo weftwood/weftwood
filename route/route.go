@@ -779,10 +779,30 @@ func (req *request) patchShellHash(layoutStart, openStart, closeEnd, layoutEnd, 
 
 func writeExcluding(h hash.Hash, b []byte, start, end, exclStart, exclEnd int) {
 	if exclStart >= start && exclEnd <= end && exclEnd >= exclStart {
-		_, _ = h.Write(b[start:exclStart])
+		writeWithoutLive(h, b[start:exclStart])
 		_, _ = h.Write(shellHashSep[:])
-		_, _ = h.Write(b[exclEnd:end])
+		writeWithoutLive(h, b[exclEnd:end])
 		return
 	}
-	_, _ = h.Write(b[start:end])
+	writeWithoutLive(h, b[start:end])
+}
+
+// writeWithoutLive leaves out the content of live blocks. It changes without a
+// navigation, which should then not replace the layout and its islands.
+func writeWithoutLive(h hash.Hash, b []byte) {
+	for {
+		start := bytes.Index(b, liveOpen)
+		if start < 0 {
+			break
+		}
+		end := bytes.Index(b[start:], liveClose)
+		if end < 0 {
+			break
+		}
+		content := start + len(liveOpen) + bytes.IndexByte(b[start+len(liveOpen):], '>') + 1
+		_, _ = h.Write(b[:content])
+		b = b[start+end:]
+		b = b[bytes.IndexByte(b, '>')+1:]
+	}
+	_, _ = h.Write(b)
 }

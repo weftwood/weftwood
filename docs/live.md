@@ -161,8 +161,52 @@ they do not hold up a deploy.
 
 ## More than one server
 
-`Changed` reaches the pages that are connected to the same process. With several, tell the
-others as well, for example with `NOTIFY` in PostgreSQL, and call `Changed` in each of them.
+`Changed` updates the pages that are connected to the same process. When the app runs in
+several, pass each change on to the others. `route.RelayLive` gives you a short message for
+every change, and `route.LiveChanged` takes it in the other processes. PostgreSQL can carry
+it, here with [pgx](https://github.com/jackc/pgx):
+
+```go
+func relayLive(ctx context.Context, pool *pgxpool.Pool) {
+	route.RelayLive(func(message string) {
+		if _, err := pool.Exec(ctx, "SELECT pg_notify('live', $1)", message); err != nil {
+			slog.Error("tell other servers of a change", "error", err)
+		}
+	})
+	go func() {
+		for ctx.Err() == nil {
+			if err := listen(ctx, pool); err != nil && ctx.Err() == nil {
+				slog.Error("listen for changes", "error", err)
+				time.Sleep(time.Second)
+			}
+		}
+	}()
+}
+
+func listen(ctx context.Context, pool *pgxpool.Pool) error {
+	conn, err := pool.Acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Release()
+	if _, err := conn.Exec(ctx, "LISTEN live"); err != nil {
+		return err
+	}
+	for {
+		n, err := conn.Conn().WaitForNotification(ctx)
+		if err != nil {
+			return err
+		}
+		if err := route.LiveChanged(n.Payload); err != nil {
+			slog.Error("change from another server", "error", err)
+		}
+	}
+}
+```
+
+Call `relayLive` in `main` before the server starts. Keys must then be values that
+`encoding/json` can write and read, and PostgreSQL takes messages of up to 8,000 bytes. If a
+message gets lost, a page shows the change after six minutes at most.
 
 ## Two visitors in a test
 
