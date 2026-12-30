@@ -701,7 +701,10 @@ func TestE2EChromeSelect(t *testing.T) {
 	if err := chromedp.Run(ctx, chromedp.Click("#priority", chromedp.ByQuery),
 		chromedp.Poll(`document.querySelector("#priority").matches(":open")`, nil, chromedp.WithPollingTimeout(5*time.Second)),
 		chromedp.Evaluate(`(o => getComputedStyle(document.querySelector("#priority"), "::picker(select)").borderRadius + " " + o.offsetHeight + " " + getComputedStyle(o).outlineStyle)(document.querySelector("#priority option"))`, &style),
-		chromedp.KeyEvent(kb.ArrowDown), chromedp.KeyEvent(kb.Enter),
+		chromedp.KeyEvent(kb.ArrowDown),
+		// KeyEvent(kb.Enter) would also type into the closed select, which opens it again.
+		input.DispatchKeyEvent(input.KeyDown).WithKey("Enter").WithCode("Enter").WithWindowsVirtualKeyCode(13).WithText("\r"),
+		input.DispatchKeyEvent(input.KeyUp).WithKey("Enter").WithCode("Enter").WithWindowsVirtualKeyCode(13),
 		chromedp.Poll(`!document.querySelector("#priority").matches(":open")`, nil, chromedp.WithPollingTimeout(5*time.Second)),
 		chromedp.Evaluate(`document.querySelector("#priority").value`, &value)); err != nil {
 		t.Fatal(err)
