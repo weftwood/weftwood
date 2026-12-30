@@ -3,7 +3,11 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
-## Unreleased
+## v0.5.0
+
+To upgrade: run `go get github.com/weftwood/weftwood@v0.5.0`, `weft update` and
+`weft build`. Nothing else has to change. For link previews, also set
+`route.Options.BaseURL`.
 
 **New**
 
