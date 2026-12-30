@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -268,4 +269,231 @@ func TestE2EChromeGallery(t *testing.T) {
 			document.activeElement.getAttribute("aria-expanded") === "false" &&
 			document.activeElement.closest("[data-ui-combobox]").querySelector("[data-ui-combobox-status]").textContent === "美咲 selected." &&
 			violations.length === 0`))
+}
+
+func TestE2EChromeOverlays(t *testing.T) {
+	server := httptest.NewServer(newHandler())
+	defer server.Close()
+	ctx := chromeContext(t)
+	run := func(label string, actions ...chromedp.Action) {
+		t.Helper()
+		if err := chromedp.Run(ctx, actions...); err != nil {
+			t.Fatalf("%s: %v", label, err)
+		}
+	}
+	wait := func(expression string) chromedp.Action {
+		return chromedp.ActionFunc(func(ctx context.Context) error {
+			deadline := time.Now().Add(10 * time.Second)
+			for {
+				var ok bool
+				if err := chromedp.Evaluate(expression, &ok).Do(ctx); err != nil {
+					return err
+				}
+				if ok {
+					return nil
+				}
+				if time.Now().After(deadline) {
+					return context.DeadlineExceeded
+				}
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				case <-time.After(50 * time.Millisecond):
+				}
+			}
+		})
+	}
+	click := func(selector string) chromedp.Action { return chromedp.Click(selector, chromedp.ByQuery) }
+	post := func(selector string) chromedp.Action {
+		return chromedp.ActionFunc(func(ctx context.Context) error {
+			_, err := chromedp.RunResponse(ctx, click(selector))
+			return err
+		})
+	}
+
+	var postRequests atomic.Int32
+	chromedp.ListenTarget(ctx, func(event any) {
+		if e, ok := event.(*network.EventRequestWillBeSent); ok && e.Request.Method == "POST" {
+			postRequests.Add(1)
+		}
+	})
+
+	run("load gallery with scripts disabled at 1200x600",
+		network.Enable(),
+		emulation.SetScriptExecutionDisabled(true),
+		emulation.SetDeviceMetricsOverride(1200, 600, 1, false),
+		chromedp.Navigate(server.URL),
+		wait(`document.getElementById("overlay-menu") !== null`))
+
+	// 1. Menu: keyboard open, Tab into item, Escape restores focus to trigger; mouse open & anchor below trigger.
+	const menuBtn = `button[popovertarget="overlay-menu"]`
+	menuOpen := wait(`(() => {
+		const m = document.getElementById("overlay-menu");
+		const mb = m.getBoundingClientRect();
+		const bb = document.querySelector('` + menuBtn + `').getBoundingClientRect();
+		return m.matches(":popover-open") && m.getAttribute("role") !== "menu" &&
+			mb.top >= bb.bottom - 1 && Math.abs(mb.top - bb.bottom) < 16 &&
+			Math.abs(mb.left - bb.left) < 4;
+	})()`)
+	menuClosed := wait(`!document.getElementById("overlay-menu").matches(":popover-open") &&
+		document.activeElement.matches('` + menuBtn + `')`)
+
+	run("open menu by keyboard, tab into item, and close with Escape returning focus to button",
+		chromedp.Focus(menuBtn, chromedp.ByQuery),
+		chromedp.KeyEvent(kb.Enter),
+		menuOpen,
+		chromedp.KeyEvent(kb.Tab),
+		wait(`document.getElementById("overlay-menu").contains(document.activeElement)`),
+		chromedp.KeyEvent(kb.Escape),
+		menuClosed)
+
+	run("open menu by mouse and close with Escape returning focus to button",
+		click(menuBtn),
+		menuOpen,
+		chromedp.KeyEvent(kb.Escape),
+		menuClosed)
+
+	// 2. Sheet: modal open, locks page scroll, Escape & Close & backdrop return focus, start & bottom sides.
+	const sheetBtn = `button[commandfor="overlay-sheet"][command="show-modal"]`
+	const sheetClose = `#overlay-sheet button[command="close"]`
+	sheetOpen := wait(`(() => {
+		const s = document.getElementById("overlay-sheet");
+		const b = s.getBoundingClientRect();
+		return s.matches(":modal") &&
+			document.activeElement.matches('` + sheetClose + `') &&
+			getComputedStyle(document.documentElement).overflow === "hidden" &&
+			Math.abs(b.right - window.innerWidth) < 2 &&
+			Math.abs(b.height - window.innerHeight) < 2;
+	})()`)
+	sheetClosed := wait(`!document.getElementById("overlay-sheet").open &&
+		!document.getElementById("overlay-sheet").checkVisibility() &&
+		getComputedStyle(document.documentElement).overflow !== "hidden" &&
+		document.activeElement.matches('` + sheetBtn + `')`)
+
+	run("open sheet as modal, lock page scroll, and close via Close button, Escape and backdrop",
+		click(sheetBtn), sheetOpen, click(sheetClose), sheetClosed,
+		click(sheetBtn), sheetOpen, chromedp.KeyEvent(kb.Escape), sheetClosed,
+		click(sheetBtn), sheetOpen, chromedp.MouseClickXY(10, 10), sheetClosed)
+
+	run("open start and bottom sheets on their respective edges",
+		click(`button[commandfor="overlay-sheet-start"][command="show-modal"]`),
+		wait(`(() => {
+			const s = document.getElementById("overlay-sheet-start");
+			const b = s.getBoundingClientRect();
+			return s.matches(":modal") && Math.abs(b.left) < 2 && Math.abs(b.height - window.innerHeight) < 2;
+		})()`),
+		chromedp.KeyEvent(kb.Escape),
+		wait(`!document.getElementById("overlay-sheet-start").open &&
+			document.activeElement.matches('button[commandfor="overlay-sheet-start"][command="show-modal"]')`),
+		click(`button[commandfor="overlay-sheet-bottom"][command="show-modal"]`),
+		wait(`(() => {
+			const s = document.getElementById("overlay-sheet-bottom");
+			const b = s.getBoundingClientRect();
+			return s.matches(":modal") && Math.abs(b.bottom - window.innerHeight) < 2 && Math.abs(b.width - window.innerWidth) < 2;
+		})()`),
+		chromedp.KeyEvent(kb.Escape),
+		wait(`!document.getElementById("overlay-sheet-bottom").open &&
+			document.activeElement.matches('button[commandfor="overlay-sheet-bottom"][command="show-modal"]')`))
+
+	// 3. Menu submit item really posts and flashes a Toast; Toast does not steal focus and closes without JS.
+	beforePosts := postRequests.Load()
+	run("submit Duplicate from menu, verify POST and flashed success toast without stealing focus",
+		click(menuBtn),
+		menuOpen,
+		post(`#overlay-menu button[type="submit"]:not([data-variant="destructive"])`),
+		wait(`(() => {
+			const toast = document.querySelector("dialog.ui-toast[open]");
+			const body = toast?.querySelector(".ui-toast-body");
+			return toast && toast.dataset.kind === "success" &&
+				body?.getAttribute("role") === "status" &&
+				body?.textContent === "Entry duplicated." &&
+				document.activeElement === document.body;
+		})()`))
+	if postRequests.Load() <= beforePosts {
+		t.Fatalf("expected menu submit item to send a POST request")
+	}
+
+	run("close toast with its button with scripts disabled",
+		click(`dialog.ui-toast .ui-toast-close`),
+		wait(`!document.querySelector("dialog.ui-toast").open &&
+			!document.querySelector("dialog.ui-toast").checkVisibility()`))
+
+	// 4. Success toast pauses on focus, then fades out and does not block clicks or accept focus.
+	var clickPoint [2]float64
+	run("flash success toast, pause on focus, and position input behind it",
+		click(menuBtn),
+		menuOpen,
+		post(`#overlay-menu button[type="submit"]:not([data-variant="destructive"])`),
+		wait(`document.querySelector("dialog.ui-toast[open]") !== null`),
+		// Focus pauses the fade animation.
+		chromedp.Focus(`dialog.ui-toast .ui-toast-close`, chromedp.ByQuery),
+		wait(`getComputedStyle(document.querySelector("dialog.ui-toast")).animationPlayState.includes("paused")`),
+		// Move focus away so the countdown resumes, and scroll #dark-name right behind the toast.
+		chromedp.Evaluate(`(() => {
+			document.activeElement.blur();
+			const toast = document.querySelector("dialog.ui-toast");
+			const input = document.getElementById("dark-name");
+			const tr = toast.getBoundingClientRect();
+			const ir = input.getBoundingClientRect();
+			window.scrollBy(0, (ir.top + ir.height / 2) - (tr.top + tr.height / 2));
+			const tr2 = toast.getBoundingClientRect();
+			const ir2 = input.getBoundingClientRect();
+			const x = Math.max(tr2.left, ir2.left) + (Math.min(tr2.right, ir2.right) - Math.max(tr2.left, ir2.left)) / 2;
+			const y = tr2.top + tr2.height / 2;
+			return [x, y];
+		})()`, &clickPoint))
+	pt := formatPoint(clickPoint)
+	run("verify toast covers input before fade, then faded toast is unfocusable and lets clicks through",
+		// Before fading, the toast covers the point over #dark-name.
+		wait(`document.elementFromPoint(`+pt+`)?.closest(".ui-toast") !== null`),
+		// Wait for the real 6s CSS fade to finish.
+		wait(`getComputedStyle(document.querySelector("dialog.ui-toast")).visibility === "hidden"`),
+		// Faded toast is not focusable and clicks pass through to #dark-name underneath.
+		wait(`(() => {
+			const btn = document.querySelector("dialog.ui-toast .ui-toast-close");
+			btn.focus();
+			return document.activeElement !== btn &&
+				document.elementFromPoint(`+pt+`)?.id === "dark-name";
+		})()`),
+		chromedp.MouseClickXY(clickPoint[0], clickPoint[1]),
+		wait(`document.activeElement?.id === "dark-name"`))
+
+	// 5. Error toast has role="alert" and does NOT disappear by itself after > 6.5s.
+	run("flash error toast and verify it stays visible past the auto-fade duration",
+		chromedp.Evaluate(`window.scrollTo(0, 0)`, nil),
+		click(menuBtn),
+		menuOpen,
+		post(`#overlay-menu button[data-variant="destructive"]`),
+		wait(`(() => {
+			const toast = document.querySelector("dialog.ui-toast[open]");
+			const body = toast?.querySelector(".ui-toast-body");
+			return toast && toast.dataset.kind === "error" &&
+				body?.getAttribute("role") === "alert" &&
+				body?.textContent === "Could not delete a protected item." &&
+				document.activeElement === document.body;
+		})()`),
+		chromedp.Sleep(6500*time.Millisecond),
+		wait(`(() => {
+			const toast = document.querySelector("dialog.ui-toast[open]");
+			const st = getComputedStyle(toast);
+			return toast.open && toast.checkVisibility() && st.visibility === "visible" && st.opacity === "1";
+		})()`),
+		click(`dialog.ui-toast .ui-toast-close`),
+		wait(`!document.querySelector("dialog.ui-toast").open`))
+
+	// 6. Reduced motion: success toast disappears without movement.
+	run("reduced motion hides success toast after delay without movement",
+		emulation.SetEmulatedMedia().WithFeatures([]*emulation.MediaFeature{{Name: "prefers-reduced-motion", Value: "reduce"}}),
+		click(menuBtn),
+		menuOpen,
+		post(`#overlay-menu button[type="submit"]:not([data-variant="destructive"])`),
+		wait(`(() => {
+			const toast = document.querySelector("dialog.ui-toast[open]");
+			const st = toast && getComputedStyle(toast);
+			return toast && st.animationName === "ui-toast-hide" && st.transform === "none" && st.translate === "none";
+		})()`))
+}
+
+func formatPoint(p [2]float64) string {
+	return strconv.FormatFloat(p[0], 'f', 1, 64) + "," + strconv.FormatFloat(p[1], 'f', 1, 64)
 }
