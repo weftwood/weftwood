@@ -20,7 +20,7 @@ func sales() []Point {
 component Page() {
 	<h1>Chart</h1>
 	<p>uPlot draws numbers that Go computed.</p>
-	<Chart Points={sales()} />
+	<Chart Points={sales()} weft:load="visible" />
 }
 
 island component Chart(props ChartProps) {

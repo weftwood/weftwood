@@ -113,6 +113,9 @@ island component Stepper(props StepperProps) {
   `//weft:server`, `func Find(r *http.Request, text string) ([]Note, error)`, put
   `server find = Find` beside the island's state, and call `await find(text)`. Check in
   the function what the person may do: anyone can call it.
+- An island that is far down the page or needs a large package gets `weft:load`:
+  `<Chart Points={data.Sales} weft:load="visible" />`. Its code then loads on scroll. Give
+  it its own file.
 - Prefer links and forms to an island. They work without JavaScript and navigate fast.
 
 ## Tests

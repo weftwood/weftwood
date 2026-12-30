@@ -16,8 +16,8 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 			Layouts: []weftRouting.Stage{
 				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, Entry: "weft-route-e276ac0e29ff9ae6", ID: "e276ac0e29ff9ae6"},
 			},
-			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare, Entry: "weft-route-1fd417b47571bc71"}, Layouts: 1},
-			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare, Entry: "weft-route-005d89870ee6b110"}, Layouts: 1},
+			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare}, Layouts: 1},
+			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare}, Layouts: 1},
 			Calls: map[string]weftRouting.Call{
 				"Find-d2873bd2": weftRouting.ServerFunc(weftCalls0.Find),
 			},
@@ -26,10 +26,10 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 			Pattern: "/docs/{topic}", Page: weftRouting.Stage{Prepare: weftRoutee5eb22c7dd72fbc2Prepare, Entry: "weft-route-e5eb22c7dd72fbc2"},
 			Layouts: []weftRouting.Stage{
 				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, Entry: "weft-route-e276ac0e29ff9ae6", ID: "e276ac0e29ff9ae6"},
-				weftRouting.Stage{Prepare: weftRoute944c59c719e93c86Prepare, Entry: "weft-route-944c59c719e93c86", ID: "944c59c719e93c86"},
+				weftRouting.Stage{Prepare: weftRoute944c59c719e93c86Prepare, ID: "944c59c719e93c86"},
 			},
-			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare, Entry: "weft-route-1fd417b47571bc71"}, Layouts: 1},
-			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare, Entry: "weft-route-005d89870ee6b110"}, Layouts: 1},
+			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare}, Layouts: 1},
+			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare}, Layouts: 1},
 			Calls: map[string]weftRouting.Call{
 				"Find-d2873bd2": weftRouting.ServerFunc(weftCalls0.Find),
 			},
@@ -38,10 +38,10 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 			Pattern: "/docs", Page: weftRouting.Stage{Prepare: weftRoute1c183c84b0692d6fPrepare, Entry: "weft-route-1c183c84b0692d6f"},
 			Layouts: []weftRouting.Stage{
 				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, Entry: "weft-route-e276ac0e29ff9ae6", ID: "e276ac0e29ff9ae6"},
-				weftRouting.Stage{Prepare: weftRoute944c59c719e93c86Prepare, Entry: "weft-route-944c59c719e93c86", ID: "944c59c719e93c86"},
+				weftRouting.Stage{Prepare: weftRoute944c59c719e93c86Prepare, ID: "944c59c719e93c86"},
 			},
-			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare, Entry: "weft-route-1fd417b47571bc71"}, Layouts: 1},
-			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare, Entry: "weft-route-005d89870ee6b110"}, Layouts: 1},
+			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare}, Layouts: 1},
+			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare}, Layouts: 1},
 			Calls: map[string]weftRouting.Call{
 				"Find-d2873bd2": weftRouting.ServerFunc(weftCalls0.Find),
 			},
@@ -51,19 +51,19 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 			Layouts: []weftRouting.Stage{
 				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, Entry: "weft-route-e276ac0e29ff9ae6", ID: "e276ac0e29ff9ae6"},
 			},
-			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare, Entry: "weft-route-1fd417b47571bc71"}, Layouts: 1},
-			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare, Entry: "weft-route-005d89870ee6b110"}, Layouts: 1},
+			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare}, Layouts: 1},
+			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare}, Layouts: 1},
 			Calls: map[string]weftRouting.Call{
 				"Find-d2873bd2": weftRouting.ServerFunc(weftCalls0.Find),
 			},
 		},
 		{
-			Pattern: "/search", Page: weftRouting.Stage{Prepare: weftRoute869398a4a6d02811Prepare, Entry: "weft-route-869398a4a6d02811"},
+			Pattern: "/search", Page: weftRouting.Stage{Prepare: weftRoute869398a4a6d02811Prepare},
 			Layouts: []weftRouting.Stage{
 				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, Entry: "weft-route-e276ac0e29ff9ae6", ID: "e276ac0e29ff9ae6"},
 			},
-			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare, Entry: "weft-route-1fd417b47571bc71"}, Layouts: 1},
-			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare, Entry: "weft-route-005d89870ee6b110"}, Layouts: 1},
+			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare}, Layouts: 1},
+			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare}, Layouts: 1},
 			Calls: map[string]weftRouting.Call{
 				"Find-d2873bd2": weftRouting.ServerFunc(weftCalls0.Find),
 			},
@@ -72,8 +72,8 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 		Layouts: []weftRouting.Stage{
 			weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, Entry: "weft-route-e276ac0e29ff9ae6", ID: "e276ac0e29ff9ae6"},
 		},
-		NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare, Entry: "weft-route-1fd417b47571bc71"}, Layouts: 1},
-		Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare, Entry: "weft-route-005d89870ee6b110"}, Layouts: 1},
+		NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare}, Layouts: 1},
+		Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare}, Layouts: 1},
 		Calls: map[string]weftRouting.Call{
 			"Find-d2873bd2": weftRouting.ServerFunc(weftCalls0.Find),
 		},

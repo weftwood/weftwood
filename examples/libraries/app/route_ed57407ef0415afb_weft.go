@@ -43,7 +43,7 @@ func weftRouteed57407ef0415afbPage(__weftW __weftIO.Writer, __weftProps weftRout
 	}
 	if __weftErr := /*line page.weft:23:2*/ Chart(__weftW, ChartProps{
 		/*line page.weft:23:8*/ Points: /*line page.weft:23:16*/ sales(),
-	}, __weftRender.NoChildren()); __weftErr != __weftOK {
+	}, __weftRender.NoChildren() /*line page.weft:23:36*/, __weftRender.IslandOptions{On: __weftRender.OnVisible}); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

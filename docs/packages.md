@@ -60,8 +60,15 @@ editor, a Leaflet map and a MapLibre globe.
 
 ## Large packages
 
-Load a large package with `import()`, so that the page does not wait for it. The
-reader can leave before it arrives:
+If an island is nothing without its package, such as a chart, load the whole island
+[when it is scrolled to](compiler.md#when-an-island-loads):
+
+```weft
+<Chart Points={sales()} weft:load="visible" />
+```
+
+If only a part of the island needs the package, load that with `import()`. The reader can
+leave before it arrives:
 
 ```ts
 let map

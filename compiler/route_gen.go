@@ -91,13 +91,17 @@ func generateRoutes(root string, compiled compileCache, check bool, report func(
 			fail(err)
 			return DevGenResult{}
 		}
-		client, err := importIslands(src, outputs[src.clientFile()], modules)
+		path, own := src.clientFile(), outputs[src.clientFile()]
+		if modules.ownLater {
+			path, own = src.entryFile(), nil
+		}
+		client, err := importIslands(src, own, modules)
 		if err != nil {
 			fail(err)
 			return DevGenResult{}
 		}
 		if client != nil {
-			outputs[src.clientFile()] = client
+			outputs[path] = client
 			src.entry = src.entryName()
 			islands = true
 		}

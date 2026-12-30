@@ -367,7 +367,7 @@ diagnostic on stderr. Filesystem and staleness messages still use plain text.
 | WEFT0007 | Warning | Missing `alt` on an image |
 | WEFT0008 | Error | Unsupported HTML context, an inline event handler, or a dynamic value in a specialized context |
 | WEFT0009 | Error | Client syntax outside an island or unsupported client declaration |
-| WEFT0010 | Error | Invalid or duplicate component name or prop declaration |
+| WEFT0010 | Error | Invalid or duplicate component name or prop declaration, or a misplaced `weft:load` |
 | WEFT0011 | Error | Markup nesting exceeded the 256-level parser limit |
 | WEFT0012 | Error | Invalid island props declaration, wire type, or JSON key |
 | WEFT0013 | Error | Expression or type outside the Go and browser subset, including invalid `sortBy` arguments |
@@ -867,7 +867,42 @@ component children, event bindings on the call, and calls in keyed rows
 or reactive branches where the browser would have to create their HTML.
 These placement and ownership errors use `WEFT0014`.
 
+### When an island loads
+
+An island starts with the page. If it is far down the page, or needs a large package, give
+it `weft:load` where a page or component uses it:
+
+```weft
+<Chart Points={data.Sales} weft:load="visible" />
+```
+
+| Value | The island starts |
+| --- | --- |
+| `visible` | shortly before it is scrolled into view: half a screen away |
+| `idle` | when the browser has nothing else to do |
+| `interaction` | when someone presses, types or moves the focus in it |
+
+Go writes its HTML in any case, so people and search engines see it at once. With
+file-based routes, the browser also downloads its code only then, npm packages included. A
+page with a chart of 25 kB further down starts 25 kB lighter. The code of an island loads with
+the page if another use of it there has no `weft:load`.
+
+- Someone can use an island before it has started. That starts it, whatever the value, and a
+  click on a `<button type="button">` runs when the code is there. A form is sent as if
+  there was no script, so it needs an `action` that works.
+- The code of a file loads as a whole. Put an island that loads later in its own file,
+  not beside one that the same page needs at once.
+- `weft:load` belongs on the island itself. On another component, Go reports too many
+  arguments. Inside an island, it works on `<server:Chart />` calls, not on components that
+  are part of the island.
+- `weft build -pages` and [budgets](build.md) count only what loads with the page.
+- If the code cannot load, the island sends a `weftwood:island-error` event and tries again
+  when someone uses it.
+
 ### Bundling
+
+With file-based routes, `weft build` finds the islands of each page, and there is nothing to
+declare. The rest of this section is for apps without them.
 
 Declare the generated TypeScript file as an entry in `weft.json`, or import
 it for its registration side effect in an eager entry before calling
@@ -875,7 +910,7 @@ it for its registration side effect in an eager entry before calling
 app's entry. A compiled module imports `@weftwood/runtime/dom` for its
 bindings. Bundles without compiled islands omit this module.
 
-To defer a source's island module, set `"deferred": true` in the entry config
+There, `weft:load` only says when an island starts. To defer a source's island module too, set `"deferred": true` in the entry config
 and use `render.IslandOptions{On: render.OnInteraction, Module: webassets.Build.URL("counter")}`
 when rendering the island. Emit the startup entry as a regular module
 script. For eager loading, put registration before startup in document

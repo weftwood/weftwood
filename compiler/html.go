@@ -9,6 +9,13 @@ import (
 
 const formFieldAttr = "weft:field"
 
+// loadAttr on the call of an island says when the browser activates it. An app
+// with file routes also downloads its code then.
+const loadAttr = "weft:load"
+
+// loadModes maps its values to constants of the render package.
+var loadModes = map[string]string{"visible": "OnVisible", "idle": "OnIdle", "interaction": "OnInteraction"}
+
 var headings = words("h1 h2 h3 h4 h5 h6")
 
 var voidTags = words("area base br col embed hr img input link meta param source track wbr")
@@ -94,6 +101,10 @@ func (p *parser) parseElement() (element, bool) {
 			p.error(attr.name.at, duplicateAttr, "duplicate attribute %q", attr.name.text)
 		}
 		seen[attr.name.text] = true
+		if attr.name.text == loadAttr && !svg {
+			el.load = p.loadMode(el, attr)
+			continue
+		}
 		el.attrs = append(el.attrs, attr)
 	}
 
@@ -194,6 +205,20 @@ func (p *parser) parseElement() (element, bool) {
 	return el, true
 }
 
+func (p *parser) loadMode(el element, a attribute) fragment {
+	switch {
+	case !el.call:
+		p.span(a.name, componentError, `weft:load belongs on an island component, such as <Chart weft:load="visible" />`)
+	case p.island && !el.server:
+		p.span(a.name, islandError, "the components inside an island load with it; put weft:load where the island itself is used")
+	case a.dynamic || a.bare || loadModes[a.value.text] == "":
+		p.span(a.name, componentError, `use weft:load="visible", "idle" or "interaction"; without it, the island loads with the page`)
+	default:
+		return a.value
+	}
+	return fragment{}
+}
+
 func isGLSLScript(el element) bool {
 	for _, a := range el.attrs {
 		if a.name.text == "lang" && !a.dynamic && !a.bare && a.value.text == "glsl" {
@@ -223,7 +248,7 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 		}
 	} else if el.call && strings.ToLower(name.text) == formFieldAttr {
 		p.span(name, formControlError, "weft:field={...} belongs on the control inside the component; pass it as a prop, such as Field={...}")
-	} else if !el.svg && (el.call && !token.IsIdentifier(name.text) ||
+	} else if !el.svg && name.text != loadAttr && (el.call && !token.IsIdentifier(name.text) ||
 		!el.call && strings.Contains(name.text, ":") && strings.ToLower(name.text) != formFieldAttr) {
 		p.error(name.at, syntaxError, "invalid attribute name %q", name.text)
 	}
@@ -236,7 +261,7 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 	if !p.take("=") {
 		p.i = end
 		a.bare = true
-		if !el.call && !el.svg && !booleanAttrs[name.text] && !optionalAttrs[name.text] && name.text != formFieldAttr {
+		if !el.call && !el.svg && !booleanAttrs[name.text] && !optionalAttrs[name.text] && name.text != formFieldAttr && name.text != loadAttr {
 			p.error(name.at, syntaxError, "attribute %q needs a quoted or dynamic value", name.text)
 		}
 		return a, true

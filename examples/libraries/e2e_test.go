@@ -5,7 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/input"
+	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 	"github.com/weftwood/weftwood/internal/navtest"
 )
@@ -84,6 +86,46 @@ func TestE2EChartState(t *testing.T) {
 	if before == after {
 		t.Error("the chart did not change with the state")
 	}
+	for _, problem := range b.Problems() {
+		t.Error(problem)
+	}
+}
+
+// The chart's code comes when the chart is about to be on screen.
+func TestE2EChartLoadsLate(t *testing.T) {
+	server := httptest.NewServer(newHandler())
+	t.Cleanup(server.Close)
+	b := navtest.New(t, time.Minute)
+	b.Run(emulation.SetDeviceMetricsOverride(800, 60, 1, false))
+	const loaded = `performance.getEntriesByType("resource").some((r) => r.name.includes("/page_weft.client-"))`
+	const settled = `new Promise((done) => setTimeout(done, 300)).then(() => true)`
+	var early bool
+	check := func(when string) {
+		t.Helper()
+		b.Run(chromedp.Evaluate(settled, nil, func(p *runtime.EvaluateParams) *runtime.EvaluateParams { return p.WithAwaitPromise(true) }))
+		if b.Eval(loaded, &early); early {
+			t.Error("the chart's code loaded " + when)
+		}
+	}
+
+	b.Load(server.URL + "/editor")
+	b.WaitJS(pages[1].ready)
+	b.Mark()
+	b.Do(chromedp.Click(`nav a[href="/"]`, chromedp.ByQuery))
+	b.WaitJS(`location.pathname === "/" && !!document.querySelector("section figure")`)
+	check("with a link to its page")
+	b.Load(server.URL + "/")
+	check("with its page")
+	b.Run(chromedp.Evaluate(`document.querySelector("section").scrollIntoView()`, nil))
+	b.WaitJS(pages[0].ready)
+	b.WaitJS(loaded)
+
+	// A click that comes first loads the code too, and counts.
+	b.Load(server.URL + "/")
+	check("after a reload")
+	b.Run(chromedp.Evaluate(`document.querySelector("section button").click()`, nil))
+	b.WaitJS(`document.querySelector("section button").getAttribute("aria-pressed") === "true"`)
+	b.WaitJS(pages[0].ready)
 	for _, problem := range b.Problems() {
 		t.Error(problem)
 	}

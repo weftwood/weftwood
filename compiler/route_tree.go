@@ -84,6 +84,12 @@ func (s *routeSource) goFile(root string) string {
 func (s *routeSource) clientFile() string {
 	return strings.TrimSuffix(s.path, ".weft") + "_weft.client.ts"
 }
+
+// entryFile is the browser entry of a route file whose own islands load later,
+// so that their module is not the entry itself.
+func (s *routeSource) entryFile() string {
+	return strings.TrimSuffix(s.path, ".weft") + "_entry_weft.client.ts"
+}
 func (s *routeSource) entryName() string { return "weft-route-" + s.id }
 
 type routeTree struct {
@@ -444,12 +450,14 @@ func RouteEntries(root string) (map[string]string, error) {
 		return nil, errors.New(diags[0].String())
 	}
 	for _, src := range tree.sources {
-		owned, err := hasHeader(src.clientFile(), routeHeader)
-		if err != nil {
-			return nil, err
-		}
-		if owned {
-			entries[src.entryName()] = src.clientFile()
+		for _, file := range []string{src.clientFile(), src.entryFile()} {
+			owned, err := hasHeader(file, routeHeader)
+			if err != nil {
+				return nil, err
+			}
+			if owned {
+				entries[src.entryName()] = file
+			}
 		}
 	}
 	if len(entries) != 0 {

@@ -226,6 +226,8 @@ island component Big(props BigProps) {
 func TestModuleNames(t *testing.T) {
 	for file, want := range map[string]string{
 		"app/edit/page_weft.client.ts":                      "app/edit/page.weft",
+		"app/edit/page_entry_weft.client.ts":                "app/edit/page.weft",
+		"ui/data_entry_weft.client.ts":                      "ui/data_entry.weft",
 		"client/main.js":                                    "client/main.js",
 		"weftwood:runtime.js":                               "@weftwood/runtime",
 		"app/routes_nav_weft.client.ts":                     "@weftwood/runtime",

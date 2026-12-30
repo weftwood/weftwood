@@ -304,6 +304,63 @@ test("lazy text fields keep native events and setup sees the live value and focu
   assert.equal(el.dataset.focused, "true");
 });
 
+test("a lazy island imports its code when it activates, and replays the click that did it", async () => {
+  let release, loads = 0;
+  const gate = new Promise((resolve) => (release = resolve));
+  rt.lazy(() => {
+    loads++;
+    return gate.then(() => {
+      for (const name of ["Later", "LaterToo"]) rt.island(name, (el) => {
+        el.dataset.clicks = "0";
+        el.firstElementChild.addEventListener("click", () => el.dataset.clicks++);
+      });
+    });
+  }, "Later", "LaterToo");
+  const markup = (name, on) => `<div data-island="${name}" data-on="${on}"><button type="button">SSR</button></div>`;
+  document.body.innerHTML = markup("Later", "interaction") + markup("LaterToo", "interaction") + markup("Unknown", "load");
+  const [first, second, unknown] = document.body.children;
+  rt.start();
+  assert.equal(loads, 0);
+  first.firstElementChild.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  await tick();
+  assert.equal(loads, 1); // before the click
+  first.firstElementChild.click();
+  first.firstElementChild.click();
+  await tick();
+  assert.deepEqual([loads, rt.isActive(first)], [1, false]);
+  release();
+  await eventually(() => rt.isActive(first));
+  assert.equal(first.dataset.clicks, "2");
+  assert.equal(rt.isActive(second), false);
+  second.firstElementChild.click(); // its code is there now
+  await tick();
+  assert.deepEqual([loads, second.dataset.clicks], [1, "1"]);
+  document.body.innerHTML = '<form data-island="LaterToo" data-on="interaction"><button>Send</button></form>';
+  const submit = new Event("submit", { bubbles: true, cancelable: true });
+  document.body.firstElementChild.dispatchEvent(submit);
+  assert.equal(submit.defaultPrevented, true); // it waits for the island, which needs no download
+  assert.equal(rt.isActive(unknown), false);
+});
+
+test("a lazy island whose code fails to load reports it and tries again", async () => {
+  let loads = 0;
+  rt.lazy(async () => {
+    if (++loads === 1) throw new Error("offline");
+    if (loads === 3) rt.island("Flaky", () => {});
+  }, "Flaky");
+  document.body.innerHTML = '<div data-island="Flaky"><button type="button">SSR</button></div>';
+  const el = document.body.firstElementChild, errors = [];
+  el.addEventListener("weftwood:island-error", (event) => errors.push(event.detail.message));
+  rt.start();
+  for (const count of [1, 2]) {
+    await eventually(() => errors.length === count);
+    await tick();
+    el.firstElementChild.click();
+  }
+  await eventually(() => rt.isActive(el));
+  assert.deepEqual([loads, errors], [3, ["offline", "weftwood: module did not register Flaky"]]);
+});
+
 test("ABI mismatch reports and leaves events alone", async () => {
   assert.equal(rt.ABI_VERSION, "0");
   document.body.innerHTML = '<div data-island="WrongABI" data-weft="999"><button>SSR</button></div>';
