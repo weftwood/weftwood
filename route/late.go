@@ -532,11 +532,12 @@ func (req *request) spliceSlots(c *lateCollector, onlySettled bool) error {
 			continue // inside the pending markup of a slot already handled
 		}
 		if onlySettled && !slot.node.isDone() {
+			moved := slot
 			out.Write(orig[pos:slot.start])
-			newStart := out.Len()
+			moved.start = out.Len()
 			out.Write(orig[slot.start:slot.end])
-			slot.start, slot.end = newStart, out.Len()
-			remaining = append(remaining, slot)
+			moved.end = out.Len()
+			remaining = append(remaining, moved)
 			pos = slot.end
 			continue
 		}
