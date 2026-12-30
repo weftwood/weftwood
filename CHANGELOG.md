@@ -3,7 +3,10 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
-## Unreleased
+## v0.7.1
+
+To upgrade: run `go get github.com/weftwood/weftwood@v0.7.1`, `weft update` and
+`weft build`, and deploy your app again.
 
 **Security**
 
@@ -11,7 +14,7 @@ change.
   anything from that page's file, even a constant. The call then ran only the layouts of the
   first page. So if a public page used something from the file of a page behind a login, anyone
   could call the functions of that page, unless they check the visitor themselves. This
-  affects v0.4.0 to v0.7.0. Upgrade and run `weft build`.
+  affects v0.4.0 to v0.7.0.
 
 ## v0.7.0
 
