@@ -135,7 +135,7 @@ func TestE2EChromeFormTimes(t *testing.T) {
 			continue
 		}
 		// A browser empties a field whose value has the wrong format.
-		if browser := answers[i].Value != "" && answers[i].Valid; browser != (problem == "") {
+		if browser := answers[i].Value != "" && answers[i].Valid; browser != (problem.Rule == "") {
 			t.Errorf("%+v: Chrome has %+v, the server says %q", q, answers[i], problem)
 		} else if browser {
 			accepted++

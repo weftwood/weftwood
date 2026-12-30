@@ -381,15 +381,15 @@ func weftRoutee0b31a2770191233EditFormForPage(r *__weftHTTP.Request) weftRoutee0
 }
 func weftRoutee0b31a2770191233EditFormSubmit(r *__weftHTTP.Request, input __weftURL.Values) (any, error) {
 	var values weftRoutee0b31a2770191233EditForm
-	errs := __weftRoute.NewFormErrors(weftRoutee0b31a2770191233EditFormFieldHandles[:])
+	errs := __weftRoute.NewFormErrors(r, weftRoutee0b31a2770191233EditFormFieldHandles[:])
 	fields := weftRoutee0b31a2770191233EditFormFieldNames()
 	if raw, ok := __weftRoute.ScalarFormValue(input["title"], true, false, &errs, fields.Title); ok {
 		values.Title = raw
-		errs.SetField(fields.Title, __weftRoute.CheckFormText(raw, 3, 80, nil, ""))
+		errs.Report(fields.Title, __weftRoute.CheckFormText(raw, 3, 80, nil, ""))
 	}
 	if raw, ok := __weftRoute.ScalarFormValue(input["text"], true, false, &errs, fields.Text); ok {
 		values.Text = raw
-		errs.SetField(fields.Text, __weftRoute.CheckFormText(raw, -1, 2000, nil, ""))
+		errs.Report(fields.Text, __weftRoute.CheckFormText(raw, -1, 2000, nil, ""))
 	}
 	if !errs.Any() {
 		if err := weftRoutee0b31a2770191233actionEdit(r, weftRoutee0b31a2770191233ParamsFor(r), values, &errs); err != nil {
@@ -444,7 +444,7 @@ func weftRoutee0b31a2770191233DeleteFormForPage(r *__weftHTTP.Request) weftRoute
 }
 func weftRoutee0b31a2770191233DeleteFormSubmit(r *__weftHTTP.Request, input __weftURL.Values) (any, error) {
 	var values weftRoutee0b31a2770191233DeleteForm
-	errs := __weftRoute.NewFormErrors(weftRoutee0b31a2770191233DeleteFormFieldHandles[:])
+	errs := __weftRoute.NewFormErrors(r, weftRoutee0b31a2770191233DeleteFormFieldHandles[:])
 	if !errs.Any() {
 		if err := weftRoutee0b31a2770191233actionDelete(r, weftRoutee0b31a2770191233ParamsFor(r), values, &errs); err != nil {
 			return nil, err

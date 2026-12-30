@@ -231,11 +231,11 @@ func weftRoute46da9b9139d6a483FormForPage(r *__weftHTTP.Request) weftRoute46da9b
 }
 func weftRoute46da9b9139d6a483FormSubmit(r *__weftHTTP.Request, input __weftURL.Values) (any, error) {
 	var values weftRoute46da9b9139d6a483Form
-	errs := __weftRoute.NewFormErrors(weftRoute46da9b9139d6a483FormFieldHandles[:])
+	errs := __weftRoute.NewFormErrors(r, weftRoute46da9b9139d6a483FormFieldHandles[:])
 	fields := weftRoute46da9b9139d6a483FormFieldNames()
 	if raw, ok := __weftRoute.ScalarFormValue(input["email"], true, false, &errs, fields.Email); ok {
 		values.Email = raw
-		errs.SetField(fields.Email, __weftRoute.CheckFormText(raw, -1, 254, nil, "email"))
+		errs.Report(fields.Email, __weftRoute.CheckFormText(raw, -1, 254, nil, "email"))
 	}
 	if !errs.Any() {
 		if err := weftRoute46da9b9139d6a483action(r, weftRoute46da9b9139d6a483ParamsFor(r), values, &errs); err != nil {

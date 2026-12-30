@@ -1,9 +1,11 @@
 package route
 
 import (
+	"cmp"
 	"encoding"
 	"math"
 	"math/big"
+	"net/http"
 	"net/url"
 	"regexp"
 	"slices"
@@ -13,19 +15,30 @@ import (
 )
 
 const (
-	formRequired   = "This field is required."
-	formDuplicate  = "Submit only one value for this field."
-	formConversion = "Enter a valid value."
-	formTooShort   = "Enter a longer value."
-	formTooLong    = "Enter a shorter value."
-	formPattern    = "Enter a value in the requested format."
-	formEmail      = "Enter an email address."
-	formURL        = "Enter an absolute URL."
-	formMin        = "Enter a higher value."
-	formMax        = "Enter a lower value."
-	formStep       = "Enter a value on the required step."
-	formColor      = "Enter a color such as #1e90ff."
+	formRequired = "This field is required."
+	formInvalid  = "Enter a valid value."
 )
+
+// FormProblem says what is wrong with a submitted field.
+type FormProblem struct {
+	// Rule is the struct tag that the value breaks: "required", "minlength",
+	// "maxlength", "pattern", "type", "min", "max", "step", "maxsize" or "accept".
+	// It is "type" also for a value that does not fit the Go type of the field,
+	// "single" for several values where the form has one, and any other text for a
+	// rule of your own.
+	Rule string
+
+	// Type is the type of the input, such as "email", "number" or "date", for the
+	// rules type, min, max and step.
+	Type string
+
+	// Limit is the value of a minlength, maxlength, min, max, step or accept tag,
+	// such as "3", and the number of bytes of a maxsize tag.
+	Limit string
+
+	// Message is the text in English.
+	Message string
+}
 
 // Field identifies a declared field of a particular form. Use the handles
 // generated for that form.
@@ -41,11 +54,29 @@ type FormErrors struct {
 	valid  []Field
 	fields map[Field]string
 	form   string
+	r      *http.Request
 }
 
 // NewFormErrors binds errors to a form's declared handles. It is for generated
 // decoders, which pass a shared, immutable slice of handles.
-func NewFormErrors(fields []Field) FormErrors { return FormErrors{valid: fields} }
+func NewFormErrors(r *http.Request, fields []Field) FormErrors {
+	return FormErrors{valid: fields, r: r}
+}
+
+// Report records a problem in the words of Options.FormMessage, like the built-in
+// checks do. Validate methods and actions can use it with rules of their own. The
+// result tells if the value is fine, which means that p has no Rule.
+func (e *FormErrors) Report(field Field, p FormProblem) bool {
+	if p.Rule == "" {
+		return true
+	}
+	message := p.Message
+	if s := stateFromRequest(e.r); s != nil && s.formMessage != nil {
+		message = cmp.Or(s.formMessage(e.r, p), message)
+	}
+	e.SetField(field, cmp.Or(message, formInvalid)) // without a text, the form would pass
+	return false
+}
 
 // SetField records the first nonempty message for a declared field. For an
 // unrecognized handle, it sets the form-wide message if it is empty.
@@ -82,11 +113,11 @@ func (e *FormErrors) Any() bool { return e.form != "" || len(e.fields) != 0 }
 func ScalarFormValue(values []string, required, checkbox bool, errs *FormErrors, field Field) (string, bool) {
 	switch {
 	case len(values) > 1:
-		errs.SetField(field, formDuplicate)
+		errs.Report(field, FormProblem{Rule: "single", Message: "Submit only one value for this field."})
 	case len(values) == 1 && (values[0] != "" || checkbox):
 		return values[0], true
 	case required:
-		errs.SetField(field, formRequired)
+		errs.Report(field, FormProblem{Rule: "required", Message: formRequired})
 	}
 	return "", false
 }
@@ -94,13 +125,15 @@ func ScalarFormValue(values []string, required, checkbox bool, errs *FormErrors,
 // CheckFormList applies required to a repeated field.
 func CheckFormList(values []string, required bool, errs *FormErrors, field Field) {
 	if required && len(values) == 0 {
-		errs.SetField(field, formRequired)
+		errs.Report(field, FormProblem{Rule: "required", Message: formRequired})
 	}
 }
 
 // InvalidFormValue records a conversion error without exposing the input or
 // the underlying parser's error message.
-func (e *FormErrors) InvalidFormValue(field Field) { e.SetField(field, formConversion) }
+func (e *FormErrors) InvalidFormValue(field Field, inputType string) {
+	e.Report(field, FormProblem{Rule: "type", Type: inputType, Message: formInvalid})
+}
 
 var (
 	htmlEmail  = regexp.MustCompile("\\A[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\\z")
@@ -110,41 +143,52 @@ var (
 )
 
 // CheckFormText applies the generated constraints to a nonempty string.
-func CheckFormText(value string, minlength, maxlength int, pattern *regexp.Regexp, inputType string) string {
+func CheckFormText(value string, minlength, maxlength int, pattern *regexp.Regexp, inputType string) FormProblem {
 	if minlength >= 0 || maxlength >= 0 {
 		length := formLength(value)
 		switch {
 		case minlength >= 0 && length < minlength:
-			return formTooShort
+			return FormProblem{Rule: "minlength", Limit: strconv.Itoa(minlength), Message: "Enter at least " + characters(minlength) + "."}
 		case maxlength >= 0 && length > maxlength:
-			return formTooLong
+			return FormProblem{Rule: "maxlength", Limit: strconv.Itoa(maxlength), Message: "Enter at most " + characters(maxlength) + "."}
 		}
 	}
 	if pattern != nil && !pattern.MatchString(value) {
-		return formPattern
+		return FormProblem{Rule: "pattern", Message: "Enter a value in the requested format."}
 	}
+	wrong := FormProblem{Rule: "type", Type: inputType}
 	switch inputType {
 	case "color":
 		if !htmlColor.MatchString(value) {
-			return formColor
+			wrong.Message = "Enter a color such as #1e90ff."
+			return wrong
 		}
 	case "email":
 		if !htmlEmail.MatchString(value) {
-			return formEmail
+			wrong.Message = "Enter an email address."
+			return wrong
 		}
 	case "url":
+		wrong.Message = "Enter an absolute URL."
 		u, err := url.Parse(value)
 		if err != nil || !u.IsAbs() || strings.ContainsAny(value, " \t\r\n") {
-			return formURL
+			return wrong
 		}
 		switch strings.ToLower(u.Scheme) {
 		case "http", "https", "ftp", "ws", "wss":
 			if u.Hostname() == "" {
-				return formURL
+				return wrong
 			}
 		}
 	}
-	return ""
+	return FormProblem{}
+}
+
+func characters(n int) string {
+	if n == 1 {
+		return "1 character"
+	}
+	return strconv.Itoa(n) + " characters"
 }
 
 // formLength counts UTF-16 code units, as HTML minlength and maxlength do.
@@ -220,14 +264,17 @@ func ParseFormInteger(raw string) (string, bool) {
 	return digits, true
 }
 
+const formStep = "Enter a value on the required step."
+
 // FormNumberRule holds immutable numeric bounds and a step for a generated field.
 type FormNumberRule struct {
-	min, max, step *big.Rat
+	min, max, step             *big.Rat
+	minText, maxText, stepText string
 }
 
 // NewFormNumberRule parses numeric constraints checked by the generator.
 func NewFormNumberRule(min, max, step string) FormNumberRule {
-	var rule FormNumberRule
+	rule := FormNumberRule{minText: min, maxText: max, stepText: step}
 	rule.min, _ = new(big.Rat).SetString(min)
 	rule.max, _ = new(big.Rat).SetString(max)
 	rule.step, _ = new(big.Rat).SetString(step)
@@ -236,22 +283,22 @@ func NewFormNumberRule(min, max, step string) FormNumberRule {
 
 // Check validates a finite, canonical numeric value without rounding integer
 // bounds or using a floating-point remainder for decimal steps.
-func (r FormNumberRule) Check(value string) string {
+func (r FormNumberRule) Check(value string) FormProblem {
 	n, _ := new(big.Rat).SetString(value)
 	switch {
 	case r.min != nil && n.Cmp(r.min) < 0:
-		return formMin
+		return FormProblem{"min", "number", r.minText, "Enter " + r.minText + " or more."}
 	case r.max != nil && n.Cmp(r.max) > 0:
-		return formMax
+		return FormProblem{"max", "number", r.maxText, "Enter " + r.maxText + " or less."}
 	case r.step != nil:
 		if r.min != nil {
 			n.Sub(n, r.min)
 		}
 		if !n.Quo(n, r.step).IsInt() {
-			return formStep
+			return FormProblem{"step", "number", r.stepText, formStep}
 		}
 	}
-	return ""
+	return FormProblem{}
 }
 
 // formTimes describes the values browsers submit for each type of input.
@@ -304,11 +351,13 @@ type FormTimeRule struct {
 	min, max  time.Time
 	base      time.Time // where steps start
 	step      int64     // in milliseconds, or 0
+
+	minText, maxText, stepText string
 }
 
 // NewFormTimeRule parses constraints checked by the generator.
 func NewFormTimeRule(inputType, min, max, step string) FormTimeRule {
-	rule := FormTimeRule{inputType: inputType, base: time.Unix(0, 0)}
+	rule := FormTimeRule{inputType: inputType, base: time.Unix(0, 0), minText: min, maxText: max, stepText: step}
 	if inputType == "time" {
 		rule.base, _ = ParseFormTime(inputType, "00:00")
 	}
@@ -324,21 +373,21 @@ func NewFormTimeRule(inputType, min, max, step string) FormTimeRule {
 	return rule
 }
 
-// Parse returns the submitted time, or a message if it breaks the rule.
-func (r FormTimeRule) Parse(raw string) (time.Time, string) {
+// Parse returns the submitted time, or what is wrong with it.
+func (r FormTimeRule) Parse(raw string) (time.Time, FormProblem) {
 	t, ok := ParseFormTime(r.inputType, raw)
 	noun := formTimes[r.inputType].noun
 	switch {
 	case !ok:
-		return t, "Enter a " + noun + "."
+		return t, FormProblem{"type", r.inputType, "", "Enter a " + noun + "."}
 	case !r.min.IsZero() && t.Before(r.min):
-		return t, "Enter a later " + noun + "."
+		return t, FormProblem{"min", r.inputType, r.minText, "Enter a later " + noun + "."}
 	case !r.max.IsZero() && t.After(r.max):
-		return t, "Enter an earlier " + noun + "."
+		return t, FormProblem{"max", r.inputType, r.maxText, "Enter an earlier " + noun + "."}
 	case r.step != 0 && (t.UnixMilli()-r.base.UnixMilli())%r.step != 0:
-		return t, formStep
+		return t, FormProblem{"step", r.inputType, r.stepText, formStep}
 	}
-	return t, ""
+	return t, FormProblem{}
 }
 
 // ParseFormText decodes a generated field that implements TextUnmarshaler.

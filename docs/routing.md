@@ -450,6 +450,45 @@ or `2026-12-31T18:30`. A `step` counts days for a date and seconds for the other
 Without one, the browser asks for whole days or minutes, and the server does not
 check it. For limits that depend on today, use the form's `Validate` method.
 
+### Error messages in other words or languages
+
+Browsers show their own messages, in the visitor's language, for most mistakes. The
+server's messages appear when a check runs only there. They are in English. To
+change them, set `FormMessage`:
+
+```go
+app.Routes(route.Options{
+    FormMessage: func(r *http.Request, p route.FormProblem) string {
+        if language(r) != "de" {
+            return "" // keeps p.Message, the English text
+        }
+        switch p.Rule {
+        case "required":
+            return "Bitte ausfüllen."
+        case "minlength":
+            return "Mindestens " + p.Limit + " Zeichen."
+        }
+        return "Bitte prüfen."
+    },
+})
+```
+
+`Rule` is the name of the struct tag that the value breaks: `required`, `minlength`,
+`maxlength`, `pattern`, `type`, `min`, `max`, `step`, `maxsize` or `accept`. `Limit` is the
+value of the tag, and `Type` the type of the input, such as `email` or `date`. The rule is
+`single` when a field came several times but the form has one value.
+
+Messages that you set with `errs.SetField` stay as they are. To word those in the same
+place, report a rule of your own in `Validate` or an action:
+
+```go
+func (f Form) Validate(errs *route.FormErrors) {
+    if f.End.Before(f.Start) {
+        errs.Report(FormFieldNames().End, route.FormProblem{Rule: "order", Message: "Choose a later end."})
+    }
+}
+```
+
 Browsers send no time zone, so a decoded `time.Time` holds the submitted date and
 clock time in UTC. To read it in another zone, use
 `time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), 0, zone)`.

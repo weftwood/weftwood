@@ -32,6 +32,7 @@ type reqState struct {
 	stage       int32
 	errorStatus int32
 	inLayout    bool
+	formMessage func(*http.Request, FormProblem) string
 }
 
 func (s *reqState) Value(key any) any {

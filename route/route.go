@@ -46,6 +46,10 @@ type Options struct {
 	// MaxFormBytes limits an action request body. Nonpositive uses 1 MiB.
 	MaxFormBytes int64
 
+	// FormMessage words what is wrong with a submitted field, for example in the
+	// language of the visitor. An empty result keeps the English text.
+	FormMessage func(r *http.Request, p FormProblem) string
+
 	// MaxUploadBytes limits a multipart request body for actions that declare
 	// route.File fields. Nonpositive uses 32 MiB.
 	MaxUploadBytes int64
@@ -542,6 +546,7 @@ type request struct {
 func (req *request) init(rt *router, r *http.Request, rb *renderBuf) {
 	req.rt = rt
 	req.r, req.state = withState(r)
+	req.state.formMessage = rt.opts.FormMessage
 	req.rb = rb
 	req.buf = &rb.buf
 	req.document = Document{opts: &rt.opts, buf: &rb.buf, headStart: -1, headEnd: -1}

@@ -176,12 +176,12 @@ func weftRouteed57407ef0415afbFormForPage(r *__weftHTTP.Request) weftRouteed5740
 }
 func weftRouteed57407ef0415afbFormSubmit(r *__weftHTTP.Request, input __weftURL.Values) (any, error) {
 	var values weftRouteed57407ef0415afbForm
-	errs := __weftRoute.NewFormErrors(weftRouteed57407ef0415afbFormFieldHandles[:])
+	errs := __weftRoute.NewFormErrors(r, weftRouteed57407ef0415afbFormFieldHandles[:])
 	fields := weftRouteed57407ef0415afbFormFieldNames()
 	files := __weftRoute.SubmittedFiles(r)
 	if raw, ok := __weftRoute.ScalarFormValue(input["caption"], true, false, &errs, fields.Caption); ok {
 		values.Caption = raw
-		errs.SetField(fields.Caption, __weftRoute.CheckFormText(raw, -1, 120, nil, ""))
+		errs.Report(fields.Caption, __weftRoute.CheckFormText(raw, -1, 120, nil, ""))
 	}
 	if parsed, ok := __weftRoute.SingleFormFile(files["avatar"], true, 2000000, weftRouteed57407ef0415afbForm_AvatarAccept, &errs, fields.Avatar); ok {
 		values.Avatar = parsed

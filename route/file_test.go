@@ -244,12 +244,12 @@ func TestMultipartFileParsing(t *testing.T) {
 			t.Fatalf("values=%v files=%v", values, files)
 		}
 		field := GeneratedFormField("avatar")
-		errs := NewFormErrors([]Field{field})
+		errs := NewFormErrors(nil, []Field{field})
 		f, ok := SingleFormFile(files["avatar"], true, 1<<20, []string{"image/png"}, &errs, field)
 		if ok || !f.Empty() || errs.Field(field) != formRequired {
 			t.Fatalf("required empty file: ok=%t empty=%t err=%q", ok, f.Empty(), errs.Field(field))
 		}
-		errs2 := NewFormErrors([]Field{field})
+		errs2 := NewFormErrors(nil, []Field{field})
 		f2, ok2 := SingleFormFile(files["avatar"], false, 1<<20, []string{"image/png"}, &errs2, field)
 		if ok2 || !f2.Empty() || errs2.Any() {
 			t.Fatalf("optional empty file: ok=%t empty=%t err=%q", ok2, f2.Empty(), errs2.Field(field))
@@ -298,9 +298,9 @@ func TestMultipartFileParsing(t *testing.T) {
 			t.Fatalf("oversized single file left temp files behind: %v", entries)
 		}
 		field := GeneratedFormField("avatar")
-		errs := NewFormErrors([]Field{field})
+		errs := NewFormErrors(nil, []Field{field})
 		f, ok := SingleFormFile(files["avatar"], true, maxSize, []string{"image/png"}, &errs, field)
-		if ok || !f.Empty() || errs.Field(field) != formFileTooLarge {
+		if ok || !f.Empty() || errs.Field(field) != "Choose a smaller file." {
 			t.Fatalf("oversize validation: ok=%t err=%q", ok, errs.Field(field))
 		}
 		if _, err := files["avatar"][0].Open(); !errors.Is(err, ErrNoFile) {
@@ -362,9 +362,9 @@ func TestMultipartFileParsing(t *testing.T) {
 			t.Fatalf("sniffing failed: client=%q sniffed=%q", f.ClientContentType, f.ContentType)
 		}
 		field := GeneratedFormField("avatar")
-		errs := NewFormErrors([]Field{field})
+		errs := NewFormErrors(nil, []Field{field})
 		_, ok := SingleFormFile(files["avatar"], true, 1<<20, []string{"image/png", "image/jpeg"}, &errs, field)
-		if ok || errs.Field(field) != formFileType {
+		if ok || errs.Field(field) != "Choose a file of an accepted type." {
 			t.Fatalf("spoof accepted: ok=%t err=%q", ok, errs.Field(field))
 		}
 	})
@@ -544,27 +544,27 @@ func TestSingleAndMultiFormFileHelpers(t *testing.T) {
 	field := GeneratedFormField("files")
 
 	// SingleFormFile rejects multiple files.
-	errs := NewFormErrors([]Field{field})
-	if _, ok := SingleFormFile([]File{f1, f2}, true, 0, nil, &errs, field); ok || errs.Field(field) != formFileMultiple {
+	errs := NewFormErrors(nil, []Field{field})
+	if _, ok := SingleFormFile([]File{f1, f2}, true, 0, nil, &errs, field); ok || errs.Field(field) != "Submit only one file for this field." {
 		t.Fatalf("duplicate single file: ok=%t err=%q", ok, errs.Field(field))
 	}
 
 	// MultiFormFiles accepts multiple matching files.
-	errs = NewFormErrors([]Field{field})
+	errs = NewFormErrors(nil, []Field{field})
 	got := MultiFormFiles([]File{f1, f2}, true, 500, []string{"image/*"}, &errs, field)
 	if errs.Any() || !slices.EqualFunc(got, []File{f1, f2}, func(a, b File) bool { return a.Name == b.Name }) {
 		t.Fatalf("MultiFormFiles valid: got=%+v errs=%v", got, errs.Any())
 	}
 
 	// MultiFormFiles rejects if any file fails accept.
-	errs = NewFormErrors([]Field{field})
+	errs = NewFormErrors(nil, []Field{field})
 	got = MultiFormFiles([]File{f1, fBad}, true, 500, []string{"image/*"}, &errs, field)
-	if got != nil || errs.Field(field) != formFileType {
+	if got != nil || errs.Field(field) != "Choose a file of an accepted type." {
 		t.Fatalf("MultiFormFiles bad type: got=%+v err=%q", got, errs.Field(field))
 	}
 
 	// MultiFormFiles rejects missing when required.
-	errs = NewFormErrors([]Field{field})
+	errs = NewFormErrors(nil, []Field{field})
 	got = MultiFormFiles(nil, true, 500, []string{"image/*"}, &errs, field)
 	if got != nil || errs.Field(field) != formRequired {
 		t.Fatalf("MultiFormFiles required: got=%+v err=%q", got, errs.Field(field))

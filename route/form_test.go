@@ -1,6 +1,8 @@
 package route
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -9,7 +11,7 @@ import (
 func TestFormErrorsFieldHandles(t *testing.T) {
 	title := GeneratedFormField("title")
 	foreign := GeneratedFormField("title")
-	errs := NewFormErrors([]Field{title})
+	errs := NewFormErrors(nil, []Field{title})
 	errs.SetField(foreign, "")
 	if errs.Any() {
 		t.Fatal("empty message created an error")
@@ -29,7 +31,7 @@ func TestFormErrorsFieldHandles(t *testing.T) {
 		{"zero handle", Field{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			errs := NewFormErrors([]Field{title})
+			errs := NewFormErrors(nil, []Field{title})
 			errs.SetField(tc.field, "The title is invalid.")
 			errs.SetField(tc.field, "This must be ignored.")
 			if got := errs.Form(); got != "The title is invalid." || !errs.Any() {
@@ -65,14 +67,14 @@ func TestFormLengthMatchesHTML(t *testing.T) {
 			t.Errorf("formLength(%q) = %d, want %d", tc.value, got, tc.want)
 		}
 	}
-	if msg := CheckFormText("😀😀", 3, -1, nil, ""); msg != "" {
-		t.Errorf("two emoji are 4 code units and satisfy minlength 3, got %q", msg)
+	if msg := CheckFormText("😀😀", 3, -1, nil, ""); msg.Rule != "" {
+		t.Errorf("two emoji are 4 code units and satisfy minlength 3, got %+v", msg)
 	}
-	if msg := CheckFormText(strings.Repeat("a\r\n", 1000), -1, 2000, nil, ""); msg != "" {
-		t.Errorf("a textarea of 2000 units with CRLF breaks should satisfy maxlength 2000, got %q", msg)
+	if msg := CheckFormText(strings.Repeat("a\r\n", 1000), -1, 2000, nil, ""); msg.Rule != "" {
+		t.Errorf("a textarea of 2000 units with CRLF breaks should satisfy maxlength 2000, got %+v", msg)
 	}
-	if msg := CheckFormText(strings.Repeat("😀", 1001), -1, 2001, nil, ""); msg != formTooLong {
-		t.Errorf("1001 emoji are 2002 code units, got %q", msg)
+	if msg := CheckFormText(strings.Repeat("😀", 1001), -1, 2001, nil, ""); msg.Rule != "maxlength" || msg.Limit != "2001" {
+		t.Errorf("1001 emoji are 2002 code units, got %+v", msg)
 	}
 }
 
@@ -120,7 +122,7 @@ func TestFormTimeRule(t *testing.T) {
 		{"time", "08:10", "", "900", "08:25", ""},
 		{"datetime-local", "2026-01-05T10:00", "", "", "2026-01-05T09:59:59.999", "Enter a later date and time."},
 	} {
-		if _, got := NewFormTimeRule(tc.inputType, tc.min, tc.max, tc.step).Parse(tc.raw); got != tc.want {
+		if _, got := NewFormTimeRule(tc.inputType, tc.min, tc.max, tc.step).Parse(tc.raw); got.Message != tc.want {
 			t.Errorf("%+v: got %q", tc, got)
 		}
 	}
@@ -144,6 +146,51 @@ func TestInitialFormTime(t *testing.T) {
 		}
 		if _, ok := ParseFormTime(tc.inputType, got); got != "" && !ok {
 			t.Errorf("%q cannot be submitted again", got)
+		}
+	}
+}
+
+func TestFormMessage(t *testing.T) {
+	title := GeneratedFormField("title")
+	for _, tc := range []struct {
+		name    string
+		problem FormProblem
+		message string // of the app
+		want    string
+	}{
+		{"nothing is wrong", FormProblem{Message: "unused"}, "x", ""},
+		{"the app's words", FormProblem{Rule: "minlength", Limit: "3", Message: "Too short."}, "Mindestens 3", "Mindestens 3"},
+		{"the English text", FormProblem{Rule: "own", Message: "Too short."}, "", "Too short."},
+		{"a rule without a text", FormProblem{Rule: "own"}, "", "Enter a valid value."},
+	} {
+		r, state := withState(httptest.NewRequest("POST", "/", nil))
+		var got FormProblem
+		state.formMessage = func(_ *http.Request, p FormProblem) string { got = p; return tc.message }
+		errs := NewFormErrors(r, []Field{title})
+		if ok := errs.Report(title, tc.problem); ok != (tc.want == "") || errs.Field(title) != tc.want {
+			t.Errorf("%s: %t, %q", tc.name, ok, errs.Field(title))
+		}
+		if tc.want != "" && got != tc.problem {
+			t.Errorf("%s: the app got %+v", tc.name, got)
+		}
+	}
+	var errs FormErrors // as in a test of a Validate method
+	errs.Report(Field{}, FormProblem{Rule: "own", Message: "Wrong."})
+	if errs.Form() != "Wrong." {
+		t.Error(errs.Form())
+	}
+	for _, tc := range []struct{ got, want FormProblem }{
+		{NewFormNumberRule("1", "", "").Check("0"), FormProblem{"min", "number", "1", "Enter 1 or more."}},
+		{NewFormNumberRule("", "9.5", "").Check("10"), FormProblem{"max", "number", "9.5", "Enter 9.5 or less."}},
+		{NewFormNumberRule("", "", ".5").Check("0.7"), FormProblem{"step", "number", ".5", formStep}},
+		{CheckFormText("", 1, -1, nil, ""), FormProblem{"minlength", "", "1", "Enter at least 1 character."}},
+		{CheckFormText("x", -1, -1, nil, "email"), FormProblem{"type", "email", "", "Enter an email address."}},
+		{checkFormFile(File{Size: 11}, 10, nil), FormProblem{"maxsize", "", "10", "Choose a smaller file."}},
+		{checkFormFile(File{ContentType: "text/plain"}, 0, []string{"image/png", "image/jpeg"}),
+			FormProblem{"accept", "", "image/png, image/jpeg", "Choose a file of an accepted type."}},
+	} {
+		if tc.got != tc.want {
+			t.Errorf("got %+v, want %+v", tc.got, tc.want)
 		}
 	}
 }

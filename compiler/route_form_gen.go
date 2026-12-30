@@ -81,7 +81,7 @@ func writeRouteForm(b *strings.Builder, src *routeSource, a routeAction, prefix 
 	fmt.Fprintf(b, "s.URL = Action.%s(%s).%s()\ns.Enctype = %q\nreturn s\n}\n",
 		pathMethod(src.node.segments), strings.Join(args, ", "), a.method, enctype)
 
-	fmt.Fprintf(b, "func %sSubmit(r *%sHTTP.Request, input %sURL.Values) (any, error) {\nvar values %s\nerrs := %sRoute.NewFormErrors(%sFieldHandles[:])\n",
+	fmt.Fprintf(b, "func %sSubmit(r *%sHTTP.Request, input %sURL.Values) (any, error) {\nvar values %s\nerrs := %sRoute.NewFormErrors(r, %sFieldHandles[:])\n",
 		base, prefix, prefix, a.form, prefix, base)
 	if len(a.fields) != 0 {
 		fmt.Fprintf(b, "fields := %s()\n", a.fieldNames)
@@ -297,13 +297,13 @@ func writeFormFieldParser(b *strings.Builder, base string, f formField, prefix s
 		raw, prefix, f.key, f.required, f.kind == "bool", f.name)
 	checkText := func() {
 		if f.temporal() {
-			fmt.Fprintf(b, "_, problem := %s_%sTime.Parse(raw)\nerrs.SetField(fields.%s, problem)\n", base, f.name, f.name)
+			fmt.Fprintf(b, "_, problem := %s_%sTime.Parse(raw)\nerrs.Report(fields.%s, problem)\n", base, f.name, f.name)
 		} else if f.minLength >= 0 || f.maxLength >= 0 || f.pattern != "" || f.inputType == "email" || f.inputType == "url" || f.inputType == "color" {
 			pattern := "nil"
 			if f.pattern != "" {
 				pattern = base + "_" + f.name + "Pattern"
 			}
-			fmt.Fprintf(b, "errs.SetField(fields.%s, %sRoute.CheckFormText(raw, %d, %d, %s, %q))\n",
+			fmt.Fprintf(b, "errs.Report(fields.%s, %sRoute.CheckFormText(raw, %d, %d, %s, %q))\n",
 				f.name, prefix, f.minLength, f.maxLength, pattern, f.inputType)
 		}
 	}
@@ -323,7 +323,7 @@ func writeFormFieldParser(b *strings.Builder, base string, f formField, prefix s
 		if !f.optional {
 			target = "parsed"
 		}
-		fmt.Fprintf(b, "if !%sRoute.%s(&%s, raw) {\nerrs.InvalidFormValue(fields.%s)\n} else {\n", prefix, fn, target, f.name)
+		fmt.Fprintf(b, "if !%sRoute.%s(&%s, raw) {\nerrs.InvalidFormValue(fields.%s, %q)\n} else {\n", prefix, fn, target, f.name, f.inputType)
 		if !f.optional {
 			fmt.Fprintf(b, "%s = parsed\n", dst)
 		}
@@ -334,8 +334,8 @@ func writeFormFieldParser(b *strings.Builder, base string, f formField, prefix s
 		if f.optional {
 			value = "&parsed"
 		}
-		fmt.Fprintf(b, "parsed, problem := %s_%sTime.Parse(raw)\nif problem == \"\" {\n%s = %s\n}\nerrs.SetField(fields.%s, problem)\n",
-			base, f.name, dst, value, f.name)
+		fmt.Fprintf(b, "parsed, problem := %s_%sTime.Parse(raw)\nif errs.Report(fields.%s, problem) {\n%s = %s\n}\n",
+			base, f.name, f.name, dst, value)
 	case f.number():
 		writeFormNumberParser(b, base, dst, f, prefix)
 	}
@@ -357,7 +357,7 @@ func writeFormNumberParser(b *strings.Builder, base, dst string, f formField, pr
 		}
 		b.WriteString("valid = valid && err == nil\n")
 	}
-	fmt.Fprintf(b, "if !valid {\nerrs.InvalidFormValue(fields.%s)\n} else {\n", f.name)
+	fmt.Fprintf(b, "if !valid {\nerrs.InvalidFormValue(fields.%s, \"number\")\n} else {\n", f.name)
 	value := "parsed"
 	if f.optional {
 		value = "&parsed"
@@ -373,7 +373,7 @@ func writeFormNumberParser(b *strings.Builder, base, dst string, f formField, pr
 		case "float64":
 			canonical = fmt.Sprintf("%sStrconv.FormatFloat(parsed, 'g', -1, 64)", prefix)
 		}
-		fmt.Fprintf(b, "errs.SetField(fields.%s, %s_%sNumber.Check(%s))\n", f.name, base, f.name, canonical)
+		fmt.Fprintf(b, "errs.Report(fields.%s, %s_%sNumber.Check(%s))\n", f.name, base, f.name, canonical)
 	}
 	b.WriteString("}\n")
 }

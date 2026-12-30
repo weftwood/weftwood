@@ -342,12 +342,12 @@ func weftRoute119839b85dbb87f8FormForPage(r *__weftHTTP.Request) weftRoute119839
 }
 func weftRoute119839b85dbb87f8FormSubmit(r *__weftHTTP.Request, input __weftURL.Values) (any, error) {
 	var values weftRoute119839b85dbb87f8Form
-	errs := __weftRoute.NewFormErrors(weftRoute119839b85dbb87f8FormFieldHandles[:])
+	errs := __weftRoute.NewFormErrors(r, weftRoute119839b85dbb87f8FormFieldHandles[:])
 	fields := weftRoute119839b85dbb87f8FormFieldNames()
 	files := __weftRoute.SubmittedFiles(r)
 	if raw, ok := __weftRoute.ScalarFormValue(input["caption"], true, false, &errs, fields.Caption); ok {
 		values.Caption = raw
-		errs.SetField(fields.Caption, __weftRoute.CheckFormText(raw, 2, 80, nil, ""))
+		errs.Report(fields.Caption, __weftRoute.CheckFormText(raw, 2, 80, nil, ""))
 	}
 	if parsed, ok := __weftRoute.SingleFormFile(files["image"], true, 2000000, weftRoute119839b85dbb87f8Form_ImageAccept, &errs, fields.Image); ok {
 		values.Image = parsed

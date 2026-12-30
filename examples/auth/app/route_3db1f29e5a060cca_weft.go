@@ -262,11 +262,11 @@ func weftRoute3db1f29e5a060ccaFormForPage(r *__weftHTTP.Request) weftRoute3db1f2
 }
 func weftRoute3db1f29e5a060ccaFormSubmit(r *__weftHTTP.Request, input __weftURL.Values) (any, error) {
 	var values weftRoute3db1f29e5a060ccaForm
-	errs := __weftRoute.NewFormErrors(weftRoute3db1f29e5a060ccaFormFieldHandles[:])
+	errs := __weftRoute.NewFormErrors(r, weftRoute3db1f29e5a060ccaFormFieldHandles[:])
 	fields := weftRoute3db1f29e5a060ccaFormFieldNames()
 	if raw, ok := __weftRoute.ScalarFormValue(input["password"], true, false, &errs, fields.Password); ok {
 		values.Password = raw
-		errs.SetField(fields.Password, __weftRoute.CheckFormText(raw, 8, 1024, nil, "password"))
+		errs.Report(fields.Password, __weftRoute.CheckFormText(raw, 8, 1024, nil, "password"))
 	}
 	if !errs.Any() {
 		if err := weftRoute3db1f29e5a060ccaaction(r, weftRoute3db1f29e5a060ccaParamsFor(r), values, &errs); err != nil {

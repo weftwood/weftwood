@@ -215,6 +215,7 @@ func (t Token) MarshalText() ([]byte, error) { return []byte(t), nil }
 
 	routeFile(t, dir, "app/forms_test.go", `package app
 import (
+	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
@@ -270,9 +271,9 @@ func TestForms(t *testing.T) {
 	if w := request("POST", path, values); w.Code != 303 { t.Fatalf("optional values: %d %s", w.Code, w.Body.String()) }
 
 	for _, tc := range []struct{ key, value, message string }{
-		{"display", "é", "Enter a longer value."},
-		{"display", "👋👋👋", "Enter a shorter value."},
-		{"display", "toolong", "Enter a shorter value."},
+		{"display", "é", "Enter at least 2 characters."},
+		{"display", "👋👋👋", "Enter at most 5 characters."},
+		{"display", "toolong", "Enter at most 5 characters."},
 		{"display", "hook", "hook rejected"},
 		{"display", "taken", "&lt;already taken&gt;"},
 		{"display", "wrong", "<p>Unrecognized field error.</p>"},
@@ -309,6 +310,29 @@ func TestForms(t *testing.T) {
 			t.Errorf("%s=%q: %d %s", tc.key, tc.value, w.Code, body)
 		}
 	}
+	english := h
+	h = Routes(route.Options{FormMessage: func(r *http.Request, p route.FormProblem) string {
+		if p.Rule == "pattern" { return "" }
+		return r.Method + " " + p.Rule + "|" + p.Type + "|" + p.Limit
+	}})
+	for _, tc := range []struct{ key, value, message string }{
+		{"display", "", "POST required||"},
+		{"display", "é", "POST minlength||2"},
+		{"display", "toolong", "POST maxlength||5"},
+		{"display", "hook", "hook rejected"},
+		{"due", "2026-01-04", "POST min|date|2026-01-05"},
+		{"due", "2026-12-29", "POST max|date|2026-12-28"},
+		{"due", "2026-01-20", "POST step|date|7"},
+		{"alarm", "x", "POST type|time|"},
+		{"shade", "red", "POST type|color|"},
+	} {
+		values := payload()
+		values.Set(tc.key, tc.value)
+		if w := request("POST", path, values); w.Code != 422 || !strings.Contains(w.Body.String(), tc.message) {
+			t.Errorf("%s=%q in other words: %d %s", tc.key, tc.value, w.Code, w.Body.String())
+		}
+	}
+	h = english
 	values = payload()
 	values.Add("display", "duplicate")
 	w = request("POST", path, values)

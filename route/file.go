@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -19,10 +20,6 @@ const (
 	maxUploadFiles      = 16
 	fileMemoryThreshold = 64 << 10
 	maxFilenameRunes    = 255
-
-	formFileMultiple = "Submit only one file for this field."
-	formFileTooLarge = "Choose a smaller file."
-	formFileType     = "Choose a file of an accepted type."
 )
 
 // ErrNoFile is returned by File.Open and File.Bytes when no file is available.
@@ -110,17 +107,16 @@ func withSubmittedFiles(r *http.Request, files map[string][]File) *http.Request 
 func SingleFormFile(files []File, required bool, maxSize int64, accept []string, errs *FormErrors, field Field) (File, bool) {
 	switch {
 	case len(files) > 1:
-		errs.SetField(field, formFileMultiple)
+		errs.Report(field, FormProblem{Rule: "single", Message: "Submit only one file for this field."})
 		return File{}, false
 	case len(files) == 0:
 		if required {
-			errs.SetField(field, formRequired)
+			errs.Report(field, FormProblem{Rule: "required", Message: formRequired})
 		}
 		return File{}, false
 	}
 	f := files[0]
-	if msg := checkFormFile(f, maxSize, accept); msg != "" {
-		errs.SetField(field, msg)
+	if !errs.Report(field, checkFormFile(f, maxSize, accept)) {
 		return File{}, false
 	}
 	return f, true
@@ -131,27 +127,26 @@ func SingleFormFile(files []File, required bool, maxSize int64, accept []string,
 func MultiFormFiles(files []File, required bool, maxSize int64, accept []string, errs *FormErrors, field Field) []File {
 	if len(files) == 0 {
 		if required {
-			errs.SetField(field, formRequired)
+			errs.Report(field, FormProblem{Rule: "required", Message: formRequired})
 		}
 		return nil
 	}
 	for _, f := range files {
-		if msg := checkFormFile(f, maxSize, accept); msg != "" {
-			errs.SetField(field, msg)
+		if !errs.Report(field, checkFormFile(f, maxSize, accept)) {
 			return nil
 		}
 	}
 	return slices.Clone(files)
 }
 
-func checkFormFile(f File, maxSize int64, accept []string) string {
+func checkFormFile(f File, maxSize int64, accept []string) FormProblem {
 	if f.oversized || (maxSize > 0 && f.Size > maxSize) {
-		return formFileTooLarge
+		return FormProblem{Rule: "maxsize", Limit: strconv.FormatInt(maxSize, 10), Message: "Choose a smaller file."}
 	}
 	if len(accept) > 0 && !matchAccept(f.ContentType, accept) {
-		return formFileType
+		return FormProblem{Rule: "accept", Limit: strings.Join(accept, ", "), Message: "Choose a file of an accepted type."}
 	}
-	return ""
+	return FormProblem{}
 }
 
 func matchAccept(sniffed string, patterns []string) bool {

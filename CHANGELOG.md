@@ -3,6 +3,18 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
+## Unreleased
+
+To upgrade, run `weft build` after `go get`: the generated Go code calls new functions.
+
+**New**
+
+- Form errors can be in the visitor's language, or in other words: set
+  `route.Options.FormMessage`. See
+  [error messages](docs/routing.md#error-messages-in-other-words-or-languages).
+- Form errors name the limit: "Enter at least 3 characters." instead of "Enter a longer
+  value."
+
 ## v0.5.0
 
 To upgrade: run `go get github.com/weftwood/weftwood@v0.5.0`, `weft update` and
