@@ -19,15 +19,19 @@ import (
 )
 
 func weftRoutee276ac0e29ff9ae6metadata(_ weftRoutee276ac0e29ff9ae6Params) route.Metadata {
-	return route.Metadata{Title: "Notes", Meta: map[string]string{"description": "A small Weftwood notebook."}}
+	return route.Metadata{
+		Title:    "Notes",
+		Meta:     map[string]string{"description": "A small Weftwood notebook."},
+		Property: map[string]string{"og:site_name": "Notes"},
+	}
 }
 
 // LayoutProps holds the props for Layout.
 type weftRoutee276ac0e29ff9ae6LayoutProps struct {
-	/*line layout.weft:12:17*/ head /*line layout.weft:12:22*/ render.Children
+	/*line layout.weft:16:17*/ head /*line layout.weft:16:22*/ render.Children
 }
 
-//line layout.weft:12:6
+//line layout.weft:16:6
 func weftRoutee276ac0e29ff9ae6Layout(__weftW __weftIO.Writer, __weftProps weftRoutee276ac0e29ff9ae6LayoutProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -42,31 +46,31 @@ func weftRoutee276ac0e29ff9ae6Layout(__weftW __weftIO.Writer, __weftProps weftRo
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/layout.weft", 1, "</head><body><nav aria-label=\"Main\"><a href=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.URL /*line layout.weft:22:13*/ (__weftW, ( /*line layout.weft:22:13*/ Path.Root())); __weftErr != __weftOK {
+	if __weftErr := __weftRender.URL /*line layout.weft:26:13*/ (__weftW, ( /*line layout.weft:26:13*/ Path.Root())); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/layout.weft", 2, "\">Home</a><a href=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.URL /*line layout.weft:23:13*/ (__weftW, ( /*line layout.weft:23:13*/ Path.Notes())); __weftErr != __weftOK {
+	if __weftErr := __weftRender.URL /*line layout.weft:27:13*/ (__weftW, ( /*line layout.weft:27:13*/ Path.Notes())); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/layout.weft", 3, "\">Notes</a><a href=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.URL /*line layout.weft:24:13*/ (__weftW, ( /*line layout.weft:24:13*/ Path.Attachments())); __weftErr != __weftOK {
+	if __weftErr := __weftRender.URL /*line layout.weft:28:13*/ (__weftW, ( /*line layout.weft:28:13*/ Path.Attachments())); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/layout.weft", 4, "\">Attachments</a><a href=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.URL /*line layout.weft:25:13*/ (__weftW, ( /*line layout.weft:25:13*/ Path.About())); __weftErr != __weftOK {
+	if __weftErr := __weftRender.URL /*line layout.weft:29:13*/ (__weftW, ( /*line layout.weft:29:13*/ Path.About())); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/layout.weft", 5, "\">About</a><a href=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.URL /*line layout.weft:26:13*/ (__weftW, ( /*line layout.weft:26:13*/ Path.DocsBySlugParts("getting-started", "links"))); __weftErr != __weftOK {
+	if __weftErr := __weftRender.URL /*line layout.weft:30:13*/ (__weftW, ( /*line layout.weft:30:13*/ Path.DocsBySlugParts("getting-started", "links"))); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/layout.weft", 6, "\">Docs</a></nav><main>"); __weftErr != __weftOK {

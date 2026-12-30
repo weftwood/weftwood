@@ -6,7 +6,11 @@ import (
 )
 
 func metadata(_ Params) route.Metadata {
-	return route.Metadata{Title: "Notes", Meta: map[string]string{"description": "A small Weftwood notebook."}}
+	return route.Metadata{
+		Title:    "Notes",
+		Meta:     map[string]string{"description": "A small Weftwood notebook."},
+		Property: map[string]string{"og:site_name": "Notes"},
+	}
 }
 
 component Layout(head render.Children) {

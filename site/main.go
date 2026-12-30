@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"strings"
 
 	"github.com/weftwood/weftwood/render"
 	"github.com/weftwood/weftwood/route"
@@ -24,6 +26,7 @@ func newHandler() http.Handler {
 		Assets:     webassets.Build,
 		Styles:     []string{"style"},
 		Navigation: true,
+		BaseURL:    os.Getenv("WEFT_BASE_URL"), // https://example.com
 	}))
 	mux.HandleFunc("GET /sitemap.xml", sitemap)
 	handler := route.SecureHeaders(webassets.Build.Mount(mux), route.SecureHeadersOptions{
@@ -34,9 +37,12 @@ func newHandler() http.Handler {
 }
 
 func sitemap(w http.ResponseWriter, r *http.Request) {
-	origin := "http://" + r.Host
-	if route.IsHTTPS(r) {
-		origin = "https://" + r.Host
+	origin := strings.TrimRight(os.Getenv("WEFT_BASE_URL"), "/")
+	if origin == "" {
+		origin = "http://" + r.Host
+		if route.IsHTTPS(r) {
+			origin = "https://" + r.Host
+		}
 	}
 	w.Header().Set("Content-Type", "application/xml")
 	fmt.Fprint(w, `<?xml version="1.0" encoding="UTF-8"?>`+"\n"+`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`)

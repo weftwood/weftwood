@@ -26,10 +26,13 @@ func weftRoute29aaae428393a9faload(_ *http.Request, _ weftRoute29aaae428393a9faP
 }
 
 func weftRoute29aaae428393a9fametadata(_ weftRoute29aaae428393a9faParams, data weftRoute29aaae428393a9faData) route.Metadata {
-	return route.Metadata{Title: data.Section}
+	return route.Metadata{
+		Title:      data.Section,
+		Alternates: []route.Alternate{{URL: Path.NotesExportCsv(), Type: "text/csv", Title: "All notes"}},
+	}
 }
 
-//line notes/layout.weft:27:1
+//line notes/layout.weft:30:1
 type TallyProps struct{ Start int }
 
 // Tally lives in the notes layout. With enhanced navigation its count
@@ -37,10 +40,10 @@ type TallyProps struct{ Start int }
 
 // LayoutProps holds the props for Layout.
 type weftRoute29aaae428393a9faLayoutProps struct {
-	/*line notes/layout.weft:19:17*/ data /*line notes/layout.weft:19:22*/ weftRoute29aaae428393a9faData
+	/*line notes/layout.weft:22:17*/ data /*line notes/layout.weft:22:22*/ weftRoute29aaae428393a9faData
 }
 
-//line notes/layout.weft:19:6
+//line notes/layout.weft:22:6
 func weftRoute29aaae428393a9faLayout(__weftW __weftIO.Writer, __weftProps weftRoute29aaae428393a9faLayoutProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -49,26 +52,26 @@ func weftRoute29aaae428393a9faLayout(__weftW __weftIO.Writer, __weftProps weftRo
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/layout.weft", 0, "<section aria-label=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line notes/layout.weft:20:22*/ (__weftW, ( /*line notes/layout.weft:20:22*/ data.Section)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line notes/layout.weft:23:22*/ (__weftW, ( /*line notes/layout.weft:23:22*/ data.Section)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/layout.weft", 1, "\"><p><a href=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.URL /*line notes/layout.weft:21:14*/ (__weftW, ( /*line notes/layout.weft:21:14*/ Path.Notes())); __weftErr != __weftOK {
+	if __weftErr := __weftRender.URL /*line notes/layout.weft:24:14*/ (__weftW, ( /*line notes/layout.weft:24:14*/ Path.Notes())); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/layout.weft", 2, "\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line notes/layout.weft:21:29*/ (__weftW, ( /*line notes/layout.weft:21:29*/ data.Section)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line notes/layout.weft:24:29*/ (__weftW, ( /*line notes/layout.weft:24:29*/ data.Section)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/layout.weft", 3, "</a></p>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line notes/layout.weft:22:3*/ Tally(__weftW, TallyProps{
-		/*line notes/layout.weft:22:9*/ Start: /*line notes/layout.weft:22:16*/ 0,
+	if __weftErr := /*line notes/layout.weft:25:3*/ Tally(__weftW, TallyProps{
+		/*line notes/layout.weft:25:9*/ Start: /*line notes/layout.weft:25:16*/ 0,
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -81,15 +84,15 @@ func weftRoute29aaae428393a9faLayout(__weftW __weftIO.Writer, __weftProps weftRo
 	return __weftOK
 }
 
-//line notes/layout.weft:31:13
-func Tally(__weftW __weftIO.Writer /*line notes/layout.weft:31:23*/, props /*line notes/layout.weft:31:29*/ TallyProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
+//line notes/layout.weft:34:13
+func Tally(__weftW __weftIO.Writer /*line notes/layout.weft:34:23*/, props /*line notes/layout.weft:34:29*/ TallyProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
 	__weftWire, __weftErr := __weftRender.WireState(props, "Start")
 	if __weftErr != __weftOK {
 		return __weftErr
 	}
-	__weftState0 := /*line notes/layout.weft:32:15*/ int64(props.Start)
+	__weftState0 := /*line notes/layout.weft:35:15*/ int64(props.Start)
 	_ = __weftState0
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/notes/layout.weft", 5, "<p"); __weftErr != __weftOK {
 		return __weftErr
@@ -101,7 +104,7 @@ func Tally(__weftW __weftIO.Writer /*line notes/layout.weft:31:23*/, props /*lin
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line notes/layout.weft:35:11*/ int64(__weftState0)),
+		( /*line notes/layout.weft:38:11*/ int64(__weftState0)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}

@@ -29,7 +29,7 @@ func weftRoute1c183c84b0692d6fload(r *http.Request, _ weftRoute1c183c84b0692d6fP
 }
 
 func weftRoute1c183c84b0692d6fmetadata(_ weftRoute1c183c84b0692d6fParams, _ weftRoute1c183c84b0692d6fData) route.Metadata {
-	return route.Metadata{Title: "Get started · Weftwood"}
+	return route.Metadata{Title: "Get started · Weftwood", Canonical: Path.Docs()}
 }
 
 //line docs/page.weft:50:1

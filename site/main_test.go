@@ -130,6 +130,33 @@ func TestSitemap(t *testing.T) {
 	}
 }
 
+// Every page in the sitemap names the address listed there and a picture that exists.
+func TestLinkPreviews(t *testing.T) {
+	t.Setenv("WEFT_BASE_URL", "https://example.com")
+	h := newHandler()
+	get := func(path string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		return w
+	}
+	urls := regexp.MustCompile(`<loc>([^<]*)</loc>`).FindAllStringSubmatch(get("/sitemap.xml").Body.String(), -1)
+	if len(urls) == 0 {
+		t.Fatal("empty sitemap")
+	}
+	image := regexp.MustCompile(`property="og:image" content="https://example\.com([^"]*)"`)
+	for _, u := range urls {
+		body := get(strings.TrimPrefix(u[1], "https://example.com")).Body.String()
+		if !strings.Contains(body, `<link rel="canonical" href="`+u[1]+`">`) {
+			t.Errorf("%s names another address", u[1])
+		}
+		if m := image.FindStringSubmatch(body); m == nil {
+			t.Errorf("%s has no picture", u[1])
+		} else if w := get(m[1]); w.Code != 200 || w.Header().Get("Content-Type") != "image/png" {
+			t.Errorf("%s: %d %s", m[1], w.Code, w.Header().Get("Content-Type"))
+		}
+	}
+}
+
 func TestBenchmarks(t *testing.T) {
 	page := webtest.Open(t, newHandler(), "/benchmarks")
 	page.Status(200)

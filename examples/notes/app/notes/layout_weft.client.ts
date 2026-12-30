@@ -9,4 +9,4 @@ __weftRuntime.island("weftRoute29aaae428393a9fa_Tally", (__weftRoot: __weftRunti
   __weftDOM.listen(__weftSites.element<"button">(1), "click", (() => count.update(n => n + 1)));
   __weftDOM.text(__weftSites.range("t2"), () => __weftDOM.safeInteger(count()));
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImxheW91dC53ZWZ0Il0sIm5hbWVzIjpbXSwibWFwcGluZ3MiOiI7Ozs7O21HQThCdUI7UUFDaEI7OytEQUUyQiJ9
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImxheW91dC53ZWZ0Il0sIm5hbWVzIjpbXSwibWFwcGluZ3MiOiI7Ozs7O21HQWlDdUI7UUFDaEI7OytEQUUyQiJ9

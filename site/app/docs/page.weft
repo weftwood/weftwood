@@ -16,7 +16,7 @@ func load(r *http.Request, _ Params) (Data, error) {
 }
 
 func metadata(_ Params, _ Data) route.Metadata {
-	return route.Metadata{Title: "Get started · Weftwood"}
+	return route.Metadata{Title: "Get started · Weftwood", Canonical: Path.Docs()}
 }
 
 component Page(data Data) {

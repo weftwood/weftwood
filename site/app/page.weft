@@ -3,6 +3,7 @@ package app
 import (
 	"net/http"
 
+	"github.com/weftwood/weftwood/route"
 	ui "github.com/weftwood/weftwood/site/components"
 	"github.com/weftwood/weftwood/site/guides"
 )
@@ -14,6 +15,10 @@ type Data struct {
 func load(r *http.Request, _ Params) (Data, error) {
 	cachePublic(r)
 	return Data{Weight: *weight.Load()}, nil
+}
+
+func metadata(_ Params, _ Data) route.Metadata {
+	return route.Metadata{Canonical: Path.Root()}
 }
 
 component Page(data Data) {

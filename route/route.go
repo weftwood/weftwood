@@ -38,6 +38,11 @@ type Options struct {
 	// rendered by PrepareDocument. Empty defaults to "en".
 	Lang string
 
+	// BaseURL is the public address of the app, such as https://example.com. It
+	// completes the addresses in Metadata: link previews need the full address of
+	// a picture. Routes panics if it has a path or is no HTTP address.
+	BaseURL string
+
 	// MaxFormBytes limits an action request body. Nonpositive uses 1 MiB.
 	MaxFormBytes int64
 
@@ -187,8 +192,9 @@ func releaseBuffer(rb *renderBuf) {
 }
 
 type router struct {
-	opts    Options
-	gzipped gzipCache
+	opts     Options
+	gzipped  gzipCache
+	warnBase sync.Once
 }
 
 type endpointHandler struct {
@@ -206,6 +212,12 @@ func New(opts Options, endpoints []Endpoint, unmatched Endpoint) http.Handler {
 	opts.Styles, opts.Scripts = slices.Clone(opts.Styles), slices.Clone(opts.Scripts)
 	if opts.Logger == nil {
 		opts.Logger = slog.Default()
+	}
+	if opts.BaseURL != "" {
+		if u, err := url.Parse(opts.BaseURL); err != nil || (u.Scheme != "https" && u.Scheme != "http") ||
+			u.Host == "" || u.User != nil || strings.Trim(u.Path, "/") != "" || u.RawQuery != "" || u.Fragment != "" {
+			panic("route: Options.BaseURL must look like https://example.com")
+		}
 	}
 	rt := &router{opts: opts}
 	mux := http.NewServeMux()
@@ -565,6 +577,11 @@ func (req *request) attempt(layouts []Stage, leaf Stage) error {
 		req.document.add(req.layouts[i].view.Metadata, layout.Entry)
 	}
 	req.document.add(view.Metadata, leaf.Entry)
+	if image := req.document.meta.Image.URL; req.rt.opts.BaseURL == "" && strings.HasPrefix(image, "/") {
+		req.rt.warnBase.Do(func() {
+			req.rt.opts.Logger.Warn("route: link previews will not show the picture without Options.BaseURL", "image", image)
+		})
+	}
 	if err := req.renderRoot(req.layouts[:len(layouts)], view); err != nil {
 		if !isControlError(err) {
 			if req.failedLayout >= 0 {

@@ -45,8 +45,18 @@ func actionDelete(r *http.Request, p Params, _ DeleteForm, _ *route.FormErrors) 
 	return route.Redirect(Path.Notes(), http.StatusSeeOther)
 }
 
-func metadata(_ Params, data Data) route.Metadata {
-	return route.Metadata{Title: data.Title, Meta: map[string]string{"description": data.Text}}
+func metadata(p Params, data Data) route.Metadata {
+	return route.Metadata{
+		Title:     data.Title,
+		Meta:      map[string]string{"description": data.Text},
+		Property:  map[string]string{"og:type": "article"},
+		Canonical: Path.NotesByID(p.ID),
+		JSONLD: map[string]any{
+			"@context": "https://schema.org",
+			"@type":    "Article",
+			"headline": data.Title,
+		},
+	}
 }
 
 component Page(data Data, params Params, editForm EditFormState, deleteForm DeleteFormState) {

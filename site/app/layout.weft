@@ -13,6 +13,11 @@ func metadata(_ Params) route.Metadata {
 		Meta: map[string]string{
 			"description": "A web framework for Go. Pages are plain Go functions, and TypeScript runs only where a page needs it.",
 		},
+		Property: map[string]string{"og:site_name": "Weftwood"},
+		Image: route.Image{
+			URL: "/preview.png", Width: 1200, Height: 630,
+			Alt: "Weftwood: build the whole web app in Go",
+		},
 	}
 }
 

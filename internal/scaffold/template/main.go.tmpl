@@ -5,6 +5,7 @@ import (
 	"flag"
 	"log"
 	"net/http"
+	"os"
 
 	"github.com/weftwood/weftwood/route"
 	"github.com/weftwood/weftwood/serve"
@@ -22,6 +23,8 @@ func newHandler() http.Handler {
 		Assets:     webassets.Build,
 		Styles:     []string{"style"},
 		Navigation: true,
+		// The public address, such as https://example.com, for link previews.
+		BaseURL: os.Getenv("WEFT_BASE_URL"),
 	})
 	// Refuses forms posted from other sites.
 	handler := http.NewCrossOriginProtection().Handler(webassets.Build.Mount(pages))
