@@ -21,10 +21,12 @@ func load(r *http.Request, p Params) (Data, error) {
 	return Data{guide, previous, next}, nil
 }
 
-func metadata(_ Params, data Data) route.Metadata {
+func metadata(p Params, data Data) route.Metadata {
 	return route.Metadata{
-		Title: data.Guide.Title + " · Weftwood",
-		Meta:  map[string]string{"description": "Weftwood guide: " + data.Guide.About + "."},
+		Title:     data.Guide.Title + " · Weftwood",
+		Meta:      map[string]string{"description": "Weftwood guide: " + data.Guide.About + "."},
+		Property:  map[string]string{"og:type": "article"},
+		Canonical: Path.DocsByTopic(p.Topic),
 	}
 }
 

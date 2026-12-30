@@ -34,19 +34,21 @@ func weftRoutee5eb22c7dd72fbc2load(r *http.Request, p weftRoutee5eb22c7dd72fbc2P
 	return weftRoutee5eb22c7dd72fbc2Data{guide, previous, next}, nil
 }
 
-func weftRoutee5eb22c7dd72fbc2metadata(_ weftRoutee5eb22c7dd72fbc2Params, data weftRoutee5eb22c7dd72fbc2Data) route.Metadata {
+func weftRoutee5eb22c7dd72fbc2metadata(p weftRoutee5eb22c7dd72fbc2Params, data weftRoutee5eb22c7dd72fbc2Data) route.Metadata {
 	return route.Metadata{
-		Title: data.Guide.Title + " · Weftwood",
-		Meta:  map[string]string{"description": "Weftwood guide: " + data.Guide.About + "."},
+		Title:     data.Guide.Title + " · Weftwood",
+		Meta:      map[string]string{"description": "Weftwood guide: " + data.Guide.About + "."},
+		Property:  map[string]string{"og:type": "article"},
+		Canonical: Path.DocsByTopic(p.Topic),
 	}
 }
 
 // PageProps holds the props for Page.
 type weftRoutee5eb22c7dd72fbc2PageProps struct {
-	/*line docs/[topic]/page.weft:31:15*/ data /*line docs/[topic]/page.weft:31:20*/ weftRoutee5eb22c7dd72fbc2Data
+	/*line docs/[topic]/page.weft:33:15*/ data /*line docs/[topic]/page.weft:33:20*/ weftRoutee5eb22c7dd72fbc2Data
 }
 
-//line docs/[topic]/page.weft:31:6
+//line docs/[topic]/page.weft:33:6
 func weftRoutee5eb22c7dd72fbc2Page(__weftW __weftIO.Writer, __weftProps weftRoutee5eb22c7dd72fbc2PageProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -55,48 +57,48 @@ func weftRoutee5eb22c7dd72fbc2Page(__weftW __weftIO.Writer, __weftProps weftRout
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/[topic]/page.weft", 0, "<article class=\"guide\"><h1>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line docs/[topic]/page.weft:33:7*/ (__weftW, ( /*line docs/[topic]/page.weft:33:7*/ data.Guide.Title)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line docs/[topic]/page.weft:35:7*/ (__weftW, ( /*line docs/[topic]/page.weft:35:7*/ data.Guide.Title)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/[topic]/page.weft", 1, "</h1>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line docs/[topic]/page.weft:34:3*/ ui.Blocks(__weftW, ui.BlocksProps{
-		/*line docs/[topic]/page.weft:34:13*/ List: /*line docs/[topic]/page.weft:34:19*/ data.Guide.Blocks,
+	if __weftErr := /*line docs/[topic]/page.weft:36:3*/ ui.Blocks(__weftW, ui.BlocksProps{
+		/*line docs/[topic]/page.weft:36:13*/ List: /*line docs/[topic]/page.weft:36:19*/ data.Guide.Blocks,
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/[topic]/page.weft", 2, "<nav class=\"turn\" aria-label=\"Next and previous guide\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line docs/[topic]/page.weft:36:6*/ data.Previous != nil {
+	if /*line docs/[topic]/page.weft:38:6*/ data.Previous != nil {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/[topic]/page.weft", 3, "<a rel=\"prev\" href=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.URL /*line docs/[topic]/page.weft:37:24*/ (__weftW, ( /*line docs/[topic]/page.weft:37:24*/ "/docs/" + data.Previous.Name)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.URL /*line docs/[topic]/page.weft:39:24*/ (__weftW, ( /*line docs/[topic]/page.weft:39:24*/ "/docs/" + data.Previous.Name)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/[topic]/page.weft", 4, "\"><small>Previous</small> "); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line docs/[topic]/page.weft:37:80*/ (__weftW, ( /*line docs/[topic]/page.weft:37:80*/ data.Previous.Title)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line docs/[topic]/page.weft:39:80*/ (__weftW, ( /*line docs/[topic]/page.weft:39:80*/ data.Previous.Title)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/[topic]/page.weft", 5, "</a>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if /*line docs/[topic]/page.weft:39:6*/ data.Next != nil {
+	if /*line docs/[topic]/page.weft:41:6*/ data.Next != nil {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/[topic]/page.weft", 6, "<a rel=\"next\" href=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.URL /*line docs/[topic]/page.weft:40:24*/ (__weftW, ( /*line docs/[topic]/page.weft:40:24*/ "/docs/" + data.Next.Name)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.URL /*line docs/[topic]/page.weft:42:24*/ (__weftW, ( /*line docs/[topic]/page.weft:42:24*/ "/docs/" + data.Next.Name)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/[topic]/page.weft", 7, "\"><small>Next</small> "); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line docs/[topic]/page.weft:40:72*/ (__weftW, ( /*line docs/[topic]/page.weft:40:72*/ data.Next.Title)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line docs/[topic]/page.weft:42:72*/ (__weftW, ( /*line docs/[topic]/page.weft:42:72*/ data.Next.Title)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/[topic]/page.weft", 8, "</a>"); __weftErr != __weftOK {
@@ -106,24 +108,24 @@ func weftRoutee5eb22c7dd72fbc2Page(__weftW __weftIO.Writer, __weftProps weftRout
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/[topic]/page.weft", 9, "</nav><p class=\"edit\"><a href=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.URL /*line docs/[topic]/page.weft:43:27*/ (__weftW, ( /*line docs/[topic]/page.weft:43:27*/ "https://github.com/weftwood/weftwood/edit/main/docs/" + data.Guide.Name + ".md")); __weftErr != __weftOK {
+	if __weftErr := __weftRender.URL /*line docs/[topic]/page.weft:45:27*/ (__weftW, ( /*line docs/[topic]/page.weft:45:27*/ "https://github.com/weftwood/weftwood/edit/main/docs/" + data.Guide.Name + ".md")); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/[topic]/page.weft", 10, "\">Improve this guide</a></p></article><nav class=\"toc\" aria-label=\"On this page\"><p class=\"menu-title\">On this page</p><ul>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	for /*line docs/[topic]/page.weft:48:7*/ _, s := range data.Guide.Sections {
-		if /*line docs/[topic]/page.weft:49:7*/ s.Level == 2 {
+	for /*line docs/[topic]/page.weft:50:7*/ _, s := range data.Guide.Sections {
+		if /*line docs/[topic]/page.weft:51:7*/ s.Level == 2 {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/[topic]/page.weft", 11, "<li><a href=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.URL /*line docs/[topic]/page.weft:50:18*/ (__weftW, ( /*line docs/[topic]/page.weft:50:18*/ "#" + s.ID)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.URL /*line docs/[topic]/page.weft:52:18*/ (__weftW, ( /*line docs/[topic]/page.weft:52:18*/ "#" + s.ID)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/[topic]/page.weft", 12, "\">"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line docs/[topic]/page.weft:50:31*/ (__weftW, ( /*line docs/[topic]/page.weft:50:31*/ s.Title)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line docs/[topic]/page.weft:52:31*/ (__weftW, ( /*line docs/[topic]/page.weft:52:31*/ s.Title)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/[topic]/page.weft", 13, "</a></li>"); __weftErr != __weftOK {

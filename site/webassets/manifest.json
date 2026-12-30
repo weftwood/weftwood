@@ -11,7 +11,7 @@
     "weft-route-e276ac0e29ff9ae6": "/assets/weft-route-e276ac0e29ff9ae6-V7KGEDXB.js",
     "weft-route-e5eb22c7dd72fbc2": "/assets/weft-route-e5eb22c7dd72fbc2-7O3JCLYV.js",
     "weft-route-ed57407ef0415afb": "/assets/weft-route-ed57407ef0415afb-672EXWGD.js",
-    "weft-route-nav": "/assets/weft-route-nav-DUYRT45G.js",
+    "weft-route-nav": "/assets/weft-route-nav-T4K6YXR7.js",
     "weft-route-start": "/assets/weft-route-start-WFYZB6NN.js"
   },
   "preloads": {
@@ -68,6 +68,7 @@
     "/fonts/OFL.txt": "3775f2441de413d1",
     "/fonts/familjen-grotesk.woff2": "414d5dfe5f3d02a3",
     "/icon.svg": "9641271bb1e0feab",
+    "/preview.png": "ab41750f29778674",
     "/robots.txt": "16ceb5ee3e0dc13a"
   }
 }

@@ -26,15 +26,20 @@ func weftRoutee276ac0e29ff9ae6metadata(_ weftRoutee276ac0e29ff9ae6Params) route.
 		Meta: map[string]string{
 			"description": "A web framework for Go. Pages are plain Go functions, and TypeScript runs only where a page needs it.",
 		},
+		Property: map[string]string{"og:site_name": "Weftwood"},
+		Image: route.Image{
+			URL: "/preview.png", Width: 1200, Height: 630,
+			Alt: "Weftwood: build the whole web app in Go",
+		},
 	}
 }
 
 // LayoutProps holds the props for Layout.
 type weftRoutee276ac0e29ff9ae6LayoutProps struct {
-	/*line layout.weft:19:17*/ head /*line layout.weft:19:22*/ render.Children
+	/*line layout.weft:24:17*/ head /*line layout.weft:24:22*/ render.Children
 }
 
-//line layout.weft:19:6
+//line layout.weft:24:6
 func weftRoutee276ac0e29ff9ae6Layout(__weftW __weftIO.Writer, __weftProps weftRoutee276ac0e29ff9ae6LayoutProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -43,7 +48,7 @@ func weftRoutee276ac0e29ff9ae6Layout(__weftW __weftIO.Writer, __weftProps weftRo
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/layout.weft", 0, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"color-scheme\" content=\"light dark\"><link rel=\"icon\" href=\"/icon.svg\" type=\"image/svg+xml\"><link rel=\"preload\" href=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.URL /*line layout.weft:27:29*/ (__weftW, ( /*line layout.weft:27:29*/ webassets.Build.PublicURL("/fonts/familjen-grotesk.woff2"))); __weftErr != __weftOK {
+	if __weftErr := __weftRender.URL /*line layout.weft:32:29*/ (__weftW, ( /*line layout.weft:32:29*/ webassets.Build.PublicURL("/fonts/familjen-grotesk.woff2"))); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/layout.weft", 1, "\" as=\"font\" type=\"font/woff2\" crossorigin=\"anonymous\">"); __weftErr != __weftOK {
@@ -55,15 +60,15 @@ func weftRoutee276ac0e29ff9ae6Layout(__weftW __weftIO.Writer, __weftProps weftRo
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/layout.weft", 2, "</head><body><a class=\"skip\" href=\"#main\">Skip to the content</a><header class=\"top\"><a class=\"brand\" href=\"/\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line layout.weft:33:31*/ ui.Mark(__weftW, ui.MarkProps{
-		/*line layout.weft:33:39*/ Size: /*line layout.weft:33:45*/ 22,
+	if __weftErr := /*line layout.weft:38:31*/ ui.Mark(__weftW, ui.MarkProps{
+		/*line layout.weft:38:39*/ Size: /*line layout.weft:38:45*/ 22,
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/layout.weft", 3, " Weftwood</a><nav aria-label=\"Main\"><a href=\"/docs\">Docs</a><a href=\"/benchmarks\">Benchmarks</a><a href=\"https://github.com/weftwood/weftwood\">GitHub</a></nav>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line layout.weft:39:5*/ ui.Search(__weftW, ui.SearchProps{}, __weftRender.NoChildren()); __weftErr != __weftOK {
+	if __weftErr := /*line layout.weft:44:5*/ ui.Search(__weftW, ui.SearchProps{}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/layout.weft", 4, "</header><main id=\"main\" tabindex=\"-1\">"); __weftErr != __weftOK {

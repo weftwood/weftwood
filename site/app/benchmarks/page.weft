@@ -18,8 +18,9 @@ func load(r *http.Request, _ Params) (Data, error) {
 
 func metadata(_ Params, _ Data) route.Metadata {
 	return route.Metadata{
-		Title: "Benchmarks · Weftwood",
-		Meta:  map[string]string{"description": "The same page made with Weftwood, Next.js, templ and html/template, measured."},
+		Title:     "Benchmarks · Weftwood",
+		Meta:      map[string]string{"description": "The same page made with Weftwood, Next.js, templ and html/template, measured."},
+		Canonical: Path.Benchmarks(),
 	}
 }
 

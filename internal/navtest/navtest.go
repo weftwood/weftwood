@@ -34,6 +34,7 @@ globalThis.__weftCanon = () => {
     out.push("title=" + JSON.stringify(document.title));
     const pick = (sel, f) => [...h.querySelectorAll(sel)].map(f);
     out.push(...pick("meta[name]", (m) => "meta " + m.name + "=" + m.content).sort());
+    out.push(...pick("meta[property],link[rel=canonical],link[rel=alternate],script[type*=json]", (e) => e.outerHTML));
     out.push(...pick("link[rel=stylesheet]", (l) => "css " + new URL(l.href).pathname));
     out.push(...pick("script[src]", (s) => "js " + new URL(s.src).pathname).sort());
     out.push(...pick("link[rel=modulepreload]", (l) => "preload " + new URL(l.href).pathname).sort());

@@ -7,8 +7,9 @@ import (
 
 func metadata(_ Params) route.Metadata {
 	return route.Metadata{
-		Title: "APP_NAME",
-		Meta:  map[string]string{"description": "Built with Weftwood."},
+		Title:    "APP_NAME",
+		Meta:     map[string]string{"description": "Built with Weftwood."},
+		Property: map[string]string{"og:site_name": "APP_NAME"},
 	}
 }
 

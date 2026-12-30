@@ -12,6 +12,11 @@ change.
   layout that asks people to sign in guards files and data as it guards pages. See
   [files, JSON and webhooks](docs/routing.md#files-json-and-webhooks).
 - `route.JSON` answers with JSON, with an `ETag` and compression, and `route.ReadJSON` reads it.
+- Links to your pages can have a preview with a picture: set `Image` in `route.Metadata`, once
+  in the root layout or for each page, and the public address in `route.Options.BaseURL`.
+  `Canonical`, `Alternates`, `JSONLD` and `Property` are for search engines, translations,
+  feeds and other Open Graph tags. See
+  [link previews](docs/routing.md#link-previews-and-search-engines).
 - `<a download>`, `popover`, `crossorigin` and `contenteditable` can stand without a value, as
   in HTML.
 

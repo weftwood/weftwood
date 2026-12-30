@@ -16,6 +16,7 @@ import (
 import (
 	"net/http"
 
+	"github.com/weftwood/weftwood/route"
 	ui "github.com/weftwood/weftwood/site/components"
 	"github.com/weftwood/weftwood/site/guides"
 )
@@ -29,12 +30,16 @@ func weftRouteed57407ef0415afbload(r *http.Request, _ weftRouteed57407ef0415afbP
 	return weftRouteed57407ef0415afbData{Weight: *weight.Load()}, nil
 }
 
-// PageProps holds the props for Page.
-type weftRouteed57407ef0415afbPageProps struct {
-	/*line page.weft:19:15*/ data /*line page.weft:19:20*/ weftRouteed57407ef0415afbData
+func weftRouteed57407ef0415afbmetadata(_ weftRouteed57407ef0415afbParams, _ weftRouteed57407ef0415afbData) route.Metadata {
+	return route.Metadata{Canonical: Path.Root()}
 }
 
-//line page.weft:19:6
+// PageProps holds the props for Page.
+type weftRouteed57407ef0415afbPageProps struct {
+	/*line page.weft:24:15*/ data /*line page.weft:24:20*/ weftRouteed57407ef0415afbData
+}
+
+//line page.weft:24:6
 func weftRouteed57407ef0415afbPage(__weftW __weftIO.Writer, __weftProps weftRouteed57407ef0415afbPageProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -43,105 +48,105 @@ func weftRouteed57407ef0415afbPage(__weftW __weftIO.Writer, __weftProps weftRout
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 0, "<section class=\"hero\"><div class=\"hero-text\"><h1>Build the whole web app in Go</h1><p>Weftwood renders pages with plain Go functions and runs TypeScript only where a page needs it. You ship one binary, and don&#39;t need Node.js.</p>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line page.weft:24:4*/ ui.Code(__weftW, ui.CodeProps{
-		/*line page.weft:24:12*/ Tokens: /*line page.weft:24:20*/ installCode,
+	if __weftErr := /*line page.weft:29:4*/ ui.Code(__weftW, ui.CodeProps{
+		/*line page.weft:29:12*/ Tokens: /*line page.weft:29:20*/ installCode,
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 1, "<p class=\"hero-links\"><a class=\"button\" href=\"/docs\">Get started</a> <a class=\"button button-quiet\" href=\"https://github.com/weftwood/weftwood\">Read the source</a></p></div>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line page.weft:27:3*/ ui.Loom(__weftW, ui.LoomProps{
-		/*line page.weft:27:11*/ Cells:/*line page.weft:27:18*/ loom.Cells,
-		/*line page.weft:27:30*/ Pattern:/*line page.weft:27:39*/ loom.Pattern,
+	if __weftErr := /*line page.weft:32:3*/ ui.Loom(__weftW, ui.LoomProps{
+		/*line page.weft:32:11*/ Cells:/*line page.weft:32:18*/ loom.Cells,
+		/*line page.weft:32:30*/ Pattern:/*line page.weft:32:39*/ loom.Pattern,
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 2, "</section><section class=\"band\"><div class=\"band-text\"><h2>One file, both sides</h2><p>This is the source of the order form next to it. Go renders it first, so it is readable before any script loads. Then the same expressions keep it up to date in the browser.</p><p>The compiler checks props, state and markup against your Go types. <a href=\"/docs/compiler#islands\">How islands work</a></p>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line page.weft:35:4*/ ui.Fabric(__weftW, ui.FabricProps{
-		/*line page.weft:35:14*/ Metres:/*line page.weft:35:22*/ 3,
-		/*line page.weft:35:25*/ Price:/*line page.weft:35:32*/ 24,
+	if __weftErr := /*line page.weft:40:4*/ ui.Fabric(__weftW, ui.FabricProps{
+		/*line page.weft:40:14*/ Metres:/*line page.weft:40:22*/ 3,
+		/*line page.weft:40:25*/ Price:/*line page.weft:40:32*/ 24,
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 3, "</div>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line page.weft:37:3*/ ui.Code(__weftW, ui.CodeProps{
-		/*line page.weft:37:11*/ Tokens: /*line page.weft:37:19*/ ui.FabricCode,
+	if __weftErr := /*line page.weft:42:3*/ ui.Code(__weftW, ui.CodeProps{
+		/*line page.weft:42:11*/ Tokens: /*line page.weft:42:19*/ ui.FabricCode,
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 4, "</section><section class=\"band band-flip\"><div class=\"band-text\"><h2>Tests that click, without a browser</h2><p>This test opens the page you are reading, runs its real scripts and presses its buttons. It takes milliseconds and needs nothing installed. <a href=\"/docs/testing\">Testing</a></p></div>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line page.weft:45:3*/ ui.Code(__weftW, ui.CodeProps{
-		/*line page.weft:45:11*/ Tokens: /*line page.weft:45:19*/ testCode,
+	if __weftErr := /*line page.weft:50:3*/ ui.Code(__weftW, ui.CodeProps{
+		/*line page.weft:50:11*/ Tokens: /*line page.weft:50:19*/ testCode,
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 5, "</section><section class=\"weigh\"><h2>What this page weighs</h2><p>Measured when this server started, compressed as your browser gets it. The loom, the search and the order form are all in there.</p><dl><div><dt>HTML</dt><dd>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line page.weft:52:26*/ (__weftW, ( /*line page.weft:52:26*/ data.Weight.HTML)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line page.weft:57:26*/ (__weftW, ( /*line page.weft:57:26*/ data.Weight.HTML)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 6, "</dd></div><div><dt>JavaScript</dt><dd>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line page.weft:53:32*/ (__weftW, ( /*line page.weft:53:32*/ data.Weight.Scripts)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line page.weft:58:32*/ (__weftW, ( /*line page.weft:58:32*/ data.Weight.Scripts)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 7, "</dd></div><div><dt>CSS</dt><dd>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line page.weft:54:25*/ (__weftW, ( /*line page.weft:54:25*/ data.Weight.Styles)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line page.weft:59:25*/ (__weftW, ( /*line page.weft:59:25*/ data.Weight.Styles)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 8, "</dd></div><div><dt>Font</dt><dd>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line page.weft:55:26*/ (__weftW, ( /*line page.weft:55:26*/ data.Weight.Fonts)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line page.weft:60:26*/ (__weftW, ( /*line page.weft:60:26*/ data.Weight.Fonts)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 9, "</dd></div><div><dt>Time to render</dt><dd>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line page.weft:56:36*/ (__weftW, ( /*line page.weft:56:36*/ data.Weight.Render)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line page.weft:61:36*/ (__weftW, ( /*line page.weft:61:36*/ data.Weight.Render)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 10, "</dd></div></dl><p><a href=\"/benchmarks\">Compared with Next.js and templ</a></p></section><section class=\"contents\"><h2>What is in the box</h2><div class=\"contents-groups\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	for /*line page.weft:64:7*/ _, group := range guides.Groups {
+	for /*line page.weft:69:7*/ _, group := range guides.Groups {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 11, "<div><h3>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line page.weft:66:10*/ (__weftW, ( /*line page.weft:66:10*/ group.Title)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line page.weft:71:10*/ (__weftW, ( /*line page.weft:71:10*/ group.Title)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 12, "</h3><ul>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		for /*line page.weft:68:10*/ _, g := range group.Guides {
+		for /*line page.weft:73:10*/ _, g := range group.Guides {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 13, "<li><a href=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.URL /*line page.weft:69:20*/ (__weftW, ( /*line page.weft:69:20*/ "/docs/" + g.Name)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.URL /*line page.weft:74:20*/ (__weftW, ( /*line page.weft:74:20*/ "/docs/" + g.Name)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 14, "\">"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line page.weft:69:40*/ (__weftW, ( /*line page.weft:69:40*/ g.Title)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line page.weft:74:40*/ (__weftW, ( /*line page.weft:74:40*/ g.Title)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 15, "</a> <span>"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line page.weft:69:60*/ (__weftW, ( /*line page.weft:69:60*/ sentence(g.About))); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line page.weft:74:60*/ (__weftW, ( /*line page.weft:74:60*/ sentence(g.About))); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/page.weft", 16, "</span></li>"); __weftErr != __weftOK {
@@ -174,5 +179,6 @@ func weftRouteed57407ef0415afbPrepare(r *__weftHTTP.Request, document *__weftRou
 				data: data,
 			}, children)
 		},
+		Metadata: weftRouteed57407ef0415afbmetadata(params, data),
 	}, nil
 }

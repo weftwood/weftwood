@@ -31,12 +31,13 @@ func weftRoute2c7687ca07e4fe86load(r *http.Request, _ weftRoute2c7687ca07e4fe86P
 
 func weftRoute2c7687ca07e4fe86metadata(_ weftRoute2c7687ca07e4fe86Params, _ weftRoute2c7687ca07e4fe86Data) route.Metadata {
 	return route.Metadata{
-		Title: "Benchmarks · Weftwood",
-		Meta:  map[string]string{"description": "The same page made with Weftwood, Next.js, templ and html/template, measured."},
+		Title:     "Benchmarks · Weftwood",
+		Meta:      map[string]string{"description": "The same page made with Weftwood, Next.js, templ and html/template, measured."},
+		Canonical: Path.Benchmarks(),
 	}
 }
 
-//line benchmarks/page.weft:70:1
+//line benchmarks/page.weft:71:1
 func barClass(name string) string {
 	if name == "Weftwood" {
 		return "bar bar-ours"
@@ -48,10 +49,10 @@ var benchCode = guides.Highlight("sh", "git clone https://github.com/weftwood/we
 
 // PageProps holds the props for Page.
 type weftRoute2c7687ca07e4fe86PageProps struct {
-	/*line benchmarks/page.weft:26:15*/ data /*line benchmarks/page.weft:26:20*/ weftRoute2c7687ca07e4fe86Data
+	/*line benchmarks/page.weft:27:15*/ data /*line benchmarks/page.weft:27:20*/ weftRoute2c7687ca07e4fe86Data
 }
 
-//line benchmarks/page.weft:26:6
+//line benchmarks/page.weft:27:6
 func weftRoute2c7687ca07e4fe86Page(__weftW __weftIO.Writer, __weftProps weftRoute2c7687ca07e4fe86PageProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -60,39 +61,39 @@ func weftRoute2c7687ca07e4fe86Page(__weftW __weftIO.Writer, __weftProps weftRout
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/benchmarks/page.weft", 0, "<div class=\"benchmarks\"><h1>Benchmarks</h1><p class=\"lead\">The same page made four ways: a table of 50 products, rendered for each request, with a button in each row that counts clicks.</p><div class=\"charts\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	for /*line benchmarks/page.weft:31:7*/ _, chart := range bench.Charts {
+	for /*line benchmarks/page.weft:32:7*/ _, chart := range bench.Charts {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/benchmarks/page.weft", 1, "<section><h2>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line benchmarks/page.weft:33:10*/ (__weftW, ( /*line benchmarks/page.weft:33:10*/ chart.Title)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line benchmarks/page.weft:34:10*/ (__weftW, ( /*line benchmarks/page.weft:34:10*/ chart.Title)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/benchmarks/page.weft", 2, "</h2><table><tbody>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		for /*line benchmarks/page.weft:36:11*/ _, bar := range chart.Bars {
+		for /*line benchmarks/page.weft:37:11*/ _, bar := range chart.Bars {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/benchmarks/page.weft", 3, "<tr><th scope=\"row\">"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line benchmarks/page.weft:38:26*/ (__weftW, ( /*line benchmarks/page.weft:38:26*/ bar.Name)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line benchmarks/page.weft:39:26*/ (__weftW, ( /*line benchmarks/page.weft:39:26*/ bar.Name)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/benchmarks/page.weft", 4, "</th><td><svg viewBox=\"0 0 1000 10\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><rect class=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line benchmarks/page.weft:39:99*/ (__weftW, ( /*line benchmarks/page.weft:39:99*/ barClass(bar.Name))); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line benchmarks/page.weft:40:99*/ (__weftW, ( /*line benchmarks/page.weft:40:99*/ barClass(bar.Name))); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/benchmarks/page.weft", 5, "\" width=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line benchmarks/page.weft:39:126*/ (__weftW, ( /*line benchmarks/page.weft:39:126*/ bar.Width)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line benchmarks/page.weft:40:126*/ (__weftW, ( /*line benchmarks/page.weft:40:126*/ bar.Width)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/benchmarks/page.weft", 6, "\" height=\"10\"/></svg> <span>"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line benchmarks/page.weft:39:165*/ (__weftW, ( /*line benchmarks/page.weft:39:165*/ bar.Value)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line benchmarks/page.weft:40:165*/ (__weftW, ( /*line benchmarks/page.weft:40:165*/ bar.Value)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/benchmarks/page.weft", 7, "</span></td></tr>"); __weftErr != __weftOK {
@@ -102,11 +103,11 @@ func weftRoute2c7687ca07e4fe86Page(__weftW __weftIO.Writer, __weftProps weftRout
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/benchmarks/page.weft", 8, "</tbody></table>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if /*line benchmarks/page.weft:44:8*/ chart.About != "" {
+		if /*line benchmarks/page.weft:45:8*/ chart.About != "" {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/benchmarks/page.weft", 9, "<p>"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line benchmarks/page.weft:45:10*/ (__weftW, ( /*line benchmarks/page.weft:45:10*/ chart.About)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line benchmarks/page.weft:46:10*/ (__weftW, ( /*line benchmarks/page.weft:46:10*/ chart.About)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/benchmarks/page.weft", 10, "</p>"); __weftErr != __weftOK {
@@ -120,61 +121,61 @@ func weftRoute2c7687ca07e4fe86Page(__weftW __weftIO.Writer, __weftProps weftRout
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/benchmarks/page.weft", 12, "</div><h2>Run it yourself</h2><p>You need Go and Node.js. It takes about 3 minutes.</p>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line benchmarks/page.weft:52:3*/ ui.Code(__weftW, ui.CodeProps{
-		/*line benchmarks/page.weft:52:11*/ Tokens: /*line benchmarks/page.weft:52:19*/ benchCode,
+	if __weftErr := /*line benchmarks/page.weft:53:3*/ ui.Code(__weftW, ui.CodeProps{
+		/*line benchmarks/page.weft:53:11*/ Tokens: /*line benchmarks/page.weft:53:19*/ benchCode,
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/benchmarks/page.weft", 13, "<p>The <a href=\"https://github.com/weftwood/weftwood/tree/main/benchmarks\">source of the four apps</a> is short. If one of them can be made faster in a way that people would use, please <a href=\"https://github.com/weftwood/weftwood/issues\">say so</a>.</p><h2>What this does not show</h2><ul><li>Many pages wait for a database, and that can take longer than any of these servers do.</li><li>Next.js can also build a page once and serve the file, when it is the same for everyone. Here every page is rendered for its request.</li><li>React has far more libraries and people who know it than Weftwood has.</li></ul><h2>This run</h2><p>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line benchmarks/page.weft:61:6*/ (__weftW, ( /*line benchmarks/page.weft:61:6*/ bench.Last.Date)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line benchmarks/page.weft:62:6*/ (__weftW, ( /*line benchmarks/page.weft:62:6*/ bench.Last.Date)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/benchmarks/page.weft", 14, " on "); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line benchmarks/page.weft:61:27*/ (__weftW, ( /*line benchmarks/page.weft:61:27*/ bench.Last.Machine)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line benchmarks/page.weft:62:27*/ (__weftW, ( /*line benchmarks/page.weft:62:27*/ bench.Last.Machine)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/benchmarks/page.weft", 15, " ("); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line benchmarks/page.weft:61:49*/ (__weftW, ( /*line benchmarks/page.weft:61:49*/ bench.Last.System)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line benchmarks/page.weft:62:49*/ (__weftW, ( /*line benchmarks/page.weft:62:49*/ bench.Last.System)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/benchmarks/page.weft", 16, "), with Go "); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line benchmarks/page.weft:61:79*/ (__weftW, ( /*line benchmarks/page.weft:61:79*/ bench.Last.Go)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line benchmarks/page.weft:62:79*/ (__weftW, ( /*line benchmarks/page.weft:62:79*/ bench.Last.Go)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/benchmarks/page.weft", 17, " and Node.js "); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line benchmarks/page.weft:61:107*/ (__weftW, ( /*line benchmarks/page.weft:61:107*/ bench.Last.Node)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line benchmarks/page.weft:62:107*/ (__weftW, ( /*line benchmarks/page.weft:62:107*/ bench.Last.Node)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/benchmarks/page.weft", 18, ". Each number is the median of "); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line benchmarks/page.weft:61:155*/ (__weftW, ( /*line benchmarks/page.weft:61:155*/ bench.Last.Rounds)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line benchmarks/page.weft:62:155*/ (__weftW, ( /*line benchmarks/page.weft:62:155*/ bench.Last.Rounds)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/benchmarks/page.weft", 19, " runs. The versions:</p><ul>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	for /*line benchmarks/page.weft:63:7*/ _, r := range bench.Last.Results {
+	for /*line benchmarks/page.weft:64:7*/ _, r := range bench.Last.Results {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/benchmarks/page.weft", 20, "<li>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line benchmarks/page.weft:64:9*/ (__weftW, ( /*line benchmarks/page.weft:64:9*/ r.Name)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line benchmarks/page.weft:65:9*/ (__weftW, ( /*line benchmarks/page.weft:65:9*/ r.Name)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/benchmarks/page.weft", 21, " "); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line benchmarks/page.weft:64:18*/ (__weftW, ( /*line benchmarks/page.weft:64:18*/ r.Version)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line benchmarks/page.weft:65:18*/ (__weftW, ( /*line benchmarks/page.weft:65:18*/ r.Version)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/benchmarks/page.weft", 22, "</li>"); __weftErr != __weftOK {

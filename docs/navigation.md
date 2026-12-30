@@ -150,7 +150,8 @@ under it fall back to replacing the whole body.
 
 Before swapping, the client:
 
-1. Updates `document.title` and the named `<meta>` tags.
+1. Updates `document.title`, the `<meta>` tags with a name or a property, canonical and
+   alternate links, and structured data.
 2. Adds new stylesheets and waits for them to load, so there is no flash of
    unstyled content. Stylesheets the new page does not use are removed after
    the swap.
@@ -280,7 +281,7 @@ The Chrome end-to-end tests in `examples/notes` and `examples/auth` check:
 - **Parity:** for every ordered pair of pages (including nested layouts,
   parameterized routes, catch-alls, uploads, and both 404 boundaries), the DOM
   after an enhanced navigation equals a fresh load of the same URL. The
-  comparison covers attributes, text, comments, form values, title, meta tags,
+  comparison covers attributes, text, comments, form values, title, metadata,
   stylesheets, and scripts.
 - **Preservation:** unchanged layouts keep the same DOM nodes and island state;
   leaving a layout replaces it; signing in or out replaces the header.

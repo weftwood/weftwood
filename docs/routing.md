@@ -124,13 +124,86 @@ Metadata is optional in any route file. Use
 `func metadata(p Params, data Data) route.Metadata` when the file has a loader.
 The last nonempty title and the deepest value for each meta name win. The
 router serializes meta as escaped `<meta name="…" content="…">` tags, so it
-can handle description, robots, and other named metadata.
+can handle description, robots, and other named metadata. The next section shows
+the other fields.
 
 The generator gives the required component, its generated props, `Params`,
 `Data`, `load`, and `metadata` a file-specific Go name. The required component
 is `Page`, `Layout`, `NotFound`, or `Error` according to the filename. Other
 top-level declarations, including helper components and island DTOs, share
 the routes package namespace. Avoid name collisions across route files.
+
+## Link previews and search engines
+
+When someone shares a link, chat apps and social networks show a title, a text and
+a picture. Put the picture in `public/`, name it in the root layout, and every page
+has a preview with its own title and description:
+
+```go
+func metadata(_ Params) route.Metadata {
+    return route.Metadata{
+        Title:    "Boat Shop",
+        Meta:     map[string]string{"description": "Small boats, made to order."},
+        Property: map[string]string{"og:site_name": "Boat Shop"},
+        Image:    route.Image{URL: "/preview.png", Alt: "A red boat", Width: 1200, Height: 630},
+    }
+}
+```
+
+Previews need full addresses, so tell the app its own. New apps read it from
+`WEFT_BASE_URL`, which `weft dev` sets by itself:
+
+```go
+app.Routes(route.Options{
+    BaseURL: os.Getenv("WEFT_BASE_URL"), // https://example.com
+    // …
+})
+```
+
+The router does not take the address from the request, because a visitor can put
+any name in the `Host` header. Without `BaseURL`, addresses stay as you wrote them,
+and the log has a warning if a picture needs one.
+
+A page can say more about itself:
+
+```go
+func metadata(p Params, boat Data) route.Metadata {
+    return route.Metadata{
+        Title:      boat.Name,
+        Meta:       map[string]string{"description": boat.Summary},
+        Image:      route.Image{URL: boat.PhotoURL, Alt: boat.Name},
+        Canonical:  Path.BoatsByID(p.ID),
+        Alternates: []route.Alternate{
+            {URL: Path.BoatsByID(p.ID), Lang: "en"},
+            {URL: Path.DeBoatsByID(p.ID), Lang: "de"},
+        },
+        JSONLD: map[string]any{
+            "@context": "https://schema.org",
+            "@type":    "Product",
+            "name":     boat.Name,
+        },
+    }
+}
+```
+
+| Field | Writes | Layouts and the page |
+| --- | --- | --- |
+| `Property` | `<meta property="…">`, such as `og:type` or `article:author` | the deepest value for each property wins |
+| `Image` | the picture of the preview | the last one wins |
+| `Canonical` | `<link rel="canonical">`: the address that search engines list and browsers share, for a page that has several | only the page's own counts |
+| `Alternates` | `<link rel="alternate">`: translations, or a feed with its `Type` and `Title` | all of them |
+| `JSONLD` | [structured data](https://schema.org) for search engines, from any value that `encoding/json` can encode | all of them |
+
+- With an `Image` or a `Property`, the router adds `og:title`, `og:description`,
+  `og:type`, and `og:url` from `Canonical`. With an `Image` it also adds `twitter:card`.
+  Set one of them yourself to change it. In a layout, that changes it for every page
+  below, so leave out `og:title` there.
+- Use a PNG or JPEG file. Most apps show no SVG. The router adds the content hash of a
+  file in `public/` to its address, so that apps fetch a changed picture again.
+- Structured data works with a strict `Content-Security-Policy`, and text in it
+  cannot end the script element.
+- For a sitemap, add `app/sitemap.xml/route.weft` as shown in
+  [files, JSON and webhooks](#files-json-and-webhooks).
 
 ## HTTP and errors
 

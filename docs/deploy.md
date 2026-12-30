@@ -143,6 +143,9 @@ These 404s are sent with `no-store`, so a CDN does not keep them.
 
 - Terminate TLS at a proxy and wrap the handler in `route.TrustProxyProto`.
   See [security.md](security.md) for the headers and the trust model.
+- Set `WEFT_BASE_URL` to the public address, such as `https://example.com`. Previews
+  of shared links need it. See
+  [link previews](routing.md#link-previews-and-search-engines).
 - Set `WEFT_SESSION_KEYS`, or your equivalent, from a secret store. With
   several instances, all need the same keys. See [auth.md](auth.md).
 - With `weft add auth`, set `BaseURL` to the public address and send its emails

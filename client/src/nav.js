@@ -3,10 +3,12 @@ import { start, activateTree, deactivate } from "./index.js";
 
 const P = "data-weft-pending", S = "data-weft-slow";
 const A = "link[rel=stylesheet],link[rel=modulepreload],script[type=module][src]";
-const M = "meta[name],link[rel=modulepreload],script[type=module][src]";
+const M = "[name],[property],[rel=canonical],[rel=alternate],[type*=ld],link[rel=modulepreload],script[type=module][src]";
 const CSS = "[data-weft-announcer]{position:fixed;clip-path:inset(50%)}[tabindex='-1']:focus:not(:focus-visible){outline:none}::view-transition{pointer-events:none}";
 
-let on, lock, reload, nid = 0, st, ann, bid = "", la;
+let lock, reload, nid = 0, st, ann, la;
+// The build that this page came from. Without one, the browser navigates.
+let bid;
 // The link under the pointer, its hover timer, and the one prefetched page.
 let link, hover, pf;
 // The form that onSubmit is sending: { el, fd }.
@@ -222,7 +224,7 @@ function onNavigate(ev) {
         if (!doc) return fail(url, go);
 
         const nb = q(doc, "meta[name=weft-build]")?.content;
-        if (!nb || (bid && nb !== bid)) {
+        if (nb !== bid) {
           // New build: GET -> full load. A 422 still shows its errors, and the
           // next navigation is a full load.
           if (go || res.status !== 422) return fail(url, go);
@@ -251,10 +253,9 @@ function onNavigate(ev) {
         const swap = () => {
           if (sig.aborted) return addCSS.forEach((l) => l.remove());
           d.title = doc.title;
-          const mg = (e) => !(lazy(e) || (e.name ? /^(viewport|weft-build|weft-dev-)/.test(e.name) : ga(e, "src")?.startsWith("/__weft/")));
-          const wb = q(H0, "meta[name=weft-build]");
-          qa(H0, M).forEach((e) => mg(e) && e.remove());
-          qa(H1, M).forEach((e) => mg(e) && (e.name && wb ? wb.before(ad(e)) : H0.append(ad(e))));
+          const mg = (e) => !(lazy(e) || /^(viewport|weft-build|weft-dev-|\/__weft\/)/.test(e.name || ga(e, "src")));
+          qa(H0, M).filter(mg).forEach((e) => e.remove());
+          q(H0, "meta[name=weft-build]").before(...qa(H1, M).filter(mg).map(ad));
 
           const live = chain(B), next = chain(doc.body);
           let k = 0;
@@ -330,10 +331,10 @@ function onNavigate(ev) {
  */
 export function startNav() {
   start();
-  if (on || !("sourceElement" in (globalThis.NavigateEvent?.prototype ?? {}))) return;
-  on = 1;
   const d = document;
-  bid = q(d, "meta[name=weft-build]")?.content || "";
+  if (bid || !("sourceElement" in (globalThis.NavigateEvent?.prototype ?? {}))) return;
+  bid = q(d, "meta[name=weft-build]")?.content;
+  if (!bid) return;
   qa(d, "script[type=module][src]").forEach((s) => loaded.add(s.src));
   const s = new CSSStyleSheet();
   s.replaceSync(CSS);

@@ -25,6 +25,9 @@ Commit them with your change.
 page, for downloads, JSON and webhooks: `go tool weft docs routing files`. No other `.weft`
 files go in `app/`: components belong in `components/`.
 
+Give public pages a `Title`, a description and a `Canonical` in `route.Metadata`, and set
+`Image` in the root layout for link previews: `go tool weft docs routing link previews`.
+
 ```weft app/notes/[id]/page.weft
 package app
 
