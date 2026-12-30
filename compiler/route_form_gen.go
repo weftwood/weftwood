@@ -2,6 +2,7 @@ package compiler
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -14,9 +15,11 @@ func writeRouteActions(b *strings.Builder, src *routeSource, prefix string) stri
 	number, pattern, repeated := false, false, false
 	for _, action := range src.actions {
 		for _, field := range action.fields {
-			number = number || field.number()
-			pattern = pattern || field.pattern != ""
-			repeated = repeated || field.kind == "list"
+			for _, f := range append(field.cells, field) {
+				number = number || f.number()
+				pattern = pattern || f.pattern != ""
+				repeated = repeated || f.kind == "list" || f.secret && len(field.cells) != 0
+			}
 		}
 		writeRouteForm(b, src, action, prefix)
 	}
@@ -37,26 +40,43 @@ func writeRouteActions(b *strings.Builder, src *routeSource, prefix string) stri
 
 func writeRouteForm(b *strings.Builder, src *routeSource, a routeAction, prefix string) {
 	base := src.prefix() + a.form
+	id := "weft-" + src.id + "-" + a.method
 	writeFormFieldHandles(b, a, base, prefix)
 	fmt.Fprintf(b, "type %s struct {\n", a.fieldsType)
 	for _, f := range a.fields {
+		if f.kind == "rows" {
+			fmt.Fprintf(b, "%s %s\n", f.name, a.rowsType(f))
+			continue
+		}
 		fmt.Fprintf(b, "%s %sRender.FormField\n", f.name, prefix)
 	}
 	fmt.Fprintf(b, "}\ntype %s struct {\nFields %s\nValues %s\nURL string\nEnctype string\nError string\nSubmitted bool\n}\n",
 		a.state, a.fieldsType, a.form)
 	for _, field := range a.fields {
-		writeFormFieldSpec(b, src, a, field, prefix)
+		if field.kind == "rows" {
+			writeFormRows(b, base, id, a, field, prefix)
+			continue
+		}
+		writeFormFieldSpec(b, base, id, field, prefix)
 	}
 	fmt.Fprintf(b, "func (s %s) WithInitial(values %s) %s {\nif s.Submitted { return s }\ns.Values = values\n", a.state, a.form, a.state)
 	for _, field := range a.fields {
-		writeInitialFormField(b, base, field, prefix)
+		if field.kind == "rows" {
+			fmt.Fprintf(b, "s.Fields.%s = %s_%sInitial(values.%[1]s)\n", field.name, base, field.name)
+			continue
+		}
+		writeInitialFormField(b, base, "s.Fields", field, prefix)
 	}
-	writeRedactedForm(b, a, "s.Values")
+	writeRedactedForm(b, a, "s.Values", prefix)
 	b.WriteString("return s\n}\n")
 
 	fmt.Fprintf(b, "func %sForPage(r *%sHTTP.Request) %s {\n", base, prefix, a.state)
 	fmt.Fprintf(b, "s, submitted := %sRoute.SubmittedForm[%s](r)\nif !submitted {\ns.Fields = %s{\n", prefix, a.state, a.fieldsType)
 	for _, field := range a.fields {
+		if field.kind == "rows" {
+			fmt.Fprintf(b, "%s: %s_%sInitial(nil),\n", field.name, base, field.name)
+			continue
+		}
 		fmt.Fprintf(b, "%s: %sRender.NewFormField(&%s_%sSpec, nil, \"\"),\n", field.name, prefix, base, field.name)
 	}
 	b.WriteString("}\n}\n")
@@ -90,7 +110,14 @@ func writeRouteForm(b *strings.Builder, src *routeSource, a routeAction, prefix 
 		fmt.Fprintf(b, "files := %sRoute.SubmittedFiles(r)\n", prefix)
 	}
 	for _, field := range a.fields {
+		if field.kind == "rows" {
+			writeFormRowsParser(b, base, field, prefix)
+			continue
+		}
 		writeFormFieldParser(b, base, field, prefix)
+	}
+	if a.maxFields() != 0 {
+		fmt.Fprintf(b, "if %sRoute.ChangesRows(input) {\nerrs = %[1]sRoute.FormErrors{}\n} else {\n", prefix)
 	}
 	if a.validate {
 		b.WriteString("if !errs.Any() { values.Validate(&errs) }\n")
@@ -98,15 +125,17 @@ func writeRouteForm(b *strings.Builder, src *routeSource, a routeAction, prefix 
 	fmt.Fprintf(b, "if !errs.Any() {\nif err := %s(r, %sParamsFor(r), values, &errs); err != nil { return nil, err }\n}\n",
 		a.function, src.prefix())
 	b.WriteString("if !errs.Any() { return nil, nil }\n")
-	writeRedactedForm(b, a, "values")
+	if a.maxFields() != 0 {
+		b.WriteString("}\n")
+	}
+	writeRedactedForm(b, a, "values", prefix)
 	fmt.Fprintf(b, "return %s{Values: values, Submitted: true, Error: errs.Form(), Fields: %s{\n", a.state, a.fieldsType)
 	for _, field := range a.fields {
-		raw := fmt.Sprintf("input[%q]", field.key)
-		if field.secret || field.isFile() {
-			raw = "nil"
+		if field.kind == "rows" {
+			writeSubmittedFormRows(b, base, a, field, prefix)
+			continue
 		}
-		fmt.Fprintf(b, "%s: %sRender.NewFormField(&%s_%sSpec, %s, errs.Field(fields.%s)),\n",
-			field.name, prefix, base, field.name, raw, field.name)
+		fmt.Fprintf(b, "%s: %s,\n", field.name, submittedFormField(base, field, prefix))
 	}
 	b.WriteString("}}, nil\n}\n")
 	if a.hasFiles() {
@@ -121,25 +150,139 @@ func writeRouteForm(b *strings.Builder, src *routeSource, a routeAction, prefix 
 	}
 }
 
+func submittedFormField(base string, f formField, prefix string) string {
+	raw := fmt.Sprintf("input[%q]", f.key)
+	if f.secret || f.isFile() {
+		raw = "nil"
+	}
+	return fmt.Sprintf("%sRender.NewFormField(&%s_%sSpec, %s, errs.Field(fields.%s))", prefix, base, f.name, raw, f.name)
+}
+
 func writeFormFieldHandles(b *strings.Builder, a routeAction, base, prefix string) {
 	fmt.Fprintf(b, "var %sFieldHandles = [...]%sRoute.Field{\n", base, prefix)
 	for _, field := range a.fields {
 		fmt.Fprintf(b, "%sRoute.GeneratedFormField(%q),\n", prefix, field.key)
+		for _, cell := range field.cells {
+			fmt.Fprintf(b, "%sRoute.GeneratedFormField(%q),\n", prefix, field.key+"."+cell.key)
+		}
 	}
 	fmt.Fprintf(b, "}\ntype %sFieldSet struct {\n", base)
 	for _, field := range a.fields {
+		if field.kind == "rows" {
+			fmt.Fprintf(b, "%s %s%[1]sRowsFieldSet\n", field.name, base)
+			continue
+		}
 		fmt.Fprintf(b, "%s %sRoute.Field\n", field.name, prefix)
 	}
 	fmt.Fprintf(b, "}\nfunc %s() %sFieldSet {\nreturn %sFieldSet{\n", a.fieldNames, base, base)
-	for i, field := range a.fields {
-		fmt.Fprintf(b, "%s: %sFieldHandles[%d],\n", field.name, base, i)
+	i := 0
+	for _, field := range a.fields {
+		if field.kind == "rows" {
+			fmt.Fprintf(b, "%s: %s%[1]sRowsFieldSet{%[2]sFieldHandles[%[3]d]},\n", field.name, base, i)
+		} else {
+			fmt.Fprintf(b, "%s: %sFieldHandles[%d],\n", field.name, base, i)
+		}
+		i += 1 + len(field.cells)
 	}
 	b.WriteString("}\n}\n")
+
+	i = 0
+	for _, field := range a.fields {
+		if field.kind == "rows" {
+			list, row := base+field.name+"RowsFieldSet", base+field.name+"RowFieldSet"
+			fmt.Fprintf(b, "type %s struct { List %sRoute.Field }\ntype %s struct {\n", list, prefix, row)
+			for _, cell := range field.cells {
+				fmt.Fprintf(b, "%s %sRoute.Field\n", cell.name, prefix)
+			}
+			fmt.Fprintf(b, "}\nfunc (s %s) Row(i int) %s {\nreturn %[2]s{\n", list, row)
+			for j, cell := range field.cells {
+				fmt.Fprintf(b, "%s: %sRoute.GeneratedFormCell(s.List, %sFieldHandles[%d], i),\n", cell.name, prefix, base, i+1+j)
+			}
+			b.WriteString("}\n}\n")
+		}
+		i += 1 + len(field.cells)
+	}
 }
 
-func writeRedactedForm(b *strings.Builder, a routeAction, target string) {
+// writeFormRows writes what a list of rows needs besides its handles: the specs
+// of its fields, the types of its state, and the rows of a form that is new.
+func writeFormRows(b *strings.Builder, base, id string, a routeAction, f formField, prefix string) {
+	list := base + "_" + f.name
+	fmt.Fprintf(b, "var %sSpec = %sRender.FormRowsSpec{Name: %q, ID: %q, Min: %d, Max: %d}\n", list, prefix, f.key, id+"-"+f.name, f.minRows, f.maxRows)
+	var cells []string
+	for _, cell := range f.cells {
+		writeFormFieldSpec(b, list, id+"-"+f.name, cell, prefix)
+		cells = append(cells, "&row."+cell.name)
+	}
+	fmt.Fprintf(b, "type %s struct {\n%sRender.FormRows\nRows []%s\n}\ntype %[3]s struct {\n%[2]sRender.FormRow\n", a.rowsType(f), prefix, a.rowType(f))
+	for _, cell := range f.cells {
+		fmt.Fprintf(b, "%s %sRender.FormField\n", cell.name, prefix)
+	}
+	fmt.Fprintf(b, `}
+func %[1]sState(list %[2]sRender.FormRows, count int, fill func(i int, row *%[4]s)) %[3]s {
+	s := %[3]s{list, make([]%[4]s, count)}
+	for i := range s.Rows {
+		row := &s.Rows[i]
+		fill(i, row)
+		row.FormRow = list.Row(i, %[5]s)
+	}
+	return s
+}
+func %[1]sInitial(rows []%[6]s) %[3]s {
+	count := max(len(rows), %[1]sSpec.Min)
+	return %[1]sState(%[2]sRender.NewFormRows(&%[1]sSpec, count, -1, ""), count, func(i int, row *%[4]s) {
+		if i >= len(rows) {
+`, list, prefix, a.rowsType(f), a.rowType(f), strings.Join(cells, ", "), f.row)
+	for _, cell := range f.cells {
+		fmt.Fprintf(b, "row.%s = %sRender.NewFormField(&%s_%sSpec, nil, \"\")\n", cell.name, prefix, list, cell.name)
+	}
+	b.WriteString("return\n}\nvalues := &rows[i]\n_ = values\n")
+	for _, cell := range f.cells {
+		writeInitialFormField(b, list, "row", cell, prefix)
+	}
+	b.WriteString("})\n}\n")
+}
+
+// writeFormRowsParser uses the code for the fields of a form, with the names it
+// uses standing for those of a row.
+func writeFormRowsParser(b *strings.Builder, base string, f formField, prefix string) {
+	rows := prefix + f.name
+	fmt.Fprintf(b, `%[1]s, %[1]sFocus := %[2]sRoute.SubmittedRows(input, &%[3]s_%[4]sSpec, &errs, fields.%[4]s.List)
+values.%[4]s = make([]%[5]s, len(%[1]s))
+for i, input := range %[1]s {
+	values, fields := &values.%[4]s[i], fields.%[4]s.Row(i)
+`, rows, prefix, base, f.name, f.row)
+	for _, cell := range f.cells {
+		writeFormFieldParser(b, base+"_"+f.name, cell, prefix)
+	}
+	b.WriteString("}\n")
+}
+
+func writeSubmittedFormRows(b *strings.Builder, base string, a routeAction, f formField, prefix string) {
+	rows, list := prefix+f.name, base+"_"+f.name
+	fmt.Fprintf(b, `%[1]s: %[2]sState(%[3]sRender.NewFormRows(&%[2]sSpec, len(%[4]s), %[4]sFocus, errs.Field(fields.%[1]s.List)), len(%[4]s), func(i int, row *%[5]s) {
+	input, fields := %[4]s[i], fields.%[1]s.Row(i)
+	_ = input
+`, f.name, list, prefix, rows, a.rowType(f))
+	for _, cell := range f.cells {
+		fmt.Fprintf(b, "row.%s = %s\n", cell.name, submittedFormField(list, cell, prefix))
+	}
+	b.WriteString("}),\n")
+}
+
+func writeRedactedForm(b *strings.Builder, a routeAction, target, prefix string) {
 	declared := false
 	for _, f := range a.fields {
+		if slices.ContainsFunc(f.cells, func(c formField) bool { return c.secret }) {
+			// The app still has the rows that it passed.
+			fmt.Fprintf(b, "%[1]s.%[2]s = %[3]sSlices.Clone(%[1]s.%[2]s)\nfor i := range %[1]s.%[2]s {\nvar redacted %[4]s\n", target, f.name, prefix, f.row)
+			for _, c := range f.cells {
+				if c.secret {
+					fmt.Fprintf(b, "%s.%s[i].%s = redacted.%[3]s\n", target, f.name, c.name)
+				}
+			}
+			b.WriteString("}\n")
+		}
 		if f.secret || f.isFile() {
 			if !declared {
 				fmt.Fprintf(b, "var redacted %s\n", a.form)
@@ -150,9 +293,9 @@ func writeRedactedForm(b *strings.Builder, a routeAction, target string) {
 	}
 }
 
-func writeFormFieldSpec(b *strings.Builder, src *routeSource, a routeAction, f formField, prefix string) {
-	base := src.prefix() + a.form + "_" + f.name
-	id := "weft-" + src.id + "-" + a.method + "-" + f.name
+func writeFormFieldSpec(b *strings.Builder, base, id string, f formField, prefix string) {
+	base += "_" + f.name
+	id += "-" + f.name
 	fmt.Fprintf(b, "var %sSpec = %sRender.FormFieldSpec{Name:%q, ID:%q,\n", base, prefix, f.key, id)
 	inputType, step := f.inputType, f.step
 	switch {
@@ -223,9 +366,9 @@ func (f formField) hasNumberRule() bool {
 	return f.min != "" || f.max != "" || (f.step != "" && f.step != "any")
 }
 
-func writeInitialFormField(b *strings.Builder, base string, f formField, prefix string) {
+func writeInitialFormField(b *strings.Builder, base, target string, f formField, prefix string) {
 	spec := "&" + base + "_" + f.name + "Spec"
-	dst, value := "s.Fields."+f.name, "values."+f.name
+	dst, value := target+"."+f.name, "values."+f.name
 	if f.secret || f.isFile() {
 		fmt.Fprintf(b, "%s = %sRender.NewFormField(%s, nil, \"\")\n", dst, prefix, spec)
 		return

@@ -266,10 +266,9 @@ func links(f *goFile) map[token.Pos]token.Pos {
 		}
 	}
 	for _, form := range f.names.Forms {
-		form = f.names.Scope + form
-		for _, generated := range []string{"Fields", "FieldSet"} {
-			for name, pos := range structs[form+generated] {
-				if to, ok := structs[form][name]; ok {
+		for _, generated := range form.Copies {
+			for name, pos := range structs[f.names.Scope+generated] {
+				if to, ok := structs[f.names.Scope+form.Type][name]; ok {
 					result[pos] = to
 				}
 			}
@@ -824,7 +823,7 @@ func (t *target) formField() bool {
 		return false
 	}
 	for _, form := range t.file.names.Forms {
-		for _, id := range t.file.scoped(form) {
+		for _, id := range t.file.scoped(form.Type) {
 			spec := typeSpec(t.file, id)
 			if spec != nil && spec.Pos() <= t.id.Pos() && t.id.Pos() < spec.End() {
 				return true

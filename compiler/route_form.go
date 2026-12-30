@@ -23,6 +23,9 @@ const (
 	routeActionError = "WEFT0023"
 	formSchemaError  = "WEFT0024"
 	formControlError = "WEFT0025"
+
+	defaultMaxRows = 100
+	maxMaxRows     = 1000
 )
 
 type routeAction struct {
@@ -30,6 +33,24 @@ type routeAction struct {
 	form, prop, state, fieldsType, fieldNames string
 	fields                                    []formField
 	validate                                  bool
+}
+
+// maxFields is how many fields a form with rows can have, or 0 without rows.
+// Other forms keep the limit of the route package, which this is added to.
+func (a routeAction) maxFields() int {
+	n := 0
+	for _, f := range a.fields {
+		for _, cell := range f.cells {
+			if cell.kind == "list" {
+				n += 7 * f.maxRows
+			}
+			n += f.maxRows
+		}
+	}
+	if n > 0 {
+		n += 256
+	}
+	return n
 }
 
 func (a routeAction) hasFiles() bool {
@@ -44,6 +65,9 @@ type formField struct {
 	pattern, htmlPattern       string
 	accept                     []string
 	maxSize                    int64
+	row                        string      // of rows: the name of their struct
+	cells                      []formField // of rows: the fields of the struct
+	minRows, maxRows           int
 }
 
 var (
@@ -104,7 +128,17 @@ func planRouteActions(p *parser, src *routeSource, file *ast.File, pos func(ast.
 				p.error(pos(obj.Decl.(ast.Node)), routeActionError, "%s is generated for %s; remove this declaration", name, a.function)
 			}
 		}
-		a.fields = planFormFields(p, pos, structure, imports)
+		a.fields = planFormFields(p, file, pos, structure, imports, false)
+		for _, f := range a.fields {
+			if f.kind != "rows" {
+				continue
+			}
+			for _, name := range []string{a.rowsType(f), a.rowType(f)} {
+				if obj := file.Scope.Lookup(name); obj != nil {
+					p.error(pos(obj.Decl.(ast.Node)), routeActionError, "%s is generated for %s; remove this declaration", name, a.function)
+				}
+			}
+		}
 		a.validate = findFormValidator(p, file, pos, imports, a.form)
 		actions = append(actions, a)
 	}
@@ -132,7 +166,7 @@ func findFormValidator(p *parser, file *ast.File, pos func(ast.Node) int, import
 	return found
 }
 
-func planFormFields(p *parser, pos func(ast.Node) int, structure *ast.StructType, imports map[string]string) []formField {
+func planFormFields(p *parser, file *ast.File, pos func(ast.Node) int, structure *ast.StructType, imports map[string]string, inRow bool) []formField {
 	var fields []formField
 	seen := make(map[string]bool)
 	for _, field := range structure.Fields.List {
@@ -144,7 +178,24 @@ func planFormFields(p *parser, pos func(ast.Node) int, structure *ast.StructType
 		f := formField{name: name, key: strings.ToLower(name), minLength: -1, maxLength: -1}
 		f.kind, f.optional = formFieldKind(field.Type, imports)
 		if f.kind == "" {
-			p.error(pos(field.Type), formSchemaError, "%s must be a supported form field type or implement encoding.TextUnmarshaler", name)
+			if row, fields := rowStruct(file, field.Type); fields != nil && !inRow {
+				f.kind, f.row, f.maxRows = "rows", row, defaultMaxRows
+				f.cells = planFormFields(p, file, pos, fields, imports, true)
+				if p.failed() {
+					continue
+				}
+				if !slices.ContainsFunc(f.cells, func(c formField) bool { return c.kind != "bool" && c.kind != "list" }) {
+					p.error(pos(field.Type), formSchemaError, "%s needs a field that is not a checkbox or a list; browsers send nothing for those when they are empty, and the row would be lost", row)
+					continue
+				}
+			}
+		}
+		if inRow && (f.isFile() || name == "FormRow") {
+			p.error(pos(field), formSchemaError, "%s cannot be in a row; a row has no files, and FormRow is a name of the generated code", name)
+			continue
+		}
+		if f.kind == "" {
+			p.error(pos(field.Type), formSchemaError, "%s must be a supported form field type, a slice of a struct in this file (not inside another), or implement encoding.TextUnmarshaler", name)
 			continue
 		}
 		if strings.TrimSuffix(routeType(field.Type, imports), "*") == "time.Time" {
@@ -162,6 +213,9 @@ func planFormFields(p *parser, pos func(ast.Node) int, structure *ast.StructType
 		if f.kind == "time" && !f.temporal() {
 			f.kind = "text" // RFC 3339
 		}
+		if (inRow || f.kind == "rows") && strings.Contains(f.key, ".") {
+			p.error(at, formSchemaError, "the name of rows and their fields cannot have a dot")
+		}
 		f.secret = f.secret || f.inputType == "password"
 		if seen[f.key] {
 			p.error(at, formSchemaError, "form field name %q is repeated", f.key)
@@ -169,7 +223,35 @@ func planFormFields(p *parser, pos func(ast.Node) int, structure *ast.StructType
 		seen[f.key] = true
 		fields = append(fields, f)
 	}
+	for _, f := range fields {
+		list, _, _ := strings.Cut(f.key, ".")
+		if list != f.key && slices.ContainsFunc(fields, func(f formField) bool { return f.kind == "rows" && f.key == list }) {
+			p.error(pos(structure), formSchemaError, "form field name %q is like that of a row in %q", f.key, list)
+		}
+	}
 	return fields
+}
+
+// rowStruct returns the struct for a type such as []Line.
+func rowStruct(file *ast.File, expr ast.Expr) (string, *ast.StructType) {
+	slice, _ := ast.Unparen(expr).(*ast.ArrayType)
+	if slice == nil || slice.Len != nil {
+		return "", nil
+	}
+	name, _ := ast.Unparen(slice.Elt).(*ast.Ident)
+	if name == nil {
+		return "", nil
+	}
+	obj := file.Scope.Lookup(name.Name)
+	if obj == nil {
+		return "", nil
+	}
+	spec, _ := obj.Decl.(*ast.TypeSpec)
+	if spec == nil {
+		return "", nil
+	}
+	fields, _ := spec.Type.(*ast.StructType)
+	return name.Name, fields
 }
 
 func formFieldKind(expr ast.Expr, imports map[string]string) (kind string, optional bool) {
@@ -205,6 +287,10 @@ func formFieldKind(expr ast.Expr, imports map[string]string) (kind string, optio
 	}
 	return "", false
 }
+
+// rowsType and rowType name the types of the state of a list and of its rows.
+func (a routeAction) rowsType(f formField) string { return a.form + f.name + "Rows" }
+func (a routeAction) rowType(f formField) string  { return a.form + f.name + "Row" }
 
 func (f formField) number() bool {
 	return f.kind == "int" || f.kind == "int64" || f.kind == "uint" || f.kind == "float64"
@@ -252,6 +338,9 @@ func (f *formField) parseTags(raw string) error {
 			return err
 		}
 	}
+	if f.minRows > f.maxRows {
+		return fmt.Errorf("minrows must be at most maxrows")
+	}
 	if f.minLength >= 0 && f.maxLength >= 0 && f.minLength > f.maxLength {
 		return fmt.Errorf("minlength must be at most maxlength")
 	}
@@ -277,10 +366,29 @@ func (f *formField) parseTags(raw string) error {
 }
 
 func (f *formField) setTag(key, value string) error {
+	if f.kind == "rows" && key != "name" && key != "minrows" && key != "maxrows" {
+		return fmt.Errorf("%s does not apply to rows; they have name, minrows and maxrows", key)
+	}
 	switch key {
+	case "minrows", "maxrows":
+		if f.kind != "rows" {
+			return fmt.Errorf("%s requires a slice of a struct", key)
+		}
+		n, err := strconv.Atoi(value)
+		if err != nil || n < 0 || n > maxMaxRows || key == "maxrows" && n == 0 {
+			return fmt.Errorf("%s must be a number up to %d", key, maxMaxRows)
+		}
+		if key == "minrows" {
+			f.minRows = n
+		} else {
+			f.maxRows = n
+		}
 	case "name":
 		if value == "" || strings.ContainsFunc(value, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) {
 			return fmt.Errorf("name must be nonempty and have no whitespace or controls")
+		}
+		if value == "_weft_row" {
+			return fmt.Errorf("the name _weft_row is for the buttons that add and remove rows")
 		}
 		f.key = value
 	case "required", "secret":

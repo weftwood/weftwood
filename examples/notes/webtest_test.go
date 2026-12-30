@@ -55,3 +55,44 @@ func TestDownload(t *testing.T) {
 		t.Errorf("Content-Disposition: %s", got)
 	}
 }
+
+func TestInvoices(t *testing.T) {
+	page := webtest.Open(t, newHandler(), "/invoices")
+	page.Fill("Customer", "Acme Co")
+	page.Fill("Line 1 item", "Bolts")
+	page.Fill("Line 1 qty", "4")
+	page.Click("Add line")
+	page.Fill("Line 2 item", "Temp")
+	page.Fill("Line 2 qty", "2")
+	page.Click("Add line")
+	page.Fill("Line 3 item", "sold out")
+	page.Fill("Line 3 qty", "7")
+	page.Check("Line 3 paid")
+	page.Click("Remove line 2")
+
+	// Row 3 slid to row 2 with its paid checkbox intact; row 1 stayed unchecked.
+	if got := page.Value("Line 2 item"); got != "sold out" {
+		t.Fatalf("Line 2 item = %q, want sold out", got)
+	}
+	if got := page.Value("Line 2 paid"); got != "true" {
+		t.Fatalf("Line 2 paid = %q, want true", got)
+	}
+	if got := page.Value("Line 1 paid"); got != "false" {
+		t.Fatalf("Line 1 paid = %q, want false", got)
+	}
+
+	// Submit triggers per-cell error on row 2.
+	page.Click("Save invoice")
+	page.Status(422)
+	page.See("This product is sold out.")
+
+	// Fix row 2, press Enter in row 1 -> submits Save (not Remove line 1!).
+	page.Fill("Line 2 item", "Washers")
+	page.Fill("Line 1 item", "Bolts")
+	page.Press("Enter")
+	page.See("Invoice saved.")
+	page.Within("#invoices-list").See("Acme Co")
+	page.Within("#invoices-list").See("Bolts")
+	page.Within("#invoices-list").See("Washers")
+	page.Within("#invoices-list").See("paid")
+}

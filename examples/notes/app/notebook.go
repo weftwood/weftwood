@@ -23,12 +23,24 @@ type Attachment struct {
 	Payload     []byte
 }
 
+type InvoiceLine struct {
+	Name string
+	Qty  int
+	Paid bool
+}
+
+type Invoice struct {
+	Customer string
+	Lines    []InvoiceLine
+}
+
 type notebook struct {
 	mu             sync.Mutex
 	nextID         int
 	nextAttachment int
 	notes          map[string]Note
 	attachments    []Attachment
+	invoices       []Invoice
 }
 
 type notebookKey struct{}
@@ -110,4 +122,16 @@ func (b *notebook) addAttachment(item Attachment) Attachment {
 	item.ID = fmt.Sprintf("attachment-%d", b.nextAttachment)
 	b.attachments = append(b.attachments, item)
 	return item
+}
+
+func (b *notebook) listInvoices() []Invoice {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return slices.Clone(b.invoices)
+}
+
+func (b *notebook) addInvoice(inv Invoice) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.invoices = append(b.invoices, inv)
 }

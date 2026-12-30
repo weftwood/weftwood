@@ -7,6 +7,10 @@ change.
 
 **New**
 
+- [Forms with many rows](docs/routing.md#forms-with-many-rows), such as the lines of an
+  invoice: a slice of a struct in a form, `weft:add` and `weft:remove` on buttons, and
+  `minrows` and `maxrows`. What people typed stays, errors belong to one field of one row,
+  and it works without JavaScript.
 - `weft:current` on a link sets `aria-current="page"` when the link leads to the page that
   people are on, and `weft:current="section"` also marks it on the pages below. Unlike a
   condition in a layout, it [keeps the layout](docs/navigation.md#marking-the-current-link)

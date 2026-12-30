@@ -1,6 +1,7 @@
 package compiler
 
 import (
+	"cmp"
 	"fmt"
 	"go/format"
 	"html"
@@ -288,6 +289,15 @@ func (g *generator) element(el element) {
 		g.openChoice(g.mapped(choice.value))
 		defer g.closeChoice()
 	}
+	var row *attribute
+	if !el.svg {
+		row = cmp.Or(el.attr(addRowAttr), el.attr(removeRowAttr))
+	}
+	if row != nil {
+		// Enter presses the first submit button of a form, which must not be
+		// this one. The span stays hidden if the app styles all inputs.
+		g.static.WriteString(`<span hidden><input type="submit"></span>`)
+	}
 	g.static.WriteString("<" + tag)
 	var field, current, currentHref *attribute
 	if !el.svg {
@@ -298,6 +308,9 @@ func (g *generator) element(el element) {
 	for i, a := range el.attrs {
 		if a.name.text == formFieldAttr && !el.svg {
 			field = &el.attrs[i]
+			continue
+		}
+		if row != nil && a.name.text == row.name.text {
 			continue
 		}
 		if current != nil && (a.name.text == currentAttr || a.name.text == "href") {
@@ -351,6 +364,13 @@ func (g *generator) element(el element) {
 			g.static.WriteString(html.EscapeString(render.SafeURL(currentHref.value.text)))
 		}
 		g.static.WriteByte('"')
+	}
+	if row != nil {
+		button := "RemoveRowButton"
+		if row.name.text == addRowAttr {
+			button = "AddRowButton"
+		}
+		g.value(button, row.value)
 	}
 	if field != nil {
 		if tag == "textarea" {

@@ -294,7 +294,7 @@ function onNavigate(ev) {
           let tgt;
           if (res.status === 422) {
             const f = (fid && d.getElementById(fid)) || q(box, "form") || box;
-            tgt = q(f, "[aria-invalid=true]") || q(f, "[role=alert]");
+            tgt = q(f, "[aria-invalid=true]") || q(f, "[role=alert]") || q(f, "[autofocus]");
           } else {
             if (saved) scrollTo(...saved);
             else if (fu.hash[1]) try { tgt = d.getElementById(decodeURIComponent(fu.hash.slice(1))); } catch {}

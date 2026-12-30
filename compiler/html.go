@@ -1,13 +1,18 @@
 package compiler
 
 import (
+	"cmp"
 	"go/token"
 	"html"
 	"slices"
 	"strings"
 )
 
-const formFieldAttr = "weft:field"
+const (
+	formFieldAttr = "weft:field"
+	addRowAttr    = "weft:add"
+	removeRowAttr = "weft:remove"
+)
 
 // loadAttr on the call of an island says when the browser activates it. An app
 // with file routes also downloads its code then.
@@ -136,6 +141,9 @@ func (p *parser) parseElement() (element, bool) {
 		if seen[formFieldAttr] {
 			p.validateFormControl(el)
 		}
+		if seen[addRowAttr] || seen[removeRowAttr] {
+			p.validateRowButton(el)
+		}
 		if seen[currentAttr] {
 			p.validateCurrent(el)
 		}
@@ -255,10 +263,12 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 		}
 	} else if el.call && strings.ToLower(name.text) == formFieldAttr {
 		p.span(name, formControlError, "weft:field={...} belongs on the control inside the component; pass it as a prop, such as Field={...}")
+	} else if el.call && rowAttrs[strings.ToLower(name.text)] {
+		p.span(name, formControlError, "%s={...} belongs on a <button> inside the component", name.text)
 	} else if el.call && strings.ToLower(name.text) == currentAttr {
 		p.span(name, componentError, "weft:current belongs on an <a> element, not on a component call")
 	} else if !el.svg && name.text != loadAttr && (el.call && !token.IsIdentifier(name.text) ||
-		!el.call && strings.Contains(name.text, ":") && strings.ToLower(name.text) != formFieldAttr && strings.ToLower(name.text) != currentAttr) {
+		!el.call && strings.Contains(name.text, ":") && strings.ToLower(name.text) != formFieldAttr && strings.ToLower(name.text) != currentAttr && !rowAttrs[strings.ToLower(name.text)]) {
 		p.error(name.at, syntaxError, "invalid attribute name %q", name.text)
 	}
 	if !el.call && !el.svg {
@@ -270,7 +280,7 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 	if !p.take("=") {
 		p.i = end
 		a.bare = true
-		if !el.call && !el.svg && !booleanAttrs[name.text] && !optionalAttrs[name.text] && name.text != formFieldAttr && name.text != loadAttr && name.text != currentAttr {
+		if !el.call && !el.svg && !booleanAttrs[name.text] && !optionalAttrs[name.text] && name.text != formFieldAttr && !rowAttrs[name.text] && name.text != loadAttr && name.text != currentAttr {
 			p.error(name.at, syntaxError, "attribute %q needs a quoted or dynamic value", name.text)
 		}
 		return a, true
@@ -477,6 +487,8 @@ func (p *parser) validateOptions(body []node) {
 	}
 }
 
+var rowAttrs = words(addRowAttr + " " + removeRowAttr)
+var rowButtonAttrs = words("type name value disabled autofocus formnovalidate")
 var formControlAttrs = words("name id type value checked multiple required minlength maxlength min max step pattern aria-invalid aria-describedby")
 
 func (p *parser) validateFormControl(el element) {
@@ -492,6 +504,22 @@ func (p *parser) validateFormControl(el element) {
 			p.span(attr.name, formControlError, "with weft:field={...}, use selected={field.HasValue(option)} on each <option>")
 		} else if formControlAttrs[attr.name.text] {
 			p.span(attr.name, formControlError, "weft:field={...} supplies the %s attribute", attr.name.text)
+		}
+	}
+}
+
+func (p *parser) validateRowButton(el element) {
+	attr := cmp.Or(el.attr(addRowAttr), el.attr(removeRowAttr))
+	if p.island || el.name.text != "button" {
+		p.span(el.name, formControlError, "%s={...} is supported on a server-rendered button", attr.name.text)
+		return
+	}
+	if !attr.dynamic {
+		p.span(attr.name, formControlError, "use %s={Go expression}", attr.name.text)
+	}
+	for _, other := range el.attrs {
+		if rowButtonAttrs[other.name.text] || rowAttrs[other.name.text] && other.name != attr.name {
+			p.span(other.name, formControlError, "a button with %s={...} cannot have %s", attr.name.text, other.name.text)
 		}
 	}
 }

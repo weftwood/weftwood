@@ -148,7 +148,7 @@ func TestMultipartFileParsing(t *testing.T) {
 		cfg := uploadConfig{{Name: "avatar", MaxSize: 1 << 20}}
 		var cleanup uploadCleanup
 		defer cleanup.removeAll()
-		values, files, status, err := readForm(httptest.NewRecorder(), newMultipartReq(body, ct), defaultFormBytes, defaultUploadBytes, cfg, &cleanup)
+		values, files, status, err := readForm(httptest.NewRecorder(), newMultipartReq(body, ct), defaultFormBytes, defaultUploadBytes, maxFormFields, cfg, &cleanup)
 		if err != nil || status != 0 {
 			t.Fatalf("status=%d err=%v", status, err)
 		}
@@ -189,7 +189,7 @@ func TestMultipartFileParsing(t *testing.T) {
 		})
 		cfg := uploadConfig{{Name: "photos", MaxSize: 2 << 20}}
 		var cleanup uploadCleanup
-		values, files, status, err := readForm(httptest.NewRecorder(), newMultipartReq(body, ct), defaultFormBytes, defaultUploadBytes, cfg, &cleanup)
+		values, files, status, err := readForm(httptest.NewRecorder(), newMultipartReq(body, ct), defaultFormBytes, defaultUploadBytes, maxFormFields, cfg, &cleanup)
 		if err != nil || status != 0 {
 			cleanup.removeAll()
 			t.Fatalf("status=%d err=%v", status, err)
@@ -236,7 +236,7 @@ func TestMultipartFileParsing(t *testing.T) {
 		cfg := uploadConfig{{Name: "avatar", MaxSize: 1 << 20}}
 		var cleanup uploadCleanup
 		defer cleanup.removeAll()
-		values, files, status, err := readForm(httptest.NewRecorder(), newMultipartReq(body, ct), defaultFormBytes, defaultUploadBytes, cfg, &cleanup)
+		values, files, status, err := readForm(httptest.NewRecorder(), newMultipartReq(body, ct), defaultFormBytes, defaultUploadBytes, maxFormFields, cfg, &cleanup)
 		if err != nil || status != 0 {
 			t.Fatalf("status=%d err=%v", status, err)
 		}
@@ -270,7 +270,7 @@ func TestMultipartFileParsing(t *testing.T) {
 		cfg := uploadConfig{{Name: "photos", MaxSize: 1 << 20}}
 		var cleanup uploadCleanup
 		defer cleanup.removeAll()
-		_, _, status, err := readForm(httptest.NewRecorder(), newMultipartReq(body, ct), defaultFormBytes, defaultUploadBytes, cfg, &cleanup)
+		_, _, status, err := readForm(httptest.NewRecorder(), newMultipartReq(body, ct), defaultFormBytes, defaultUploadBytes, maxFormFields, cfg, &cleanup)
 		if err != nil || status != http.StatusRequestEntityTooLarge {
 			t.Fatalf("too many files: status=%d err=%v", status, err)
 		}
@@ -286,7 +286,7 @@ func TestMultipartFileParsing(t *testing.T) {
 		cfg := uploadConfig{{Name: "avatar", MaxSize: maxSize}}
 		var cleanup uploadCleanup
 		defer cleanup.removeAll()
-		values, files, status, err := readForm(httptest.NewRecorder(), newMultipartReq(body, ct), defaultFormBytes, defaultUploadBytes, cfg, &cleanup)
+		values, files, status, err := readForm(httptest.NewRecorder(), newMultipartReq(body, ct), defaultFormBytes, defaultUploadBytes, maxFormFields, cfg, &cleanup)
 		if err != nil || status != 0 {
 			t.Fatalf("status=%d err=%v", status, err)
 		}
@@ -327,7 +327,7 @@ func TestMultipartFileParsing(t *testing.T) {
 		cfg := uploadConfig{{Name: "avatar", MaxSize: 0}}
 		var cleanup uploadCleanup
 		defer cleanup.removeAll()
-		_, _, status, err := readForm(httptest.NewRecorder(), r, defaultFormBytes, limit, cfg, &cleanup)
+		_, _, status, err := readForm(httptest.NewRecorder(), r, defaultFormBytes, limit, maxFormFields, cfg, &cleanup)
 		if err != nil || status != http.StatusRequestEntityTooLarge || counting.n != 0 {
 			t.Fatalf("declared oversize: status=%d err=%v read=%d", status, err, counting.n)
 		}
@@ -337,7 +337,7 @@ func TestMultipartFileParsing(t *testing.T) {
 		r2 := httptest.NewRequest(http.MethodPost, "/", counting)
 		r2.ContentLength = -1
 		r2.Header.Set("Content-Type", w.FormDataContentType())
-		_, _, status, err = readForm(httptest.NewRecorder(), r2, defaultFormBytes, limit, cfg, &cleanup)
+		_, _, status, err = readForm(httptest.NewRecorder(), r2, defaultFormBytes, limit, maxFormFields, cfg, &cleanup)
 		if err != nil || status != http.StatusRequestEntityTooLarge {
 			t.Fatalf("streamed oversize: status=%d err=%v", status, err)
 		}
@@ -353,7 +353,7 @@ func TestMultipartFileParsing(t *testing.T) {
 		cfg := uploadConfig{{Name: "avatar", MaxSize: 1 << 20}}
 		var cleanup uploadCleanup
 		defer cleanup.removeAll()
-		_, files, status, err := readForm(httptest.NewRecorder(), newMultipartReq(body, ct), defaultFormBytes, defaultUploadBytes, cfg, &cleanup)
+		_, files, status, err := readForm(httptest.NewRecorder(), newMultipartReq(body, ct), defaultFormBytes, defaultUploadBytes, maxFormFields, cfg, &cleanup)
 		if err != nil || status != 0 {
 			t.Fatalf("status=%d err=%v", status, err)
 		}
@@ -377,7 +377,7 @@ func TestMultipartFileParsing(t *testing.T) {
 		cfg := uploadConfig{{Name: "avatar", MaxSize: 1 << 20}}
 		var cleanup uploadCleanup
 		defer cleanup.removeAll()
-		_, files, status, err := readForm(httptest.NewRecorder(), newMultipartReq(body, ct), defaultFormBytes, defaultUploadBytes, cfg, &cleanup)
+		_, files, status, err := readForm(httptest.NewRecorder(), newMultipartReq(body, ct), defaultFormBytes, defaultUploadBytes, maxFormFields, cfg, &cleanup)
 		if err != nil || status != 0 {
 			t.Fatalf("status=%d err=%v", status, err)
 		}
@@ -400,7 +400,7 @@ func TestMultipartFileParsing(t *testing.T) {
 		cfg := uploadConfig{{Name: "avatar", MaxSize: 1 << 20}}
 		var cleanup uploadCleanup
 		defer cleanup.removeAll()
-		_, _, status, err := readForm(httptest.NewRecorder(), newMultipartReq(body, ct), defaultFormBytes, defaultUploadBytes, cfg, &cleanup)
+		_, _, status, err := readForm(httptest.NewRecorder(), newMultipartReq(body, ct), defaultFormBytes, defaultUploadBytes, maxFormFields, cfg, &cleanup)
 		if err != nil || status != http.StatusUnsupportedMediaType {
 			t.Fatalf("status=%d err=%v, want 415", status, err)
 		}
@@ -633,7 +633,7 @@ func FuzzMultipartUpload(f *testing.F) {
 		r.ContentLength = -1
 		r.Header.Set("Content-Type", mime.FormatMediaType("multipart/form-data", map[string]string{"boundary": boundary}))
 
-		values, files, status, err := readForm(httptest.NewRecorder(), r, bodyLimit, bodyLimit, cfg, &cleanup)
+		values, files, status, err := readForm(httptest.NewRecorder(), r, bodyLimit, bodyLimit, maxFormFields, cfg, &cleanup)
 		if err != nil {
 			cleanup.removeAll()
 			t.Fatalf("unexpected internal error: %v", err)

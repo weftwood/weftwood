@@ -42,16 +42,27 @@ type FormProblem struct {
 
 // Field identifies a declared field of a particular form. Use the handles
 // generated for that form.
-type Field struct{ name *string }
+type Field struct {
+	name *string
+	list *string // of a cell: the name of its list
+	row  int     // of a cell: its row, from 1
+}
 
 // GeneratedFormField declares a unique handle for an HTML field name. It is
 // for generated code only. Reuse the declared handle to refer to the field.
 func GeneratedFormField(name string) Field { return Field{name: &name} }
 
+// GeneratedFormCell returns the handle of a column in one row of a list. It is
+// for generated code only.
+func GeneratedFormCell(list, column Field, row int) Field {
+	return Field{name: column.name, list: list.name, row: row + 1}
+}
+
 // FormErrors collects the first error for each submitted field and a form-wide
 // message. The zero value has no declared fields.
 type FormErrors struct {
 	valid  []Field
+	rows   map[*string]int // rows in each list
 	fields map[Field]string
 	form   string
 	r      *http.Request
@@ -84,7 +95,11 @@ func (e *FormErrors) SetField(field Field, message string) {
 	if message == "" || e.fields[field] != "" {
 		return
 	}
-	if field.name == nil || !slices.Contains(e.valid, field) {
+	known := field.name != nil && slices.Contains(e.valid, Field{name: field.name})
+	if field.list != nil {
+		known = known && field.row > 0 && field.row <= e.rows[field.list]
+	}
+	if !known {
 		if e.form == "" {
 			e.form = message
 		}

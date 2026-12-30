@@ -468,6 +468,7 @@ when you build the page.
 | String and text unmarshaler, as a date or time | `type:"date"`, `type:"time"` or `type:"datetime-local"`, with `min`, `max` and `step` |
 | `time.Time` and `*time.Time` | `type:"date"` or `type:"datetime-local"`, with `min`, `max` and `step` |
 | `int`, `int64`, `uint`, `float64` and their pointers | `min`, `max`, `step` with a positive number or `any` |
+| A slice of a struct, for [many rows](#forms-with-many-rows) | `name`, `minrows`, `maxrows` |
 | `route.File` and `[]route.File` | `accept:"image/png,image/jpeg"` (MIME types or wildcards such as `image/*`), `maxsize:"5MB"` (`B`, `KB`, `MB`, `GB`, `KiB`, `MiB`, `GiB`) |
 
 A checkbox uses `bool`. Absence means false. A `[]string` accepts repeated
@@ -523,9 +524,10 @@ app.Routes(route.Options{
 ```
 
 `Rule` is the name of the struct tag that the value breaks: `required`, `minlength`,
-`maxlength`, `pattern`, `type`, `min`, `max`, `step`, `maxsize` or `accept`. `Limit` is the
-value of the tag, and `Type` the type of the input, such as `email` or `date`. The rule is
-`single` when a field came several times but the form has one value.
+`maxlength`, `pattern`, `type`, `min`, `max`, `step`, `maxsize`, `accept`, `minrows` or
+`maxrows`. `Limit` is the value of the tag, and `Type` the type of the input, such as
+`email` or `date`. The rule is `single` when a field came several times but the form has one
+value.
 
 Messages that you set with `errs.SetField` stay as they are. To word those in the same
 place, report a rule of your own in `Validate` or an action:
@@ -632,6 +634,81 @@ fields still receive 415. Both encodings allow at most 256 parts or fields, and
 multipart retains at most 256 KiB of text field names and values. Limits return
 413 without reading the rest of the body into memory, malformed bodies return
 400, and unsupported content types return 415.
+
+### Forms with many rows
+
+An invoice has lines, and a survey has questions. Give the form a slice of a struct,
+and people can add and remove rows. This works without JavaScript too, and you write
+none:
+
+```go
+type Line struct {
+    Name string `required:"true" maxlength:"80"`
+    Qty  int    `required:"true" min:"1"`
+    Paid bool
+}
+
+type Form struct {
+    Customer string `required:"true"`
+    Lines    []Line `minrows:"1" maxrows:"50"`
+}
+
+component Page(form FormState) {
+    <form method="post" action={form.URL}>
+        <label for={form.Fields.Customer.ID()}>Customer</label>
+        <input weft:field={form.Fields.Customer}>
+        for i, row := range form.Fields.Lines.Rows {
+            <fieldset>
+                <legend>Line {i + 1}</legend>
+                <label for={row.Name.ID()}>Product</label>
+                <input weft:field={row.Name}>
+                if row.Name.Error() != "" {
+                    <p id={row.Name.ErrorID()}>{row.Name.Error()}</p>
+                }
+                <label for={row.Qty.ID()}>Quantity</label>
+                <input weft:field={row.Qty}>
+                <label><input weft:field={row.Paid}> Paid</label>
+                <button weft:remove={row}>Remove line {i + 1}</button>
+            </fieldset>
+        }
+        if form.Fields.Lines.Error() != "" {
+            <p id={form.Fields.Lines.ErrorID()}>{form.Fields.Lines.Error()}</p>
+        }
+        <button weft:add={form.Fields.Lines}>Add line</button>
+        <button type="submit">Save</button>
+    </form>
+}
+```
+
+`weft:add` and `weft:remove` turn a button into one that sends the form and gets the page
+back with one row more or less. Everything that people typed stays, except passwords and
+chosen files, and the cursor moves to the new row. Nothing is checked or saved: neither
+`Validate` nor the action runs. Layout loaders do run, so that their access checks hold.
+Enter in a text field still saves the form.
+
+A new form shows `minrows` empty rows, and `form.WithInitial` fills in the rows you have.
+The buttons are disabled at the limits, and the server checks them again. Without tags, a
+list can be empty and has at most 100 rows. The highest `maxrows` is 1000; the whole form
+must also fit in `Options.MaxFormBytes`.
+
+In `Validate` and the action, name the row that a problem belongs to:
+
+```go
+for i, line := range form.Lines {
+    if soldOut(line.Name) {
+        errs.SetField(FormFieldNames().Lines.Row(i).Name, "This product is sold out.")
+    }
+}
+```
+
+`FormFieldNames().Lines.List` is the list as a whole. The rows arrive in the order of the
+page, without gaps.
+
+Declare the struct of a row in the page's Go section. Its fields take the same types and
+tags as those of a form, but no files and no further rows. It needs one field that is not a
+checkbox or a `[]string`, because browsers send nothing for those when they are empty. Give
+each button its own text, such as "Remove line 2", so that a screen reader can tell them
+apart. The [notes example](../examples/notes/app/invoices/page.weft) has a complete page.
 
 ### File uploads
 
