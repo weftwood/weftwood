@@ -1,0 +1,73 @@
+package app
+
+import (
+	"net/http"
+	"strings"
+
+	"github.com/weftwood/weftwood/route"
+
+	ui "reading-list/components"
+)
+
+type Data struct {
+	Books   []ui.BookItem
+	Message route.FlashMessage
+}
+
+func load(r *http.Request, _ Params) (Data, error) {
+	books, err := allBooks.All(r.Context(), dbOf(r))
+	return Data{Books: books, Message: route.Flashed(r)}, err
+}
+
+// The tags are checked in the browser and again on the server.
+type Form struct {
+	Title  string `required:"true" maxlength:"120"`
+	Author string `required:"true" maxlength:"120"`
+	Notes  string `maxlength:"500"`
+}
+
+func (f Form) Validate(errs *route.FormErrors) {
+	if strings.TrimSpace(f.Title) == "" {
+		errs.SetField(FormFieldNames().Title, "Enter a title.")
+	}
+}
+
+func action(r *http.Request, _ Params, form Form, _ *route.FormErrors) error {
+	title := strings.TrimSpace(form.Title)
+	if _, err := addBook.Run(r.Context(), dbOf(r), title, form.Author, form.Notes); err != nil {
+		return err
+	}
+	route.Flash(r, "success", title+" is on your list.")
+	return nil // back to this page
+}
+
+component Page(data Data, form FormState) {
+	<h1 class="text-3xl font-semibold tracking-tight">Reading list</h1>
+	if data.Message.Text != "" {
+		<ui.Alert Kind={data.Message.Kind}>{data.Message.Text}</ui.Alert>
+	}
+	<ui.Card>
+		<form class="grid gap-4" method="post" action={form.URL}>
+			<div class="grid gap-4 sm:grid-cols-2">
+				<div class="grid content-start gap-1.5">
+					<ui.Label For={form.Fields.Title.ID()}>Title</ui.Label>
+					<ui.Input Field={form.Fields.Title} />
+				</div>
+				<div class="grid content-start gap-1.5">
+					<ui.Label For={form.Fields.Author.ID()}>Author</ui.Label>
+					<ui.Input Field={form.Fields.Author} />
+				</div>
+			</div>
+			<div class="grid gap-1.5">
+				<ui.Label For={form.Fields.Notes.ID()}>Notes</ui.Label>
+				<ui.Textarea Field={form.Fields.Notes} />
+			</div>
+			<div><ui.Button Type="submit">Add book</ui.Button></div>
+		</form>
+	</ui.Card>
+	if len(data.Books) == 0 {
+		<p class="rounded-xl border border-dashed border-ui-border px-6 py-10 text-center text-sm text-ui-muted-foreground">No books yet. Add the first one.</p>
+	} else {
+		<ui.BookList Books={data.Books} />
+	}
+}

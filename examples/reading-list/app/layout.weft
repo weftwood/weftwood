@@ -1,0 +1,34 @@
+package app
+
+import (
+	"github.com/weftwood/weftwood/render"
+	"github.com/weftwood/weftwood/route"
+)
+
+func metadata(_ Params) route.Metadata {
+	return route.Metadata{
+		Title:    "Reading list",
+		Meta:     map[string]string{"description": "Built with Weftwood."},
+		Property: map[string]string{"og:site_name": "Reading list"},
+	}
+}
+
+component Layout(head render.Children) {
+	<!doctype html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8">
+			<meta name="viewport" content="width=device-width, initial-scale=1">
+			<link rel="icon" href="/icon.svg" type="image/svg+xml">
+			{head}
+		</head>
+		<body class="min-h-screen bg-ui-background font-sans text-ui-foreground antialiased">
+			<header class="border-b border-ui-border">
+				<nav class="mx-auto flex h-14 max-w-2xl items-center gap-6 px-6 text-sm" aria-label="Main">
+					<a class="font-semibold tracking-tight" href={Path.Root()}>Reading list</a>
+				</nav>
+			</header>
+			<main class="mx-auto grid max-w-2xl gap-8 px-6 py-12 sm:py-16">{children}</main>
+		</body>
+	</html>
+}

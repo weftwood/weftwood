@@ -1,0 +1,63 @@
+package components
+
+import (
+	"strconv"
+	"strings"
+)
+
+// BookItem is what the list shows of a book.
+type BookItem struct {
+	ID     int
+	Title  string
+	Author string
+	Read   bool
+}
+
+type BookListProps struct {
+	Books []BookItem
+}
+
+//weft:shared
+func matching(books []BookItem, text string, unread bool) []BookItem {
+	var found []BookItem
+	for _, b := range books {
+		if unread && b.Read {
+			continue
+		}
+		if strings.Contains(strings.ToLower(b.Title+" "+b.Author), strings.ToLower(text)) {
+			found = append(found, b)
+		}
+	}
+	return found
+}
+
+//weft:shared
+func bookURL(id int) string { return "/books/" + strconv.Itoa(id) }
+
+island component BookList(props BookListProps) {
+	state text = ""
+	state unread = false
+	computed visible = matching(props.Books, text, unread)
+	<section class="grid gap-4" aria-label="Books">
+		<div class="flex flex-wrap items-center gap-4">
+			<input class="ui-control min-w-48 flex-1" type="search" aria-label="Filter books" placeholder="Filter by title or author" on:input={(event) => text.set(event.currentTarget.value)}>
+			<label class="ui-choice"><input class="ui-checkbox" type="checkbox" on:change={(event) => unread.set(event.currentTarget.checked)}> Unread only</label>
+		</div>
+		<ul class="divide-y divide-ui-border border-y border-ui-border">
+			for _, b := range visible key={b.ID} {
+				<li class="flex items-center justify-between gap-4 py-4">
+					<div>
+						<a class="font-medium hover:underline" href={bookURL(b.ID)}>{b.Title}</a>
+						<p class="text-sm text-ui-muted-foreground">{b.Author}</p>
+					</div>
+					if b.Read {
+						<Badge Variant="secondary">Read</Badge>
+					}
+				</li>
+			}
+		</ul>
+		if len(visible) == 0 {
+			<p class="text-sm text-ui-muted-foreground">No book matches.</p>
+		}
+	</section>
+}

@@ -13,7 +13,7 @@ jobs:
         with:
           go-version: "1.26"
       - name: Check embedded builds are current
-        run: go run ./cmd/weft build -check ./examples/todos ./examples/workbench ./examples/counter-weft ./examples/notes ./examples/ui-gallery ./examples/auth ./examples/shader ./examples/stream ./site
+        run: go run ./cmd/weft build -check ./examples/todos ./examples/workbench ./examples/counter-weft ./examples/notes ./examples/ui-gallery ./examples/auth ./examples/shader ./examples/stream ./examples/reading-list ./site
       - name: Check formatting
         run: |
           test -z "$(gofmt -l . | tee /dev/stderr)"
@@ -22,6 +22,10 @@ jobs:
       - name: Check generated .weft code is current
         run: go run ./cmd/weft gen -check
       - run: go test -short ./...
+      - name: Check and test the app of the tutorial
+        run: |
+          go run ./cmd/weft check ./examples/reading-list
+          cd examples/reading-list && go vet ./... && go test ./...
       - name: Test mail in production and development builds
         run: |
           go test ./mail

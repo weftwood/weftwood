@@ -8,6 +8,11 @@ change.
 To get the new look, run `weft update` and `weft build`. Values that you set for the `--ui-`
 variables in your own CSS stay.
 
+**New**
+
+- A [tutorial](docs/tutorial.md) that makes a small app with a database, forms, a filter and
+  tests. The finished app is in `examples/reading-list`.
+
 **Better**
 
 - The UI kit and new apps look calmer: neutral grays with one clear blue, lighter text
@@ -26,6 +31,8 @@ variables in your own CSS stay.
 
 **Fixed**
 
+- After you delete a page or a component, `weft check` and the editor no longer report errors
+  in the Go code that it left behind.
 - A field with an error keeps its red border while the pointer is over it.
 - With forced colors, such as Windows contrast themes, the focus shows on the open tab and
   on the chosen theme button.

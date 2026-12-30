@@ -388,12 +388,34 @@ func writeOverlay(dir, temp, skip string, read func(string) ([]byte, error)) (st
 		if pkg.Dir == skip {
 			return nil
 		}
+		current := map[string]bool{pkg.TablePath: true}
 		for _, f := range pkg.Files {
+			current[f.GoPath] = true
 			if err := add(f.GoPath, f.Go); err != nil {
 				return err
 			}
 		}
-		return add(pkg.TablePath, pkg.Table)
+		if err := add(pkg.TablePath, pkg.Table); err != nil {
+			return err
+		}
+		// Code of a deleted .weft file stays until the next build. An empty
+		// replacement hides it from the go command.
+		entries, err := os.ReadDir(pkg.Dir)
+		if err != nil {
+			return err
+		}
+		for _, entry := range entries {
+			path := filepath.Join(pkg.Dir, entry.Name())
+			if !strings.HasSuffix(path, "_weft.go") || current[path] {
+				continue
+			}
+			if generated, err := compiler.IsGenerated(path); err != nil {
+				return err
+			} else if generated {
+				replace[path] = ""
+			}
+		}
+		return nil
 	})
 	if err != nil || len(replace) == 0 {
 		return "", err

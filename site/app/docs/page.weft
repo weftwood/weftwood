@@ -26,6 +26,7 @@ component Page(data Data) {
 		<h2>Create an app</h2>
 		<ui.Code Tokens={installCode} />
 		<p>Open <code>http://127.0.0.1:3000</code>. Edit <code>app/page.weft</code> and save: the page changes and its islands keep their state.</p>
+		<p>The <a href="/docs/tutorial">tutorial</a> makes a small app from here: a database, forms, a filter, tests and the finished program.</p>
 		<h2>Write a page</h2>
 		<p>The directories under <code>app</code> are the addresses of the site. This is <code>app/hello/[name]/page.weft</code>, which answers <code>/hello/ada</code>:</p>
 		<ui.Code Tokens={pageCode} />
