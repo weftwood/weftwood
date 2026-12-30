@@ -6,7 +6,7 @@ component Dialog(ID, Title, Trigger string) {
 		<h2 id={ID + "-title"}>{Title}</h2>
 		{children}
 		<div class="ui-dialog-actions">
-			<button class="ui-button" type="button" command="close" commandfor={ID} popovertarget={ID} popovertargetaction="hide" autofocus>Close</button>
+			<button class="ui-button" data-variant="outline" type="button" command="close" commandfor={ID} popovertarget={ID} popovertargetaction="hide" autofocus>Close</button>
 		</div>
 	</dialog>
 }

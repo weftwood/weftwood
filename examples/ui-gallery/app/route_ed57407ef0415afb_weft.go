@@ -107,7 +107,7 @@ func GalleryPage(__weftW __weftIO.Writer, __weftProps GalleryPageProps, __weftCh
 	_ = Data
 	Form := __weftProps.Form
 	_ = Form
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/app/page.weft", 0, "<header class=\"gallery-intro\"><h1>Component gallery</h1><p>Native controls and copy-in components from the Weftwood UI kit.</p></header>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/app/page.weft", 0, "<header class=\"gallery-intro\"><h1>Component gallery</h1><p>Every part of the UI kit, in light and dark. The app owns the source and can change it.</p></header>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := /*line page.weft:66:2*/ Preferences(__weftW, PreferencesProps{

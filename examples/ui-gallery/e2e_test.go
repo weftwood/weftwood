@@ -248,7 +248,7 @@ func TestE2EChromeGallery(t *testing.T) {
 		}),
 		chromedp.Navigate(server.URL),
 		wait(`performance.getEntriesByName("first-paint").length === 1 &&
-			window.firstTheme?.[0] === "dark" && firstTheme[1] === "dark" && firstTheme[2].startsWith("oklch(0.145") &&
+			window.firstTheme?.[0] === "dark" && firstTheme[1] === "dark" && firstTheme[2].startsWith("oklch(0.16") &&
 			themeMutations.length === 0 && violations.length === 0`))
 
 	const combo = `[id="light-assignee:input"]`

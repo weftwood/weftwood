@@ -3,6 +3,21 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
+## Unreleased
+
+To get the new look, run `weft update` and `weft build`. Values that you set for the `--ui-`
+variables in your own CSS stay.
+
+**Better**
+
+- The UI kit and new apps look calmer: neutral grays with one accent color, lighter text
+  weights, softer alerts and badges, drawn checkboxes and switches, and feedback on hover and
+  press. Fields and controls are larger on touch screens. Field borders now have the contrast
+  that WCAG asks for. See
+  [change the look](docs/ui.md#change-the-look).
+- Buttons have the variants `ghost` and `destructive`, and links can use the class
+  `ui-button`.
+
 ## v0.6.0
 
 To upgrade: run `go get github.com/weftwood/weftwood@v0.6.0`, `weft update` and
