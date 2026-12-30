@@ -1,6 +1,7 @@
 package dev
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -238,7 +239,7 @@ func (b *backends) start(cmd *exec.Cmd, addr, manifest string) (*child, error) {
 		defer read.Close()
 		copied := make(chan struct{})
 		go func() {
-			_, _ = io.Copy(&p.log, read)
+			_, _ = io.Copy(io.MultiWriter(&p.log, b.log.Writer()), read)
 			close(copied)
 		}()
 		p.err = cmd.Wait()
@@ -269,7 +270,7 @@ func (b *backends) start(cmd *exec.Cmd, addr, manifest string) (*child, error) {
 		close(p.done)
 		b.mu.Unlock()
 		if crashed {
-			b.log.Print(result.Log)
+			b.log.Printf("weft dev: child: %v", p.exitError())
 		}
 		p.proxy.Transport.(*http.Transport).CloseIdleConnections()
 	})
@@ -277,11 +278,11 @@ func (b *backends) start(cmd *exec.Cmd, addr, manifest string) (*child, error) {
 }
 
 func (p *child) failure() failure {
-	err := p.err
-	if err == nil {
-		err = errors.New("app exited")
-	}
-	return buildFailure("APP", fmt.Errorf("weft dev: child: %w", err), string(p.log))
+	return buildFailure("APP", fmt.Errorf("weft dev: child: %w", p.exitError()), string(p.log))
+}
+
+func (p *child) exitError() error {
+	return cmp.Or(p.err, errors.New("app exited"))
 }
 
 func (p *child) waitReady(ctx context.Context) error {
