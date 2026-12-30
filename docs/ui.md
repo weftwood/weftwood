@@ -161,7 +161,7 @@ Chrome 114, Firefox 125 and Safari 17, open it as a
 [popover](https://developer.mozilla.org/en-US/docs/Web/API/Popover_API): it looks
 the same, but the page behind it can still be reached with the keyboard.
 
-A Select is a native `<select>`. With a mouse, browsers with
+A Select is a native `<select>`. On computers, browsers with
 [customizable selects](https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Forms/Customizable_select)
 show the open list in the kit's style too. Phones and other browsers show their own list.
 

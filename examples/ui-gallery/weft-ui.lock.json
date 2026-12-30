@@ -129,7 +129,7 @@
     },
     "components/ui.css": {
       "component": "theme",
-      "sha256": "958f173fcd67f3bb07c6006055e91034432a2197e55b1a12b7b2c0ee7d54588d",
+      "sha256": "9e39067bca474cff69a6b69b75573b6e615ed869c6806067e8815df649b95565",
       "registryVersion": "0.6.0",
       "source": "github.com/weftwood/weftwood/ui/registry/ui.css",
       "license": "MIT"

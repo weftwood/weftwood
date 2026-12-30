@@ -202,9 +202,9 @@
 
   select.ui-control:not([multiple], [size]):dir(rtl) { background-position: left .75rem center, left 1.0625rem center; }
 
-  /* The open list in the same style, in browsers that allow it. Phones keep their own. */
+  /* The open list in the same style, in browsers that allow it. Touch screens keep their own. */
   @supports (appearance: base-select) {
-    @media (pointer: fine) and (forced-colors: none) {
+    @media (not (pointer: coarse)) and (forced-colors: none) {
       select.ui-control:not([multiple], [size]), select.ui-control:not([multiple], [size])::picker(select) { appearance: base-select; }
       select.ui-control::picker-icon { display: none; }
       select.ui-control::picker(select) {
