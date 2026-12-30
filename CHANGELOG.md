@@ -7,12 +7,16 @@ change.
 
 **New**
 
-- Three new UI kit components that work without JavaScript: `Menu` (`MenuItem`,
-  `MenuSeparator`) for popover action menus with anchor positioning, `Sheet` for
-  end, start and bottom side panels with slide-in and slide-out transitions, and
-  `Toast` for corner `route.Flash` messages with a native dialog close button and
-  CSS auto-dismiss for `success` and `info`. See
-  [menus, side panels and toasts](docs/ui.md#menus-side-panels-and-toasts).
+- [Menus, side panels and toasts](docs/ui.md#menus-side-panels-and-toasts) in the UI kit:
+  `weft add menu sheet toast`. All three work without JavaScript.
+
+**Fixed**
+
+- With enhanced navigation, a menu or dialog in a layout stayed open after a click on a link
+  in it, and an open dialog kept the new page out of reach. `popover="manual"` still stays.
+- With enhanced navigation, the focus did not move to the heading of a page that has a Dialog.
+- In browsers without anchor positioning, such as Safari before 26, a Tooltip opened in the
+  corner of the window instead of its middle. Run `weft update`.
 
 ## v0.8.0
 

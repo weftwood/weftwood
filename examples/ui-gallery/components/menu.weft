@@ -6,17 +6,15 @@ component Menu(ID, Label string) {
 	<div class="ui-menu" id={ID} popover="auto">{children}</div>
 }
 
-// MenuItem is a link (Href), a POST form (Action), or a button inside a Menu.
-// Variant may be "destructive".
+// MenuItem is a link (Href) or a button that posts to an Action. Its Variant can
+// be "destructive". A Menu can also hold buttons and forms of your own.
 component MenuItem(Href, Action, Variant string) {
 	if Href != "" {
 		<a data-variant={Variant} href={Href}>{children}</a>
-	} else if Action != "" {
+	} else {
 		<form method="post" action={Action}>
 			<button data-variant={Variant} type="submit">{children}</button>
 		</form>
-	} else {
-		<button data-variant={Variant} type="button">{children}</button>
 	}
 }
 

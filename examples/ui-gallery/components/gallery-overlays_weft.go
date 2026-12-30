@@ -28,7 +28,7 @@ func Overlays(__weftW __weftIO.Writer, __weftProps OverlaysProps, __weftChildren
 	Message := __weftProps.Message
 	_ = Message
 	if __weftErr := /*line gallery-overlays.weft:6:2*/ Card(__weftW, CardProps{}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-overlays.weft", 0, "<section class=\"gallery-settings\" aria-labelledby=\"overlays-heading\"><div><h2 id=\"overlays-heading\">Menus, side panels and toasts</h2><p>Every overlay works without JavaScript. Menu actions submit native forms and flash a toast.</p></div><div class=\"gallery-actions\">"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-overlays.weft", 0, "<section class=\"gallery-settings\" aria-labelledby=\"overlays-heading\"><div><h2 id=\"overlays-heading\">Menus, side panels and toasts</h2><p>They work without JavaScript. The menu&#39;s actions show a toast.</p></div><div class=\"gallery-actions\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := /*line gallery-overlays.weft:13:5*/ Menu(__weftW, MenuProps{
@@ -36,9 +36,9 @@ func Overlays(__weftW __weftIO.Writer, __weftProps OverlaysProps, __weftChildren
 			/*line gallery-overlays.weft:13:28*/ Label:/*line gallery-overlays.weft:13:35*/ "Row actions",
 		}, func(__weftW __weftIO.Writer) __weftError {
 			if __weftErr := /*line gallery-overlays.weft:14:6*/ MenuItem(__weftW, MenuItemProps{
-				/*line gallery-overlays.weft:14:15*/ Href: /*line gallery-overlays.weft:14:21*/ "#preferences-heading",
+				/*line gallery-overlays.weft:14:15*/ Href: /*line gallery-overlays.weft:14:21*/ "/?updates=true",
 			}, func(__weftW __weftIO.Writer) __weftError {
-				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-overlays.weft", 1, "Edit preferences"); __weftErr != __weftOK {
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-overlays.weft", 1, "Turn updates on"); __weftErr != __weftOK {
 					return __weftErr
 				}
 				return __weftOK
@@ -124,18 +124,18 @@ func Overlays(__weftW __weftIO.Writer, __weftProps OverlaysProps, __weftChildren
 			/*line gallery-overlays.weft:31:55*/ Trigger:/*line gallery-overlays.weft:31:64*/ "Start sheet",
 			/*line gallery-overlays.weft:31:77*/ Side:/*line gallery-overlays.weft:31:83*/ "start",
 		}, func(__weftW __weftIO.Writer) __weftError {
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-overlays.weft", 9, "<nav class=\"gallery-sample\" aria-label=\"Gallery sections\"><p>A start-edge panel for navigation on narrow screens.</p><a href=\"#preferences-heading\">Preferences</a><a href=\"#overlays-heading\">Menus, side panels and toasts</a><a href=\"#appearance-heading\">Appearance</a></nav>"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-overlays.weft", 9, "<p>The links of an app fit here on phones.</p>"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			return __weftOK
 		}); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := /*line gallery-overlays.weft:39:5*/ Sheet(__weftW, SheetProps{
-			/*line gallery-overlays.weft:39:11*/ ID:/*line gallery-overlays.weft:39:15*/ "overlay-sheet-bottom",
-			/*line gallery-overlays.weft:39:37*/ Title:/*line gallery-overlays.weft:39:44*/ "Details",
-			/*line gallery-overlays.weft:39:53*/ Trigger:/*line gallery-overlays.weft:39:62*/ "Bottom sheet",
-			/*line gallery-overlays.weft:39:76*/ Side:/*line gallery-overlays.weft:39:82*/ "bottom",
+		if __weftErr := /*line gallery-overlays.weft:34:5*/ Sheet(__weftW, SheetProps{
+			/*line gallery-overlays.weft:34:11*/ ID:/*line gallery-overlays.weft:34:15*/ "overlay-sheet-bottom",
+			/*line gallery-overlays.weft:34:37*/ Title:/*line gallery-overlays.weft:34:44*/ "Details",
+			/*line gallery-overlays.weft:34:53*/ Trigger:/*line gallery-overlays.weft:34:62*/ "Bottom sheet",
+			/*line gallery-overlays.weft:34:76*/ Side:/*line gallery-overlays.weft:34:82*/ "bottom",
 		}, func(__weftW __weftIO.Writer) __weftError {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery-overlays.weft", 10, "<p>A bottom panel for quick details on phones.</p>"); __weftErr != __weftOK {
 				return __weftErr
@@ -151,11 +151,11 @@ func Overlays(__weftW __weftIO.Writer, __weftProps OverlaysProps, __weftChildren
 	}); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line gallery-overlays.weft:45:4*/ Message.Text != "" {
-		if __weftErr := /*line gallery-overlays.weft:46:3*/ Toast(__weftW, ToastProps{
-			/*line gallery-overlays.weft:46:9*/ Kind: /*line gallery-overlays.weft:46:15*/ Message.Kind,
+	if /*line gallery-overlays.weft:40:4*/ Message.Text != "" {
+		if __weftErr := /*line gallery-overlays.weft:41:3*/ Toast(__weftW, ToastProps{
+			/*line gallery-overlays.weft:41:9*/ Kind: /*line gallery-overlays.weft:41:15*/ Message.Kind,
 		}, func(__weftW __weftIO.Writer) __weftError {
-			if __weftErr := __weftRender.Value /*line gallery-overlays.weft:46:30*/ (__weftW, ( /*line gallery-overlays.weft:46:30*/ Message.Text)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line gallery-overlays.weft:41:30*/ (__weftW, ( /*line gallery-overlays.weft:41:30*/ Message.Text)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			return __weftOK

@@ -458,6 +458,7 @@
   .ui-tooltip-button:hover { border-color: var(--ui-foreground); color: var(--ui-foreground); }
 
   .ui-tooltip {
+    margin: auto;
     max-inline-size: min(16rem, calc(100% - 2rem));
     padding: .375rem .625rem;
     border: 0;
@@ -496,6 +497,7 @@
 
   .ui-menu {
     box-sizing: border-box;
+    margin: auto;
     min-inline-size: 11rem;
     max-inline-size: min(18rem, calc(100% - 2rem));
     max-block-size: calc(100dvh - 2rem);
@@ -517,7 +519,7 @@
   @supports (position-area: top) {
     .ui-menu {
       inset: auto;
-      margin-block: .25rem;
+      margin: .25rem 0;
       position-area: block-end span-inline-end;
       position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
       position-visibility: anchors-visible;
@@ -562,7 +564,8 @@
   .ui-menu [data-variant="destructive"]:focus-visible { outline-color: var(--ui-destructive); }
   .ui-menu hr { margin: .25rem -.25rem; border: 0; border-block-start: 1px solid var(--ui-border); }
 
-  html:has(.ui-sheet:is(:modal, :popover-open)) { overflow: hidden; }
+  /* The page behind it does not scroll, and does not move where scrollbars take space. */
+  html:has(.ui-sheet:is(:modal, :popover-open)) { overflow: hidden; scrollbar-gutter: stable; }
 
   .ui-sheet {
     --ui-sheet-shift: 100% 0;
@@ -647,20 +650,10 @@
     .ui-sheet:is([open], :popover-open)::backdrop { background: oklch(0 0 0 / 0); }
   }
 
-  .ui-sheet-header, .ui-sheet-body { padding-inline: 1.25rem; }
-  .ui-sheet[data-side="end"] :is(.ui-sheet-header, .ui-sheet-body) { padding-right: calc(1.25rem + env(safe-area-inset-right, 0px)); }
-  .ui-sheet[data-side="end"]:dir(rtl) :is(.ui-sheet-header, .ui-sheet-body) {
-    padding-right: 1.25rem;
-    padding-left: calc(1.25rem + env(safe-area-inset-left, 0px));
-  }
-  .ui-sheet[data-side="start"] :is(.ui-sheet-header, .ui-sheet-body) { padding-left: calc(1.25rem + env(safe-area-inset-left, 0px)); }
-  .ui-sheet[data-side="start"]:dir(rtl) :is(.ui-sheet-header, .ui-sheet-body) {
-    padding-left: 1.25rem;
-    padding-right: calc(1.25rem + env(safe-area-inset-right, 0px));
-  }
-  .ui-sheet[data-side="bottom"] :is(.ui-sheet-header, .ui-sheet-body) {
-    padding-left: calc(1.25rem + env(safe-area-inset-left, 0px));
-    padding-right: calc(1.25rem + env(safe-area-inset-right, 0px));
+  .ui-sheet-header, .ui-sheet-body {
+    padding-inline: 1.25rem;
+    padding-left: max(1.25rem, env(safe-area-inset-left));
+    padding-right: max(1.25rem, env(safe-area-inset-right));
   }
 
   .ui-sheet-header {
@@ -669,7 +662,7 @@
     align-items: center;
     justify-content: space-between;
     gap: .75rem;
-    padding-block: calc(1rem + env(safe-area-inset-top, 0px)) 1rem;
+    padding-block: calc(1rem + env(safe-area-inset-top)) 1rem;
     border-block-end: 1px solid var(--ui-border);
   }
 
@@ -681,19 +674,16 @@
     min-inline-size: 2rem;
     min-block-size: 2rem;
     padding: 0;
-    color: var(--ui-muted-foreground);
     font-size: 1.25rem;
     line-height: 1;
   }
-
-  .ui-sheet-close:hover { color: var(--ui-foreground); }
 
   .ui-sheet-body {
     flex: 1;
     min-block-size: 0;
     overflow: auto;
     overscroll-behavior: contain;
-    padding-block: 1.25rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
+    padding-block: 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
     font-size: .875rem;
     line-height: 1.375rem;
   }
@@ -703,8 +693,8 @@
     --ui-toast-duration: 6s;
     box-sizing: border-box;
     position: fixed;
-    inset-block: auto calc(1rem + env(safe-area-inset-bottom, 0px));
-    inset-inline: auto calc(1rem + env(safe-area-inset-right, 0px));
+    inset-block: auto calc(1rem + env(safe-area-inset-bottom));
+    inset-inline: auto calc(1rem + env(safe-area-inset-right));
     z-index: 50;
     align-items: start;
     gap: .625rem;
@@ -722,7 +712,7 @@
     line-height: 1.25rem;
   }
 
-  .ui-toast:dir(rtl) { inset-inline-end: calc(1rem + env(safe-area-inset-left, 0px)); }
+  .ui-toast:dir(rtl) { inset-inline-end: calc(1rem + env(safe-area-inset-left)); }
   .ui-toast[data-kind="success"] { --ui-toast: var(--ui-success); }
   .ui-toast[data-kind="warning"] { --ui-toast: var(--ui-warning); }
   .ui-toast[data-kind="error"] { --ui-toast: var(--ui-destructive); }
@@ -752,12 +742,9 @@
     min-inline-size: 1.75rem;
     min-block-size: 1.75rem;
     padding: 0;
-    color: var(--ui-muted-foreground);
     font-size: 1.125rem;
     line-height: 1;
   }
-
-  .ui-toast-close:hover { color: var(--ui-foreground); }
 
   .ui-toast[open] {
     display: flex;

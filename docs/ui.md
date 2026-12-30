@@ -207,9 +207,10 @@ show it in the middle of the window. Put anything that people need in the page i
 ### Menus, side panels and toasts
 
 A Menu opens a popover of links and buttons next to its trigger. Give each menu in a list
-its own `ID`. `MenuItem` renders a link with `Href`, a native `POST` form with `Action`, or
-a plain button; `Variant="destructive"` marks a delete action. Visitors move through items
-with Tab and close with Escape, which returns focus to the button:
+its own `ID`. A `MenuItem` is a link with `Href`, or a button that posts to an `Action`.
+You can also put a `<button>` or `<form>` of your own in the menu, for example a button with
+`command="show-modal"` that opens a Dialog. People move through the items with Tab and
+close the menu with Escape, which returns the focus to its button:
 
 ```weft
 <Menu ID={"row-" + row.ID} Label="Actions">
@@ -226,14 +227,20 @@ Browsers with
 edges of the window. Older browsers show it in the middle of the window.
 
 A Sheet uses the same modal dialog and popover fallback as Dialog, sliding in from `end`
-(the default), `start` or `bottom`. It fills the height, scrolls its own body, locks page
-scroll behind it, and respects phone safe areas:
+(the default), `start` or `bottom`. Its content scrolls, and the page behind it does not.
+In a layout, it can hold the links of your app on phones:
 
 ```weft
-<Sheet ID="filters" Title="Filters" Trigger="Filters" Side="end">
-	<p>Choose which rows to show.</p>
+<Sheet ID="pages" Title="Pages" Trigger="Menu" Side="start">
+	<nav aria-label="Pages">
+		<a href={Path.Root()}>Home</a>
+		<a href={Path.Notes()}>Notes</a>
+	</nav>
 </Sheet>
 ```
+
+A link to another page closes the menu, panel or dialog that it is in, also with
+[enhanced navigation](navigation.md). A link to a place in the same page leaves it open.
 
 Browsers with
 [`@starting-style`](https://developer.mozilla.org/en-US/docs/Web/CSS/@starting-style#browser_compatibility)
@@ -252,9 +259,9 @@ if data.Message.Text != "" {
 }
 ```
 
-Screen readers hear `role="status"`, or `role="alert"` for `error`. `success` and `info`
-toasts fade out after six seconds unless hovered or focused, and no longer take focus or
-block clicks once hidden. `warning` and `error` toasts stay until closed.
+`success` and `info` fade out after six seconds, but not while the pointer or the focus is
+on them. `warning` and `error` stay until they are closed. Show one toast at a time: two
+would cover each other. A toast is easy to miss, so say what people must know in the page.
 
 ### Typed form fields
 

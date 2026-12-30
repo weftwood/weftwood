@@ -7,11 +7,11 @@ component Overlays(DuplicateAction, DeleteAction string, Message route.FlashMess
 		<section class="gallery-settings" aria-labelledby="overlays-heading">
 			<div>
 				<h2 id="overlays-heading">Menus, side panels and toasts</h2>
-				<p>Every overlay works without JavaScript. Menu actions submit native forms and flash a toast.</p>
+				<p>They work without JavaScript. The menu's actions show a toast.</p>
 			</div>
 			<div class="gallery-actions">
 				<Menu ID="overlay-menu" Label="Row actions">
-					<MenuItem Href="#preferences-heading">Edit preferences</MenuItem>
+					<MenuItem Href="/?updates=true">Turn updates on</MenuItem>
 					<MenuItem Action={DuplicateAction}>Duplicate</MenuItem>
 					<MenuSeparator />
 					<MenuItem Action={DeleteAction} Variant="destructive">Delete</MenuItem>
@@ -29,12 +29,7 @@ component Overlays(DuplicateAction, DeleteAction string, Message route.FlashMess
 					</div>
 				</Sheet>
 				<Sheet ID="overlay-sheet-start" Title="Navigation" Trigger="Start sheet" Side="start">
-					<nav class="gallery-sample" aria-label="Gallery sections">
-						<p>A start-edge panel for navigation on narrow screens.</p>
-						<a href="#preferences-heading">Preferences</a>
-						<a href="#overlays-heading">Menus, side panels and toasts</a>
-						<a href="#appearance-heading">Appearance</a>
-					</nav>
+					<p>The links of an app fit here on phones.</p>
 				</Sheet>
 				<Sheet ID="overlay-sheet-bottom" Title="Details" Trigger="Bottom sheet" Side="bottom">
 					<p>A bottom panel for quick details on phones.</p>

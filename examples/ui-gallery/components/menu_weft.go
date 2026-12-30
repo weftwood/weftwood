@@ -11,10 +11,10 @@ import (
 // Menu is a button that opens a popover of links and actions.
 
 //line menu.weft:9:1
-// MenuItem is a link (Href), a POST form (Action), or a button inside a Menu.
-// Variant may be "destructive".
+// MenuItem is a link (Href) or a button that posts to an Action. Its Variant can
+// be "destructive". A Menu can also hold buttons and forms of your own.
 
-//line menu.weft:23:1
+//line menu.weft:21:1
 // MenuSeparator divides groups of items inside a Menu.
 
 // MenuProps holds the props for Menu.
@@ -100,7 +100,7 @@ func MenuItem(__weftW __weftIO.Writer, __weftProps MenuItemProps, __weftChildren
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/menu.weft", 8, "</a>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-	} else if /*line menu.weft:14:11*/ Action != "" {
+	} else {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/menu.weft", 9, "<form method=\"post\" action=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
@@ -122,22 +122,6 @@ func MenuItem(__weftW __weftIO.Writer, __weftProps MenuItemProps, __weftChildren
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/menu.weft", 12, "</button></form>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-	} else {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/menu.weft", 13, "<button data-variant=\""); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.Value /*line menu.weft:19:24*/ (__weftW, ( /*line menu.weft:19:24*/ Variant)); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/menu.weft", 14, "\" type=\"button\">"); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.WriteChildren(__weftW, __weftChildren); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/menu.weft", 15, "</button>"); __weftErr != __weftOK {
-			return __weftErr
-		}
 	}
 	return __weftOK
 }
@@ -146,11 +130,11 @@ func MenuItem(__weftW __weftIO.Writer, __weftProps MenuItemProps, __weftChildren
 type MenuSeparatorProps struct {
 }
 
-//line menu.weft:24:6
+//line menu.weft:22:6
 func MenuSeparator(__weftW __weftIO.Writer, __weftProps MenuSeparatorProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/menu.weft", 16, "<hr>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/menu.weft", 13, "<hr>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

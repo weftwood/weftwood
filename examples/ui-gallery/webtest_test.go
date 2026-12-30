@@ -51,12 +51,12 @@ func TestOverlays(t *testing.T) {
 	overlays := page.Within("section", "Menus, side panels and toasts")
 
 	// Menu opens, closes with Escape, and submits a native POST action that flashes a toast.
-	overlays.DontSee("Edit preferences")
+	overlays.DontSee("Turn updates on")
 	overlays.Click("Row actions")
-	overlays.See("Edit preferences")
+	overlays.See("Turn updates on")
 	overlays.See("Duplicate")
 	page.Press("Escape")
-	overlays.DontSee("Edit preferences")
+	overlays.DontSee("Turn updates on")
 
 	overlays.Click("Row actions")
 	overlays.Click("Duplicate")
