@@ -1,143 +1,143 @@
 {
-  "registryVersion": "0.6.0",
+  "registryVersion": "0.7.0",
   "files": {
     "app/(auth)/forgot-password/page.weft": {
       "component": "auth",
       "sha256": "826f84c7eaad612533c9b3f51aaf4efdce75098130f5179bead694ff3de680af",
-      "registryVersion": "0.6.0",
+      "registryVersion": "0.7.0",
       "source": "github.com/weftwood/weftwood/ui/registry/auth/forgot-password.weft.tmpl",
       "license": "MIT"
     },
     "app/(auth)/login/page.weft": {
       "component": "auth",
       "sha256": "6a21317cc937d93f4d54f1877d4dab5dc7a4d6c532350d67d8121b46d76787f7",
-      "registryVersion": "0.6.0",
+      "registryVersion": "0.7.0",
       "source": "github.com/weftwood/weftwood/ui/registry/auth/login.weft.tmpl",
       "license": "MIT"
     },
     "app/(auth)/logout/page.weft": {
       "component": "auth",
       "sha256": "7406b26bc24c18b51e399636c2a5d6ad6f51acd21e3e8bc1b0af47a6b4452982",
-      "registryVersion": "0.6.0",
+      "registryVersion": "0.7.0",
       "source": "github.com/weftwood/weftwood/ui/registry/auth/logout.weft.tmpl",
       "license": "MIT"
     },
     "app/(auth)/reset-password/page.weft": {
       "component": "auth",
       "sha256": "c245590bb17f7c0d970832353f2d4e095e252c00b5d9922a7030604e2d109e58",
-      "registryVersion": "0.6.0",
+      "registryVersion": "0.7.0",
       "source": "github.com/weftwood/weftwood/ui/registry/auth/reset-password.weft.tmpl",
       "license": "MIT"
     },
     "app/(auth)/signup/confirm/page.weft": {
       "component": "auth",
       "sha256": "1d543f8c0efa4d94d31f2070d2eb88426a90f35e9629d07bfae886daac1f7b7f",
-      "registryVersion": "0.6.0",
+      "registryVersion": "0.7.0",
       "source": "github.com/weftwood/weftwood/ui/registry/auth/signup-confirm.weft.tmpl",
       "license": "MIT"
     },
     "app/(auth)/signup/page.weft": {
       "component": "auth",
       "sha256": "b4ef05168f82b3e622adbb186cad2c08f373ec2cb577bf9740e7c62ae7e884a5",
-      "registryVersion": "0.6.0",
+      "registryVersion": "0.7.0",
       "source": "github.com/weftwood/weftwood/ui/registry/auth/signup.weft.tmpl",
       "license": "MIT"
     },
     "app/auth.go": {
       "component": "auth",
       "sha256": "a5a43d3d3244c6916110a61f29c26b4fc2a2a06f13a735bc4bd1b617157ed3ad",
-      "registryVersion": "0.6.0",
+      "registryVersion": "0.7.0",
       "source": "github.com/weftwood/weftwood/ui/registry/auth/auth.go.tmpl",
       "license": "MIT"
     },
     "app/auth_email.go": {
       "component": "auth",
       "sha256": "e1746267ed2b6fbec78cd61108512eac4bdc00c3256414ad878799f65f784054",
-      "registryVersion": "0.6.0",
+      "registryVersion": "0.7.0",
       "source": "github.com/weftwood/weftwood/ui/registry/auth/auth_email.go.tmpl",
       "license": "MIT"
     },
     "components/LICENSE": {
       "component": "theme",
       "sha256": "4507dd8ca1a35dcf4f6b7e3e94ba9bf63e54645f0a65e3542324b9cc7aaf6e1b",
-      "registryVersion": "0.6.0",
+      "registryVersion": "0.7.0",
       "source": "github.com/weftwood/weftwood/ui/registry/LICENSE",
       "license": "MIT"
     },
     "components/button.weft": {
       "component": "button",
       "sha256": "9ab31a07ab6f61ffd00a2d6a7c2a8ccade22a0af4ada8e31fa1e31658d931a81",
-      "registryVersion": "0.6.0",
+      "registryVersion": "0.7.0",
       "source": "github.com/weftwood/weftwood/ui/registry/button.weft.tmpl",
       "license": "MIT"
     },
     "components/card.weft": {
       "component": "card",
       "sha256": "0768dcc958f9662f11289e155be14b98803ac7d50b72973b23913ce50df22622",
-      "registryVersion": "0.6.0",
+      "registryVersion": "0.7.0",
       "source": "github.com/weftwood/weftwood/ui/registry/card.weft.tmpl",
       "license": "MIT"
     },
     "components/field-error.weft": {
       "component": "field-error",
       "sha256": "6e6566f6e1a31a7e01338611fb45ecaf7a9cd14cdd41cac710e43c099fd769b9",
-      "registryVersion": "0.6.0",
+      "registryVersion": "0.7.0",
       "source": "github.com/weftwood/weftwood/ui/registry/field-error.weft.tmpl",
       "license": "MIT"
     },
     "components/input.weft": {
       "component": "input",
       "sha256": "be07c6d70efefbd9caaaee3070fc6cc020dc8fa46ad6da49bf33606d0100e58d",
-      "registryVersion": "0.6.0",
+      "registryVersion": "0.7.0",
       "source": "github.com/weftwood/weftwood/ui/registry/input.weft.tmpl",
       "license": "MIT"
     },
     "components/label.weft": {
       "component": "label",
       "sha256": "383b95faa2629b0c7db19765238deab705d87b32e330e1d3e6483d86977f03e0",
-      "registryVersion": "0.6.0",
+      "registryVersion": "0.7.0",
       "source": "github.com/weftwood/weftwood/ui/registry/label.weft.tmpl",
       "license": "MIT"
     },
     "components/ui.css": {
       "component": "theme",
       "sha256": "9e39067bca474cff69a6b69b75573b6e615ed869c6806067e8815df649b95565",
-      "registryVersion": "0.6.0",
+      "registryVersion": "0.7.0",
       "source": "github.com/weftwood/weftwood/ui/registry/ui.css",
       "license": "MIT"
     },
     "emails/LICENSE": {
       "component": "email",
       "sha256": "4507dd8ca1a35dcf4f6b7e3e94ba9bf63e54645f0a65e3542324b9cc7aaf6e1b",
-      "registryVersion": "0.6.0",
+      "registryVersion": "0.7.0",
       "source": "github.com/weftwood/weftwood/ui/registry/LICENSE",
       "license": "MIT"
     },
     "emails/auth.weft": {
       "component": "auth",
       "sha256": "6a08232b6728b189c9f1ee8a6979901ed9dc3ec9a4fbbe0aa89cfb558eb48fd8",
-      "registryVersion": "0.6.0",
+      "registryVersion": "0.7.0",
       "source": "github.com/weftwood/weftwood/ui/registry/auth/emails.weft.tmpl",
       "license": "MIT"
     },
     "emails/button.weft": {
       "component": "email",
       "sha256": "905f49a15ddb77158e34ca3f2073958b0950f8c2f40160da3d2cc46c6e4bf027",
-      "registryVersion": "0.6.0",
+      "registryVersion": "0.7.0",
       "source": "github.com/weftwood/weftwood/ui/registry/email/button.weft.tmpl",
       "license": "MIT"
     },
     "emails/layout.weft": {
       "component": "email",
       "sha256": "5d6329d429f1a52d41f045dbc25b6c2e3f6f5bfa41630d816fd7374817bca60f",
-      "registryVersion": "0.6.0",
+      "registryVersion": "0.7.0",
       "source": "github.com/weftwood/weftwood/ui/registry/email/layout.weft.tmpl",
       "license": "MIT"
     },
     "emails/welcome.weft": {
       "component": "email",
       "sha256": "ed4f62c63367895d5c9a4b105cd6930a68ac522fc765cd1d734bedfaa27c9bc1",
-      "registryVersion": "0.6.0",
+      "registryVersion": "0.7.0",
       "source": "github.com/weftwood/weftwood/ui/registry/email/welcome.weft.tmpl",
       "license": "MIT"
     }

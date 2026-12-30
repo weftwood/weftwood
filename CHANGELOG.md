@@ -3,9 +3,10 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
-## Unreleased
+## v0.7.0
 
-To get the new look, run `weft update` and `weft build`. Values that you set for the `--ui-`
+To upgrade: run `go get github.com/weftwood/weftwood@v0.7.0`, `weft update` and
+`weft build`. `weft update` brings the new look. Values that you set for the `--ui-`
 variables in your own CSS stay.
 
 **New**
