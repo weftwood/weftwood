@@ -84,6 +84,7 @@ type Stage struct {
 	ID      string
 	Live    bool // it has live blocks
 	Current bool // it or a component it uses has weft:current links
+	Style   bool // or sets CSS variables with style:--name={...}
 }
 
 // Boundary describes a status component and the number of enclosing layouts.

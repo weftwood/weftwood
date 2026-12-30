@@ -37,6 +37,7 @@ type islandGraph struct {
 	named     map[string][]string // files of the used islands outside root
 	late      bool
 	live      bool
+	styles    []string     // the CSS variables that pages set
 	unpaused  []Diagnostic // warnings of the live blocks, if nothing pauses them
 	pausable  bool
 }
@@ -55,6 +56,7 @@ type islandFile struct {
 	hasAwait   bool
 	hasLive    bool
 	hasCurrent bool
+	styles     []string
 	pause      livePause
 	calls      map[string][]serverCall // by island
 	pkg        *islandPackage
@@ -108,7 +110,7 @@ func newIslandGraph(root string, compiled compileCache) (*islandGraph, error) {
 }
 
 func (g *islandGraph) addRoute(src *routeSource, out Output) error {
-	file := &islandFile{path: src.path, hasAwait: out.hasAwait, hasLive: out.hasLive, hasCurrent: out.hasCurrent, pause: out.pause, calls: out.calls, islands: out.islands, prefix: src.prefix() + "_"}
+	file := &islandFile{path: src.path, hasAwait: out.hasAwait, hasLive: out.hasLive, hasCurrent: out.hasCurrent, styles: out.styles, pause: out.pause, calls: out.calls, islands: out.islands, prefix: src.prefix() + "_"}
 	if out.Client != nil {
 		client, err := filepath.Abs(src.clientFile())
 		if err != nil {
@@ -214,7 +216,7 @@ func (g *islandGraph) load(dir string, pkg *islandPackage) error {
 				continue
 			}
 			src = out.Go
-			file.hasAwait, file.hasLive, file.hasCurrent, file.calls = out.hasAwait, out.hasLive, out.hasCurrent, out.calls
+			file.hasAwait, file.hasLive, file.hasCurrent, file.styles, file.calls = out.hasAwait, out.hasLive, out.hasCurrent, out.styles, out.calls
 			file.pause = out.pause
 			if out.Client != nil {
 				file.client = filepath.Join(dir, strings.TrimSuffix(name, ".weft")) + "_weft.client.ts"
@@ -524,6 +526,9 @@ func (g *islandGraph) modules(src *routeSource) (islandModules, error) {
 		}
 		if file.hasCurrent {
 			src.current = true
+		}
+		if len(file.styles) != 0 {
+			g.styles, src.style = append(g.styles, file.styles...), true
 		}
 		if file.client != "" {
 			files = append(files, file)

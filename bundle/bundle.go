@@ -307,10 +307,23 @@ func installHint(text string) string {
 	return ""
 }
 
+// styleRules gives CSS variables the values of style:--name={...}, which the page
+// has in attributes. Browsers without a typed attr() would take the text of the
+// function for the value.
+func styleRules(names []string) string {
+	var b strings.Builder
+	b.WriteString("@supports (width: attr(x type(*))) {\n")
+	for _, name := range names {
+		fmt.Fprintf(&b, "[data-style-%[1]s] { --%[1]s: attr(data-style-%[1]s type(*)); }\n", name)
+	}
+	b.WriteString("}\n")
+	return b.String()
+}
+
 var runtimePlugin = api.Plugin{
 	Name: "weftwood-runtime",
 	Setup: func(b api.PluginBuild) {
-		b.OnResolve(api.OnResolveOptions{Filter: `^(@weftwood/runtime(/(dom|nav|shader|late|live|server|dev))?|\./(index|late)\.js)$`},
+		b.OnResolve(api.OnResolveOptions{Filter: `^(@weftwood/runtime(/(dom|nav|shader|late|live|server|dev|style(\.css\?.*)?))?|\./(index|late)\.js)$`},
 			func(args api.OnResolveArgs) (api.OnResolveResult, error) {
 				switch {
 				case args.Path == client.DOMImportPath:
@@ -325,6 +338,8 @@ var runtimePlugin = api.Plugin{
 					return api.OnResolveResult{Path: "server.js", Namespace: "weftwood"}, nil
 				case args.Path == client.LiveImportPath:
 					return api.OnResolveResult{Path: "live.js", Namespace: "weftwood"}, nil
+				case strings.HasPrefix(args.Path, client.StyleImportPath):
+					return api.OnResolveResult{Path: strings.TrimPrefix(args.Path, client.ImportPath+"/"), Namespace: "weftwood"}, nil
 				case args.Path == client.LateImportPath || (args.Path == "./late.js" && args.Namespace == "weftwood"):
 					return api.OnResolveResult{Path: "late.js", Namespace: "weftwood"}, nil
 				case args.Path == client.ImportPath || (args.Path == "./index.js" && args.Namespace == "weftwood"):
@@ -334,6 +349,10 @@ var runtimePlugin = api.Plugin{
 			})
 		b.OnLoad(api.OnLoadOptions{Filter: ".*", Namespace: "weftwood"},
 			func(args api.OnLoadArgs) (api.OnLoadResult, error) {
+				if names, ok := strings.CutPrefix(args.Path, "style.css?"); ok {
+					css := styleRules(strings.Split(names, ","))
+					return api.OnLoadResult{Contents: &css, Loader: api.LoaderCSS}, nil
+				}
 				src := client.Source
 				switch args.Path {
 				case "dom.js":
@@ -348,6 +367,8 @@ var runtimePlugin = api.Plugin{
 					src = client.ServerSource
 				case "late.js":
 					src = client.LateSource
+				case "style":
+					src = client.StyleSource
 				case "live.js":
 					src = client.LiveSource
 				}

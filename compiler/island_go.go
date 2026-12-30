@@ -3,6 +3,7 @@ package compiler
 import (
 	"html"
 	"strconv"
+	"strings"
 
 	"github.com/weftwood/weftwood/render"
 )
@@ -116,6 +117,8 @@ func (g *generator) islandElement(el islandElement, root, key string) {
 				helper := "Value"
 				if urlAttrs[name] {
 					helper = "URL"
+				} else if strings.HasPrefix(name, styleAttr) {
+					helper = "StyleValue"
 				}
 				g.value(helper, a.attribute.value)
 				g.static.WriteByte('"')

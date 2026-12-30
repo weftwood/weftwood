@@ -158,6 +158,38 @@ the results differ. It also leaves files with errors alone.
   `{/*`. HTML comments contain literal text. Go comments work in Go regions and
   inside expressions and control headers.
 
+### Styles from data
+
+A `style` attribute cannot have a dynamic value: the Content-Security-Policy of an app blocks
+inline styles, so that text from a visitor cannot restyle the page. To give your CSS a
+value from Go, set a CSS variable with `style:--name={...}`:
+
+```go
+<div class="bar" style:--share={row.Share} style:--color={row.Color}></div>
+```
+
+```css
+.bar {
+  width: calc(var(--share, 0) * 1%);
+  background: var(--color, gray);
+}
+```
+
+The value is a string or a number. The variable also works in the elements inside, in SVG,
+and with Tailwind, as in `w-[calc(var(--share)*1%)]`. In an island it follows the state. A
+name has lowercase letters, digits, `-` and `_`.
+
+Your CSS decides what a value can change. A value cannot add other declarations or load a
+file with `url()`. Check values from visitors all the same: a color can hide a text, and a
+size can cover the page.
+
+The page has the value in an attribute, `data-style-share`, which generated CSS reads with
+`attr()`. This needs no JavaScript in Chrome 133, Firefox 155 and Safari 27.3 or newer. In
+older browsers, a script of 0.4 kB sets the variables, and without JavaScript they get the
+second value of `var()`, such as `gray` above. Only pages with `style:` load the CSS and the
+script. They need [file routes](routing.md), and do nothing in [emails](mail.md), where you
+can write `style` attributes with fixed values.
+
 ### Inline SVG
 
 Write a lowercase `<svg>` with case-sensitive SVG element and attribute
@@ -264,7 +296,7 @@ or origin restrictions where needed.
 
 Dynamic values are prohibited for the following contexts.
 
-- `style`, names starting with `on`, and `srcdoc`
+- `style` ([set a CSS variable](#styles-from-data)), names starting with `on`, and `srcdoc`
 - URL lists and specialized URL syntaxes in `archive`, `attributionsrc`,
   `imagesrcset`, `itemtype`, `ping`, and `srcset`
 - `script src`, `meta content`, `meta http-equiv`, and `param value`

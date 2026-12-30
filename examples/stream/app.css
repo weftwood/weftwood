@@ -49,3 +49,12 @@ th, td {
 html[data-weft-late="failed"] .pending {
   color: #b91c1c;
 }
+
+/* Both read variables that the page sets with style:--name={...}. */
+.meter {
+  background: linear-gradient(var(--color) 0 0) 0 100% / calc(var(--share) * 1%) 3px no-repeat;
+}
+
+#shell-counter {
+  border-left: calc(var(--count) * 2px) solid #2563eb;
+}

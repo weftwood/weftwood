@@ -29,6 +29,7 @@ func (p *parser) validateSVG(el element) {
 		name, value := attr.name.text, attr.value.text
 		aria := svgAria.MatchString(name)
 		switch {
+		case strings.HasPrefix(name, styleAttr):
 		case !aria && !svgAttrs[name]:
 			p.span(attr.name, svgError, "unsupported SVG attribute %q; SVG attribute names are case-sensitive", name)
 		case attr.bare:

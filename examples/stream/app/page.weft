@@ -12,6 +12,8 @@ import (
 type MetricRow struct {
 	Name  string
 	Value string
+	Share int // of the limit, in percent
+	Color string
 }
 
 type Data struct {
@@ -49,8 +51,8 @@ func load(r *http.Request, _ Params) (Data, error) {
 				return nil, err
 			}
 			return []MetricRow{
-				{Name: "Requests", Value: "12,480"},
-				{Name: "P99 Latency", Value: "18 ms"},
+				{Name: "Requests", Value: "12,480", Share: 78, Color: "#2563eb"},
+				{Name: "P99 Latency", Value: "18 ms", Share: 32, Color: "oklch(0.6 0.1 180)"},
 			}, nil
 		}),
 	}, nil
@@ -62,7 +64,7 @@ type ShellCounterProps struct {
 
 island component ShellCounter(props ShellCounterProps) {
 	state count = props.Start
-	<div id="shell-counter">
+	<div id="shell-counter" style:--count={count}>
 		<button type="button" on:click={() => count.update(n => n + 1)}>Shell +1</button>
 		<output>{count}</output>
 	</div>
@@ -128,7 +130,10 @@ component Page(data Data) {
 			<tbody id="metrics-body">
 				await rows := data.Rows {
 					for _, row := range rows {
-						<tr><td>{row.Name}</td><td>{row.Value}</td></tr>
+						<tr>
+							<td>{row.Name}</td>
+							<td class="meter" style:--share={row.Share} style:--color={row.Color}>{row.Value}</td>
+						</tr>
 					}
 				} pending {
 					<tr><td colspan="2" class="pending">Loading metrics…</td></tr>

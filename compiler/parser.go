@@ -21,6 +21,7 @@ type parser struct {
 	island       bool
 	svg          bool
 	inLive       bool
+	styles       []string // CSS variables of style:--name={...}
 	forms        []string // parameters of the component with the state of a form
 	masked       []byte
 	packageName  string

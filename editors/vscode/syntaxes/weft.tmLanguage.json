@@ -155,7 +155,7 @@
             { "include": "#expression" },
             { "begin": "\"", "end": "\"", "name": "string.quoted.double.html" },
             { "begin": "'", "end": "'", "name": "string.quoted.single.html" },
-            { "match": "\\b(?:on|weft):[A-Za-z][\\w-]*", "name": "entity.other.attribute-name.directive.weft" },
+            { "match": "\\b(?:on|weft|style):[A-Za-z-][\\w-]*", "name": "entity.other.attribute-name.directive.weft" },
             { "match": "[A-Za-z_][\\w:.-]*", "name": "entity.other.attribute-name.html" }
           ]
         }

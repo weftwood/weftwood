@@ -17,7 +17,7 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 			},
 		},
 		{
-			Pattern: "/{$}", Page: weftRouting.Stage{Prepare: weftRouteed57407ef0415afbPrepare, Entry: "weft-route-ed57407ef0415afb"},
+			Pattern: "/{$}", Page: weftRouting.Stage{Prepare: weftRouteed57407ef0415afbPrepare, Entry: "weft-route-ed57407ef0415afb", Style: true},
 			Layouts: []weftRouting.Stage{
 				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, ID: "e276ac0e29ff9ae6"},
 			},

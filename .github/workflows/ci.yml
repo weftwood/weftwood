@@ -159,6 +159,12 @@ jobs:
           live_bytes=$(gzip -9c < /tmp/live.js | wc -c)
           echo "live: $(wc -c < /tmp/live.js) B min, $live_bytes B min+gzip"
           test "$live_bytes" -le 2250
+      - name: Check style module size
+        run: |
+          npx --yes esbuild@0.28.2 src/style.js --bundle --minify --format=esm --target=es2020 --outfile=/tmp/style.js
+          style_bytes=$(gzip -9c < /tmp/style.js | wc -c)
+          echo "style: $(wc -c < /tmp/style.js) B min, $style_bytes B min+gzip"
+          test "$style_bytes" -le 450
       - name: Check shader module size
         run: |
           npx --yes esbuild@0.28.2 src/shader.js --bundle --minify --format=esm --target=es2020 --external:./index.js --outfile=/tmp/shader.js

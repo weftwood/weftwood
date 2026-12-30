@@ -99,6 +99,7 @@ func compile(filename string, src []byte, siblings packageReader) (Output, []Dia
 		hasAwait:     programHas(program, isAwait),
 		hasLive:      programHas(program, isLive),
 		hasCurrent:   programHas(program, isCurrent),
+		styles:       p.styles,
 		pause:        p.findPause(program),
 		calls:        serverCalls(program),
 		mapped:       mapped,
@@ -146,6 +147,7 @@ type Output struct {
 	hasAwait     bool
 	hasLive      bool
 	hasCurrent   bool
+	styles       []string // CSS variables of style:--name={...}
 	pause        livePause
 	calls        map[string][]serverCall // by island
 	mapped       []clientMapping
