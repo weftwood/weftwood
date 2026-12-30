@@ -18,6 +18,7 @@ type parser struct {
 	i            int
 	depth        int
 	ancestors    []string
+	parent       string // the element around this markup, or "" if it is in another component
 	island       bool
 	svg          bool
 	inLive       bool

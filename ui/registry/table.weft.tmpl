@@ -1,13 +1,10 @@
 package components
 
 import (
-	"io"
 	"maps"
 	"net/url"
 	"slices"
 	"strconv"
-
-	"github.com/weftwood/weftwood/render"
 )
 
 // Table holds the head and body of a table, and scrolls sideways where they do not fit.
@@ -40,44 +37,42 @@ func TablePage(query url.Values, pages int) int {
 	return max(1, min(page, pages))
 }
 
-type SortHeaderProps struct {
-	Column  string
-	Sort    TableSorting
-	Numeric bool
+// SortHeader is a <th> with a link that sorts by its Column, or turns the order around.
+component SortHeader(Column string, Sort TableSorting, Numeric bool) {
+	<th scope="col" class={numericClass(Numeric)} aria-sort={Sort.state(Column)}>
+		<a class="ui-sort" href={Sort.link(Column)} data-weft-scroll="off">{children}</a>
+	</th>
 }
 
-// SortHeader is a <th> with a link that sorts by its Column, or turns the order around.
-func SortHeader(w io.Writer, props SortHeaderProps, children render.Children) error {
-	class, state, dir := "", "none", ""
-	if props.Numeric {
-		class = ` class="ui-num"`
+func numericClass(numeric bool) string {
+	if numeric {
+		return "ui-num"
 	}
-	if props.Column == props.Sort.Column {
-		state, dir = "ascending", "desc"
-		if props.Sort.Desc {
-			state, dir = "descending", ""
-		}
+	return ""
+}
+
+func (s TableSorting) state(column string) string {
+	switch {
+	case column != s.Column:
+		return "none"
+	case s.Desc:
+		return "descending"
 	}
-	if _, err := io.WriteString(w, `<th scope="col"`+class+` aria-sort="`+state+`"><a class="ui-sort" href="`); err != nil {
-		return err
+	return "ascending"
+}
+
+func (s TableSorting) link(column string) string {
+	dir := ""
+	if column == s.Column && !s.Desc {
+		dir = "desc"
 	}
-	if err := render.Text(w, tableLink(props.Sort.query, "sort", props.Column, "dir", dir, "page", "")); err != nil {
-		return err
-	}
-	if _, err := io.WriteString(w, `">`); err != nil {
-		return err
-	}
-	if err := children(w); err != nil {
-		return err
-	}
-	_, err := io.WriteString(w, `</a></th>`)
-	return err
+	return tableLink(s.query, "sort", column, "dir", dir, "page", "")
 }
 
 // Pagination has links to the pages of a table or list, and nothing if there is only one.
 component Pagination(Page, Pages int, Query url.Values, Label string) {
 	if Pages > 1 {
-		<nav class="ui-pagination" aria-label={Label}>
+		<nav class="ui-pagination" aria-label={Label} data-weft-scroll="off">
 			if Page > 1 {
 				<a class="ui-page" href={pageLink(Query, Page-1)} rel="prev">Previous</a>
 			} else {

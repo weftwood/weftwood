@@ -13,6 +13,10 @@ change.
   browser's own date field. Phones keep theirs.
 - [Menus, side panels and toasts](docs/ui.md#menus-side-panels-and-toasts) in the UI kit:
   `weft add menu sheet toast`. All three work without JavaScript.
+- A component can start with a `<tr>`, `<td>`, `<th>` or `<li>`, so a table row can be a
+  component of its own.
+- `data-weft-scroll="off"` on a link or form [keeps the scroll position and the
+  focus](docs/navigation.md#focus-scroll-and-announcements) if it leads to the same path.
 
 **Fixed**
 

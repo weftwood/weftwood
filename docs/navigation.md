@@ -181,7 +181,9 @@ Before swapping, the client:
    the swap.
 3. Imports the new page's island modules with `import()`, which is allowed by
    `script-src 'self'` and shares the browser's module map. Each module runs
-   once per page lifetime.
+   once per page lifetime. A script of your own that changes elements of the page can
+   listen to `weft:change` on `window`, which comes after each change by Weftwood: a new
+   page, a late section or a live block. Islands do not need it.
 
 Islands in the replaced region are deactivated bottom-up (each in its own
 `try`, so one failing cleanup cannot block the others) before the old nodes are
@@ -204,6 +206,18 @@ constructed stylesheet (`adoptedStyleSheets`).
 - A visually hidden `role="status"` region announces the new page title.
 - New entries scroll to the URL's fragment target or the top. Back and Forward
   restore the saved position.
+
+A link that only changes a part of the page, such as the order of a table, should not
+scroll. Put `data-weft-scroll="off"` on it, or on an element around it:
+
+```html
+<nav aria-label="Pages" data-weft-scroll="off"><a href="?page=2">2</a></nav>
+<form method="get" data-weft-scroll="off">...</form>
+```
+
+If such a link or form leads to the same path, the page stays where it is, and the focus
+moves to the new copy of the link or button that was used: the one with the same text. On
+another path, and without JavaScript, the page starts at the top as usual.
 
 ## Pending state
 

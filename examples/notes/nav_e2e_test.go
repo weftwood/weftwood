@@ -215,6 +215,48 @@ func TestE2EChromeNavOverlays(t *testing.T) {
 	}
 }
 
+// data-weft-scroll="off" keeps the position and the focus, but only on the same page.
+func TestE2EChromeNavScrollOff(t *testing.T) {
+	b := navtest.New(t, 60*time.Second)
+	setMotion(b, "reduce")
+	next := newHandler()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Del("Accept-Encoding")
+		rec := httptest.NewRecorder()
+		next.ServeHTTP(rec, r)
+		list := `<div data-weft-scroll="off"><a href="?n=1">Next</a><form><button name="n" value="2">Filter</button></form><a href="` + app.Path.About() + `">About</a></div>`
+		tall := strings.Repeat("<br>", 200)
+		body := strings.Replace(rec.Body.String(), "</h1>", "</h1>"+tall+list+list+`<a id="top" href="?n=3">Top</a>`+tall, 1)
+		maps.Copy(w.Header(), rec.Header())
+		w.Header().Del("Content-Length")
+		w.WriteHeader(rec.Code)
+		io.WriteString(w, body)
+	}))
+	t.Cleanup(server.Close)
+	root := server.URL + app.Path.Root()
+	for _, tc := range []struct{ name, click, url, want string }{
+		{"link", `document.querySelectorAll("[href='?n=1']")[1]`, root + "?n=1", "1000 Next 1"},
+		{"form", `document.querySelectorAll("[value='2']")[1]`, root + "?n=2", "1000 Filter 1"},
+		{"other page", `document.querySelector("[data-weft-scroll] [href='` + app.Path.About() + `']")`, server.URL + app.Path.About(), "0 About -1"},
+		{"other link", `document.querySelector("#top")`, root + "?n=3", "0 Notebook -1"},
+	} {
+		b.Load(root)
+		b.Mark()
+		b.Eval(`{ const el = `+tc.click+`; scrollTo(0, 1000); el.focus({ preventScroll: true }); el.click(); }`, nil)
+		b.WaitURL(tc.url)
+		b.Settle()
+		var got string
+		b.Eval(`(() => {
+			const el = document.activeElement, twins = [...document.querySelectorAll("[data-weft-scroll] :is(a, button)")].filter(e => e.textContent === el.textContent);
+			return [scrollY, el.textContent, twins.indexOf(el)].join(" ");
+		})()`, &got)
+		if !b.Marked() || got != tc.want {
+			t.Errorf("%s: position and focus = %q, want %q", tc.name, got, tc.want)
+		}
+		noProblems(t, b, tc.name)
+	}
+}
+
 // The message after a saved form shows once: not again after Back, and a page
 // loaded ahead of a click does not use it up.
 func TestE2EChromeFlash(t *testing.T) {

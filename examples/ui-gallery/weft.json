@@ -1,6 +1,7 @@
 {
   "output": "webassets",
   "routes": "app",
+  "navigation": true,
   "js": { "gallery": { "path": "client/gallery.ts" } },
   "css": { "style": { "path": "app.css", "tailwind": true } }
 }

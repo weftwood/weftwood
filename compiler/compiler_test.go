@@ -81,6 +81,8 @@ func TestDiagnostics(t *testing.T) {
 		{"html_self_close", `<div/>`, "WEFT0003", "error", "explicit closing tag", 3, 1},
 		{"void_content", `<img alt="">oops</img>`, "WEFT0004", "error", "void <img>", 3, 19},
 		{"list_nesting", `<div><li></li></div>`, "WEFT0005", "error", "direct child", 3, 7},
+		{"list_nesting_if", "<div>\nif ok {\n<li></li>\n}\n</div>", "WEFT0005", "error", "direct child", 5, 2},
+		{"list_nesting_child", `<Card><div><li></li></div></Card>`, "WEFT0005", "error", "direct child", 3, 13},
 		{"paragraph_nesting", `<p><span><div></div></span></p>`, "WEFT0005", "error", "inside <p>", 3, 11},
 		{"link_nesting", `<a><span><a></a></span></a>`, "WEFT0005", "error", "inside <a>", 3, 11},
 		{"button_nesting", `<button><span tabindex="0"></span></button>`, "WEFT0005", "error", "inside <button>", 3, 10},
@@ -163,7 +165,7 @@ component First() {
 	<div><strong></div>
 	<img alt="" srcset={foo}>
 }
-component Second() { <li></li> }
+component Second() { <p><li></li></p> }
 `))
 	if out != nil || len(diags) != 3 || diags[0].Code != tagError ||
 		diags[1].Code != unsafeContext || diags[2].Code != nestingError {

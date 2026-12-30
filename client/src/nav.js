@@ -255,6 +255,10 @@ function onNavigate(ev) {
           // A new page has no open menu or dialog, not even one in a layout that stays.
           qa(d, "dialog:modal,:popover-open:not([popover=manual])").forEach((e) => e.open ? e.close() : e.hidePopover());
           d.title = doc.title;
+          // The same page with data-weft-scroll=off: stay here, on the link like the one used.
+          const stay = el?.closest?.("[data-weft-scroll=off]") && fu.pathname === U(prev).pathname &&
+            (() => qa(d, el.localName).filter((e) => e.textContent === el.textContent));
+          const nth = stay && stay().indexOf(el), [left, top] = saved || (stay ? [scrollX, scrollY] : [0, 0]);
           const mg = (e) => !(lazy(e) || /^(viewport|weft-build|weft-dev-|\/__weft\/)/.test(e.name || ga(e, "src")));
           qa(H0, M).filter(mg).forEach((e) => e.remove());
           q(H0, "meta[name=weft-build]").before(...qa(H1, M).filter(mg).map(ad));
@@ -298,10 +302,9 @@ function onNavigate(ev) {
             const f = (fid && d.getElementById(fid)) || q(box, "form") || box;
             tgt = q(f, "[aria-invalid=true]") || q(f, "[role=alert]") || q(f, "[autofocus]");
           } else {
-            if (saved) scrollTo(...saved);
-            else if (fu.hash[1]) try { tgt = d.getElementById(decodeURIComponent(fu.hash.slice(1))); } catch {}
-            tgt ? tgt.scrollIntoView() : !saved && scrollTo(0, 0);
-            tgt = tgt || (!saved && q(box, "[autofocus]:not(dialog *,[popover] *)")) || q(box, "h1") || box;
+            if (!saved && fu.hash[1]) try { tgt = d.getElementById(decodeURIComponent(fu.hash.slice(1))); } catch {}
+            tgt ? tgt.scrollIntoView() : scrollTo({ left, top, behavior: "instant" }); // as after a full load
+            tgt = tgt || (stay && stay()[nth]) || (!saved && q(box, "[autofocus]:not(dialog *,[popover] *)")) || q(box, "h1") || box;
           }
           if (tgt) {
             if (tgt.tabIndex < 0 && !tgt.hasAttribute("tabindex")) {

@@ -51,7 +51,7 @@ component DataShowcase(Query url.Values, DateAction string, Due render.FormField
 						<h3 id="invoices-heading" class="text-base font-semibold">Invoices</h3>
 						<p class="mt-1 text-sm text-ui-muted-foreground">Sorting and pages are links, and need no JavaScript.</p>
 					</div>
-					<form class="flex flex-wrap items-end gap-2" method="get" action="/">
+					<form class="flex flex-wrap items-end gap-2" method="get" action="/" data-weft-scroll="off">
 						<div class="gallery-field">
 							<Label For="invoice-filter">Filter</Label>
 							<input class="ui-control" id="invoice-filter" name="q" type="search" value={Query.Get("q")} placeholder="Customer or ID">
@@ -88,7 +88,7 @@ component DataShowcase(Query url.Values, DateAction string, Due render.FormField
 						<tbody>
 							<tr>
 								<td colspan="5">
-									No invoices match this filter. <a class="underline" href="/">Clear filters</a> to see all invoices.
+									No invoices match this filter. <a class="underline" href="/" data-weft-scroll="off">Clear filters</a> to see all invoices.
 								</td>
 							</tr>
 						</tbody>
@@ -108,19 +108,7 @@ component DataShowcase(Query url.Values, DateAction string, Due render.FormField
 						</thead>
 						<tbody>
 							for _, row := range view.Rows {
-								<tr>
-									<td>
-										<Checkbox ID={"pick-" + row.ID} Name="pick">
-											<span class="ui-sr-only">Select {row.ID}</span>
-										</Checkbox>
-									</td>
-									<td class="whitespace-nowrap font-medium">{row.ID}</td>
-									<td class="whitespace-nowrap">{row.Customer}</td>
-									<td class="whitespace-nowrap tabular-nums">{row.Date}</td>
-									<td><Badge Variant={invoiceBadge(row.Status)}>{row.Status}</Badge></td>
-									<td class="ui-num">{formatCents(row.Cents)}</td>
-									<td class="text-end"><Button Variant="outline">Inspect</Button></td>
-								</tr>
+								<InvoiceRow Invoice={row} />
 							}
 						</tbody>
 					</Table>
@@ -129,6 +117,22 @@ component DataShowcase(Query url.Values, DateAction string, Due render.FormField
 			</section>
 		</Card>
 	</section>
+}
+
+component InvoiceRow(Invoice galleryInvoice) {
+	<tr>
+		<td>
+			<Checkbox ID={"pick-" + Invoice.ID} Name="pick">
+				<span class="ui-sr-only">Select {Invoice.ID}</span>
+			</Checkbox>
+		</td>
+		<td class="whitespace-nowrap font-medium">{Invoice.ID}</td>
+		<td class="whitespace-nowrap">{Invoice.Customer}</td>
+		<td class="whitespace-nowrap tabular-nums">{Invoice.Date}</td>
+		<td><Badge Variant={invoiceBadge(Invoice.Status)}>{Invoice.Status}</Badge></td>
+		<td class="ui-num">{formatCents(Invoice.Cents)}</td>
+		<td class="text-end"><Button Variant="outline">Inspect</Button></td>
+	</tr>
 }
 
 type invoicePage struct {

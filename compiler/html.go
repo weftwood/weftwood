@@ -174,7 +174,9 @@ func (p *parser) parseElement() (element, bool) {
 		return el, true
 	}
 
-	if !el.call {
+	outer := p.parent
+	if p.parent = ""; !el.call {
+		p.parent = el.name.text
 		p.ancestors = append(p.ancestors, el.name.text)
 	}
 	outerSVG := p.svg
@@ -202,6 +204,7 @@ func (p *parser) parseElement() (element, bool) {
 		}
 		p.validateOptions(el.body)
 	}
+	p.parent = outer
 	if !el.call {
 		p.ancestors = p.ancestors[:len(p.ancestors)-1]
 	}
@@ -439,12 +442,9 @@ func (p *parser) textBody(tag string) []node {
 
 func (p *parser) validateElement(el element, attrs map[string]bool) {
 	tag := el.name.text
-	var parent string
-	if len(p.ancestors) > 0 {
-		parent = p.ancestors[len(p.ancestors)-1]
-	}
-	// The caller supplies the external parent for an island's root.
-	islandRoot := p.island && p.depth == 1
+	// Only the caller of a component knows the parent of its outermost elements, and
+	// only the component that is called knows the parent of its children.
+	parent, known := p.parent, p.parent != ""
 	switch {
 	case tag == "svg" || tag == "math" || tag == "plaintext":
 		p.error(el.name.at, unsafeContext, "<%s> is not supported in compiler v0", tag)
@@ -458,11 +458,11 @@ func (p *parser) validateElement(el element, attrs map[string]bool) {
 		p.error(el.name.at, nestingError, "interactive <%s> cannot occur inside <button>", tag)
 	case tag == "form" && slices.Contains(p.ancestors, "form"):
 		p.error(el.name.at, nestingError, "<form> cannot occur inside <form>")
-	case !islandRoot && tag == "li" && parent != "ul" && parent != "ol" && parent != "menu":
+	case known && tag == "li" && parent != "ul" && parent != "ol" && parent != "menu":
 		p.error(el.name.at, nestingError, "<li> must be a direct child of <ul>, <ol>, or <menu>")
-	case !islandRoot && tag == "tr" && parent != "tbody" && parent != "thead" && parent != "tfoot":
+	case known && tag == "tr" && parent != "tbody" && parent != "thead" && parent != "tfoot":
 		p.error(el.name.at, nestingError, "<tr> must be inside an explicit <thead>, <tbody>, or <tfoot>")
-	case !islandRoot && (tag == "td" || tag == "th") && parent != "tr":
+	case known && (tag == "td" || tag == "th") && parent != "tr":
 		p.error(el.name.at, nestingError, "<%s> must be a direct child of <tr>", tag)
 	}
 }

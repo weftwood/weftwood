@@ -326,14 +326,15 @@ The structural checks cover common browser repairs and accessibility issues.
   `tabindex`. Some of these checks are deliberately conservative.
 - `li` must be a direct child of `ul`, `ol`, or `menu`. `tr` needs an
   explicit `thead`, `tbody`, or `tfoot` parent, and `td` and `th` need a
-  direct `tr` parent.
+  direct `tr` parent. The outermost elements of a component can be any of these, so a
+  table row can be a component.
 - MathML and `plaintext` are unsupported. Inline SVG uses the subset described above.
 
 The checks follow markup in conditional branches, loops, and supplied callback
 bodies. The compiler sees each component definition in isolation. It cannot
 validate the HTML a callee or a child callback ultimately emits in a different
-context. For example, declare a list's `li` elements within the list and use
-components for their contents. This is a subset of the HTML content model.
+context. For example, it does not notice a component with a `tr` that is called in a `div`,
+where browsers drop the row's tags. This is a subset of the HTML content model.
 
 ### Accessibility
 

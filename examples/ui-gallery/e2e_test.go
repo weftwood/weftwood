@@ -577,6 +577,19 @@ func TestE2EChromeData(t *testing.T) {
 		wait(`document.querySelector("#due-saved")?.textContent === "Scheduled for 2026-06-15." &&
 			document.querySelector('input[name="due"]').value === "2026-06-15"`))
 
+	run("sorting and pages stay at the table with enhanced navigation",
+		emulation.SetScriptExecutionDisabled(false),
+		chromedp.Navigate(server.URL),
+		wait(`document.readyState === "complete"`),
+		chromedp.Evaluate(`window.kept = 1; scrollBy(0, document.querySelector(".ui-table").getBoundingClientRect().top - 20); window.y = scrollY`, nil),
+		click(`th a.ui-sort[href*="sort=amount"]`),
+		wait(`document.querySelector('[aria-sort="ascending"]').textContent === "Amount"`),
+		wait(`window.kept && location.search === "?sort=amount" && scrollY > 0 && scrollY === window.y && document.activeElement.textContent === "Amount"`),
+		click(`.ui-pagination a[rel="next"]`),
+		wait(`document.querySelector('[aria-current="page"]').textContent === "2"`),
+		wait(`window.kept && location.search === "?page=2&sort=amount" && scrollY === window.y && document.activeElement.textContent === "Next" &&
+			document.querySelectorAll("[data-ui-combobox-input]").length === 2 && !document.querySelector("[data-ui-combobox-input][list]")`))
+
 	// 2. DatePicker enhanced calendar in real Chrome (keyboard, mouse, Escape focus, min/max, CSP).
 	const trigger = `.ui-date-trigger`
 	const popover = `.ui-date-popover`
@@ -649,7 +662,7 @@ func TestE2EChromeData(t *testing.T) {
 		chromedp.Sleep(200*time.Millisecond),
 		wait(`!document.querySelector('`+popover+`').matches(":popover-open")`))
 	run("submit chosen date",
-		navClick(`section[aria-labelledby="schedule-heading"] button[type="submit"]`),
+		click(`section[aria-labelledby="schedule-heading"] button[type="submit"]`),
 		wait(`document.querySelector("#due-saved")?.textContent === "Scheduled for 2026-02-28."`))
 
 	run("choose a date by mouse and ignore out-of-range clicks",
@@ -663,7 +676,7 @@ func TestE2EChromeData(t *testing.T) {
 		wait(`!document.querySelector('`+popover+`').matches(":popover-open") &&
 			document.querySelector('input[name="due"]').value === "2026-01-15" &&
 			document.activeElement === document.querySelector('`+trigger+`')`),
-		navClick(`section[aria-labelledby="schedule-heading"] button[type="submit"]`),
+		click(`section[aria-labelledby="schedule-heading"] button[type="submit"]`),
 		wait(`document.querySelector("#due-saved")?.textContent === "Scheduled for 2026-01-15." && window.violations.length === 0`))
 
 	run("hide custom calendar button on coarse pointers (touch devices)",

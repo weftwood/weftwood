@@ -36,14 +36,14 @@ func TestTableSort(t *testing.T) {
 
 func TestSortHeader(t *testing.T) {
 	for _, test := range []struct{ query, column, want string }{
-		{"", "amount", `<th scope="col" aria-sort="none"><a class="ui-sort" href="?sort=amount">Head</a></th>`},
-		{"", "id", `<th scope="col" aria-sort="ascending"><a class="ui-sort" href="?dir=desc&amp;sort=id">Head</a></th>`},
-		{"sort=amount", "amount", `<th scope="col" aria-sort="ascending"><a class="ui-sort" href="?dir=desc&amp;sort=amount">Head</a></th>`},
-		{"sort=amount&dir=desc", "amount", `<th scope="col" aria-sort="descending"><a class="ui-sort" href="?sort=amount">Head</a></th>`},
-		{"sort=amount&dir=desc", "id", `<th scope="col" aria-sort="none"><a class="ui-sort" href="?sort=id">Head</a></th>`},
+		{"", "amount", `<th scope="col" class="" aria-sort="none"><a class="ui-sort" href="?sort=amount" data-weft-scroll="off">Head</a></th>`},
+		{"", "id", `<th scope="col" class="" aria-sort="ascending"><a class="ui-sort" href="?dir=desc&amp;sort=id" data-weft-scroll="off">Head</a></th>`},
+		{"sort=amount", "amount", `<th scope="col" class="" aria-sort="ascending"><a class="ui-sort" href="?dir=desc&amp;sort=amount" data-weft-scroll="off">Head</a></th>`},
+		{"sort=amount&dir=desc", "amount", `<th scope="col" class="" aria-sort="descending"><a class="ui-sort" href="?sort=amount" data-weft-scroll="off">Head</a></th>`},
+		{"sort=amount&dir=desc", "id", `<th scope="col" class="" aria-sort="none"><a class="ui-sort" href="?sort=id" data-weft-scroll="off">Head</a></th>`},
 		// Filters stay. The page, and the action of a form with errors, do not.
 		{"q=caf%C3%A9+%26+%22co%22&tag=a&tag=b&page=4&action=date", "amount",
-			`<th scope="col" aria-sort="none"><a class="ui-sort" href="?q=caf%C3%A9+%26+%22co%22&amp;sort=amount&amp;tag=a&amp;tag=b">Head</a></th>`},
+			`<th scope="col" class="" aria-sort="none"><a class="ui-sort" href="?q=caf%C3%A9+%26+%22co%22&amp;sort=amount&amp;tag=a&amp;tag=b" data-weft-scroll="off">Head</a></th>`},
 	} {
 		q := query(t, test.query)
 		var b strings.Builder

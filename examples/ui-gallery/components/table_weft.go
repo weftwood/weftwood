@@ -9,20 +9,17 @@ import (
 
 //line table.weft:3:1
 import (
-	"io"
 	"maps"
 	"net/url"
 	"slices"
 	"strconv"
-
-	"github.com/weftwood/weftwood/render"
 )
 
 // Table holds the head and body of a table, and scrolls sideways where they do not fit.
 
 // TableSorting is the order of a table: a Column, from high to low if Desc.
 //
-//line table.weft:20:1
+//line table.weft:17:1
 type TableSorting struct {
 	Column string
 	Desc   bool
@@ -45,45 +42,39 @@ func TablePage(query url.Values, pages int) int {
 	return max(1, min(page, pages))
 }
 
-type SortHeaderProps struct {
-	Column  string
-	Sort    TableSorting
-	Numeric bool
+// SortHeader is a <th> with a link that sorts by its Column, or turns the order around.
+
+//line table.weft:47:1
+func numericClass(numeric bool) string {
+	if numeric {
+		return "ui-num"
+	}
+	return ""
 }
 
-// SortHeader is a <th> with a link that sorts by its Column, or turns the order around.
-func SortHeader(w io.Writer, props SortHeaderProps, children render.Children) error {
-	class, state, dir := "", "none", ""
-	if props.Numeric {
-		class = ` class="ui-num"`
+func (s TableSorting) state(column string) string {
+	switch {
+	case column != s.Column:
+		return "none"
+	case s.Desc:
+		return "descending"
 	}
-	if props.Column == props.Sort.Column {
-		state, dir = "ascending", "desc"
-		if props.Sort.Desc {
-			state, dir = "descending", ""
-		}
+	return "ascending"
+}
+
+func (s TableSorting) link(column string) string {
+	dir := ""
+	if column == s.Column && !s.Desc {
+		dir = "desc"
 	}
-	if _, err := io.WriteString(w, `<th scope="col"`+class+` aria-sort="`+state+`"><a class="ui-sort" href="`); err != nil {
-		return err
-	}
-	if err := render.Text(w, tableLink(props.Sort.query, "sort", props.Column, "dir", dir, "page", "")); err != nil {
-		return err
-	}
-	if _, err := io.WriteString(w, `">`); err != nil {
-		return err
-	}
-	if err := children(w); err != nil {
-		return err
-	}
-	_, err := io.WriteString(w, `</a></th>`)
-	return err
+	return tableLink(s.query, "sort", column, "dir", dir, "page", "")
 }
 
 // Pagination has links to the pages of a table or list, and nothing if there is only one.
 
 // pageNumbers has the first and last page, those around the current one, and 0 for a gap.
 //
-//line table.weft:104:1
+//line table.weft:99:1
 func pageNumbers(page, pages int) []int {
 	from, to := max(page-1, 2), min(page+1, pages-1)
 	// A gap of one page is that page.
@@ -129,10 +120,10 @@ func tableLink(query url.Values, pairs ...string) string {
 
 // TableProps holds the props for Table.
 type TableProps struct {
-	/*line table.weft:14:16*/ Label /*line table.weft:14:22*/ string
+	/*line table.weft:11:16*/ Label /*line table.weft:11:22*/ string
 }
 
-//line table.weft:14:6
+//line table.weft:11:6
 func Table(__weftW __weftIO.Writer, __weftProps TableProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -141,7 +132,7 @@ func Table(__weftW __weftIO.Writer, __weftProps TableProps, __weftChildren __wef
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 0, "<div class=\"ui-table-wrap\" role=\"region\" aria-label=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line table.weft:15:54*/ (__weftW, ( /*line table.weft:15:54*/ Label)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line table.weft:12:54*/ (__weftW, ( /*line table.weft:12:54*/ Label)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 1, "\" tabindex=\"0\"><table class=\"ui-table\">"); __weftErr != __weftOK {
@@ -156,15 +147,62 @@ func Table(__weftW __weftIO.Writer, __weftProps TableProps, __weftChildren __wef
 	return __weftOK
 }
 
-// PaginationProps holds the props for Pagination.
-type PaginationProps struct {
-	/*line table.weft:78:21*/ Page/*line table.weft:78:33*/ int
-	/*line table.weft:78:27*/ Pages/*line table.weft:78:33*/ int
-	/*line table.weft:78:38*/ Query/*line table.weft:78:44*/ url.Values
-	/*line table.weft:78:56*/ Label/*line table.weft:78:62*/ string
+// SortHeaderProps holds the props for SortHeader.
+type SortHeaderProps struct {
+	/*line table.weft:41:21*/ Column/*line table.weft:41:28*/ string
+	/*line table.weft:41:36*/ Sort/*line table.weft:41:41*/ TableSorting
+	/*line table.weft:41:55*/ Numeric/*line table.weft:41:63*/ bool
 }
 
-//line table.weft:78:6
+//line table.weft:41:6
+func SortHeader(__weftW __weftIO.Writer, __weftProps SortHeaderProps, __weftChildren __weftRender.Children) error {
+	type __weftError = error
+	var __weftOK __weftError
+	Column := __weftProps.Column
+	_ = Column
+	Sort := __weftProps.Sort
+	_ = Sort
+	Numeric := __weftProps.Numeric
+	_ = Numeric
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 3, "<th scope=\"col\" class=\""); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.Value /*line table.weft:42:24*/ (__weftW, ( /*line table.weft:42:24*/ numericClass(Numeric))); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 4, "\" aria-sort=\""); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.Value /*line table.weft:42:58*/ (__weftW, ( /*line table.weft:42:58*/ Sort.state(Column))); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 5, "\"><a class=\"ui-sort\" href=\""); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.URL /*line table.weft:43:27*/ (__weftW, ( /*line table.weft:43:27*/ Sort.link(Column))); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 6, "\" data-weft-scroll=\"off\">"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteChildren(__weftW, __weftChildren); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 7, "</a></th>"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	return __weftOK
+}
+
+// PaginationProps holds the props for Pagination.
+type PaginationProps struct {
+	/*line table.weft:73:21*/ Page/*line table.weft:73:33*/ int
+	/*line table.weft:73:27*/ Pages/*line table.weft:73:33*/ int
+	/*line table.weft:73:38*/ Query/*line table.weft:73:44*/ url.Values
+	/*line table.weft:73:56*/ Label/*line table.weft:73:62*/ string
+}
+
+//line table.weft:73:6
 func Pagination(__weftW __weftIO.Writer, __weftProps PaginationProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -176,86 +214,86 @@ func Pagination(__weftW __weftIO.Writer, __weftProps PaginationProps, __weftChil
 	_ = Query
 	Label := __weftProps.Label
 	_ = Label
-	if /*line table.weft:79:4*/ Pages > 1 {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 3, "<nav class=\"ui-pagination\" aria-label=\""); __weftErr != __weftOK {
+	if /*line table.weft:74:4*/ Pages > 1 {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 8, "<nav class=\"ui-pagination\" aria-label=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line table.weft:80:41*/ (__weftW, ( /*line table.weft:80:41*/ Label)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line table.weft:75:41*/ (__weftW, ( /*line table.weft:75:41*/ Label)); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 4, "\">"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 9, "\" data-weft-scroll=\"off\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if /*line table.weft:81:6*/ Page > 1 {
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 5, "<a class=\"ui-page\" href=\""); __weftErr != __weftOK {
+		if /*line table.weft:76:6*/ Page > 1 {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 10, "<a class=\"ui-page\" href=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.URL /*line table.weft:82:29*/ (__weftW, ( /*line table.weft:82:29*/ pageLink(Query, Page-1))); __weftErr != __weftOK {
+			if __weftErr := __weftRender.URL /*line table.weft:77:29*/ (__weftW, ( /*line table.weft:77:29*/ pageLink(Query, Page-1))); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 6, "\" rel=\"prev\">Previous</a>"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 11, "\" rel=\"prev\">Previous</a>"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		} else {
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 7, "<span class=\"ui-page\" aria-disabled=\"true\">Previous</span>"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 12, "<span class=\"ui-page\" aria-disabled=\"true\">Previous</span>"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		}
-		for /*line table.weft:86:7*/ _, n := range pageNumbers(Page, Pages) {
-			if /*line table.weft:87:7*/ n == 0 {
-				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 8, "<span class=\"ui-page-gap\" aria-hidden=\"true\">…</span>"); __weftErr != __weftOK {
+		for /*line table.weft:81:7*/ _, n := range pageNumbers(Page, Pages) {
+			if /*line table.weft:82:7*/ n == 0 {
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 13, "<span class=\"ui-page-gap\" aria-hidden=\"true\">…</span>"); __weftErr != __weftOK {
 					return __weftErr
 				}
-			} else if /*line table.weft:89:14*/ n == Page {
-				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 9, "<a class=\"ui-page\" href=\""); __weftErr != __weftOK {
+			} else if /*line table.weft:84:14*/ n == Page {
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 14, "<a class=\"ui-page\" href=\""); __weftErr != __weftOK {
 					return __weftErr
 				}
-				if __weftErr := __weftRender.URL /*line table.weft:90:30*/ (__weftW, ( /*line table.weft:90:30*/ pageLink(Query, n))); __weftErr != __weftOK {
+				if __weftErr := __weftRender.URL /*line table.weft:85:30*/ (__weftW, ( /*line table.weft:85:30*/ pageLink(Query, n))); __weftErr != __weftOK {
 					return __weftErr
 				}
-				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 10, "\" aria-current=\"page\">"); __weftErr != __weftOK {
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 15, "\" aria-current=\"page\">"); __weftErr != __weftOK {
 					return __weftErr
 				}
-				if __weftErr := __weftRender.Value /*line table.weft:90:71*/ (__weftW, ( /*line table.weft:90:71*/ n)); __weftErr != __weftOK {
+				if __weftErr := __weftRender.Value /*line table.weft:85:71*/ (__weftW, ( /*line table.weft:85:71*/ n)); __weftErr != __weftOK {
 					return __weftErr
 				}
-				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 11, "</a>"); __weftErr != __weftOK {
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 16, "</a>"); __weftErr != __weftOK {
 					return __weftErr
 				}
 			} else {
-				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 12, "<a class=\"ui-page\" href=\""); __weftErr != __weftOK {
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 17, "<a class=\"ui-page\" href=\""); __weftErr != __weftOK {
 					return __weftErr
 				}
-				if __weftErr := __weftRender.URL /*line table.weft:92:30*/ (__weftW, ( /*line table.weft:92:30*/ pageLink(Query, n))); __weftErr != __weftOK {
+				if __weftErr := __weftRender.URL /*line table.weft:87:30*/ (__weftW, ( /*line table.weft:87:30*/ pageLink(Query, n))); __weftErr != __weftOK {
 					return __weftErr
 				}
-				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 13, "\">"); __weftErr != __weftOK {
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 18, "\">"); __weftErr != __weftOK {
 					return __weftErr
 				}
-				if __weftErr := __weftRender.Value /*line table.weft:92:51*/ (__weftW, ( /*line table.weft:92:51*/ n)); __weftErr != __weftOK {
+				if __weftErr := __weftRender.Value /*line table.weft:87:51*/ (__weftW, ( /*line table.weft:87:51*/ n)); __weftErr != __weftOK {
 					return __weftErr
 				}
-				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 14, "</a>"); __weftErr != __weftOK {
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 19, "</a>"); __weftErr != __weftOK {
 					return __weftErr
 				}
 			}
 		}
-		if /*line table.weft:95:6*/ Page < Pages {
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 15, "<a class=\"ui-page\" href=\""); __weftErr != __weftOK {
+		if /*line table.weft:90:6*/ Page < Pages {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 20, "<a class=\"ui-page\" href=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.URL /*line table.weft:96:29*/ (__weftW, ( /*line table.weft:96:29*/ pageLink(Query, Page+1))); __weftErr != __weftOK {
+			if __weftErr := __weftRender.URL /*line table.weft:91:29*/ (__weftW, ( /*line table.weft:91:29*/ pageLink(Query, Page+1))); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 16, "\" rel=\"next\">Next</a>"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 21, "\" rel=\"next\">Next</a>"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		} else {
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 17, "<span class=\"ui-page\" aria-disabled=\"true\">Next</span>"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 22, "<span class=\"ui-page\" aria-disabled=\"true\">Next</span>"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 18, "</nav>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/table.weft", 23, "</nav>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
