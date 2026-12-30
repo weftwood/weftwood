@@ -29,9 +29,15 @@ func newHandler() http.Handler {
 		BaseURL:    os.Getenv("WEFT_BASE_URL"), // https://example.com
 	}))
 	mux.HandleFunc("GET /sitemap.xml", sitemap)
-	handler := route.SecureHeaders(webassets.Build.Mount(mux), route.SecureHeadersOptions{
-		ContentSecurityPolicy: contentSecurityPolicy,
-	})
+	secure := route.SecureHeadersOptions{ContentSecurityPolicy: contentSecurityPolicy}
+	online := strings.HasPrefix(os.Getenv("WEFT_BASE_URL"), "https://")
+	if online {
+		secure.StrictTransportSecurity = "max-age=31536000"
+	}
+	handler := route.SecureHeaders(webassets.Build.Mount(mux), secure)
+	if online { // behind the proxy of the hosting platform, which has the certificate
+		handler = route.TrustProxyProto(handler)
+	}
 	app.SetWeight(weigh(handler))
 	return handler
 }

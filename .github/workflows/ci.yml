@@ -89,6 +89,11 @@ jobs:
         with:
           go-version: "1.26"
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+      - name: Run the container of the website
+        run: |
+          docker build -q -f site/Dockerfile -t site .
+          docker run -d --name site --read-only --memory 128m -p 8080:8080 site
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/docs/live | grep -q "Live blocks"
 
   benchmarks:
     runs-on: ubuntu-latest
