@@ -1,0 +1,179 @@
+# Live blocks
+
+A live block is a part of a page that updates itself when its data changes on the
+server: the highest bid, a count of messages, the state of an order. The rest of the page
+stays an ordinary page. Without JavaScript the block shows what it had when the page was
+loaded.
+
+Use one where people wait for something to change, or act on what they see. For most
+pages, loading them again is simpler and enough.
+
+## Make one
+
+1. Declare a source, which loads the data for a key:
+
+   ```go
+   // app/live.go
+   package app
+
+   var liveBid = route.NewLive("bid", func(ctx context.Context, auction string) (Bid, error) {
+   	return highestBid(ctx, auction)
+   })
+   ```
+
+2. Get the value in `load`, and show it in a `live` block:
+
+   ```go
+   // app/auctions/[id]/page.weft
+   type Data struct {
+   	Bid route.Live[Bid]
+   }
+
+   func load(r *http.Request, p Params) (Data, error) {
+   	bid, err := liveBid.Get(r, p.ID)
+   	return Data{Bid: bid}, err
+   }
+
+   component Page(data Data) {
+   	<h1>Auction</h1>
+   	live bid := data.Bid {
+   		<p>Highest bid: ${bid.Amount} by {bid.Name}</p>
+   	}
+   }
+   ```
+
+3. Say when it has changed, after every write:
+
+   ```go
+   if err := saveBid(ctx, id, form); err != nil {
+   	return err
+   }
+   liveBid.Changed(id)
+   ```
+
+After a transaction, call `Changed` once it is committed, not inside it. `Changed` returns
+at once, and costs next to nothing when nobody looks at the value.
+
+`bid` has the type that the source returns. A block can be anywhere in a server component,
+in a layout, in a `<tbody>` or in an `await` block. It can hold components and islands. It
+cannot hold another live block, an `await` block or `{children}` (`WEFT0027`).
+
+## The key says who may see it
+
+After a change, the source loads the value once for each key, however many pages show it.
+So everything that the value depends on must be in the key. For the messages of one person,
+the key is that person:
+
+```go
+messages, err := liveMessages.Get(r, currentUser(r).ID)
+```
+
+A key can be any type that `==` can compare, such as a struct with a user and a project. Use
+`struct{}` for a value that there is only one of. The function of a source gets a context
+without the values of the request, so it cannot use the signed-in user by mistake.
+
+The markup itself is made for each visitor. A block may use other data of the page, which
+stays as it was when the page was opened.
+
+Do not change a value that you got from a source, such as the items of a slice: other pages
+are reading the same one.
+
+## What stays when a block updates
+
+The browser changes only what is different between the old and the new markup of the server.
+So the text in a field, the place of the cursor, an open `<details>`, scrolling and the
+focus stay, unless the server changes that very thing.
+
+- Give the items of a list an `id`, or `data-k` with a unique value. Then an item that
+  moves keeps its state.
+- An island keeps its state while its props stay the same. With other props it starts
+  again. Put an island that people type in outside the block, or do not pass it what
+  changes.
+
+## Let people pause it
+
+Things that change by themselves can make a page hard to read. When a page updates more than
+now and then, [WCAG 2.2.2](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html)
+asks for a way to stop it. This button does, with no script of your own:
+
+```html
+<button type="button" data-weft-pause="live">Pause updates</button>
+```
+
+It gets `aria-pressed`, so keep its text the same in both states. Updates stay paused on the
+next pages, until people press it again or load a page anew. It then shows at once what has
+changed meanwhile.
+
+A screen reader does not read updates aloud. Add `aria-live="polite"` to a short text that
+matters, inside the block, and not to a whole list.
+
+## Show the connection
+
+`<html>` has the attribute `data-weft-live` on pages with live blocks:
+
+| Value | Meaning |
+| --- | --- |
+| `on` | The page is up to date. |
+| `off` | The server cannot be reached. The page keeps trying. |
+| `paused` | The visitor has paused the updates. |
+| `ended` | The page, or the visitor's access to it, is gone. |
+
+```css
+[data-weft-live="off"] main::before { content: "Reconnecting…"; }
+html:not([data-weft-live]) [data-weft-pause] { display: none; }
+```
+
+The second rule hides the button while there is nothing to pause, and without JavaScript.
+
+## How it works
+
+The page asks for its own address once more, with the header `Weft-Live`. The server runs the
+layouts and `load` as for a reload, keeps the live blocks, and sends those that change as
+[server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events).
+All blocks of a page share one connection.
+
+- **Access.** Your layouts decide on every connection, as they do for the page. The server
+  ends a connection after five to six minutes and the browser opens a new one, so that is
+  how long someone who has signed out can still get updates.
+- **Nothing is missed.** The browser says which version of each block it has. After a
+  lost connection or a restart of the server, it gets what is different, once.
+- **Many changes.** Changes less than a tenth of a second apart are shown together.
+- **Slow networks and proxies.** Some networks hold a stream back until it is complete.
+  The browser notices after ten seconds, asks every five seconds instead, and tries a
+  stream again later.
+- **Hidden tabs** close their connection after ten seconds and catch up when they are
+  shown. Over HTTP/1.1, browsers allow only six connections to a site for all tabs together,
+  so serve the app over HTTP/2, which nearly every proxy does.
+- **Errors.** When loading a change fails, the error is reported once through
+  `route.Options.OnError`, pages keep what they show, and the source tries again. When the
+  function returns `route.NotFound()`, pages keep what they show and stop.
+
+The module for this is under 2 kB, and only pages with live blocks load it. An open page
+costs the server less than 80 kB of memory, and a change reaches 1,000 open pages in about
+20 milliseconds on a laptop.
+
+## Behind a proxy
+
+The response has the headers that keep nginx and most CDNs from holding it back. A proxy
+must allow a response that lasts: the server writes something every 20 seconds, and the
+usual limits are 60 seconds or more. `serve.Run` ends the streams when the app shuts down, so
+they do not hold up a deploy.
+
+## More than one server
+
+`Changed` reaches the pages that are connected to the same process. With several, tell the
+others as well, for example with `NOTIFY` in PostgreSQL, and call `Changed` in each of them.
+
+## Two visitors in a test
+
+Live blocks also work in [tests without a browser](testing.md):
+
+```go
+ada, alan := webtest.Open(t, h, "/auctions/clock"), webtest.Open(t, h, "/auctions/clock")
+alan.Fill("Bid", "200")
+alan.Click("Place bid")
+ada.See("Highest bid: $200")
+```
+
+See [examples/live](../examples/live) for a small auction with a live list, a live page and
+tests in Chrome.

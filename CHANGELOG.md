@@ -12,6 +12,10 @@ variables in your own CSS stay.
 
 - A [tutorial](docs/tutorial.md) that makes a small app with a database, forms, a filter and
   tests. The finished app is in `examples/reading-list`.
+- [Live blocks](docs/live.md): a part of a page can update itself when its data changes on the
+  server. Write `live bid := data.Bid { … }` in markup and call `Changed` after a write. It
+  reconnects by itself, asks every few seconds on networks that hold streams back, keeps typed
+  text and the state of islands, and can be paused. Only pages that use it load its 2 kB.
 
 **Better**
 

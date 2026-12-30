@@ -13,7 +13,7 @@ jobs:
         with:
           go-version: "1.26"
       - name: Check embedded builds are current
-        run: go run ./cmd/weft build -check ./examples/todos ./examples/workbench ./examples/counter-weft ./examples/notes ./examples/ui-gallery ./examples/auth ./examples/shader ./examples/stream ./examples/reading-list ./site
+        run: go run ./cmd/weft build -check ./examples/todos ./examples/workbench ./examples/counter-weft ./examples/notes ./examples/ui-gallery ./examples/auth ./examples/shader ./examples/stream ./examples/live ./examples/reading-list ./site
       - name: Check formatting
         run: |
           test -z "$(gofmt -l . | tee /dev/stderr)"
@@ -34,7 +34,7 @@ jobs:
       - run: go build ./...
       - name: Check production example dependencies
         run: |
-          for app in ./mail ./serve ./jobs ./ratelimit ./migrate ./query ./site ./examples/{workbench,counter-weft,todos,hello-weft,notes,ui-gallery,auth,shader,stream}; do
+          for app in ./mail ./serve ./jobs ./ratelimit ./migrate ./query ./site ./examples/{workbench,counter-weft,todos,hello-weft,notes,ui-gallery,auth,shader,stream,live}; do
             deps=$(go list -deps -f '{{if .Standard}}stdlib{{else}}{{.ImportPath}}{{end}}' "$app")
             awk -v app="$app" '
               $0 == "stdlib" { standard++; next }
@@ -148,6 +148,12 @@ jobs:
           late_bytes=$(gzip -9c < /tmp/late.js | wc -c)
           echo "late: $(wc -c < /tmp/late.js) B min, $late_bytes B min+gzip"
           test "$late_bytes" -le 1000
+      - name: Check live module size
+        run: |
+          npx --yes esbuild@0.28.2 src/live.js --bundle --minify --format=esm --target=es2020 --external:./index.js --outfile=/tmp/live.js
+          live_bytes=$(gzip -9c < /tmp/live.js | wc -c)
+          echo "live: $(wc -c < /tmp/live.js) B min, $live_bytes B min+gzip"
+          test "$live_bytes" -le 2000
       - name: Check shader module size
         run: |
           npx --yes esbuild@0.28.2 src/shader.js --bundle --minify --format=esm --target=es2020 --external:./index.js --outfile=/tmp/shader.js
@@ -174,6 +180,7 @@ jobs:
       - run: go test ./examples/auth/ -run E2E -v
       - run: go test ./examples/shader/ -run E2E -v
       - run: go test ./examples/stream/ -run E2E -v
+      - run: go test ./examples/live/ -run E2E -v
       - run: go test ./site/ -run E2E -v
       - name: Create, build and test a new app
         run: go test ./internal/scaffold -v
@@ -249,7 +256,7 @@ jobs:
       - name: Build the examples
         run: |
           mkdir /tmp/apps
-          go build -o /tmp/apps/ ./examples/{stream,notes,auth,ui-gallery,shader} ./compiler/testdata/fields/fieldsapp
+          go build -o /tmp/apps/ ./examples/{stream,live,notes,auth,ui-gallery,shader} ./compiler/testdata/fields/fieldsapp
           go run ./cmd/weft build ./examples/libraries
           cd examples/libraries && go build -o /tmp/apps/libraries .
       - run: sudo safaridriver --enable
