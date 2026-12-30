@@ -348,10 +348,10 @@ func TestComponents(t *testing.T) {
 	if got := c.hover(page, src, "<components.Pref|erences"); !strings.HasPrefix(got, "component Preferences(Action string, DisplayName render.FormField") {
 		t.Errorf("hover on an imported component: %q", got)
 	}
-	if got := c.definition(page, src, "<components.Pref|erences"); got != "gallery.weft:Preferences:5" {
+	if got := c.definition(page, src, "<components.Pref|erences"); got != "gallery.weft:Preferences:9" {
 		t.Errorf("definition of an imported component: %q", got)
 	}
-	if got := c.definition(page, src, "Saved|Digest={"); got != "gallery.weft:SavedDigest:5" {
+	if got := c.definition(page, src, "Saved|Digest={"); got != "gallery.weft:SavedDigest:9" {
 		t.Errorf("definition of an imported component's prop: %q", got)
 	}
 	if got := c.complete(page, strings.Replace(src, "<components.Preferences", "<components.|", 1)); !slices.Contains(got, "components.Preferences") {

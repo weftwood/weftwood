@@ -1,0 +1,25 @@
+package components
+
+import "github.com/weftwood/weftwood/render"
+
+// SelectOption is a choice in a Select. An empty Label shows the Value.
+type SelectOption struct{ Value, Label string }
+
+component Select(Field render.FormField, Options []SelectOption, Placeholder string, Disabled bool) {
+	<select class="ui-control ui-select" weft:field={Field} disabled={Disabled}>
+		if Placeholder != "" {
+			<option value="" selected={Field.HasValue("")}>{Placeholder}</option>
+		}
+		for _, option := range Options {
+			<option value={option.Value} selected={Field.HasValue(option.Value)}>{option.text()}</option>
+		}
+	</select>
+	<FieldError Field={Field} />
+}
+
+func (o SelectOption) text() string {
+	if o.Label == "" {
+		return o.Value
+	}
+	return o.Label
+}

@@ -39,6 +39,7 @@ func weftRouteed57407ef0415afbload(r *http.Request, _ weftRouteed57407ef0415afbP
 type weftRouteed57407ef0415afbForm struct {
 	DisplayName string `name:"display-name" required:"true" minlength:"3" maxlength:"40"`
 	Notes       string `maxlength:"160"`
+	Language    string `required:"true"`
 	Digest      bool
 	Updates     bool
 }
@@ -51,6 +52,10 @@ func weftRouteed57407ef0415afbaction(_ *http.Request, _ weftRouteed57407ef0415af
 	}
 	if strings.EqualFold(name, "reserved") {
 		errs.SetField(weftRouteed57407ef0415afbFormFieldNames().DisplayName, "That display name is reserved.")
+		return nil
+	}
+	if !components.KnownLanguage(form.Language) {
+		errs.SetField(weftRouteed57407ef0415afbFormFieldNames().Language, "Choose one of the languages.")
 		return nil
 	}
 	query := url.Values{"saved": {"1"}, "digest": {strconv.FormatBool(form.Digest)}, "updates": {strconv.FormatBool(form.Updates)}}
@@ -67,11 +72,11 @@ type ThemePreviewProps = components.ThemePreviewProps
 
 // PageProps holds the props for Page.
 type weftRouteed57407ef0415afbPageProps struct {
-	/*line page.weft:52:15*/ data/*line page.weft:52:20*/ weftRouteed57407ef0415afbData
-	/*line page.weft:52:26*/ form/*line page.weft:52:31*/ weftRouteed57407ef0415afbFormState
+	/*line page.weft:57:15*/ data/*line page.weft:57:20*/ weftRouteed57407ef0415afbData
+	/*line page.weft:57:26*/ form/*line page.weft:57:31*/ weftRouteed57407ef0415afbFormState
 }
 
-//line page.weft:52:6
+//line page.weft:57:6
 func weftRouteed57407ef0415afbPage(__weftW __weftIO.Writer, __weftProps weftRouteed57407ef0415afbPageProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -79,9 +84,9 @@ func weftRouteed57407ef0415afbPage(__weftW __weftIO.Writer, __weftProps weftRout
 	_ = data
 	form := __weftProps.form
 	_ = form
-	if __weftErr := /*line page.weft:53:2*/ GalleryPage(__weftW, GalleryPageProps{
-		/*line page.weft:53:14*/ Data:/*line page.weft:53:20*/ data,
-		/*line page.weft:53:26*/ Form:/*line page.weft:53:32*/ form.WithInitial(weftRouteed57407ef0415afbForm{Digest: data.Digest, Updates: data.Updates}),
+	if __weftErr := /*line page.weft:58:2*/ GalleryPage(__weftW, GalleryPageProps{
+		/*line page.weft:58:14*/ Data:/*line page.weft:58:20*/ data,
+		/*line page.weft:58:26*/ Form:/*line page.weft:58:32*/ form.WithInitial(weftRouteed57407ef0415afbForm{Digest: data.Digest, Updates: data.Updates}),
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -90,11 +95,11 @@ func weftRouteed57407ef0415afbPage(__weftW __weftIO.Writer, __weftProps weftRout
 
 // GalleryPageProps holds the props for GalleryPage.
 type GalleryPageProps struct {
-	/*line page.weft:56:22*/ Data/*line page.weft:56:27*/ weftRouteed57407ef0415afbData
-	/*line page.weft:56:33*/ Form/*line page.weft:56:38*/ weftRouteed57407ef0415afbFormState
+	/*line page.weft:61:22*/ Data/*line page.weft:61:27*/ weftRouteed57407ef0415afbData
+	/*line page.weft:61:33*/ Form/*line page.weft:61:38*/ weftRouteed57407ef0415afbFormState
 }
 
-//line page.weft:56:6
+//line page.weft:61:6
 func GalleryPage(__weftW __weftIO.Writer, __weftProps GalleryPageProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -105,30 +110,31 @@ func GalleryPage(__weftW __weftIO.Writer, __weftProps GalleryPageProps, __weftCh
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/app/page.weft", 0, "<header class=\"gallery-intro\"><h1>Component gallery</h1><p>Native controls and copy-in components from the Weftwood UI kit.</p></header>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line page.weft:61:2*/ Preferences(__weftW, PreferencesProps{
-		/*line page.weft:61:14*/ Action:/*line page.weft:61:22*/ Form.URL,
-		/*line page.weft:61:32*/ DisplayName:/*line page.weft:61:45*/ Form.Fields.DisplayName,
-		/*line page.weft:61:70*/ Notes:/*line page.weft:61:77*/ Form.Fields.Notes,
-		/*line page.weft:62:2*/ Digest:/*line page.weft:62:10*/ Form.Values.Digest,
-		/*line page.weft:62:30*/ Updates:/*line page.weft:62:39*/ Form.Values.Updates,
-		/*line page.weft:62:60*/ Saved:/*line page.weft:62:67*/ Data.Saved && Form.Fields.DisplayName.Error() == "" && Form.Fields.Notes.Error() == "",
-		/*line page.weft:63:2*/ SavedDigest:/*line page.weft:63:15*/ Data.Digest,
-		/*line page.weft:63:28*/ SavedUpdates:/*line page.weft:63:42*/ Data.Updates,
+	if __weftErr := /*line page.weft:66:2*/ Preferences(__weftW, PreferencesProps{
+		/*line page.weft:66:14*/ Action:/*line page.weft:66:22*/ Form.URL,
+		/*line page.weft:66:32*/ DisplayName:/*line page.weft:66:45*/ Form.Fields.DisplayName,
+		/*line page.weft:66:70*/ Notes:/*line page.weft:66:77*/ Form.Fields.Notes,
+		/*line page.weft:66:96*/ Language:/*line page.weft:66:106*/ Form.Fields.Language,
+		/*line page.weft:67:2*/ Digest:/*line page.weft:67:10*/ Form.Values.Digest,
+		/*line page.weft:67:30*/ Updates:/*line page.weft:67:39*/ Form.Values.Updates,
+		/*line page.weft:67:60*/ Saved:/*line page.weft:67:67*/ Data.Saved && Form.Fields.DisplayName.Error() == "" && Form.Fields.Notes.Error() == "" && Form.Fields.Language.Error() == "",
+		/*line page.weft:68:2*/ SavedDigest:/*line page.weft:68:15*/ Data.Digest,
+		/*line page.weft:68:28*/ SavedUpdates:/*line page.weft:68:42*/ Data.Updates,
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/app/page.weft", 1, "<section aria-labelledby=\"appearance-heading\" class=\"gallery-comparison\"><h2 id=\"appearance-heading\">Appearance</h2><div class=\"gallery-grid\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line page.weft:67:4*/ ThemePreview(__weftW, ThemePreviewProps{
-		/*line page.weft:67:17*/ ID:/*line page.weft:67:21*/ "light",
-		/*line page.weft:67:28*/ Title:/*line page.weft:67:35*/ "Light",
+	if __weftErr := /*line page.weft:72:4*/ ThemePreview(__weftW, ThemePreviewProps{
+		/*line page.weft:72:17*/ ID:/*line page.weft:72:21*/ "light",
+		/*line page.weft:72:28*/ Title:/*line page.weft:72:35*/ "Light",
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line page.weft:68:4*/ ThemePreview(__weftW, ThemePreviewProps{
-		/*line page.weft:68:17*/ ID:/*line page.weft:68:21*/ "dark",
-		/*line page.weft:68:27*/ Title:/*line page.weft:68:34*/ "Dark",
+	if __weftErr := /*line page.weft:73:4*/ ThemePreview(__weftW, ThemePreviewProps{
+		/*line page.weft:73:17*/ ID:/*line page.weft:73:21*/ "dark",
+		/*line page.weft:73:27*/ Title:/*line page.weft:73:34*/ "Dark",
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
@@ -165,6 +171,7 @@ func weftRouteed57407ef0415afbParamsFor(r *__weftHTTP.Request) weftRouteed57407e
 var weftRouteed57407ef0415afbFormFieldHandles = [...]__weftRoute.Field{
 	__weftRoute.GeneratedFormField("display-name"),
 	__weftRoute.GeneratedFormField("notes"),
+	__weftRoute.GeneratedFormField("language"),
 	__weftRoute.GeneratedFormField("digest"),
 	__weftRoute.GeneratedFormField("updates"),
 }
@@ -172,6 +179,7 @@ var weftRouteed57407ef0415afbFormFieldHandles = [...]__weftRoute.Field{
 type weftRouteed57407ef0415afbFormFieldSet struct {
 	DisplayName __weftRoute.Field
 	Notes       __weftRoute.Field
+	Language    __weftRoute.Field
 	Digest      __weftRoute.Field
 	Updates     __weftRoute.Field
 }
@@ -180,14 +188,16 @@ func weftRouteed57407ef0415afbFormFieldNames() weftRouteed57407ef0415afbFormFiel
 	return weftRouteed57407ef0415afbFormFieldSet{
 		DisplayName: weftRouteed57407ef0415afbFormFieldHandles[0],
 		Notes:       weftRouteed57407ef0415afbFormFieldHandles[1],
-		Digest:      weftRouteed57407ef0415afbFormFieldHandles[2],
-		Updates:     weftRouteed57407ef0415afbFormFieldHandles[3],
+		Language:    weftRouteed57407ef0415afbFormFieldHandles[2],
+		Digest:      weftRouteed57407ef0415afbFormFieldHandles[3],
+		Updates:     weftRouteed57407ef0415afbFormFieldHandles[4],
 	}
 }
 
 type weftRouteed57407ef0415afbFormFields struct {
 	DisplayName __weftRender.FormField
 	Notes       __weftRender.FormField
+	Language    __weftRender.FormField
 	Digest      __weftRender.FormField
 	Updates     __weftRender.FormField
 }
@@ -208,6 +218,9 @@ var weftRouteed57407ef0415afbForm_DisplayNameSpec = __weftRender.FormFieldSpec{N
 var weftRouteed57407ef0415afbForm_NotesSpec = __weftRender.FormFieldSpec{Name: "notes", ID: "weft-ed57407ef0415afb-Default-Notes",
 	MaxLength: "160",
 }
+var weftRouteed57407ef0415afbForm_LanguageSpec = __weftRender.FormFieldSpec{Name: "language", ID: "weft-ed57407ef0415afb-Default-Language",
+	Required: true,
+}
 var weftRouteed57407ef0415afbForm_DigestSpec = __weftRender.FormFieldSpec{Name: "digest", ID: "weft-ed57407ef0415afb-Default-Digest",
 	Type: "checkbox",
 }
@@ -222,6 +235,7 @@ func (s weftRouteed57407ef0415afbFormState) WithInitial(values weftRouteed57407e
 	s.Values = values
 	s.Fields.DisplayName = __weftRender.InitialFormField(&weftRouteed57407ef0415afbForm_DisplayNameSpec, values.DisplayName)
 	s.Fields.Notes = __weftRender.InitialFormField(&weftRouteed57407ef0415afbForm_NotesSpec, values.Notes)
+	s.Fields.Language = __weftRender.InitialFormField(&weftRouteed57407ef0415afbForm_LanguageSpec, values.Language)
 	s.Fields.Digest = __weftRender.NewFormField(&weftRouteed57407ef0415afbForm_DigestSpec, nil, "")
 	if values.Digest {
 		s.Fields.Digest = __weftRender.InitialFormField(&weftRouteed57407ef0415afbForm_DigestSpec, "on")
@@ -238,6 +252,7 @@ func weftRouteed57407ef0415afbFormForPage(r *__weftHTTP.Request) weftRouteed5740
 		s.Fields = weftRouteed57407ef0415afbFormFields{
 			DisplayName: __weftRender.NewFormField(&weftRouteed57407ef0415afbForm_DisplayNameSpec, nil, ""),
 			Notes:       __weftRender.NewFormField(&weftRouteed57407ef0415afbForm_NotesSpec, nil, ""),
+			Language:    __weftRender.NewFormField(&weftRouteed57407ef0415afbForm_LanguageSpec, nil, ""),
 			Digest:      __weftRender.NewFormField(&weftRouteed57407ef0415afbForm_DigestSpec, nil, ""),
 			Updates:     __weftRender.NewFormField(&weftRouteed57407ef0415afbForm_UpdatesSpec, nil, ""),
 		}
@@ -258,6 +273,9 @@ func weftRouteed57407ef0415afbFormSubmit(r *__weftHTTP.Request, input __weftURL.
 		values.Notes = raw
 		errs.Report(fields.Notes, __weftRoute.CheckFormText(raw, -1, 160, nil, ""))
 	}
+	if raw, ok := __weftRoute.ScalarFormValue(input["language"], true, false, &errs, fields.Language); ok {
+		values.Language = raw
+	}
 	if _, ok := __weftRoute.ScalarFormValue(input["digest"], false, true, &errs, fields.Digest); ok {
 		values.Digest = true
 	}
@@ -275,6 +293,7 @@ func weftRouteed57407ef0415afbFormSubmit(r *__weftHTTP.Request, input __weftURL.
 	return weftRouteed57407ef0415afbFormState{Values: values, Submitted: true, Error: errs.Form(), Fields: weftRouteed57407ef0415afbFormFields{
 		DisplayName: __weftRender.NewFormField(&weftRouteed57407ef0415afbForm_DisplayNameSpec, input["display-name"], errs.Field(fields.DisplayName)),
 		Notes:       __weftRender.NewFormField(&weftRouteed57407ef0415afbForm_NotesSpec, input["notes"], errs.Field(fields.Notes)),
+		Language:    __weftRender.NewFormField(&weftRouteed57407ef0415afbForm_LanguageSpec, input["language"], errs.Field(fields.Language)),
 		Digest:      __weftRender.NewFormField(&weftRouteed57407ef0415afbForm_DigestSpec, input["digest"], errs.Field(fields.Digest)),
 		Updates:     __weftRender.NewFormField(&weftRouteed57407ef0415afbForm_UpdatesSpec, input["updates"], errs.Field(fields.Updates)),
 	}}, nil

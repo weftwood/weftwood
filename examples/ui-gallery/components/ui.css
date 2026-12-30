@@ -17,6 +17,8 @@
     --ui-primary: light-dark(oklch(0.47 0.19 273), oklch(0.78 0.13 278));
     --ui-primary-foreground: light-dark(oklch(0.99 0.004 265), oklch(0.19 0.06 273));
     --ui-destructive: light-dark(oklch(0.48 0.19 25), oklch(0.77 0.15 24));
+    --ui-success: light-dark(oklch(0.45 0.11 155), oklch(0.79 0.14 155));
+    --ui-warning: light-dark(oklch(0.47 0.1 70), oklch(0.82 0.13 80));
     --ui-radius: .625rem;
   }
 
@@ -33,6 +35,8 @@
       --ui-primary: oklch(0.47 0.19 273);
       --ui-primary-foreground: oklch(0.99 0.004 265);
       --ui-destructive: oklch(0.48 0.19 25);
+      --ui-success: oklch(0.45 0.11 155);
+      --ui-warning: oklch(0.47 0.1 70);
     }
     [data-theme="dark"] {
       --ui-background: oklch(0.145 0.012 265);
@@ -45,6 +49,8 @@
       --ui-primary: oklch(0.78 0.13 278);
       --ui-primary-foreground: oklch(0.19 0.06 273);
       --ui-destructive: oklch(0.77 0.15 24);
+      --ui-success: oklch(0.79 0.14 155);
+      --ui-warning: oklch(0.82 0.13 80);
     }
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme]), [data-theme="system"] {
@@ -58,6 +64,8 @@
         --ui-primary: oklch(0.78 0.13 278);
         --ui-primary-foreground: oklch(0.19 0.06 273);
         --ui-destructive: oklch(0.77 0.15 24);
+        --ui-success: oklch(0.79 0.14 155);
+        --ui-warning: oklch(0.82 0.13 80);
       }
     }
   }
@@ -73,6 +81,8 @@
   --color-ui-primary: var(--ui-primary);
   --color-ui-primary-foreground: var(--ui-primary-foreground);
   --color-ui-destructive: var(--ui-destructive);
+  --color-ui-success: var(--ui-success);
+  --color-ui-warning: var(--ui-warning);
 }
 
 @layer components {
@@ -130,6 +140,25 @@
   .ui-control::placeholder { color: var(--ui-muted-foreground); }
   .ui-control[aria-invalid="true"] { border-color: var(--ui-destructive); }
   .ui-textarea { min-block-size: 4.5rem; resize: vertical; }
+
+  /* The arrow is drawn, since a policy without data: images would block a picture. */
+  .ui-select {
+    appearance: none;
+    padding-inline-end: 2rem;
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--ui-muted-foreground) 50%),
+      linear-gradient(-45deg, transparent 50%, var(--ui-muted-foreground) 50%);
+    background-position: right 1.05rem center, right .75rem center;
+    background-size: .3rem .3rem;
+    background-repeat: no-repeat;
+  }
+
+  .ui-select:dir(rtl) { background-position: left .75rem center, left 1.05rem center; }
+
+  @media (forced-colors: active) {
+    .ui-select { appearance: auto; }
+  }
+
   .ui-label { display: block; font-size: .875rem; font-weight: 600; }
   .ui-error { margin-block: .35rem 0; color: var(--ui-destructive); font-size: .8125rem; }
   .ui-error:empty { margin: 0; }
@@ -142,6 +171,43 @@
     color: var(--ui-foreground);
     box-shadow: 0 1px 2px oklch(0 0 0 / .08);
   }
+
+  .ui-alert {
+    --ui-alert: var(--ui-primary);
+    display: flex;
+    align-items: start;
+    gap: .65rem;
+    padding: .7rem .85rem;
+    border: 1px solid var(--ui-alert);
+    border-radius: var(--ui-radius);
+    background: var(--ui-card);
+    color: var(--ui-foreground);
+    font-size: .875rem;
+    line-height: 1.25rem;
+  }
+
+  .ui-alert[data-kind="success"] { --ui-alert: var(--ui-success); }
+  .ui-alert[data-kind="warning"] { --ui-alert: var(--ui-warning); }
+  .ui-alert[data-kind="error"] { --ui-alert: var(--ui-destructive); }
+
+  /* The text after the slash keeps the sign out of what screen readers say. */
+  .ui-alert::before {
+    content: "i";
+    content: "i" / "";
+    flex: none;
+    inline-size: 1.25rem;
+    border-radius: 50%;
+    background: var(--ui-alert);
+    color: var(--ui-card);
+    font-size: .8125rem;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .ui-alert:is([data-kind="warning"], [data-kind="error"])::before { content: "!"; content: "!" / ""; }
+  .ui-alert[data-kind="success"]::before { content: "\2713"; content: "\2713" / ""; }
+  .ui-alert > div { min-inline-size: 0; overflow-wrap: anywhere; }
+  .ui-alert-title { font-weight: 600; }
 
   .ui-badge {
     display: inline-flex;
@@ -223,6 +289,78 @@
   @media (prefers-reduced-motion: reduce) {
     .ui-dialog[open] { animation: none; }
     .ui-dialog:popover-open { animation: none; }
+  }
+
+  .ui-tab { border-block-end: 1px solid var(--ui-border); }
+  .ui-tab > summary {
+    padding: .5rem .75rem;
+    border-radius: calc(var(--ui-radius) / 2);
+    color: var(--ui-muted-foreground);
+    font-size: .875rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .ui-tab > summary:hover, .ui-tab[open] > summary { color: var(--ui-foreground); }
+  .ui-tab > summary:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: -2px; }
+  .ui-tab-panel { padding-block: .85rem; }
+
+  /* The titles go in the first row and the open panel below them. */
+  @supports selector(::details-content) {
+    .ui-tabs { display: flex; flex-wrap: wrap; }
+    .ui-tabs::after { content: ""; order: 1; flex: 1; border-block-end: 2px solid var(--ui-border); }
+    .ui-tab { display: contents; }
+    .ui-tab > summary {
+      display: block;
+      order: 1;
+      border-block-end: 2px solid var(--ui-border);
+      border-end-start-radius: 0;
+      border-end-end-radius: 0;
+    }
+
+    .ui-tab[open] > summary { border-color: var(--ui-primary); pointer-events: none; }
+    .ui-tab::details-content { order: 2; flex: 0 0 100%; min-inline-size: 0; block-size: 0; }
+    .ui-tab[open]::details-content { block-size: auto; }
+  }
+
+  .ui-tooltip-button {
+    display: inline-grid;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    place-items: center;
+    border: 1px solid var(--ui-input);
+    border-radius: 50%;
+    background: var(--ui-card);
+    color: var(--ui-muted-foreground);
+    font: inherit;
+    font-size: .8125rem;
+    font-weight: 700;
+    cursor: help;
+  }
+
+  .ui-tooltip-button:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
+
+  .ui-tooltip {
+    max-inline-size: min(18rem, calc(100% - 2rem));
+    padding: .45rem .65rem;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-foreground);
+    color: var(--ui-background);
+    font-size: .8125rem;
+    font-weight: 400;
+    line-height: 1.35;
+  }
+
+  /* Other browsers show it in the middle of the window. */
+  @supports (position-area: top) {
+    .ui-tooltip {
+      inset: auto;
+      margin: .4rem;
+      position-area: top;
+      position-try-fallbacks: flip-block;
+      position-visibility: anchors-visible;
+    }
   }
 
   .ui-theme-toggle {

@@ -19,6 +19,9 @@ To upgrade, run `weft build` after `go get`: the generated Go code calls new fun
   chart's code, npm packages included, shortly before the chart is scrolled into view.
   `idle` and `interaction` work too. See
   [when an island loads](docs/compiler.md#when-an-island-loads).
+- The UI kit has `select`, `alert`, `tabs` and `tooltip`. They work without JavaScript. Add
+  them with `weft add select alert tabs tooltip`, after `weft update`. See
+  [components](docs/ui.md#components).
 - Form errors name the limit: "Enter at least 3 characters." instead of "Enter a longer
   value."
 

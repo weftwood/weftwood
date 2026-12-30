@@ -166,6 +166,34 @@ func TestE2EChromeGallery(t *testing.T) {
 		click(oldTrigger), oldOpened, click(oldClose), oldClosed,
 		click(oldTrigger), oldOpened, chromedp.KeyEvent(kb.Escape), oldClosed)
 
+	tab := func(n string) string { return `.gallery-preview[data-theme="dark"] .ui-tab:nth-child(` + n + `)` }
+	run("show one tab at a time, with the panel below all titles, with scripts disabled",
+		click(tab("2")+` > summary`),
+		wait(`(() => {
+			const tabs = [...document.querySelectorAll('.gallery-preview[data-theme="dark"] .ui-tab')];
+			const boxes = tabs.map(tab => tab.querySelector("summary").getBoundingClientRect());
+			const panels = tabs.map(tab => tab.querySelector(".ui-tab-panel"));
+			return tabs.map(tab => tab.open).join() === "false,true,false" &&
+				panels.map(panel => panel.checkVisibility({ contentVisibilityAuto: true })).join() === "false,true,false" &&
+				boxes.every(box => box.top === boxes[0].top) && panels[1].getBoundingClientRect().top >= boxes[2].bottom &&
+				Math.abs(panels[1].getBoundingClientRect().left - boxes[0].left) < 1;
+		})()`),
+		chromedp.Focus(tab("3")+` > summary`, chromedp.ByQuery), chromedp.KeyEvent(kb.Enter),
+		wait(`document.querySelector('`+tab("3")+`').open && !document.querySelector('`+tab("2")+`').open`))
+
+	const help = `button[popovertarget="language-help"]`
+	shown := wait(`(() => {
+		const tip = document.getElementById("language-help"), box = tip.getBoundingClientRect();
+		const button = document.querySelector('` + help + `').getBoundingClientRect();
+		return tip.matches(":popover-open") && box.left >= 0 && (box.bottom <= button.top || box.top >= button.bottom) &&
+			Math.min(Math.abs(button.top - box.bottom), Math.abs(box.top - button.bottom)) < 12;
+	})()`)
+	hidden := wait(`!document.getElementById("language-help").matches(":popover-open")`)
+	run("explain with a tooltip next to its button, with scripts disabled",
+		click(help), shown, chromedp.KeyEvent(kb.Escape), hidden,
+		click(help), shown, click("h1"), hidden)
+
+	const language = `.gallery-form select[name="language"]`
 	const displayName = `.gallery-form input[name="display-name"]`
 	const notes = `.gallery-form textarea[name="notes"]`
 	const submit = `.gallery-form button[type="submit"]`
@@ -178,6 +206,7 @@ func TestE2EChromeGallery(t *testing.T) {
 			document.querySelector('`+displayName+`').maxLength === 40 &&
 			document.querySelector('`+notes+`').maxLength === 160`),
 		text(displayName, "reserved"), text(notes, "Keep this note"),
+		chromedp.Focus(language, chromedp.ByQuery), chromedp.KeyEvent("日"),
 		click("#digest"), click("#updates"), post(submit),
 		wait(`(() => {
 			const name = document.querySelector('`+displayName+`');
@@ -185,6 +214,7 @@ func TestE2EChromeGallery(t *testing.T) {
 			return name.value === "reserved" && name.getAttribute("aria-invalid") === "true" &&
 				error?.textContent === "That display name is reserved." &&
 				document.querySelector('`+notes+`').value === "Keep this note" &&
+				document.querySelector('`+language+`').value === "ja" &&
 				document.querySelector("#digest").checked && document.querySelector("#updates").checked;
 		})()`))
 	if got := invalidResponses.Load(); got != 1 {
@@ -195,6 +225,8 @@ func TestE2EChromeGallery(t *testing.T) {
 		chromedp.Evaluate(`document.querySelector('`+displayName+`').select()`, nil),
 		chromedp.KeyEvent("Ada"), post(submit),
 		wait(`document.querySelector("#preferences-saved")?.textContent === "Weekly digest: on. Product updates: on."`),
+		wait(`document.querySelector('`+language+`').value === "" && document.querySelector('`+language+`').matches(":invalid")`),
+		chromedp.Focus(language, chromedp.ByQuery), chromedp.KeyEvent("E"),
 		text(displayName, "Ada"), click("#digest"), click("#updates"), post(submit),
 		wait(`document.querySelector("#preferences-saved")?.textContent === "Weekly digest: off. Product updates: off."`))
 

@@ -14,7 +14,7 @@ go run ./examples/ui-gallery
 From your app directory, with the `weft` CLI installed:
 
 ```sh
-weft add button input label textarea card badge checkbox switch dialog combobox theme-toggle
+weft add button input label textarea select card badge alert checkbox switch dialog tabs tooltip combobox theme-toggle
 weft build
 weft diff
 weft diff combobox
@@ -28,7 +28,7 @@ another directory. For example, from the Weftwood repository root run
 
 - `add` copies the named components and their dependencies into
   `components/`. The directory is a Go package. Each component includes the
-  shared theme and its MIT license. Input and Textarea also install FieldError.
+  shared theme and its MIT license. Input, Textarea and Select also install FieldError.
   Recipes such as `weft add auth` can also install route files into the app's
   routes directory (see [auth.md](auth.md)), and `weft add email` fills an
   `emails/` package (see [mail.md](mail.md)). A rerun preserves tracked files
@@ -105,15 +105,19 @@ and layout.
 | Input | `Field render.FormField`, `Placeholder`, `Autocomplete`, and `Disabled`. Renders the bound field and its server error. |
 | Label | `For` links child content to the input ID. |
 | Textarea | `Field render.FormField`, `Placeholder`, and `Disabled`. Renders the bound field and its server error. |
+| Select | `Field render.FormField`, `Options []SelectOption`, `Placeholder`, and `Disabled`. Selects the field's value and renders its server error. |
 | Card | Wraps child content in a styled surface. The child content supplies section headings when appropriate. |
 | Badge | `Variant` and child content. Variants include `secondary` and `outline`. |
+| Alert | `Kind` (`success`, `warning`, `error` or `info`), `Title`, and child content. Its sign is hidden from screen readers. |
 | Checkbox | `ID`, `Name`, `Checked`, `Disabled`, and a child label. Submits `on` when checked. |
 | Switch | Same props and form behavior as Checkbox, with `role="switch"`. |
 | Dialog | `ID`, `Title`, `Trigger`, and child content. Uses declarative `commandfor` buttons and native modal focus handling. |
+| Tabs, Tab | `Tabs` takes a `Label` for the group. Each `Tab` in it takes `Group`, `Title`, `Open`, and its panel as child content. |
+| Tooltip | `ID`, `Label`, and child content. A small button that explains something. |
 | Combobox | `ID`, `Name`, `Label`, `Options []string`, plus optional `Value` and `Error`. `DatalistID` and `ErrorID` can override the generated IDs. |
 | ThemeToggle | `Action` and `Theme route.Theme` render a native POST form. |
 
-Give Dialog and Combobox distinct ID bases within a document. Combobox
+Give Dialog, Tooltip and Combobox distinct ID bases within a document. Combobox
 option values should be unique.
 
 Dialog works without JavaScript. Browsers with
@@ -124,6 +128,42 @@ Chrome 114, Firefox 125 and Safari 17, open it as a
 the same and Escape closes it, but a click outside closes it too, and the page
 behind it can still be reached with the keyboard.
 
+### Alerts, tabs and tooltips
+
+An Alert takes the kinds of [`route.Flash`](routing.md#messages-after-a-redirect), so a
+message after a redirect needs one line in the layout or page:
+
+```weft
+if data.Message.Text != "" {
+	<Alert Kind={data.Message.Kind}>{data.Message.Text}</Alert>
+}
+```
+
+Tabs are `<details>` elements that share a name, so the browser closes one when another
+opens, without JavaScript. The page has every panel, and `Open` marks the first one to show:
+
+```weft
+<Tabs Label="Install">
+	<Tab Group="install" Title="Go" Open>
+		<p>Run <code>go install</code>.</p>
+	</Tab>
+	<Tab Group="install" Title="Docker">
+		<p>Run <code>docker pull</code>.</p>
+	</Tab>
+</Tabs>
+```
+
+`Group` has to be unique in the page. Screen readers announce each title as a button that
+opens a section. Browsers that cannot place the titles in a row (before Chrome 131,
+Firefox 143 and Safari 18.4) show the sections below each other. For parts of a page that
+should have their own address, use links and [nested layouts](routing.md#pages-layouts-and-metadata) instead.
+
+A Tooltip opens when its button is pressed, which also works on a phone, and closes with
+Escape or a press outside it. Chrome 142 and later open it for the mouse and the keyboard
+focus too. Browsers without
+[anchor positioning](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Anchor_positioning)
+show it in the middle of the window. Put anything that people need in the page itself.
+
 ### Typed form fields
 
 Pass the generated field as a regular typed prop and keep `weft:field` on
@@ -133,7 +173,12 @@ the native element inside the copied component.
 <Label For={form.Fields.Email.ID()}>Email</Label>
 <Input Field={form.Fields.Email} Autocomplete="email" />
 <Textarea Field={form.Fields.Notes} />
+<Label For={form.Fields.Country.ID()}>Country</Label>
+<Select Field={form.Fields.Country} Options={countries} Placeholder="Choose a country" />
 ```
+
+Here `countries` is a `[]SelectOption{{"fr", "France"}, {"jp", "Japan"}}`. Browsers can send
+any value, so check in the action that it is one of the options.
 
 The compiler gives the inner control its value, ID, name, applicable constraints,
 and error attributes. FieldError renders the message at the ID referenced by
@@ -180,6 +225,6 @@ go test ./examples/workbench ./examples/ui-gallery -run E2E -v
 
 Set `CHROME_PATH` if Chrome is installed in a nonstandard location. The
 gallery checks the first rendered theme, no-JS theme and form submissions,
-modal focus return, accessible 422 errors, and Japanese IME input. The
+modal focus return, tabs, tooltips, accessible 422 errors, and Japanese IME input. The
 workbench checks native behavior while its deferred module loads and when
 the load fails, keyboard selection, and focus across board updates.
