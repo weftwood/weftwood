@@ -3,10 +3,11 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
-## Unreleased
+## v0.4.1
 
-To get the styles of the sign-in pages, run `weft update` and `weft build`. Rules for the
-same classes in your own CSS still win.
+To upgrade: run `go get github.com/weftwood/weftwood@v0.4.1`, `weft update` and
+`weft build`. This adds the styles of the sign-in pages. Rules for the same classes in
+your own CSS still win.
 
 **Fixed**
 
