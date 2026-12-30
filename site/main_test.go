@@ -196,3 +196,19 @@ func TestBehindAProxy(t *testing.T) {
 		t.Errorf("Strict-Transport-Security is %q with HTTPS, %q without", hsts("https"), hsts("http"))
 	}
 }
+
+func TestWWW(t *testing.T) {
+	t.Setenv("WEFT_BASE_URL", "https://example.com/")
+	for target, want := range map[string]string{
+		"https://www.example.com/docs/routing?a=b%20c": "https://example.com/docs/routing?a=b%20c",
+		"https://www.example.com/sitemap.xml":          "https://example.com/sitemap.xml",
+		"https://www.example.com/":                     "https://example.com/",
+		"https://example.com/docs":                     "",
+	} {
+		res := httptest.NewRecorder()
+		newHandler().ServeHTTP(res, httptest.NewRequest(http.MethodGet, target, nil))
+		if got := res.Header().Get("Location"); got != want || want != "" && res.Code != http.StatusMovedPermanently {
+			t.Errorf("%s: status %d, to %q, want %q", target, res.Code, got, want)
+		}
+	}
+}
