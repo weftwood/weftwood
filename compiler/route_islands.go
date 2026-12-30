@@ -2,6 +2,7 @@ package compiler
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"go/ast"
@@ -36,6 +37,8 @@ type islandGraph struct {
 	named     map[string][]string // files of the used islands outside root
 	late      bool
 	live      bool
+	unpaused  []Diagnostic // warnings of the live blocks, if nothing pauses them
+	pausable  bool
 }
 
 type islandPackage struct {
@@ -45,22 +48,24 @@ type islandPackage struct {
 }
 
 type islandFile struct {
-	path     string // .weft or .go source
-	client   string // generated module, if the file declares islands
-	islands  []string
-	prefix   string // of the names that a route file's islands have in the browser
-	hasAwait bool
-	hasLive  bool
-	calls    map[string][]serverCall // by island
-	pkg      *islandPackage
-	syntax   *ast.File
-	uses     []islandUse
-	linked   bool
-	later    map[*ast.Ident]bool // names of islands in calls with weft:load
-	renders  map[string]bool     // declarations that lead to an island of this file: true without weft:load
-	scopes   []*islandPackage
-	imports  map[string]*islandPackage
-	code     map[string]*declCode // by the name of a declaration
+	path       string // .weft or .go source
+	client     string // generated module, if the file declares islands
+	islands    []string
+	prefix     string // of the names that a route file's islands have in the browser
+	hasAwait   bool
+	hasLive    bool
+	hasCurrent bool
+	pause      livePause
+	calls      map[string][]serverCall // by island
+	pkg        *islandPackage
+	syntax     *ast.File
+	uses       []islandUse
+	linked     bool
+	later      map[*ast.Ident]bool // names of islands in calls with weft:load
+	renders    map[string]bool     // declarations that lead to an island of this file: true without weft:load
+	scopes     []*islandPackage
+	imports    map[string]*islandPackage
+	code       map[string]*declCode // by the name of a declaration
 }
 
 type islandUse struct {
@@ -103,7 +108,7 @@ func newIslandGraph(root string, compiled compileCache) (*islandGraph, error) {
 }
 
 func (g *islandGraph) addRoute(src *routeSource, out Output) error {
-	file := &islandFile{path: src.path, hasAwait: out.hasAwait, hasLive: out.hasLive, calls: out.calls, islands: out.islands, prefix: src.prefix() + "_"}
+	file := &islandFile{path: src.path, hasAwait: out.hasAwait, hasLive: out.hasLive, hasCurrent: out.hasCurrent, pause: out.pause, calls: out.calls, islands: out.islands, prefix: src.prefix() + "_"}
 	if out.Client != nil {
 		client, err := filepath.Abs(src.clientFile())
 		if err != nil {
@@ -209,11 +214,14 @@ func (g *islandGraph) load(dir string, pkg *islandPackage) error {
 				continue
 			}
 			src = out.Go
-			file.hasAwait, file.hasLive, file.calls = out.hasAwait, out.hasLive, out.calls
+			file.hasAwait, file.hasLive, file.hasCurrent, file.calls = out.hasAwait, out.hasLive, out.hasCurrent, out.calls
+			file.pause = out.pause
 			if out.Client != nil {
 				file.client = filepath.Join(dir, strings.TrimSuffix(name, ".weft")) + "_weft.client.ts"
 				file.islands = out.islands
 			}
+		} else {
+			file.pause.control = bytes.Contains(src, []byte("data-weft-pause"))
 		}
 		_ = pkg.add(file, src)
 	}
@@ -466,6 +474,23 @@ func (file *islandFile) ownLater() bool {
 	return later
 }
 
+// pause takes note of a file that a route needs, for warnPause.
+func (g *islandGraph) pause(file *islandFile) {
+	if file.pause.warning != nil {
+		g.unpaused = append(g.unpaused, *file.pause.warning)
+	}
+	// Components of another module are not read, so they could have the control.
+	g.pausable = g.pausable || file.pause.control ||
+		slices.ContainsFunc(file.pause.from, func(pkg string) bool { return file.imports[pkg] == nil })
+}
+
+// warnPause warns once if the app has live blocks and no control to pause them.
+func (g *islandGraph) warnPause(report func(Diagnostic)) {
+	if !g.pausable && len(g.unpaused) > 0 {
+		report(slices.MinFunc(g.unpaused, func(a, b Diagnostic) int { return cmp.Compare(a.File, b.File) }))
+	}
+}
+
 // modules returns the client modules that src needs.
 func (g *islandGraph) modules(src *routeSource) (islandModules, error) {
 	start := g.sources[src]
@@ -497,12 +522,16 @@ func (g *islandGraph) modules(src *routeSource) (islandModules, error) {
 		if file.hasLive {
 			g.live, src.live = true, true
 		}
+		if file.hasCurrent {
+			src.current = true
+		}
 		if file.client != "" {
 			files = append(files, file)
 		}
 		if err := g.link(file); err != nil {
 			return islandModules{}, err
 		}
+		g.pause(file)
 		reach(file.uses)
 	}
 	src.calls = reachableCalls(start, src.prefix(), seen)

@@ -77,6 +77,7 @@ type Stage struct {
 	Entry   string
 	ID      string
 	Live    bool // it has live blocks
+	Current bool // it or a component it uses has weft:current links
 }
 
 // Boundary describes a status component and the number of enclosing layouts.
@@ -437,6 +438,9 @@ func isCrossOriginRedirect(r *http.Request, location string) bool {
 }
 
 func (req *request) write(w http.ResponseWriter, status int) {
+	if req.hasCurrent && (status == http.StatusOK || status == http.StatusUnprocessableEntity) {
+		req.markCurrent(req.buf)
+	}
 	customETag, hasCustomETag := req.state.applyHeaders(w)
 	req.showFlash(w.Header())
 	if hasLiveAddress(req.r) {
@@ -549,6 +553,7 @@ type request struct {
 	inlineLayouts [4]preparedLayout
 	failedLayout  int
 	noStream      bool
+	hasCurrent    bool
 	// The layouts and leaf being rendered, shared by every layoutSlot.
 	renderLayouts []preparedLayout
 	leaf          View
@@ -590,7 +595,9 @@ func (req *request) attempt(layouts []Stage, leaf Stage) error {
 	}
 	req.state.restartLive()
 	req.document.reset()
+	req.hasCurrent = leaf.Current
 	for i, layout := range layouts {
+		req.hasCurrent = req.hasCurrent || layout.Current
 		req.document.add(req.layouts[i].view.Metadata, layout)
 	}
 	req.document.add(view.Metadata, leaf)

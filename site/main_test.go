@@ -92,7 +92,7 @@ func TestGuides(t *testing.T) {
 		page.Open("/docs/" + g.Name)
 		page.Status(200)
 		page.Within("h1").See(g.Title)
-		if n := strings.Count(page.HTML(), `aria-current="page"`); n != 2 { // the two menus
+		if n := len(regexp.MustCompile(`<a [^>]*aria-current="page"`).FindAllString(page.HTML(), -1)); n != 2 { // the two menus
 			t.Errorf("%s: %d links are current", g.Name, n)
 		}
 		if i+1 < len(guides.All) {
@@ -194,5 +194,21 @@ func TestBehindAProxy(t *testing.T) {
 	t.Setenv("WEFT_BASE_URL", "https://example.com")
 	if hsts("https") == "" || hsts("http") != "" {
 		t.Errorf("Strict-Transport-Security is %q with HTTPS, %q without", hsts("https"), hsts("http"))
+	}
+}
+
+func TestWWW(t *testing.T) {
+	t.Setenv("WEFT_BASE_URL", "https://example.com/")
+	for target, want := range map[string]string{
+		"https://www.example.com/docs/routing?a=b%20c": "https://example.com/docs/routing?a=b%20c",
+		"https://www.example.com/sitemap.xml":          "https://example.com/sitemap.xml",
+		"https://www.example.com/":                     "https://example.com/",
+		"https://example.com/docs":                     "",
+	} {
+		res := httptest.NewRecorder()
+		newHandler().ServeHTTP(res, httptest.NewRequest(http.MethodGet, target, nil))
+		if got := res.Header().Get("Location"); got != want || want != "" && res.Code != http.StatusMovedPermanently {
+			t.Errorf("%s: status %d, to %q, want %q", target, res.Code, got, want)
+		}
 	}
 }

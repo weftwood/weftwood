@@ -91,7 +91,8 @@ func checkApp(dir string, stderr io.Writer) ([]compiler.Diagnostic, error) {
 		}
 	}
 	var packages []*compiler.Package
-	err = eachPackage(root, readDisk, func(pkg *compiler.Package) error {
+	done := make(analyses)
+	err = eachPackage(root, readDisk, done, func(pkg *compiler.Package) error {
 		add(pkg.Diagnostics)
 		for _, f := range pkg.Files {
 			add(f.Diagnostics)
@@ -105,7 +106,7 @@ func checkApp(dir string, stderr io.Writer) ([]compiler.Diagnostic, error) {
 	for _, pkg := range packages {
 		// Without imports this only parses, which finds out what they are.
 		imports := check(pkg, readDisk, make(map[string][]byte), nil).imports()
-		add(check(pkg, readDisk, make(map[string][]byte), loadExports(pkg.Dir, imports, nil)).goErrors())
+		add(check(pkg, readDisk, make(map[string][]byte), loadExports(pkg.Dir, imports, nil, done)).goErrors())
 	}
 	list, err := checkScripts(packages, stderr)
 	if err != nil {
@@ -120,7 +121,7 @@ func checkApp(dir string, stderr io.Writer) ([]compiler.Diagnostic, error) {
 		}
 		return result, nil
 	}
-	list, err = vet(root)
+	list, err = vet(root, done)
 	add(list)
 	return result, err
 }
@@ -128,14 +129,14 @@ func checkApp(dir string, stderr io.Writer) ([]compiler.Diagnostic, error) {
 var vetLine = regexp.MustCompile(`^(?:vet: )?(.+?\.(?:go|weft)):(\d+):(\d+): (.+)$`)
 
 // vet covers the Go files outside .weft packages, tests, and go vet's own checks.
-func vet(root string) ([]compiler.Diagnostic, error) {
+func vet(root string, done analyses) ([]compiler.Diagnostic, error) {
 	temp, err := os.MkdirTemp("", "weft-check-")
 	if err != nil {
 		return nil, err
 	}
 	defer os.RemoveAll(temp)
 	args := []string{"vet"}
-	overlay, err := writeOverlay(root, temp, "", readDisk)
+	overlay, err := writeOverlay(root, temp, "", readDisk, done)
 	if err != nil {
 		return nil, err
 	}

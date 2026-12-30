@@ -13,44 +13,26 @@ import (
 )
 
 //line docs/layout.weft:3:1
-import (
-	"net/http"
-	"strings"
-
-	ui "github.com/weftwood/weftwood/site/components"
-)
-
-type weftRoute944c59c719e93c86Data struct{ Current string }
-
-func weftRoute944c59c719e93c86load(r *http.Request, _ weftRoute944c59c719e93c86Params) (weftRoute944c59c719e93c86Data, error) {
-	return weftRoute944c59c719e93c86Data{Current: strings.TrimPrefix(r.URL.Path, "/docs/")}, nil
-}
+import ui "github.com/weftwood/weftwood/site/components"
 
 // LayoutProps holds the props for Layout.
 type weftRoute944c59c719e93c86LayoutProps struct {
-	/*line docs/layout.weft:16:17*/ data /*line docs/layout.weft:16:22*/ weftRoute944c59c719e93c86Data
 }
 
-//line docs/layout.weft:16:6
+//line docs/layout.weft:5:6
 func weftRoute944c59c719e93c86Layout(__weftW __weftIO.Writer, __weftProps weftRoute944c59c719e93c86LayoutProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
-	data := __weftProps.data
-	_ = data
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/layout.weft", 0, "<div class=\"docs\"><details class=\"menu-small\"><summary>All guides</summary><nav aria-label=\"Guides\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line docs/layout.weft:20:29*/ ui.Menu(__weftW, ui.MenuProps{
-		/*line docs/layout.weft:20:37*/ Current: /*line docs/layout.weft:20:46*/ data.Current,
-	}, __weftRender.NoChildren()); __weftErr != __weftOK {
+	if __weftErr := /*line docs/layout.weft:9:29*/ ui.Menu(__weftW, ui.MenuProps{}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/layout.weft", 1, "</nav></details><nav class=\"menu\" aria-label=\"Guides\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line docs/layout.weft:23:4*/ ui.Menu(__weftW, ui.MenuProps{
-		/*line docs/layout.weft:23:12*/ Current: /*line docs/layout.weft:23:21*/ data.Current,
-	}, __weftRender.NoChildren()); __weftErr != __weftOK {
+	if __weftErr := /*line docs/layout.weft:12:4*/ ui.Menu(__weftW, ui.MenuProps{}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/layout.weft", 2, "</nav>"); __weftErr != __weftOK {
@@ -70,16 +52,9 @@ type weftRoute944c59c719e93c86Params struct {
 }
 
 func weftRoute944c59c719e93c86Prepare(r *__weftHTTP.Request, document *__weftRoute.Document) (__weftRoute.View, error) {
-	params := weftRoute944c59c719e93c86Params{}
-	data, err := weftRoute944c59c719e93c86load(r, params)
-	if err != nil {
-		return __weftRoute.View{}, err
-	}
 	return __weftRoute.View{
 		Render: func(w __weftIO.Writer, children __weftRender.Children) error {
-			return weftRoute944c59c719e93c86Layout(w, weftRoute944c59c719e93c86LayoutProps{
-				data: data,
-			}, children)
+			return weftRoute944c59c719e93c86Layout(w, weftRoute944c59c719e93c86LayoutProps{}, children)
 		},
 	}, nil
 }

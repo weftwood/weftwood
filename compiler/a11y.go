@@ -624,3 +624,50 @@ func editDistance(a, b string) int {
 	}
 	return row[len(b)]
 }
+
+// livePause is what a file says about pausing live blocks. Whether something is
+// wrong depends on the whole app: one control is enough, on any of its pages.
+type livePause struct {
+	warning *Diagnostic // for the first live block, if the app has no control
+	control bool        // it has one, or something that could be one
+	from    []string    // names of the packages whose components it uses
+}
+
+func (p *parser) findPause(prog program) livePause {
+	var found livePause
+	script := func(decl *islandDecl) {
+		if decl != nil && decl.script != nil {
+			code := decl.script.text
+			found.control = found.control || strings.Contains(code, "data-weft-pause") || strings.Contains(code, "weftPause")
+		}
+	}
+	for _, c := range prog.components {
+		script(c.island)
+	}
+	programHas(prog, func(n node) bool {
+		switch n := n.(type) {
+		case awaitNode:
+			if n.live() && found.warning == nil {
+				start, end := p.position(n.keyword.at), p.position(n.keyword.at+len(n.keyword.text))
+				found.warning = &Diagnostic{
+					File: start.Filename, Line: start.Line, Column: start.Column, EndLine: end.Line, EndColumn: end.Column,
+					Code: pauseWarning, Severity: "warning",
+					Message: `people cannot pause the live blocks of this app; add <button type="button" data-weft-pause="live">Pause updates</button>, for example to a layout`,
+				}
+			}
+		case control:
+			script(n.prelude)
+		case element:
+			if n.call {
+				if pkg, _, ok := strings.Cut(n.name.text, "."); ok {
+					found.from = append(found.from, pkg)
+				}
+				break
+			}
+			a := n.attr("data-weft-pause")
+			found.control = found.control || customElement(n) || a != nil && (a.dynamic || a.value.text == "live")
+		}
+		return false
+	})
+	return found
+}

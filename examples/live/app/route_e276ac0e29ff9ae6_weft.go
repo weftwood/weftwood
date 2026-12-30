@@ -58,7 +58,7 @@ func weftRoutee276ac0e29ff9ae6Layout(__weftW __weftIO.Writer, __weftProps weftRo
 	if __weftErr := __weftRender.WriteChildren(__weftW, head); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/live/app/layout.weft", 1, "</head><body><header><nav aria-label=\"Main\"><a href=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/live/app/layout.weft", 1, "</head><body><header><nav aria-label=\"Main\"><a data-weft-current=\"\" href=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.URL /*line layout.weft:37:36*/ (__weftW, ( /*line layout.weft:37:36*/ Path.Root())); __weftErr != __weftOK {

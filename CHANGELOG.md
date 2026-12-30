@@ -3,6 +3,30 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
+## Unreleased
+
+**New**
+
+- `weft:current` on a link sets `aria-current="page"` when the link leads to the page that
+  people are on, and `weft:current="section"` also marks it on the pages below. Unlike a
+  condition in a layout, it [keeps the layout](docs/navigation.md#marking-the-current-link)
+  in place from page to page.
+- A warning (`WEFT0035`) if an app has live blocks and no control to pause them.
+- `webtest.SkipIslands("Chart")` leaves out an island that needs a real browser, so that the
+  rest of its page [can be tested](docs/testing.md#what-needs-a-real-browser). Packages that
+  make an `Intl` formatter when they load no longer break a page before it is used.
+
+**Fixed**
+
+- A space beside a tag or an expression was lost in a text of several lines: `Updated by {name}`
+  became "Updated bySam". Where you wrote `&#32;` in such a place, there can now be two spaces,
+  which browsers show as one.
+- `weft check` analyzed all routes again for each directory. With 250 pages it takes 1.5
+  seconds now, and took more than a minute.
+- Live sources that nothing uses any more, as in tests that make a new handler each time, are
+  no longer kept in memory.
+- The chart example in the guide about packages did not pass the type check.
+
 ## v0.7.1
 
 To upgrade: run `go get github.com/weftwood/weftwood@v0.7.1`, `weft update` and

@@ -14,10 +14,12 @@ import (
 	"net/http"
 	"net/url"
 	"runtime/debug"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"weak"
 
 	"github.com/weftwood/weftwood/serve"
 )
@@ -78,15 +80,29 @@ func NewLive[K comparable, T any](name string, load func(context.Context, K) (T,
 	s := &LiveSource[K, T]{name: name, load: load, topics: make(map[K]*liveTopic[T])}
 	relay.Lock()
 	defer relay.Unlock()
-	relay.sources[name] = append(relay.sources[name], func(data string) error {
-		var key K
-		if err := json.Unmarshal([]byte(data), &key); err != nil {
-			return err
-		}
-		s.changed(key)
-		return nil
+	// Tests make many sources that nothing uses for long.
+	kept := slices.DeleteFunc(relay.sources[name], func(old liveRelay) bool { return !old.used() })
+	source := weak.Make(s)
+	relay.sources[name] = append(kept, liveRelay{
+		used: func() bool { return source.Value() != nil },
+		changed: func(data string) error {
+			var key K
+			if err := json.Unmarshal([]byte(data), &key); err != nil {
+				return err
+			}
+			if s := source.Value(); s != nil {
+				s.changed(key)
+			}
+			return nil
+		},
 	})
 	return s
+}
+
+// liveRelay passes changes in other processes on to a source.
+type liveRelay struct {
+	used    func() bool
+	changed func(key string) error
 }
 
 // relay tells the other processes of the app about changes.
@@ -94,8 +110,8 @@ var relay = struct {
 	sync.RWMutex
 	process string
 	send    func(message string)
-	sources map[string][]func(key string) error
-}{process: rand.Text(), sources: make(map[string][]func(string) error)}
+	sources map[string][]liveRelay
+}{process: rand.Text(), sources: make(map[string][]liveRelay)}
 
 // RelayLive has send called with a short message for every change that this
 // process tells a LiveSource about. An app that runs in several processes passes
@@ -127,8 +143,8 @@ func LiveChanged(message string) error {
 	if err != nil {
 		return fmt.Errorf("route: LiveChanged: %w", err)
 	}
-	for _, changed := range relay.sources[name] { // none while a new version is being rolled out
-		if err := changed(key); err != nil {
+	for _, source := range relay.sources[name] { // none while a new version is being rolled out
+		if err := source.changed(key); err != nil {
 			return fmt.Errorf("route: LiveChanged: the key of %q: %w", name, err)
 		}
 	}
@@ -550,6 +566,9 @@ func (rt *router) serveLive(w http.ResponseWriter, r *http.Request, endpoint *En
 	if status >= 400 {
 		status = rt.renderStatus(&req, endpoint, status)
 	}
+	if status != http.StatusOK && status != http.StatusUnprocessableEntity {
+		req.hasCurrent = false
+	}
 	req.buf, req.document.buf = nil, nil // Blocks have a buffer of their own.
 	releaseBuffer(rb)
 
@@ -642,6 +661,9 @@ func (rt *router) writeChanges(req *request, c *liveConn, out *bytes.Buffer) boo
 			continue
 		}
 		b.hash = hash
+		if req.hasCurrent {
+			req.markCurrent(&html)
+		}
 		out.WriteString("data: ")
 		enc := json.NewEncoder(out)
 		enc.SetEscapeHTML(false)

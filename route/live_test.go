@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -886,4 +887,40 @@ func TestLiveCachesAndMessages(t *testing.T) {
 	if len(res.Cookies()) != 0 || strings.Contains(string(body), "Saved") || !strings.Contains(string(body), `"one"`) {
 		t.Errorf("cookies %v, body %s", res.Cookies(), body)
 	}
+}
+
+func TestLiveSourceCollected(t *testing.T) {
+	load := func(context.Context, int) (int, error) { return 0, nil }
+	count := func() int {
+		relay.RLock()
+		defer relay.RUnlock()
+		return len(relay.sources["collected"])
+	}
+	defer func() {
+		relay.Lock()
+		defer relay.Unlock()
+		delete(relay.sources, "collected")
+	}()
+	for range 100 {
+		NewLive("collected", load)
+	}
+	runtime.GC()
+	used := NewLive("collected", load)
+	if n := count(); n > 2 { // the last one can still be in a register
+		t.Errorf("%d sources are kept", n)
+	}
+	conn := &liveConn{wake: make(chan struct{}, 1)}
+	used.watch(1, conn)
+	used = nil // the page that shows it is enough
+	runtime.GC()
+	NewLive("collected", load)
+	if err := LiveChanged("other collected 1"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-conn.wake:
+	case <-time.After(5 * time.Second):
+		t.Error("the open page heard nothing")
+	}
+	conn.close()
 }

@@ -121,7 +121,10 @@ the results differ. It also leaves files with errors alone.
   follow Go syntax. Attribute names are static. Recognized HTML boolean
   attributes support a bare name or a Go boolean expression. A false expression
   omits the attribute. Quoted values on HTML boolean attributes still express
-  presence, so `disabled="false"` disables the control.
+  presence, so `disabled="false"` disables the control. On a server-rendered
+  `<a>` with `href`, `weft:current` or `weft:current="section"` sets
+  `aria-current` from the request URL without changing the hash of an enclosing
+  layout; see [enhanced navigation](navigation.md#marking-the-current-link).
 - An uppercase tag calls a component in the same Go package, including one from
   another `.weft` file. Props are case-sensitive. A quoted prop is a Go string
   literal and a bare prop supplies `true`. Dynamic props are typed Go values.
@@ -192,8 +195,9 @@ Each run of text between markup nodes is normalized independently. A
 single-line run is preserved, including spaces. For a run containing a newline,
 the compiler trims indentation and trailing horizontal whitespace from each
 line, discards empty lines, and joins the remaining lines with one space. Hence
-newline-only indentation around tags and Go blocks disappears. Add an explicit
-`&#32;` when a significant space would otherwise be trimmed at a node boundary.
+newline-only indentation around tags and Go blocks disappears. A space beside a tag
+or an expression in the same line stays, as in `Updated by {name}`. Add an explicit
+`&#32;` for a space between a line and a tag or expression in the next one.
 `title` and `textarea` preserve their literal whitespace and allow text and
 interpolation only. Raw-text elements retain literal whitespace.
 
@@ -317,6 +321,9 @@ components, islands, and emails.
 - **Keyboard** (`WEFT0033`). `aria-hidden="true"` on an element that takes the focus, a
   positive `tabindex`, and `on:click` on an element such as a `<div>` that the keyboard
   cannot reach.
+- **Live blocks** (`WEFT0035`). The app has [live blocks](live.md), but its pages have no
+  control with `data-weft-pause="live"`. `weft gen`, `weft build` and `weft dev` report this
+  once for the whole app; `weft check` and editors do not.
 
 A warning means that there is a problem, so the compiler stays silent when something it
 does not see could prevent it: a component call, `{children}`, a dynamic value, a
@@ -367,7 +374,7 @@ diagnostic on stderr. Filesystem and staleness messages still use plain text.
 | WEFT0007 | Warning | Missing `alt` on an image |
 | WEFT0008 | Error | Unsupported HTML context, an inline event handler, or a dynamic value in a specialized context |
 | WEFT0009 | Error | Client syntax outside an island or unsupported client declaration |
-| WEFT0010 | Error | Invalid or duplicate component name or prop declaration, or a misplaced `weft:load` |
+| WEFT0010 | Error | Invalid or duplicate component name or prop declaration, or a misplaced `weft:load` or `weft:current` |
 | WEFT0011 | Error | Markup nesting exceeded the 256-level parser limit |
 | WEFT0012 | Error | Invalid island props declaration, wire type, or JSON key |
 | WEFT0013 | Error | Expression or type outside the Go and browser subset, including invalid `sortBy` arguments |
@@ -392,6 +399,7 @@ diagnostic on stderr. Filesystem and staleness messages still use plain text.
 | WEFT0032 | Warning | Unknown ARIA attribute or role, or invalid value |
 | WEFT0033 | Warning | Problem for keyboard users, such as `on:click` on a `<div>` |
 | WEFT0034 | Error | `weft fmt` would change what the file does; this is a bug in it |
+| WEFT0035 | Warning | The app has live blocks, but no control to pause them |
 
 Island diagnostics and accessibility warnings can include `endLine` and `endColumn` in JSON. These fields
 mark the exclusive end of the offending source span. Syntax errors from esbuild

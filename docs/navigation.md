@@ -146,6 +146,30 @@ layout and one allocation per request.
 A layout that renders `{children}` twice or not at all gets no markers; pages
 under it fall back to replacing the whole body.
 
+## Marking the current link
+
+Putting `aria-current="page"` directly in a layout changes its markup on every page, so
+enhanced navigation replaces the layout and resets its islands and scroll position. Add
+`weft:current` to the link instead:
+
+```html
+<nav aria-label="Main">
+  <a href="/docs" weft:current="section">Docs</a>
+  <a href="/benchmarks" weft:current>Benchmarks</a>
+</nav>
+```
+
+- `weft:current` sets `aria-current="page"` if the link leads to the page that people are on.
+  The server does it, so it works without JavaScript.
+- `weft:current="section"` also sets `aria-current="true"` on the pages below the link:
+  `/docs` is marked on `/docs/routing`, but not on `/docsearch`. A link to `/` is marked
+  only on `/`.
+- The query, the fragment and a slash at the end do not count. Links to other sites are
+  never marked, and neither is any link on an error page.
+- It belongs on an `<a>` with `href`, outside islands and without an `aria-current` of its own.
+
+Style both states with `[aria-current]`, or only the page itself with `[aria-current="page"]`.
+
 ## Head, scripts, and styles
 
 Before swapping, the client:

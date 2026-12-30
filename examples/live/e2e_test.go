@@ -140,9 +140,10 @@ func TestE2EChromeLiveNavigation(t *testing.T) {
 	b.WaitJS(`document.activeElement === link && document.querySelector("#row-chair a") === link`)
 
 	// The count in the layout has changed since then, but the layout stays.
+	b.WaitJS(`document.querySelector("nav a").getAttribute("aria-current") === "page"`)
 	b.Eval(`globalThis.first = 1; globalThis.header = document.querySelector("header"); true`, nil)
 	b.Do(chromedp.Click("#row-chair a"))
-	b.WaitJS(highest("$5000") + ` && first === 1 && header.isConnected`)
+	b.WaitJS(highest("$5000") + ` && first === 1 && header.isConnected && !document.querySelector("nav a").hasAttribute("aria-current")`)
 	b.WaitJS(connected)
 	s.wait(t, 1)
 	bid(t, "chair", "Alan", 5001)
@@ -156,9 +157,9 @@ func TestE2EChromeLiveNavigation(t *testing.T) {
 	bid(t, "chair", "Ada", 5010)
 	b.WaitJS(highest("$5010"))
 
-	// Back shows what has changed meanwhile.
+	// Back shows what has changed meanwhile and restores aria-current="page".
 	b.Do(chromedp.Evaluate(`navigation.traverseTo(navigation.entries()[0].key); true`, nil))
-	b.WaitJS(`document.querySelector("#row-chair")?.textContent.includes("$5010") && first === 1`)
+	b.WaitJS(`document.querySelector("#row-chair")?.textContent.includes("$5010") && first === 1 && document.querySelector("nav a").getAttribute("aria-current") === "page"`)
 	bid(t, "table", "Ada", 6000)
 	b.WaitJS(`document.querySelector("tbody tr").id === "row-table"`)
 	s.wait(t, 1)

@@ -13,6 +13,10 @@ const formFieldAttr = "weft:field"
 // with file routes also downloads its code then.
 const loadAttr = "weft:load"
 
+// currentAttr marks an <a> whose aria-current follows the request URL without
+// changing the hash of an enclosing layout.
+const currentAttr = "weft:current"
+
 // loadModes maps its values to constants of the render package.
 var loadModes = map[string]string{"visible": "OnVisible", "idle": "OnIdle", "interaction": "OnInteraction"}
 
@@ -132,6 +136,9 @@ func (p *parser) parseElement() (element, bool) {
 		if seen[formFieldAttr] {
 			p.validateFormControl(el)
 		}
+		if seen[currentAttr] {
+			p.validateCurrent(el)
+		}
 		for _, a := range el.attrs {
 			if instead := jsxAttrs[a.name.text]; instead != "" {
 				p.report(a.name.at, jsxAttrWarning, "warning", "%q is not an HTML attribute; %s", p.src[a.name.at:a.name.at+len(a.name.text)], instead)
@@ -248,8 +255,10 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 		}
 	} else if el.call && strings.ToLower(name.text) == formFieldAttr {
 		p.span(name, formControlError, "weft:field={...} belongs on the control inside the component; pass it as a prop, such as Field={...}")
+	} else if el.call && strings.ToLower(name.text) == currentAttr {
+		p.span(name, componentError, "weft:current belongs on an <a> element, not on a component call")
 	} else if !el.svg && name.text != loadAttr && (el.call && !token.IsIdentifier(name.text) ||
-		!el.call && strings.Contains(name.text, ":") && strings.ToLower(name.text) != formFieldAttr) {
+		!el.call && strings.Contains(name.text, ":") && strings.ToLower(name.text) != formFieldAttr && strings.ToLower(name.text) != currentAttr) {
 		p.error(name.at, syntaxError, "invalid attribute name %q", name.text)
 	}
 	if !el.call && !el.svg {
@@ -261,7 +270,7 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 	if !p.take("=") {
 		p.i = end
 		a.bare = true
-		if !el.call && !el.svg && !booleanAttrs[name.text] && !optionalAttrs[name.text] && name.text != formFieldAttr && name.text != loadAttr {
+		if !el.call && !el.svg && !booleanAttrs[name.text] && !optionalAttrs[name.text] && name.text != formFieldAttr && name.text != loadAttr && name.text != currentAttr {
 			p.error(name.at, syntaxError, "attribute %q needs a quoted or dynamic value", name.text)
 		}
 		return a, true
@@ -484,5 +493,21 @@ func (p *parser) validateFormControl(el element) {
 		} else if formControlAttrs[attr.name.text] {
 			p.span(attr.name, formControlError, "weft:field={...} supplies the %s attribute", attr.name.text)
 		}
+	}
+}
+
+func (p *parser) validateCurrent(el element) {
+	cur := el.attr(currentAttr)
+	switch {
+	case p.island:
+		p.span(cur.name, islandError, "weft:current is not supported in island components")
+	case el.name.text != "a":
+		p.span(cur.name, componentError, "weft:current is only supported on <a> elements")
+	case !cur.bare && (cur.dynamic || cur.value.text != "section"):
+		p.span(cur.name, componentError, `use weft:current or weft:current="section"`)
+	case el.attr("href") == nil:
+		p.span(cur.name, componentError, "weft:current requires an href attribute on <a>")
+	case el.attr("aria-current") != nil:
+		p.span(cur.name, componentError, "weft:current sets aria-current automatically; remove aria-current")
 	}
 }

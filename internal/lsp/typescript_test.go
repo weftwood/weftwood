@@ -103,7 +103,7 @@ func reportOwnErrors(t *testing.T) {
 func scriptsIn(t *testing.T, dir string) []compiler.Diagnostic {
 	t.Helper()
 	var packages []*compiler.Package
-	if err := eachPackage(dir, readDisk, func(pkg *compiler.Package) error {
+	if err := eachPackage(dir, readDisk, nil, func(pkg *compiler.Package) error {
 		for _, f := range pkg.Files {
 			if len(f.Diagnostics) != 0 {
 				t.Fatalf("%v", f.Diagnostics)

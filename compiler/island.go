@@ -395,6 +395,9 @@ func (ctx *islandPlanner) checkOpaque(n node, parent string) {
 			ctx.parser.span(n.name, islandError, "put server component calls outside <%s>, which restricts its children", parent)
 		}
 		for _, a := range n.attrs {
+			if a.name.text == currentAttr {
+				ctx.parser.span(a.name, islandError, "weft:current is not supported in island components")
+			}
 			if strings.HasPrefix(a.name.text, "on:") {
 				ctx.parser.span(a.name, islandError, "move event bindings out of Go-only markup")
 			}
@@ -425,6 +428,10 @@ func (ctx *islandPlanner) element(n element, parent string, recreate, root bool)
 	ctx.checkElement(n, parent, root)
 	out := islandElement{tag: n.name.text, void: n.void, selfClosing: n.selfClosing}
 	for _, a := range n.attrs {
+		if a.name.text == currentAttr {
+			ctx.parser.span(a.name, islandError, "weft:current is not supported in island components")
+			continue
+		}
 		attr := islandAttr{attribute: a}
 		if strings.HasPrefix(a.name.text, "on:") {
 			attr.event = strings.TrimPrefix(a.name.text, "on:")

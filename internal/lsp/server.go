@@ -272,7 +272,7 @@ func (s *server) load(c *checked) {
 	s.loading[c.Dir], s.stale[c.Dir] = true, false
 	docs := maps.Clone(s.docs)
 	go func() {
-		s.loaded <- loadResult{c.Dir, loadExports(c.Dir, wanted, docs)}
+		s.loaded <- loadResult{c.Dir, loadExports(c.Dir, wanted, docs, nil)}
 	}()
 }
 
@@ -296,7 +296,7 @@ func goCommand(dir string, args ...string) *exec.Cmd {
 
 // loadExports compiles the imports. Generated files on disk can be old or
 // missing, so the go command gets the ones that belong to the current text.
-func loadExports(dir string, imports []string, docs map[string][]byte) *exports {
+func loadExports(dir string, imports []string, docs map[string][]byte, done analyses) *exports {
 	fail := func(why string) *exports {
 		return (&exports{files: make(map[string]string), failed: make(map[string]string), dirs: make(map[string]string)}).fail(imports, why)
 	}
@@ -311,7 +311,7 @@ func loadExports(dir string, imports []string, docs map[string][]byte) *exports 
 		}
 		return readDisk(path)
 	}
-	overlay, err := writeOverlay(dir, temp, dir, read)
+	overlay, err := writeOverlay(dir, temp, dir, read, done)
 	if err != nil {
 		return fail(err.Error())
 	}
@@ -370,7 +370,7 @@ func (e *exports) fail(imports []string, why string) *exports {
 // writeOverlay passes the generated code of the module's .weft packages to the go
 // command, except for the package in the directory skip. It returns the file for
 // the -overlay flag, or "" if the code on disk is right.
-func writeOverlay(dir, temp, skip string, read func(string) ([]byte, error)) (string, error) {
+func writeOverlay(dir, temp, skip string, read func(string) ([]byte, error), done analyses) (string, error) {
 	root := moduleRoot(dir)
 	if root == "" {
 		return "", nil
@@ -384,7 +384,7 @@ func writeOverlay(dir, temp, skip string, read func(string) ([]byte, error)) (st
 		replace[path] = file
 		return os.WriteFile(file, code, 0o600)
 	}
-	err := eachPackage(root, read, func(pkg *compiler.Package) error {
+	err := eachPackage(root, read, done, func(pkg *compiler.Package) error {
 		if pkg.Dir == skip {
 			return nil
 		}
@@ -441,8 +441,14 @@ func moduleRoot(dir string) string {
 	}
 }
 
+// analyses keeps the packages that a command has analyzed, by directory. The
+// server has none, because its files change.
+type analyses map[string]*compiler.Package
+
+var analyze = compiler.AnalyzePackage // for tests
+
 // eachPackage analyzes the packages with .weft files under root.
-func eachPackage(root string, read func(string) ([]byte, error), do func(*compiler.Package) error) error {
+func eachPackage(root string, read func(string) ([]byte, error), done analyses, do func(*compiler.Package) error) error {
 	seen := make(map[string]bool)
 	return filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -460,14 +466,23 @@ func eachPackage(root string, read func(string) ([]byte, error), do func(*compil
 			return nil
 		}
 		seen[dir] = true
-		pkg, err := compiler.AnalyzePackage(dir, read)
+		owner, err := compiler.PackageDir(dir)
 		if err != nil {
 			return err
 		}
-		if pkg.Dir != dir && seen[pkg.Dir] {
+		if owner != dir && seen[owner] {
 			return nil // another file of the same routes
 		}
-		seen[pkg.Dir] = true
+		seen[owner] = true
+		pkg := done[owner]
+		if pkg == nil {
+			if pkg, err = analyze(owner, read); err != nil {
+				return err
+			}
+			if done != nil {
+				done[owner] = pkg
+			}
+		}
 		return do(pkg)
 	})
 }
@@ -630,16 +645,19 @@ func (s *server) answer(method, path string, at position) (result any) {
 
 func (s *server) complete(c *checked, path string, offset int) []completionItem {
 	items := []completionItem{}
-	if c.types == nil {
-		return items
-	}
 	t := c.texts[path]
 	if tag, ok := tagAt(t.src, offset); ok {
 		start := tag.at
 		if tag.attr {
-			start, _ = t.word(offset)
+			start = offset
+			for start > 0 && (wordByte(t.src[start-1]) || t.src[start-1] == ':' || t.src[start-1] == '-') {
+				start--
+			}
 		}
-		return c.tagCompletions(path, tag, t.span(start, offset))
+		return c.tagCompletions(path, tag, offset, t.span(start, offset))
+	}
+	if c.types == nil {
+		return items
 	}
 	start, end := t.word(offset)
 	src, dot := repair(t.src, start, end)

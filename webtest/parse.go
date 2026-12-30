@@ -14,7 +14,9 @@ import (
 //	1, name, namespace, attribute count, name, value, ...  opens an element
 //	0                                                      closes it
 //	3, text   8, comment   10, doctype
-func flatten(out []any, n *html.Node) []any {
+//
+// An island that skip names gets another attribute, so that nothing starts it.
+func flatten(out []any, n *html.Node, skip func(island string) bool) []any {
 	switch n.Type {
 	case html.TextNode:
 		return append(out, 3, n.Data)
@@ -29,11 +31,14 @@ func flatten(out []any, n *html.Node) []any {
 			if a.Namespace != "" {
 				name = a.Namespace + ":" + name
 			}
+			if name == "data-island" && skip(a.Val) {
+				name = "data-island-skipped"
+			}
 			out = append(out, name, a.Val)
 		}
 	}
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		out = flatten(out, c)
+		out = flatten(out, c, skip)
 	}
 	if n.Type == html.ElementNode {
 		out = append(out, 0)
@@ -47,15 +52,15 @@ var namespaces = map[string]string{
 	"math": "http://www.w3.org/1998/Math/MathML",
 }
 
-func parseDocument(source []byte) []any {
+func parseDocument(source []byte, skip func(string) bool) []any {
 	doc, err := html.Parse(bytes.NewReader(bytes.ToValidUTF8(source, []byte("\uFFFD"))))
 	if err != nil {
 		return nil
 	}
-	return flatten(nil, doc)
+	return flatten(nil, doc, skip)
 }
 
-func parseFragment(source, tag, namespace string) []any {
+func parseFragment(source, tag, namespace string, skip func(string) bool) []any {
 	context := &html.Node{Type: html.ElementNode, Data: tag, DataAtom: atom.Lookup([]byte(tag))}
 	for short, long := range namespaces {
 		if long == namespace {
@@ -68,7 +73,7 @@ func parseFragment(source, tag, namespace string) []any {
 	}
 	var out []any
 	for _, n := range nodes {
-		out = flatten(out, n)
+		out = flatten(out, n, skip)
 	}
 	return out
 }

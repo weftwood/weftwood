@@ -30,9 +30,12 @@ func newHandler() http.Handler {
 	}))
 	mux.HandleFunc("GET /sitemap.xml", sitemap)
 	secure := route.SecureHeadersOptions{ContentSecurityPolicy: contentSecurityPolicy}
-	online := strings.HasPrefix(os.Getenv("WEFT_BASE_URL"), "https://")
+	host, online := strings.CutPrefix(strings.TrimRight(os.Getenv("WEFT_BASE_URL"), "/"), "https://")
 	if online {
 		secure.StrictTransportSecurity = "max-age=31536000"
+		mux.HandleFunc("www."+host+"/", func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "https://"+host+r.URL.RequestURI(), http.StatusMovedPermanently)
+		})
 	}
 	handler := route.SecureHeaders(webassets.Build.Mount(mux), secure)
 	if online { // behind the proxy of the hosting platform, which has the certificate

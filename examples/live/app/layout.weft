@@ -34,7 +34,7 @@ component Layout(data Data, head render.Children) {
 		</head>
 		<body>
 			<header>
-				<nav aria-label="Main"><a href={Path.Root()}>Auctions</a></nav>
+				<nav aria-label="Main"><a href={Path.Root()} weft:current>Auctions</a></nav>
 				<p>
 					live auctions := data.Auctions {
 						<span id="total">{bids(auctions)} bids so far</span>

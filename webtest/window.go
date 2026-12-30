@@ -504,8 +504,8 @@ func (w *window) host() *goja.Object {
 	set("inlineHandler", w.inlineHandler)
 	set("media", mediaMatches)
 	set("displayRules", w.displayRules)
-	set("parseDocument", func(s string) goja.Value { return w.tree(parseDocument([]byte(s))) })
-	set("parseFragment", func(s, tag, ns string) goja.Value { return w.tree(parseFragment(s, tag, ns)) })
+	set("parseDocument", func(s string) goja.Value { return w.tree(parseDocument([]byte(s), w.b.skipped)) })
+	set("parseFragment", func(s, tag, ns string) goja.Value { return w.tree(parseFragment(s, tag, ns, w.b.skipped)) })
 	set("parseURL", func(input, base string) goja.Value {
 		if parts := parseURL(input, base); parts != nil {
 			return vm.NewArray(parts...)

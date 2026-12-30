@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -102,4 +103,53 @@ func TestCheck(t *testing.T) {
 	write("other/hand_weft.go", "package other\n\nvar _ = missing\n") // not generated, so it counts
 	check("other/hand_weft.go:3:9: GO: undefined: missing")
 
+}
+
+func TestCheckAnalyzesOnce(t *testing.T) {
+	if testing.Short() {
+		t.Skip("compiles an app's imports")
+	}
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	for name, text := range map[string]string{
+		"go.mod":            "module example.com/app\n\ngo 1.26.0\n\nrequire github.com/weftwood/weftwood v0.0.0\n\nreplace github.com/weftwood/weftwood => " + root + "\n",
+		"weft.json":         "{}",
+		"ui/badge.weft":     "package ui\n\ncomponent Badge(Text string) {\n\t<b>{Text}</b>\n}\n",
+		"app/a/b/page.weft": "package app\n\ncomponent Page() {\n\t<p>b</p>\n}\n",
+		"app/a/page.weft":   "package app\n\nimport \"example.com/app/ui\"\n\ncomponent Page() {\n\t<ui.Badge Text=\"a\" />\n}\n",
+		"app/c/page.weft":   "package app\n\ncomponent Page() {\n\t<p>c</p>\n}\n",
+		"app/page.weft":     "package app\n\ncomponent Page() {\n\t<p>home</p>\n}\n",
+		// A module of its own.
+		"other/go.mod":     "module example.com/other\n\ngo 1.26.0\n",
+		"other/hello.weft": "package other\n\ncomponent Hello() {\n\t<p>hello</p>\n}\n",
+	} {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var analyzed []string
+	defer func(old func(string, func(string) ([]byte, error)) (*compiler.Package, error)) { analyze = old }(analyze)
+	analyze = func(d string, read func(string) ([]byte, error)) (*compiler.Package, error) {
+		rel, _ := filepath.Rel(dir, d)
+		analyzed = append(analyzed, filepath.ToSlash(rel))
+		return compiler.AnalyzePackage(d, read)
+	}
+	for start, want := range map[string]string{".": "app other ui", "app": "app other ui"} {
+		analyzed = nil
+		var out, errs bytes.Buffer
+		if status := Check([]string{filepath.Join(dir, start)}, &out, &errs); status != 0 || out.Len()+errs.Len() != 0 {
+			t.Fatalf("%s: status %d: %s%s", start, status, out.String(), errs.String())
+		}
+		slices.Sort(analyzed)
+		if got := strings.Join(analyzed, " "); got != want {
+			t.Errorf("%s: analyzed %s, want %s", start, got, want)
+		}
+	}
 }

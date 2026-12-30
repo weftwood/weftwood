@@ -74,6 +74,7 @@ type routeSource struct {
 	entry         string
 	late          bool // it or something it uses has a late section
 	live          bool // or a live block
+	current       bool // or a weft:current link
 	calls         []serverCall
 	actions       []routeAction
 	methods       []string // that a route.weft file has functions for

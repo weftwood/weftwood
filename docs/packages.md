@@ -21,7 +21,7 @@ island component Chart(props ChartProps) {
 		import "uplot/dist/uPlot.min.css"
 
 		const series = [{}, { label: "Revenue", stroke: "#2563eb" }]
-		const chart = new uPlot({ width: 640, height: 280, series }, [props.Days, props.Revenue], $root)
+		const chart = new uPlot({ width: 640, height: 280, series }, [[...props.Days], [...props.Revenue]], $root)
 		$onCleanup(() => chart.destroy())
 	</script>
 	<figure aria-label="Revenue per day"></figure>
