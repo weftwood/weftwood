@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/xml"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"regexp"
@@ -175,5 +176,23 @@ func TestWeight(t *testing.T) {
 	page := webtest.Open(t, newHandler(), "/")
 	if strings.Contains(page.HTML(), "<dd>0.0 KB") || strings.Contains(page.HTML(), "<dd>…") {
 		t.Error("the page does not know its weight")
+	}
+}
+
+// Online, the site is behind a proxy that has the certificate.
+func TestBehindAProxy(t *testing.T) {
+	hsts := func(proto string) string {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.Header.Set("X-Forwarded-Proto", proto)
+		res := httptest.NewRecorder()
+		newHandler().ServeHTTP(res, req)
+		return res.Header().Get("Strict-Transport-Security")
+	}
+	if got := hsts("https"); got != "" {
+		t.Errorf("without an address, the site believes the header: %q", got)
+	}
+	t.Setenv("WEFT_BASE_URL", "https://example.com")
+	if hsts("https") == "" || hsts("http") != "" {
+		t.Errorf("Strict-Transport-Security is %q with HTTPS, %q without", hsts("https"), hsts("http"))
 	}
 }
