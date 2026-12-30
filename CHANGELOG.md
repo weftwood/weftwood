@@ -3,7 +3,11 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
-## Unreleased
+## v0.9.0
+
+To upgrade: run `go get github.com/weftwood/weftwood@v0.9.0`, `weft update` and
+`weft build`, and deploy your app again. Your code needs no changes. If your app mounts a
+Combobox with a script and uses enhanced navigation, see the last fix below.
 
 **New**
 
@@ -25,6 +29,9 @@ change.
 - With enhanced navigation, the focus did not move to the heading of a page that has a Dialog.
 - In browsers without anchor positioning, such as Safari before 26, a Tooltip opened in the
   corner of the window instead of its middle. Run `weft update`.
+- The script in the docs that [mounts a Combobox](docs/ui.md#enhance-a-combobox) did so only
+  on the first page. After enhanced navigation, a Combobox had the browser's plain list. Copy
+  the new script: it listens to `weft:change`.
 
 ## v0.8.0
 
