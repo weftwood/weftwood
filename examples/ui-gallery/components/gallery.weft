@@ -1,8 +1,12 @@
 package components
 
-import "github.com/weftwood/weftwood/render"
+import (
+	"slices"
 
-component Preferences(Action string, DisplayName, Notes render.FormField, Digest, Updates, Saved, SavedDigest, SavedUpdates bool) {
+	"github.com/weftwood/weftwood/render"
+)
+
+component Preferences(Action string, DisplayName, Notes, Language render.FormField, Digest, Updates, Saved, SavedDigest, SavedUpdates bool) {
 	<Card>
 		<section aria-labelledby="preferences-heading">
 			<h2 id="preferences-heading">Preferences</h2>
@@ -14,6 +18,13 @@ component Preferences(Action string, DisplayName, Notes render.FormField, Digest
 				<div class="gallery-field">
 					<Label For={Notes.ID()}>Notes</Label>
 					<Textarea Field={Notes} Placeholder="Add a note" />
+				</div>
+				<div class="gallery-field">
+					<div class="gallery-label">
+						<Label For={Language.ID()}>Language</Label>
+						<Tooltip ID="language-help" Label="About the language">The digest is written in this language.</Tooltip>
+					</div>
+					<Select Field={Language} Options={languages} Placeholder="Choose a language" />
 				</div>
 				<div class="gallery-choices">
 					<Checkbox ID="digest" Name="digest" Checked={Digest}>Weekly digest</Checkbox>
@@ -48,6 +59,10 @@ component ThemePreview(ID, Title string) {
 					<Label For={ID + "-notes"}>Notes</Label>
 					<Textarea Field={previewField(ID, "notes", "")} Placeholder="Add a note" />
 				</div>
+				<div class="gallery-field">
+					<Label For={ID + "-language"}>Language</Label>
+					<Select Field={previewField(ID, "language", "fr")} Options={languages} />
+				</div>
 				<Combobox ID={ID + "-assignee"} Name="assignee" Label="Assignee" Options={galleryAssignees} />
 				<div class="gallery-choices">
 					<Checkbox ID={ID + "-digest"} Name="digest" Checked>Weekly digest</Checkbox>
@@ -58,10 +73,35 @@ component ThemePreview(ID, Title string) {
 					<Dialog ID={ID + "-dialog"} Title="Notification settings" Trigger="Preview dialog">
 						<p>These controls update your weekly digest and product notifications.</p>
 					</Dialog>
+					<Tooltip ID={ID + "-help"} Label="About saving">You can save after a change.</Tooltip>
 				</div>
+				<Alert Kind="info">A new version is ready.</Alert>
+				<Alert Kind="success">Your changes are saved.</Alert>
+				<Alert Kind="warning" Title="Your trial ends on Friday">
+					<p>Choose a plan to keep your projects.</p>
+				</Alert>
+				<Alert Kind="error">The file is larger than 5 MB.</Alert>
+				<Tabs Label="Install">
+					<Tab Group={ID + "-install"} Title="Go" Open>
+						<p>Run <code>go install</code>.</p>
+					</Tab>
+					<Tab Group={ID + "-install"} Title="Homebrew">
+						<p>Run <code>brew install</code>.</p>
+					</Tab>
+					<Tab Group={ID + "-install"} Title="Docker">
+						<p>Run <code>docker pull</code>.</p>
+					</Tab>
+				</Tabs>
 			</div>
 		</Card>
 	</section>
+}
+
+var languages = []SelectOption{{"en", "English"}, {"fr", "Français"}, {"ja", "日本語"}}
+
+// KnownLanguage reports whether the form offers a language.
+func KnownLanguage(code string) bool {
+	return slices.ContainsFunc(languages, func(o SelectOption) bool { return o.Value == code })
 }
 
 var galleryAssignees = []string{"Ava", "Mateo", "Maya", "美咲"}

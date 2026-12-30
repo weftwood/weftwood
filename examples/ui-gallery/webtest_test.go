@@ -16,6 +16,20 @@ func TestGallery(t *testing.T) {
 	page.Press("Escape")
 	page.DontSee("Close")
 
+	light.See("go install")
+	light.DontSee("docker pull")
+	light.Click("Docker")
+	light.See("docker pull")
+	light.DontSee("go install")
+
+	preferences := page.Within("section", "Preferences")
+	preferences.Click("About the language")
+	page.See("The digest is written in this language.")
+	page.Press("Escape")
+	page.DontSee("The digest is written in this language.")
+	preferences.Fill("Display name", "Ada")
+	preferences.Choose("Language", "日本語")
+
 	light.Fill("Assignee", "a")
 	page.Press("ArrowDown")
 	page.Press("Enter")

@@ -1,0 +1,8 @@
+package components
+
+// Tooltip is a small button that explains something when it is pressed, and in
+// browsers with interestfor also when the pointer or the focus rests on it.
+component Tooltip(ID, Label string) {
+	<button class="ui-tooltip-button" type="button" popovertarget={ID} popovertargetaction="show" interestfor={ID} aria-label={Label} aria-describedby={ID}>?</button>
+	<span class="ui-tooltip" id={ID} role="tooltip" popover="auto">{children}</span>
+}

@@ -179,6 +179,10 @@ const tests = {
     await check("a dialog opens", `document.getElementById("${id}").matches(":modal")`);
     await click(`dialog[open] [commandfor="${id}"]`);
     await check("a dialog closes", `!document.getElementById("${id}").open`);
+    await click(".ui-tab:nth-child(2) > summary");
+    await check("a tab opens and the others close", `[...document.querySelector(".ui-tabs").children].map((tab) => tab.open).join() === "false,true,false"`);
+    await click('[popovertarget="language-help"]');
+    await check("a tooltip opens", `document.getElementById("language-help").matches(":popover-open")`);
   },
 
   async shader() {

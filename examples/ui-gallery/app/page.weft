@@ -23,6 +23,7 @@ func load(r *http.Request, _ Params) (Data, error) {
 type Form struct {
 	DisplayName string `name:"display-name" required:"true" minlength:"3" maxlength:"40"`
 	Notes       string `maxlength:"160"`
+	Language    string `required:"true"`
 	Digest      bool
 	Updates     bool
 }
@@ -35,6 +36,10 @@ func action(_ *http.Request, _ Params, form Form, errs *route.FormErrors) error 
 	}
 	if strings.EqualFold(name, "reserved") {
 		errs.SetField(FormFieldNames().DisplayName, "That display name is reserved.")
+		return nil
+	}
+	if !components.KnownLanguage(form.Language) {
+		errs.SetField(FormFieldNames().Language, "Choose one of the languages.")
 		return nil
 	}
 	query := url.Values{"saved": {"1"}, "digest": {strconv.FormatBool(form.Digest)}, "updates": {strconv.FormatBool(form.Updates)}}
@@ -58,8 +63,8 @@ component GalleryPage(Data Data, Form FormState) {
 		<h1>Component gallery</h1>
 		<p>Native controls and copy-in components from the Weftwood UI kit.</p>
 	</header>
-	<Preferences Action={Form.URL} DisplayName={Form.Fields.DisplayName} Notes={Form.Fields.Notes}
-		Digest={Form.Values.Digest} Updates={Form.Values.Updates} Saved={Data.Saved && Form.Fields.DisplayName.Error() == "" && Form.Fields.Notes.Error() == ""}
+	<Preferences Action={Form.URL} DisplayName={Form.Fields.DisplayName} Notes={Form.Fields.Notes} Language={Form.Fields.Language}
+		Digest={Form.Values.Digest} Updates={Form.Values.Updates} Saved={Data.Saved && Form.Fields.DisplayName.Error() == "" && Form.Fields.Notes.Error() == "" && Form.Fields.Language.Error() == ""}
 		SavedDigest={Data.Digest} SavedUpdates={Data.Updates} />
 	<section aria-labelledby="appearance-heading" class="gallery-comparison">
 		<h2 id="appearance-heading">Appearance</h2>

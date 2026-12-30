@@ -1,0 +1,15 @@
+package components
+
+// Tabs has a Tab for each panel. Where browsers cannot place them side by side,
+// they are sections that open and close.
+component Tabs(Label string) {
+	<div class="ui-tabs" role="group" aria-label={Label}>{children}</div>
+}
+
+// Tab is one panel. The tabs of a group share its name, and one of them is Open.
+component Tab(Group, Title string, Open bool) {
+	<details class="ui-tab" name={Group} open={Open}>
+		<summary>{Title}</summary>
+		<div class="ui-tab-panel">{children}</div>
+	</details>
+}
