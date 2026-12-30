@@ -62,7 +62,11 @@ func (rt *router) serveHandler(w http.ResponseWriter, r *http.Request, endpoint 
 	var req request
 	req.init(rt, r, &none)
 	req.noStream = true
-	defer req.finishLate()
+	req.startTrace(endpoint.Pattern)
+	defer func() {
+		req.finishLate()
+		req.finishTrace()
+	}()
 	res := &response{ResponseWriter: w, req: &req, before: maps.Clone(h)}
 
 	err := req.prepareLayouts(endpoint.Layouts)
@@ -77,7 +81,10 @@ func (rt *router) serveHandler(w http.ResponseWriter, r *http.Request, endpoint 
 			body.limit(limit)
 			req.r.Body = body
 		}
+		rec := req.state.trace.Load()
+		started := rec.Now()
 		err = req.protect("handler", func() error { return handler(res, req.r) })
+		rec.Add("handler", "", started)
 	}
 	switch {
 	case err != nil && res.wrote:
@@ -147,6 +154,7 @@ func (w *response) WriteHeader(status int) {
 		policy = privateNoCacheHeader
 	}
 	applyCacheControl(w.Header(), policy)
+	w.req.sending(w.Header(), status)
 	w.ResponseWriter.WriteHeader(status)
 }
 
@@ -172,7 +180,11 @@ func (w *response) Flush() { _ = w.FlushError() }
 // Hijack implements http.Hijacker, for WebSockets.
 func (w *response) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	conn, rw, err := http.NewResponseController(w.ResponseWriter).Hijack()
-	w.wrote = w.wrote || err == nil
+	if err == nil {
+		w.wrote = true
+		w.req.status = http.StatusSwitchingProtocols
+		w.req.finishTrace() // The connection can stay open for hours.
+	}
 	return conn, rw, err
 }
 
@@ -197,6 +209,7 @@ func (w *response) fail(endpoint *Endpoint, err error) {
 	h.Add("Vary", "Accept") // a layout can have made the answer public
 	if !strings.Contains(strings.ToLower(strings.Join(req.r.Header["Accept"], ",")), "text/html") {
 		req.state.apply(w.ResponseWriter)
+		req.sending(h, status)
 		text := http.StatusText(status)
 		if text == "" {
 			text = fmt.Sprint(status)

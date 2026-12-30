@@ -21,6 +21,7 @@ import (
 	"time"
 	"weak"
 
+	"github.com/weftwood/weftwood/internal/timing"
 	"github.com/weftwood/weftwood/serve"
 )
 
@@ -195,10 +196,15 @@ func (s *LiveSource[K, T]) Get(r *http.Request, key K) (Live[T], error) {
 	return l, err
 }
 
-// plainContext hides the values of a request.
+// plainContext hides the values of a request, except its timing.
 type plainContext struct{ context.Context }
 
-func (plainContext) Value(any) any { return nil }
+func (c plainContext) Value(key any) any {
+	if key == (timing.ContextKey{}) {
+		return c.Context.Value(key)
+	}
+	return nil
+}
 
 func (s *LiveSource[K, T]) fetch(ctx context.Context, key K) (value T, err error) {
 	return s.load(plainContext{ctx}, key)
@@ -546,7 +552,15 @@ func (rt *router) serveLive(w http.ResponseWriter, r *http.Request, endpoint *En
 	rb := buffers.Get().(*renderBuf)
 	req.init(rt, r, rb)
 	req.noStream = true
-	defer req.finishLate()
+	pattern := endpoint.Pattern
+	if unmatched {
+		pattern = ""
+	}
+	req.startTrace(pattern)
+	defer func() {
+		req.finishLate()
+		req.finishTrace()
+	}()
 	c := req.state.live()
 	c.wake = make(chan struct{}, 1)
 	c.report = func(err error) { rt.reportError(req.r, http.StatusInternalServerError, err) }
@@ -578,15 +592,19 @@ func (rt *router) serveLive(w http.ResponseWriter, r *http.Request, endpoint *En
 	h.Del("Vary")
 	h["Cache-Control"] = []string{"private, no-cache, no-store, no-transform"}
 	if status >= 500 {
+		req.sending(h, status)
 		w.WriteHeader(status) // The browser tries again.
 		return
 	}
 	if len(c.blocks) == 0 || status == http.StatusNoContent {
+		req.sending(h, http.StatusNoContent)
 		w.WriteHeader(http.StatusNoContent) // Nothing to wait for.
 		return
 	}
 	h.Set("Content-Type", "text/event-stream; charset=utf-8")
 	h.Set("X-Accel-Buffering", "no")
+	req.sending(h, http.StatusOK)
+	req.finishTrace() // The connection stays open for minutes.
 
 	rc := http.NewResponseController(w)
 	send := func(b []byte) bool {

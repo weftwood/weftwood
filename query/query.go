@@ -9,10 +9,10 @@ import (
 	"errors"
 	"fmt"
 	"iter"
-	"path/filepath"
 	"runtime"
-	"strconv"
 	"sync"
+
+	"github.com/weftwood/weftwood/internal/timing"
 )
 
 // DB is a *sql.DB, *sql.Tx or *sql.Conn.
@@ -47,14 +47,14 @@ func New[T any](query string) Query[T] {
 
 // All returns every row. Without rows, the slice is empty.
 func (q Query[T]) All(ctx context.Context, db DB, args ...any) ([]T, error) {
-	list, err := All[T](ctx, db, q.sql, args...)
+	list, err := all[T](ctx, db, q.sql, q.at, args)
 	return list, wrap(q.at, err)
 }
 
 // One returns the only row, sql.ErrNoRows if there is none, or another error if
 // there are several.
 func (q Query[T]) One(ctx context.Context, db DB, args ...any) (T, error) {
-	v, err := One[T](ctx, db, q.sql, args...)
+	v, err := one[T](ctx, db, q.sql, q.at, args)
 	return v, wrap(q.at, err)
 }
 
@@ -63,7 +63,7 @@ func (q Query[T]) One(ctx context.Context, db DB, args ...any) (T, error) {
 // before the loop is over.
 func (q Query[T]) Each(ctx context.Context, db DB, args ...any) iter.Seq2[T, error] {
 	return func(yield func(T, error) bool) {
-		for v, err := range each[T](ctx, db, q.sql, args) {
+		for v, err := range each[T](ctx, db, q.sql, q.at, args) {
 			if !yield(v, wrap(q.at, err)) {
 				return
 			}
@@ -87,6 +87,8 @@ func NewCommand(query string) Command {
 
 // Run runs the command and returns the number of rows it changed.
 func (c Command) Run(ctx context.Context, db DB, args ...any) (int64, error) {
+	rec := timing.FromContext(ctx)
+	defer rec.Add("query", c.at, rec.Now())
 	result, err := db.ExecContext(ctx, c.sql, args...)
 	if err != nil {
 		return 0, wrap(c.at, err)
@@ -98,8 +100,12 @@ func (c Command) Run(ctx context.Context, db DB, args ...any) (int64, error) {
 // All is Query.All for SQL that is put together while the app runs. Check does
 // not cover it. Never put input from a request into the SQL; pass it in args.
 func All[T any](ctx context.Context, db DB, query string, args ...any) ([]T, error) {
+	return all[T](ctx, db, query, caller(ctx), args)
+}
+
+func all[T any](ctx context.Context, db DB, query, at string, args []any) ([]T, error) {
 	list := []T{}
-	for v, err := range each[T](ctx, db, query, args) {
+	for v, err := range each[T](ctx, db, query, at, args) {
 		if err != nil {
 			return nil, err
 		}
@@ -110,9 +116,13 @@ func All[T any](ctx context.Context, db DB, query string, args ...any) ([]T, err
 
 // One is Query.One for SQL that is put together while the app runs. See All.
 func One[T any](ctx context.Context, db DB, query string, args ...any) (T, error) {
+	return one[T](ctx, db, query, caller(ctx), args)
+}
+
+func one[T any](ctx context.Context, db DB, query, at string, args []any) (T, error) {
 	var first, zero T
 	n := 0
-	for v, err := range each[T](ctx, db, query, args) {
+	for v, err := range each[T](ctx, db, query, at, args) {
 		if err != nil {
 			return zero, err
 		}
@@ -127,8 +137,18 @@ func One[T any](ctx context.Context, db DB, query string, args ...any) (T, error
 	return first, nil
 }
 
-func each[T any](ctx context.Context, db DB, query string, args []any) iter.Seq2[T, error] {
+// caller returns the place of the call to All or One if the request is timed.
+func caller(ctx context.Context) string {
+	if timing.FromContext(ctx) == nil {
+		return ""
+	}
+	return timing.Caller(2)
+}
+
+func each[T any](ctx context.Context, db DB, query, at string, args []any) iter.Seq2[T, error] {
 	return func(yield func(T, error) bool) {
+		rec := timing.FromContext(ctx)
+		defer rec.Add("query", at, rec.Now())
 		var zero T
 		rows, err := db.QueryContext(ctx, query, args...)
 		if err != nil {
@@ -194,7 +214,7 @@ func declare(query string, bind func([]string) error) (at string) {
 		return d.at
 	}
 	frame, _ := runtime.CallersFrames(pcs[:]).Next()
-	at = filepath.Base(filepath.Dir(frame.File)) + "/" + filepath.Base(frame.File) + ":" + strconv.Itoa(frame.Line)
+	at = timing.Place(frame.File, frame.Line)
 	mu.Lock()
 	defer mu.Unlock()
 	declared[pcs[0]] = declaration{len(declared), query, at, bind}

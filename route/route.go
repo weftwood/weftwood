@@ -34,6 +34,12 @@ type Options struct {
 	// panics) stack trace.
 	OnError func(r *http.Request, status int, err error)
 
+	// OnTrace gets the times of each request that a page or route.weft file
+	// answers, once everything is written. The end of the response can wait for
+	// it, so leave slow work, such as a request to another service, to a
+	// goroutine. When nil, only weft dev and SendTiming measure anything.
+	OnTrace func(r *http.Request, t Trace)
+
 	// Lang sets the <html lang="..."> attribute for the default root document
 	// rendered by PrepareDocument. Empty defaults to "en".
 	Lang string
@@ -199,6 +205,7 @@ func releaseBuffer(rb *renderBuf) {
 
 type router struct {
 	opts     Options
+	dev      bool // under weft dev
 	gzipped  gzipCache
 	warnBase sync.Once
 }
@@ -225,7 +232,7 @@ func New(opts Options, endpoints []Endpoint, unmatched Endpoint) http.Handler {
 			panic("route: Options.BaseURL must look like https://example.com")
 		}
 	}
-	rt := &router{opts: opts}
+	rt := &router{opts: opts, dev: underDev()}
 	mux := http.NewServeMux()
 	hasCatchAll := false
 	for _, e := range endpoints {
@@ -320,7 +327,15 @@ func (rt *router) serve(w http.ResponseWriter, r *http.Request, endpoint *Endpoi
 
 	var req request
 	req.init(rt, r, rb)
-	defer req.finishLate()
+	pattern := endpoint.Pattern
+	if unmatched {
+		pattern = ""
+	}
+	req.startTrace(pattern)
+	defer func() {
+		req.finishLate()
+		req.finishTrace()
+	}()
 	status := http.StatusOK
 	if unmatched {
 		status = http.StatusNotFound
@@ -418,9 +433,11 @@ func (req *request) redirect(w http.ResponseWriter, location string, status int)
 	if req.document.opts != nil && req.document.opts.Navigation &&
 		req.r.Header.Get("Weft-Nav") != "" && isCrossOriginRedirect(req.r, location) {
 		h.Set("Weft-Redirect", location)
+		req.sending(h, http.StatusNoContent)
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
+	req.sending(h, status)
 	http.Redirect(w, req.r, location, status)
 }
 
@@ -485,6 +502,7 @@ func (req *request) send(w http.ResponseWriter, status int, contentType string, 
 		if etag != "" && ifNoneMatch(req.r.Header["If-None-Match"], etag) {
 			header.Del("Content-Type")
 			header.Del("Content-Length")
+			req.sending(header, http.StatusNotModified)
 			w.WriteHeader(http.StatusNotModified)
 			return
 		}
@@ -498,6 +516,7 @@ func (req *request) send(w http.ResponseWriter, status int, contentType string, 
 		if req.r.Method == http.MethodHead {
 			// The compressed length is unknown without doing the work.
 			header.Del("Content-Length")
+			req.sending(header, status)
 			w.WriteHeader(status)
 			return
 		}
@@ -505,6 +524,7 @@ func (req *request) send(w http.ResponseWriter, status int, contentType string, 
 		return
 	}
 	header.Set("Content-Length", strconv.Itoa(buf.Len()))
+	req.sending(header, status)
 	w.WriteHeader(status)
 	if req.r.Method != http.MethodHead {
 		_, _ = buf.WriteTo(w)
@@ -554,6 +574,9 @@ type request struct {
 	failedLayout  int
 	noStream      bool
 	hasCurrent    bool
+	pattern       string
+	status        int
+	traced        bool // finishTrace is done
 	// The layouts and leaf being rendered, shared by every layoutSlot.
 	renderLayouts []preparedLayout
 	leaf          View
@@ -575,7 +598,7 @@ func (req *request) attempt(layouts []Stage, leaf Stage) error {
 		return err
 	}
 	leafMark := req.state.beginStage()
-	view, err := req.prepareStage(leaf)
+	view, err := req.prepareStage(leaf, "load", "")
 	if err != nil {
 		if !isControlError(err) {
 			req.state.rollbackTo(leafMark)
@@ -628,7 +651,7 @@ func (req *request) prepareLayouts(layouts []Stage) error {
 	for i := len(req.layouts); i < len(layouts); i++ {
 		req.failedLayout = i
 		mark := req.state.beginStage()
-		view, err := req.prepareStage(layouts[i])
+		view, err := req.prepareStage(layouts[i], "layout", strconv.Itoa(i+1))
 		if err != nil {
 			if !isControlError(err) {
 				req.state.rollbackTo(mark)
@@ -647,7 +670,9 @@ func (req *request) prepareLayouts(layouts []Stage) error {
 	return nil
 }
 
-func (req *request) prepareStage(stage Stage) (view View, err error) {
+func (req *request) prepareStage(stage Stage, name, detail string) (view View, err error) {
+	rec := req.state.trace.Load()
+	defer rec.Add(name, detail, rec.Now())
 	defer func() {
 		if value := recover(); value != nil {
 			if value == http.ErrAbortHandler {
@@ -660,6 +685,8 @@ func (req *request) prepareStage(stage Stage) (view View, err error) {
 }
 
 func (req *request) renderRoot(layouts []preparedLayout, leaf View) (err error) {
+	rec := req.state.trace.Load()
+	defer rec.Add("render", "", rec.Now())
 	defer func() {
 		if value := recover(); value != nil {
 			if value == http.ErrAbortHandler {

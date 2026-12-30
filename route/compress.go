@@ -84,7 +84,11 @@ var gzipBuffers = sync.Pool{New: func() any {
 // writeGzip compresses the page and sends it. sum is the page's digest, or nil
 // for a page that must not be kept, such as one with no-store.
 func (req *request) writeGzip(w http.ResponseWriter, status int, sum *[sha256.Size]byte) {
+	rec := req.state.trace.Load()
+	started := rec.Now()
 	send := func(page []byte) {
+		rec.Add("gzip", "", started)
+		req.sending(w.Header(), status)
 		w.Header().Set("Content-Length", strconv.Itoa(len(page)))
 		w.WriteHeader(status)
 		_, _ = w.Write(page)

@@ -8,6 +8,8 @@ import (
 	"slices"
 	"sync"
 	"sync/atomic"
+
+	"github.com/weftwood/weftwood/internal/timing"
 )
 
 type reqStateKey struct{}
@@ -30,6 +32,8 @@ type reqState struct {
 	values      map[any]any
 	snaps       []stateSnapshot
 	late        atomic.Pointer[lateCollector]
+	trace       atomic.Pointer[timing.Recorder]
+	sendTiming  atomic.Bool
 	liveConn    *liveConn
 	stage       int32
 	errorStatus int32
@@ -41,6 +45,9 @@ type reqState struct {
 func (s *reqState) Value(key any) any {
 	if key == (reqStateKey{}) {
 		return s
+	}
+	if key == (timing.ContextKey{}) {
+		return s.trace.Load()
 	}
 	return s.Context.Value(key)
 }
@@ -76,7 +83,11 @@ func (s *reqState) acquireLate() (*lateCollector, int, bool) {
 	s.mu.Lock()
 	c := s.late.Load()
 	if c == nil {
-		c = newLateCollector(s.Context)
+		ctx := s.Context
+		if rec := s.trace.Load(); rec != nil {
+			ctx = context.WithValue(ctx, timing.ContextKey{}, rec)
+		}
+		c = newLateCollector(ctx)
 		s.late.Store(c)
 	}
 	stage, inLayout := int(s.stage), s.inLayout

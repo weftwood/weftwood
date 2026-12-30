@@ -357,6 +357,54 @@ When `Options.OnError` is nil, the router logs `5xx` errors and panics to
 diagnostics appear in the existing overlay; request-time errors continue to use
 the server error handler and status UI.
 
+### Why a page is slow
+
+Under `weft dev`, the browser's developer tools show how long the parts of a
+request took: open Network, select the request, and then Timing. There is a part
+for each layout and page loader, action, query, `route.Go`, the rendering and the
+compression. Layouts are numbered from the outside in. Queries have the place in the code where they are declared, such as
+`15x query app/books.go:19`. A query that runs that often in one request is
+usually in a loop, and one query with a join can replace it.
+
+A request that takes longer than 200 ms also gets a line in the terminal:
+
+```
+slow: GET /books took 242 ms (load 238 ms, 15x query app/books.go:19 235 ms, render 2 ms)
+```
+
+Add a part of your own around other slow work, with the context of the request or
+the one `route.Go` passes on:
+
+```go
+defer route.Time(ctx, "payment")()
+```
+
+In production nothing is measured, unless you set `OnTrace`. It gets the times of
+each request once everything is written:
+
+```go
+route.Options{
+    OnTrace: func(r *http.Request, t route.Trace) {
+        if t.Duration > time.Second {
+            slog.Warn("slow request", "pattern", t.Pattern, "took", t.Duration, "parts", t.Spans)
+        }
+    },
+}
+```
+
+The browser gets no times in production. `route.SendTiming(r)` sends them with one
+response, for example from the layout of the administrators' pages. They name
+source files, so do not send them to everyone.
+
+- A query with another context than that of the request, such as
+  `context.Background()`, is missing.
+- The time of `Query.Each` includes the loop around it.
+- Browsers get the times with the first part of a page, so
+  [late sections](streaming.md) that end afterwards are only in `OnTrace` and in
+  the terminal.
+- For [live blocks](live.md) and WebSockets, the request ends when the connection
+  is open. A download or stream from a `route.weft` file lasts until its last byte.
+
 ## Forms and actions
 
 Declare the form and its action in the page's Go section. The default

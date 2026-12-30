@@ -32,6 +32,11 @@ with `Build.URL` and `Build.Preloads` during page rendering.
 Emails the app sends with the `mail` package appear at `/__weft/mail` and are
 not delivered. See the [mail guide](mail.md#development-inbox).
 
+The terminal shows what the app prints, and a line for each request that takes
+longer than 200 ms, with the parts that took longest. The browser's developer
+tools show the parts of every request. See
+[why a page is slow](routing.md#why-a-page-is-slow).
+
 `WEFT_DEV=1` tells the app that it runs under `weft dev`. Allow settings that are
 not safe in production only then.
 
