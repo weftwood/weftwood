@@ -914,8 +914,8 @@
 
   @supports selector(:popover-open) {
     @media (scripting: enabled) and (not (pointer: coarse)) {
-      .ui-date-picker:has(.ui-date-trigger) .ui-date-input { padding-inline-end: 2.25rem; }
-      .ui-date-picker:has(.ui-date-trigger) .ui-date-input::-webkit-calendar-picker-indicator { display: none; }
+      /* The button takes the place of the browser's own. Firefox cannot hide its button, so it covers that. */
+      .ui-date-input::-webkit-calendar-picker-indicator { display: none; }
       .ui-date-trigger { display: inline-grid; }
     }
   }
