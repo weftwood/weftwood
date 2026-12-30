@@ -17,6 +17,9 @@ variables in your own CSS stay.
   [change the look](docs/ui.md#change-the-look).
 - The submit button of a form that takes a while to send shows a spinner.
 - A `<select>` or `<textarea>` with only the class `ui-control` gets the kit's full style.
+- The open list of a `<select>` has the kit's style on computers, in browsers that allow
+  it. A click outside closes a dialog.
+- New apps show a bar at the top when the next page takes a while.
 - Tooltips start at their button, so they stay inside its column.
 - Buttons have the variants `ghost` and `destructive`, and links can use the class
   `ui-button`.

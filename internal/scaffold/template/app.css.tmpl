@@ -5,4 +5,20 @@
 
 @layer base {
   a:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
+
+  /* A bar at the top when the next page takes a while. A form shows it on its button. */
+  html[data-weft-slow]:not(:has(form[data-weft-pending])) body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 50;
+    block-size: 3px;
+    background: var(--ui-primary);
+    transform-origin: left;
+    animation: loading 8s cubic-bezier(.1, .7, .3, 1) both;
+  }
+  @keyframes loading { from { transform: scaleX(.05); } to { transform: scaleX(.92); } }
+  @media (prefers-reduced-motion: reduce) {
+    html[data-weft-slow] body::before { animation: none !important; }
+  }
 }

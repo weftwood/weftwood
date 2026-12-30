@@ -48,10 +48,10 @@ func Dialog(__weftW __weftIO.Writer, __weftProps DialogProps, __weftChildren __w
 	if __weftErr := __weftRender.Value /*line dialog.weft:5:39*/ (__weftW, ( /*line dialog.weft:5:39*/ ID)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 4, "\" popover=\"auto\" aria-labelledby=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 4, "\" popover=\"auto\" closedby=\"any\" aria-labelledby=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line dialog.weft:5:75*/ (__weftW, ( /*line dialog.weft:5:75*/ ID + "-title")); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line dialog.weft:5:90*/ (__weftW, ( /*line dialog.weft:5:90*/ ID + "-title")); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/dialog.weft", 5, "\"><h2 id=\""); __weftErr != __weftOK {

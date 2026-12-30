@@ -153,11 +153,17 @@ option values should be unique.
 
 Dialog works without JavaScript. Browsers with
 [command buttons](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API#browser_compatibility)
-(Chrome 135, Firefox 144, Safari 26.2) open it as a modal dialog. Older ones, from
+(Chrome 135, Firefox 144, Safari 26.2) open it as a modal dialog. Escape closes it, and
+so does a click outside in browsers with
+[`closedby`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog#browser_compatibility).
+Remove `closedby="any"` from your copy if a stray click must not close it. Older browsers, from
 Chrome 114, Firefox 125 and Safari 17, open it as a
 [popover](https://developer.mozilla.org/en-US/docs/Web/API/Popover_API): it looks
-the same and Escape closes it, but a click outside closes it too, and the page
-behind it can still be reached with the keyboard.
+the same, but the page behind it can still be reached with the keyboard.
+
+A Select is a native `<select>`. On computers, browsers with
+[customizable selects](https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Forms/Customizable_select)
+show the open list in the kit's style too. Phones and other browsers show their own list.
 
 ### Alerts, tabs and tooltips
 

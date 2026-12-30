@@ -679,3 +679,37 @@ func TestE2EAssetCache(t *testing.T) {
 		t.Fatalf("eager JavaScript exceeds the 6000 B gzip budget: %d B", eagerBytes)
 	}
 }
+
+// TestE2EChromeSelect opens the priority list, which has the kit's style.
+func TestE2EChromeSelect(t *testing.T) {
+	path := chromePath()
+	if testing.Short() || path == "" {
+		t.Skip("needs Chrome")
+	}
+	server := httptest.NewServer(newHandler())
+	defer server.Close()
+	ctx := chromeContext(t, path)
+	var known bool
+	var style, value string
+	if err := chromedp.Run(ctx, chromedp.Navigate(server.URL),
+		chromedp.Evaluate(`CSS.supports("appearance: base-select")`, &known)); err != nil {
+		t.Fatal(err)
+	}
+	if !known {
+		t.Skip("this Chrome has no customizable selects")
+	}
+	if err := chromedp.Run(ctx, chromedp.Click("#priority", chromedp.ByQuery),
+		chromedp.Poll(`document.querySelector("#priority").matches(":open")`, nil, chromedp.WithPollingTimeout(5*time.Second)),
+		chromedp.Evaluate(`(o => getComputedStyle(document.querySelector("#priority"), "::picker(select)").borderRadius + " " + o.offsetHeight + " " + getComputedStyle(o).outlineStyle)(document.querySelector("#priority option"))`, &style),
+		chromedp.KeyEvent(kb.ArrowDown),
+		// KeyEvent(kb.Enter) would also type into the closed select, which opens it again.
+		input.DispatchKeyEvent(input.KeyDown).WithKey("Enter").WithCode("Enter").WithWindowsVirtualKeyCode(13).WithText("\r"),
+		input.DispatchKeyEvent(input.KeyUp).WithKey("Enter").WithCode("Enter").WithWindowsVirtualKeyCode(13),
+		chromedp.Poll(`!document.querySelector("#priority").matches(":open")`, nil, chromedp.WithPollingTimeout(5*time.Second)),
+		chromedp.Evaluate(`document.querySelector("#priority").value`, &value)); err != nil {
+		t.Fatal(err)
+	}
+	if style != "8px 32 none" || value != "medium" {
+		t.Errorf("the open list is %q, and the arrow key chose %q", style, value)
+	}
+}
