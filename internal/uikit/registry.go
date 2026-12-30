@@ -73,6 +73,8 @@ var builtin = registry{version, ui.Source, map[string]component{
 	"dialog":       {files: []string{"dialog.weft"}, deps: []string{"theme"}},
 	"theme-toggle": {files: []string{"theme-toggle.weft"}, deps: []string{"theme"}},
 	"combobox":     {files: []string{"combobox.weft", "combobox.ts"}, deps: []string{"theme"}},
+	"table":        {files: []string{"table.weft"}, deps: []string{"theme"}},
+	"date-picker":  {files: []string{"date-picker.weft"}, deps: []string{"field-error"}},
 	"auth": {
 		entries: []entryFile{
 			{source: "auth/auth.go.tmpl", dest: "auth.go", target: targetRoutes, tmpl: true},

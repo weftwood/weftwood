@@ -1,0 +1,210 @@
+package components
+
+import (
+	"io"
+	"net/url"
+	"slices"
+	"strconv"
+
+	"github.com/weftwood/weftwood/render"
+)
+
+// Table wraps a native table in a keyboard-reachable horizontal scroll region.
+component Table(Label string) {
+	<div class="ui-table-wrap" role="region" aria-label={Label} tabindex="0">
+		<table class="ui-table" aria-label={Label}>{children}</table>
+	</div>
+}
+
+// SortHeaderProps configures a sortable column header.
+type SortHeaderProps struct {
+	Column  string
+	Sort    string
+	Dir     string
+	Base    string
+	Query   url.Values
+	Numeric bool
+}
+
+// SortHeader renders a <th scope="col"> with aria-sort and a sort link.
+func SortHeader(w io.Writer, props SortHeaderProps, children render.Children) error {
+	if _, err := io.WriteString(w, `<th scope="col"`); err != nil {
+		return err
+	}
+	if props.Numeric {
+		if _, err := io.WriteString(w, ` class="ui-num"`); err != nil {
+			return err
+		}
+	}
+	if _, err := io.WriteString(w, ` aria-sort="`+tableSortState(props.Column, props.Sort, props.Dir)+`"><a class="ui-sort" href="`); err != nil {
+		return err
+	}
+	href := TableSortURL(props.Base, props.Query, props.Column, props.Sort, props.Dir)
+	if err := render.Text(w, render.SafeURL(href)); err != nil {
+		return err
+	}
+	if _, err := io.WriteString(w, `">`); err != nil {
+		return err
+	}
+	if children != nil {
+		if err := children(w); err != nil {
+			return err
+		}
+	}
+	_, err := io.WriteString(w, `</a></th>`)
+	return err
+}
+
+// Pagination renders previous, next, and page links with ellipsis gaps.
+component Pagination(Page, Total int, Base string, Query url.Values, Label string) {
+	if current := clampPage(Page, Total); Total > 1 {
+		<nav class="ui-pagination" aria-label={paginationLabel(Label)}>
+			if current > 1 {
+				<a class="ui-page" href={TablePageURL(Base, Query, current-1, Total)} rel="prev">Previous</a>
+			} else {
+				<span class="ui-page" aria-disabled="true">Previous</span>
+			}
+			for _, n := range paginationPages(current, Total) {
+				if n == 0 {
+					<span class="ui-page-gap" aria-hidden="true">…</span>
+				} else if n == current {
+					<a class="ui-page" href={TablePageURL(Base, Query, n, Total)} aria-current="page">{n}</a>
+				} else {
+					<a class="ui-page" href={TablePageURL(Base, Query, n, Total)}>{n}</a>
+				}
+			}
+			if current < Total {
+				<a class="ui-page" href={TablePageURL(Base, Query, current+1, Total)} rel="next">Next</a>
+			} else {
+				<span class="ui-page" aria-disabled="true">Next</span>
+			}
+		</nav>
+	}
+}
+
+// TableSort reads sort and dir from query, falling back to defaultColumn when
+// sort is empty or not in allowed.
+func TableSort(query url.Values, defaultColumn string, allowed ...string) (string, string) {
+	raw := query.Get("sort")
+	col := raw
+	if col == "" || (len(allowed) > 0 && !slices.Contains(allowed, col)) {
+		col = defaultColumn
+	}
+	if col == "" {
+		return "", ""
+	}
+	if raw == col && query.Get("dir") == "desc" {
+		return col, "desc"
+	}
+	return col, "asc"
+}
+
+// TablePage parses the page parameter and clamps it to 1..totalPages.
+func TablePage(query url.Values, totalPages int) int {
+	p, err := strconv.Atoi(query.Get("page"))
+	if err != nil {
+		p = 1
+	}
+	return clampPage(p, totalPages)
+}
+
+// TableSortURL returns a URL that sorts by column, toggles dir when column is
+// already active, keeps other query parameters, and resets page to 1.
+func TableSortURL(base string, query url.Values, column, sort, dir string) string {
+	return tableURL(base, query, func(q url.Values) {
+		q.Del("page")
+		if column == "" {
+			q.Del("sort")
+			q.Del("dir")
+			return
+		}
+		nextDir := "asc"
+		if column == sort && dir != "desc" {
+			nextDir = "desc"
+		}
+		q.Set("sort", column)
+		q.Set("dir", nextDir)
+	})
+}
+
+// TablePageURL returns a URL for page clamped to 1..totalPages while keeping
+// other query parameters. It returns "" when totalPages < 1.
+func TablePageURL(base string, query url.Values, page, totalPages int) string {
+	if totalPages < 1 {
+		return ""
+	}
+	p := clampPage(page, totalPages)
+	return tableURL(base, query, func(q url.Values) {
+		if p == 1 {
+			q.Del("page")
+		} else {
+			q.Set("page", strconv.Itoa(p))
+		}
+	})
+}
+
+func tableURL(base string, query url.Values, edit func(url.Values)) string {
+	u, err := url.Parse(base)
+	if err != nil {
+		u = &url.URL{}
+	}
+	q := u.Query()
+	for k, vs := range query {
+		q[k] = slices.Clone(vs)
+	}
+	edit(q)
+	u.RawQuery = q.Encode()
+	return u.String()
+}
+
+func tableSortState(column, sort, dir string) string {
+	if column == "" || column != sort {
+		return "none"
+	}
+	if dir == "desc" {
+		return "descending"
+	}
+	return "ascending"
+}
+
+func clampPage(page, total int) int {
+	if total < 1 || page < 1 {
+		return 1
+	}
+	if page > total {
+		return total
+	}
+	return page
+}
+
+func paginationLabel(label string) string {
+	if label == "" {
+		return "Pagination"
+	}
+	return label
+}
+
+func paginationPages(page, total int) []int {
+	if total <= 1 {
+		return nil
+	}
+	start := max(2, page-1)
+	end := min(total-1, page+1)
+	pages := make([]int, 0, 7)
+	pages = append(pages, 1)
+	if start > 3 {
+		pages = append(pages, 0)
+	} else if start == 3 {
+		pages = append(pages, 2)
+	}
+	for p := start; p <= end; p++ {
+		pages = append(pages, p)
+	}
+	if end < total-2 {
+		pages = append(pages, 0)
+	} else if end == total-2 {
+		pages = append(pages, total-1)
+	}
+	pages = append(pages, total)
+	return pages
+}
