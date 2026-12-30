@@ -71,6 +71,9 @@ var builtin = registry{version, ui.Source, map[string]component{
 	"checkbox":     {files: []string{"checkbox.weft"}, deps: []string{"theme"}},
 	"switch":       {files: []string{"switch.weft"}, deps: []string{"theme"}},
 	"dialog":       {files: []string{"dialog.weft"}, deps: []string{"theme"}},
+	"menu":         {files: []string{"menu.weft"}, deps: []string{"theme"}},
+	"sheet":        {files: []string{"sheet.weft"}, deps: []string{"theme"}},
+	"toast":        {files: []string{"toast.weft"}, deps: []string{"theme"}},
 	"theme-toggle": {files: []string{"theme-toggle.weft"}, deps: []string{"theme"}},
 	"combobox":     {files: []string{"combobox.weft", "combobox.ts"}, deps: []string{"theme"}},
 	"auth": {

@@ -14,7 +14,7 @@ go run ./examples/ui-gallery
 From your app directory, with the `weft` CLI installed:
 
 ```sh
-weft add button input label textarea select card badge alert checkbox switch dialog tabs tooltip combobox theme-toggle
+weft add button input label textarea select card badge alert checkbox switch dialog tabs tooltip menu sheet toast combobox theme-toggle
 weft build
 weft diff
 weft diff combobox
@@ -145,10 +145,13 @@ and layout.
 | Dialog | `ID`, `Title`, `Trigger`, and child content. Uses declarative `commandfor` buttons and native modal focus handling. |
 | Tabs, Tab | `Tabs` takes a `Label` for the group. Each `Tab` in it takes `Group`, `Title`, `Open`, and its panel as child content. |
 | Tooltip | `ID`, `Label`, and child content. A small button that explains something. |
+| Menu, MenuItem, MenuSeparator | `Menu` takes `ID`, `Label`, and items as child content. `MenuItem` takes `Href`, `Action` (a POST form), and optional `Variant` (`destructive`). |
+| Sheet | `ID`, `Title`, `Trigger`, optional `Side` (`end`, `start` or `bottom`), and child content. Slides in from an edge and scrolls inside. |
+| Toast | `Kind` (`success`, `warning`, `error` or `info`) and child content. Shows a brief corner message for `route.Flash`. |
 | Combobox | `ID`, `Name`, `Label`, `Options []string`, plus optional `Value` and `Error`. `DatalistID` and `ErrorID` can override the generated IDs. |
 | ThemeToggle | `Action` and `Theme route.Theme` render a native POST form. |
 
-Give Dialog, Tooltip and Combobox distinct ID bases within a document. Combobox
+Give Dialog, Sheet, Menu, Tooltip and Combobox distinct ID bases within a document. Combobox
 option values should be unique.
 
 Dialog works without JavaScript. Browsers with
@@ -200,6 +203,65 @@ Escape or a press outside it. Chrome 142 and later open it for the mouse and the
 focus too. Browsers without
 [anchor positioning](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Anchor_positioning)
 show it in the middle of the window. Put anything that people need in the page itself.
+
+### Menus, side panels and toasts
+
+A Menu opens a popover of links and buttons next to its trigger. Give each menu in a list
+its own `ID`. A `MenuItem` is a link with `Href`, or a button that posts to an `Action`.
+You can also put a `<button>` or `<form>` of your own in the menu, for example a button with
+`command="show-modal"` that opens a Dialog. People move through the items with Tab and
+close the menu with Escape, which returns the focus to its button:
+
+```weft
+<Menu ID={"row-" + row.ID} Label="Actions">
+	<MenuItem Href={Path.NotesByID(row.ID)}>Edit</MenuItem>
+	<MenuItem Action={Action.NotesByID(row.ID).Duplicate()}>Duplicate</MenuItem>
+	<MenuSeparator />
+	<MenuItem Action={Action.NotesByID(row.ID).Delete()} Variant="destructive">Delete</MenuItem>
+</Menu>
+```
+
+Browsers with
+[`position-area`](https://developer.mozilla.org/en-US/docs/Web/CSS/position-area#browser_compatibility)
+(Chrome 129, Firefox 147, Safari 26) place the menu under its button and flip it at the
+edges of the window. Older browsers show it in the middle of the window.
+
+A Sheet uses the same modal dialog and popover fallback as Dialog, sliding in from `end`
+(the default), `start` or `bottom`. Its content scrolls, and the page behind it does not.
+In a layout, it can hold the links of your app on phones:
+
+```weft
+<Sheet ID="pages" Title="Pages" Trigger="Menu" Side="start">
+	<nav aria-label="Pages">
+		<a href={Path.Root()}>Home</a>
+		<a href={Path.Notes()}>Notes</a>
+	</nav>
+</Sheet>
+```
+
+A link to another page closes the menu, panel or dialog that it is in, also with
+[enhanced navigation](navigation.md). A link to a place in the same page leaves it open.
+
+Browsers with
+[`@starting-style`](https://developer.mozilla.org/en-US/docs/Web/CSS/@starting-style#browser_compatibility)
+and
+[`transition-behavior`](https://developer.mozilla.org/en-US/docs/Web/CSS/transition-behavior#browser_compatibility)
+(Chrome 117, Firefox 129, Safari 17.5) slide it both in and out; older browsers show and
+hide it at once.
+
+A Toast shows a [`route.Flash`](routing.md#messages-after-a-redirect) message in the corner
+without taking focus, and closes through a native `<form method="dialog">` without
+JavaScript:
+
+```weft
+if data.Message.Text != "" {
+	<Toast Kind={data.Message.Kind}>{data.Message.Text}</Toast>
+}
+```
+
+`success` and `info` fade out after six seconds, but not while the pointer or the focus is
+on them. `warning` and `error` stay until they are closed. Show one toast at a time: two
+would cover each other. A toast is easy to miss, so say what people must know in the page.
 
 ### Typed form fields
 

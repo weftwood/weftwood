@@ -1,0 +1,24 @@
+package components
+
+// Menu is a button that opens a popover of links and actions.
+component Menu(ID, Label string) {
+	<button class="ui-button ui-menu-button" data-variant="outline" type="button" popovertarget={ID}>{Label}</button>
+	<div class="ui-menu" id={ID} popover="auto">{children}</div>
+}
+
+// MenuItem is a link (Href) or a button that posts to an Action. Its Variant can
+// be "destructive". A Menu can also hold buttons and forms of your own.
+component MenuItem(Href, Action, Variant string) {
+	if Href != "" {
+		<a data-variant={Variant} href={Href}>{children}</a>
+	} else {
+		<form method="post" action={Action}>
+			<button data-variant={Variant} type="submit">{children}</button>
+		</form>
+	}
+}
+
+// MenuSeparator divides groups of items inside a Menu.
+component MenuSeparator() {
+	<hr>
+}

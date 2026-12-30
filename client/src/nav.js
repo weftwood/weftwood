@@ -252,6 +252,8 @@ function onNavigate(ev) {
 
         const swap = () => {
           if (sig.aborted) return addCSS.forEach((l) => l.remove());
+          // A new page has no open menu or dialog, not even one in a layout that stays.
+          qa(d, "dialog:modal,:popover-open:not([popover=manual])").forEach((e) => e.open ? e.close() : e.hidePopover());
           d.title = doc.title;
           const mg = (e) => !(lazy(e) || /^(viewport|weft-build|weft-dev-|\/__weft\/)/.test(e.name || ga(e, "src")));
           qa(H0, M).filter(mg).forEach((e) => e.remove());
@@ -299,7 +301,7 @@ function onNavigate(ev) {
             if (saved) scrollTo(...saved);
             else if (fu.hash[1]) try { tgt = d.getElementById(decodeURIComponent(fu.hash.slice(1))); } catch {}
             tgt ? tgt.scrollIntoView() : !saved && scrollTo(0, 0);
-            tgt = tgt || (!saved && q(box, "[autofocus]")) || q(box, "h1") || box;
+            tgt = tgt || (!saved && q(box, "[autofocus]:not(dialog *,[popover] *)")) || q(box, "h1") || box;
           }
           if (tgt) {
             if (tgt.tabIndex < 0 && !tgt.hasAttribute("tabindex")) {

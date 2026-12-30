@@ -3,6 +3,21 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
+## Unreleased
+
+**New**
+
+- [Menus, side panels and toasts](docs/ui.md#menus-side-panels-and-toasts) in the UI kit:
+  `weft add menu sheet toast`. All three work without JavaScript.
+
+**Fixed**
+
+- With enhanced navigation, a menu or dialog in a layout stayed open after a click on a link
+  in it, and an open dialog kept the new page out of reach. `popover="manual"` still stays.
+- With enhanced navigation, the focus did not move to the heading of a page that has a Dialog.
+- In browsers without anchor positioning, such as Safari before 26, a Tooltip opened in the
+  corner of the window instead of its middle. Run `weft update`.
+
 ## v0.8.0
 
 To upgrade: run `go get github.com/weftwood/weftwood@v0.8.0`, `weft update` and

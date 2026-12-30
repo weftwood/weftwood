@@ -45,3 +45,42 @@ func TestGallery(t *testing.T) {
 		t.Error("the page is not dark")
 	}
 }
+
+func TestOverlays(t *testing.T) {
+	page := webtest.Open(t, newHandler(), "/")
+	overlays := page.Within("section", "Menus, side panels and toasts")
+
+	// Menu opens, closes with Escape, and submits a native POST action that flashes a toast.
+	overlays.DontSee("Turn updates on")
+	overlays.Click("Row actions")
+	overlays.See("Turn updates on")
+	overlays.See("Duplicate")
+	page.Press("Escape")
+	overlays.DontSee("Turn updates on")
+
+	overlays.Click("Row actions")
+	overlays.Click("Duplicate")
+	page.See("Entry duplicated.")
+	page.Within("dialog[open]").Click("Dismiss")
+	page.DontSee("Entry duplicated.")
+
+	// Destructive menu action posts and flashes an error toast.
+	overlays = page.Within("section", "Menus, side panels and toasts")
+	overlays.Click("Row actions")
+	overlays.Click("Delete")
+	page.See("Could not delete a protected item.")
+	page.Within("dialog[open]").Click("Dismiss")
+	page.DontSee("Could not delete a protected item.")
+
+	// Sheet opens as a dialog and closes with Escape and its Close button.
+	overlays = page.Within("section", "Menus, side panels and toasts")
+	overlays.DontSee("Include archived")
+	overlays.Click("Open sheet")
+	page.Within("dialog").See("Include archived")
+	page.Press("Escape")
+	page.DontSee("Include archived")
+
+	overlays.Click("Open sheet")
+	page.Within("dialog").Click("Close")
+	page.DontSee("Include archived")
+}
