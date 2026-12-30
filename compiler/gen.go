@@ -279,6 +279,9 @@ func syncOrphan(path, suffix string, check bool) (bool, error) {
 	return err == nil, err
 }
 
+// IsGenerated reports whether weft wrote the file.
+func IsGenerated(path string) (bool, error) { return hasGeneratedHeader(path) }
+
 func hasGeneratedHeader(path string) (bool, error) {
 	return hasHeader(path, generatedHeader)
 }

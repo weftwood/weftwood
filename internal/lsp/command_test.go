@@ -71,6 +71,7 @@ func TestCheck(t *testing.T) {
 	write("ui/badge.weft", files["ui/badge.weft"])
 	write("other/other_test.go", "package other\n\nvar _ = G()\n")
 	check("other/other_test.go:3:9: GO: undefined: G")
+	write("other/other_test.go", "package other\n")
 
 	err = filepath.WalkDir(dir, func(path string, _ os.DirEntry, err error) error {
 		if strings.HasSuffix(path, "_weft.go") {
@@ -81,4 +82,24 @@ func TestCheck(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	// Deleted pages and components leave their Go behind until the next build.
+	write("app/old/page.weft", "package app\n\ncomponent Page() {\n\t{gone}\n}\n")
+	write("app/old.go", "package app\n\nconst gone = \"\"\n")
+	write("ui/old.weft", "package ui\n\ncomponent Old() {\n\t<i>{gone}</i>\n}\n")
+	write("ui/old.go", "package ui\n\nconst gone = \"\"\n")
+	var errs bytes.Buffer
+	if compiler.RunGen([]string{dir}, &errs) != 0 {
+		t.Fatal(errs.String())
+	}
+	check()
+	for _, name := range []string{"app/old", "app/old.go", "ui/old.weft", "ui/old.go"} {
+		if err := os.RemoveAll(filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check()
+	write("other/hand_weft.go", "package other\n\nvar _ = missing\n") // not generated, so it counts
+	check("other/hand_weft.go:3:9: GO: undefined: missing")
+
 }

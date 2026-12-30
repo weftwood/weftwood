@@ -187,6 +187,8 @@ func TestSearch(t *testing.T) {
 		"password reset":  "/docs/auth",
 		"streaming":       "/docs/streaming",
 		"webtest":         "/docs/testing",
+		"tutorial":        "/docs/tutorial",
+		"migrations":      "/docs/database",
 		"file uploads":    "/docs/routing#",
 		"tailwind":        "/docs/build",
 		"  RATE   limit ": "/docs/ratelimit",

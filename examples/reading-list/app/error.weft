@@ -1,0 +1,13 @@
+package app
+
+import "github.com/weftwood/weftwood/route"
+
+func metadata(_ Params) route.Metadata { return route.Metadata{Title: "Something went wrong"} }
+
+component Error() {
+	<div class="grid justify-items-start gap-2">
+		<h1 class="text-3xl font-semibold tracking-tight text-balance">Something went wrong</h1>
+		<p class="text-ui-muted-foreground">Please try again.</p>
+		<a class="ui-button mt-4" data-variant="outline" href={Path.Root()}>Go to the home page</a>
+	</div>
+}

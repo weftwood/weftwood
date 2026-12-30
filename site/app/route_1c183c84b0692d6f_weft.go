@@ -32,7 +32,7 @@ func weftRoute1c183c84b0692d6fmetadata(_ weftRoute1c183c84b0692d6fParams, _ weft
 	return route.Metadata{Title: "Get started · Weftwood", Canonical: Path.Docs()}
 }
 
-//line docs/page.weft:50:1
+//line docs/page.weft:51:1
 var (
 	pageCode = guides.Highlight("weft", `package app
 
@@ -64,52 +64,52 @@ func weftRoute1c183c84b0692d6fPage(__weftW __weftIO.Writer, __weftProps weftRout
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/page.weft", 1, "<p>Open <code>http://127.0.0.1:3000</code>. Edit <code>app/page.weft</code> and save: the page changes and its islands keep their state.</p><h2>Write a page</h2><p>The directories under <code>app</code> are the addresses of the site. This is <code>app/hello/[name]/page.weft</code>, which answers <code>/hello/ada</code>:</p>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/page.weft", 1, "<p>Open <code>http://127.0.0.1:3000</code>. Edit <code>app/page.weft</code> and save: the page changes and its islands keep their state.</p><p>The <a href=\"/docs/tutorial\">tutorial</a> makes a small app from here: a database, forms, a filter, tests and the finished program.</p><h2>Write a page</h2><p>The directories under <code>app</code> are the addresses of the site. This is <code>app/hello/[name]/page.weft</code>, which answers <code>/hello/ada</code>:</p>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line docs/page.weft:31:3*/ ui.Code(__weftW, ui.CodeProps{
-		/*line docs/page.weft:31:11*/ Tokens: /*line docs/page.weft:31:19*/ pageCode,
+	if __weftErr := /*line docs/page.weft:32:3*/ ui.Code(__weftW, ui.CodeProps{
+		/*line docs/page.weft:32:11*/ Tokens: /*line docs/page.weft:32:19*/ pageCode,
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/page.weft", 2, "<p>A <code>.weft</code> file is Go with <code>component</code> declarations. See <a href=\"/docs/routing\">pages and routes</a> and <a href=\"/docs/compiler\">components</a>.</p><h2>Check, test and ship it</h2>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line docs/page.weft:34:3*/ ui.Code(__weftW, ui.CodeProps{
-		/*line docs/page.weft:34:11*/ Tokens: /*line docs/page.weft:34:19*/ shipCode,
+	if __weftErr := /*line docs/page.weft:35:3*/ ui.Code(__weftW, ui.CodeProps{
+		/*line docs/page.weft:35:11*/ Tokens: /*line docs/page.weft:35:19*/ shipCode,
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/page.weft", 3, "<p>The binary holds the pages, scripts and styles. Copy it to a server and run it, or use the <code>Dockerfile</code> that came with the app. See <a href=\"/docs/deploy\">running in production</a>.</p><h2>Use a coding agent</h2><p>New apps have an <code>AGENTS.md</code>. It tells agents to run <code>go tool weft check</code> after each edit and to read these guides with <code>go tool weft docs</code>, in the version that your app uses.</p><h2>All guides</h2>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	for /*line docs/page.weft:39:6*/ _, group := range guides.Groups {
+	for /*line docs/page.weft:40:6*/ _, group := range guides.Groups {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/page.weft", 4, "<h3>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line docs/page.weft:40:8*/ (__weftW, ( /*line docs/page.weft:40:8*/ group.Title)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line docs/page.weft:41:8*/ (__weftW, ( /*line docs/page.weft:41:8*/ group.Title)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/page.weft", 5, "</h3><ul class=\"guide-list\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		for /*line docs/page.weft:42:8*/ _, g := range group.Guides {
+		for /*line docs/page.weft:43:8*/ _, g := range group.Guides {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/page.weft", 6, "<li><a href=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.URL /*line docs/page.weft:43:18*/ (__weftW, ( /*line docs/page.weft:43:18*/ "/docs/" + g.Name)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.URL /*line docs/page.weft:44:18*/ (__weftW, ( /*line docs/page.weft:44:18*/ "/docs/" + g.Name)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/page.weft", 7, "\">"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line docs/page.weft:43:38*/ (__weftW, ( /*line docs/page.weft:43:38*/ g.Title)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line docs/page.weft:44:38*/ (__weftW, ( /*line docs/page.weft:44:38*/ g.Title)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/page.weft", 8, "</a> <span>"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line docs/page.weft:43:58*/ (__weftW, ( /*line docs/page.weft:43:58*/ sentence(g.About))); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line docs/page.weft:44:58*/ (__weftW, ( /*line docs/page.weft:44:58*/ sentence(g.About))); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/docs/page.weft", 9, "</span></li>"); __weftErr != __weftOK {

@@ -202,6 +202,9 @@ func Search(query string, limit int) []Hit {
 			if s.Level == 1 && strings.Contains(s.guide, strings.Join(words, " ")) {
 				score += 60 // the guide itself
 			}
+			if s.Guide == "tutorial" && !strings.Contains(s.guide, words[0]) {
+				score /= 3 // it mentions many things that other guides explain
+			}
 			found = append(found, scored{s, score})
 		}
 	}

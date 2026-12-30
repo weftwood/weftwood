@@ -1,0 +1,81 @@
+package app
+
+import (
+	"database/sql"
+	"errors"
+	"net/http"
+	"strconv"
+
+	"github.com/weftwood/weftwood/route"
+
+	ui "reading-list/components"
+)
+
+type Data struct {
+	Book Book
+}
+
+func load(r *http.Request, p Params) (Data, error) {
+	id, err := strconv.Atoi(p.ID)
+	if err != nil {
+		return Data{}, route.NotFound()
+	}
+	book, err := bookByID.One(r.Context(), dbOf(r), id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Data{}, route.NotFound()
+	}
+	return Data{Book: book}, err
+}
+
+func metadata(_ Params, data Data) route.Metadata {
+	return route.Metadata{Title: data.Book.Title}
+}
+
+type ToggleForm struct{}
+
+func actionToggle(r *http.Request, p Params, _ ToggleForm, _ *route.FormErrors) error {
+	_, err := toggleRead.Run(r.Context(), dbOf(r), p.ID)
+	return err // nil goes back to this page
+}
+
+type DeleteForm struct{}
+
+func actionDelete(r *http.Request, p Params, _ DeleteForm, _ *route.FormErrors) error {
+	if _, err := deleteBook.Run(r.Context(), dbOf(r), p.ID); err != nil {
+		return err
+	}
+	route.Flash(r, "success", "The book is deleted.")
+	return route.Redirect(Path.Root(), http.StatusSeeOther)
+}
+
+component Page(data Data, toggleForm ToggleFormState, deleteForm DeleteFormState) {
+	<article class="grid justify-items-start gap-6">
+		<a class="text-sm text-ui-muted-foreground hover:text-ui-foreground" href={Path.Root()}>← All books</a>
+		<div class="grid gap-1">
+			<h1 class="text-3xl font-semibold tracking-tight text-balance">{data.Book.Title}</h1>
+			<p class="text-ui-muted-foreground">by {data.Book.Author}</p>
+		</div>
+		if data.Book.Read {
+			<ui.Badge Variant="secondary">Read</ui.Badge>
+		} else {
+			<ui.Badge Variant="outline">Unread</ui.Badge>
+		}
+		if data.Book.Notes != "" {
+			<p class="whitespace-pre-wrap text-pretty">{data.Book.Notes}</p>
+		}
+		<div class="flex flex-wrap gap-2">
+			<form method="post" action={toggleForm.URL}>
+				<ui.Button Type="submit">
+					if data.Book.Read {
+						Mark as unread
+					} else {
+						Mark as read
+					}
+				</ui.Button>
+			</form>
+			<form method="post" action={deleteForm.URL}>
+				<ui.Button Type="submit" Variant="outline">Delete</ui.Button>
+			</form>
+		</div>
+	</article>
+}
