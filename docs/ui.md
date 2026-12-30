@@ -314,7 +314,8 @@ always a page that exists. Then write the table as usual:
 
 The links keep the rest of the address, such as filters. A new order starts at the first
 page. With enhanced navigation, the page does not scroll, and a form with filters can [do
-the same](navigation.md#focus-scroll-and-announcements). A row can be a component of its own. Cells with `class="ui-num"` line up their digits.
+the same](navigation.md#focus-scroll-and-announcements). A row can be a component of its
+own. Cells with `class="ui-num"` line up their digits.
 
 ### Dates
 
