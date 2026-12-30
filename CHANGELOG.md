@@ -3,6 +3,17 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
+## Unreleased
+
+**New**
+
+- Three new UI kit components that work without JavaScript: `Menu` (`MenuItem`,
+  `MenuSeparator`) for popover action menus with anchor positioning, `Sheet` for
+  end, start and bottom side panels with slide-in and slide-out transitions, and
+  `Toast` for corner `route.Flash` messages with a native dialog close button and
+  CSS auto-dismiss for `success` and `info`. See
+  [menus, side panels and toasts](docs/ui.md#menus-side-panels-and-toasts).
+
 ## v0.8.0
 
 To upgrade: run `go get github.com/weftwood/weftwood@v0.8.0`, `weft update` and
