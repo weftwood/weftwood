@@ -10,7 +10,10 @@ import (
 	"testing"
 )
 
-const basicRoute = "package app\ncomponent Page() { <p>Page</p> }\n"
+const (
+	basicRoute   = "package app\ncomponent Page() { <p>Page</p> }\n"
+	basicHandler = "package app\nimport \"net/http\"\nfunc GET(w http.ResponseWriter, r *http.Request, p Params) error { return nil }\n"
+)
 
 func routeFile(t *testing.T, root, rel, contents string) string {
 	t.Helper()
@@ -76,6 +79,15 @@ func TestRouteDiagnostics(t *testing.T) {
 		{"duplicate url", routeConflictError, "page.weft", "duplicate route", 1, map[string]string{"(group)/same/page.weft": basicRoute, "same/page.weft": basicRoute}},
 		{"same wildcard", routeConflictError, "page.weft", "conflicts with", 1, map[string]string{"[id]/page.weft": basicRoute, "[name]/page.weft": basicRoute}},
 		{"ambiguous overlap", routeConflictError, "page.weft", "conflicts with", 1, map[string]string{"[x]/fixed/page.weft": basicRoute, "fixed/[y]/page.weft": basicRoute}},
+		{"page and route", routeConflictError, "route.weft", "duplicate route /same", 1, map[string]string{"same/page.weft": basicRoute, "same/route.weft": basicHandler}},
+		{"ambiguous route", routeConflictError, "route.weft", "conflicts with", 1, map[string]string{"[id]/page.weft": basicRoute, "[name]/route.weft": basicHandler}},
+		{"route without functions", routeComponentError, "route.weft", "func GET(w http.ResponseWriter, r *http.Request, p Params) error", 1, map[string]string{"route.weft": "package app\nfunc Get() {}\n"}},
+		{"bad handler", routeLoaderError, "route.weft", "expected func POST(w http.ResponseWriter, r *http.Request, p Params) error", 3,
+			map[string]string{"route.weft": "package app\nimport \"net/http\"\nfunc POST(w http.ResponseWriter, r *http.Request) {}\n"}},
+		{"route with loader", routeLoaderError, "route.weft", "has no page that uses load", 4,
+			map[string]string{"route.weft": basicHandler + "func load() {}\n"}},
+		{"route with island", routeComponentError, "route.weft", "move Counter to a package", 4,
+			map[string]string{"route.weft": basicHandler + "island component Counter() { <p>x</p> }\n"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -251,6 +263,126 @@ func TestGenerated(t *testing.T) {
 	}
 	if out, err := goCommand(t, dir, "test", "./..."); err == nil || !strings.Contains(out, "Path.DocsByRestParts undefined") {
 		t.Fatalf("the old typed link should fail compilation: %v\n%s", err, out)
+	}
+}
+
+func TestGeneratedHandlers(t *testing.T) {
+	dir := tempModule(t)
+	routeFile(t, dir, "app/keys.go", `package app
+import "github.com/weftwood/weftwood/route"
+var user = route.NewKey[string]()
+`)
+	routeFile(t, dir, "app/(private)/layout.weft", `package app
+import (
+	"net/http"
+	"github.com/weftwood/weftwood/route"
+)
+type Data struct{}
+func load(r *http.Request, _ Params) (Data, error) {
+	name := r.Header.Get("User")
+	if name == "" {
+		return Data{}, route.Redirect(Path.Root(), http.StatusSeeOther)
+	}
+	user.Set(r, name)
+	return Data{}, nil
+}
+component Layout() { <main>{children}</main> }
+`)
+	routeFile(t, dir, "app/(private)/not-found.weft", "package app\ncomponent NotFound() { <h1>No such file</h1> }\n")
+	routeFile(t, dir, "app/page.weft", `package app
+component Page() { <a href={Path.FilesByIDReportCsv("a b")} download>Report</a> }
+`)
+	// Data and helpers with common names stay apart from those of other files.
+	routeFile(t, dir, "app/(private)/files/[id]/report.csv/route.weft", `package app
+import (
+	"encoding/csv"
+	"net/http"
+	"github.com/weftwood/weftwood/route"
+)
+type Data struct{ Rows [][]string }
+func GET(w http.ResponseWriter, r *http.Request, p Params) error {
+	if p.ID == "none" {
+		return route.NotFound()
+	}
+	name, _ := user.Get(r)
+	data := Data{Rows: [][]string{{"id", "user"}, {p.ID, name}}}
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	return csv.NewWriter(w).WriteAll(data.Rows)
+}
+`)
+	routeFile(t, dir, "app/hooks/[...rest]/route.weft", `package app
+import (
+	"net/http"
+	"strings"
+	"github.com/weftwood/weftwood/route"
+)
+type Data struct{ Name string }
+func POST(w http.ResponseWriter, r *http.Request, params Params) error {
+	var data Data
+	if err := route.ReadJSON(r, &data); err != nil {
+		return err
+	}
+	return route.JSON(w, http.StatusCreated, map[string]string{"POST": data.Name + strings.Join(params.Rest, "|")})
+}
+func DELETE(w http.ResponseWriter, _ *http.Request, _ Params) error { return nil }
+func PUT(w http.ResponseWriter, _ *http.Request, _ Params) error {
+	return Fragment(w, FragmentProps{name: "<x>"}, nil)
+}
+component Fragment(name string) { <b>{name}</b> }
+`)
+	routeFile(t, dir, "app/http_test.go", `package app
+import (
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"github.com/weftwood/weftwood/route"
+)
+
+func TestGenerated(t *testing.T) {
+	report := Path.FilesByIDReportCsv("a b")
+	if report != "/files/a%20b/report.csv" { t.Fatal(report) }
+	for _, tc := range []struct{ method, path, user, accept, body string; status int; want string }{
+		{"GET", report, "Ada", "", "", 200, "id,user\na b,Ada\n"},
+		{"GET", report, "", "", "", 303, ""},
+		{"GET", Path.FilesByIDReportCsv("none"), "Ada", "text/html", "", 404, "<h1>No such file</h1>"},
+		{"GET", Path.FilesByIDReportCsv("none"), "Ada", "", "", 404, "Not Found"},
+		{"POST", report, "Ada", "", "", 405, ""},
+		{"POST", Path.HooksByRestParts("x", "y/z"), "", "", "{\"name\":\"n\"}", 201, "{\"POST\":\"nx|y/z\"}"},
+		{"DELETE", "/hooks/x", "", "", "", 204, ""},
+		{"PUT", "/hooks/x", "", "", "", 200, "<b>&lt;x&gt;</b>"},
+		{"GET", "/hooks/x", "", "", "", 405, ""},
+		{"GET", "/", "", "", "", 200, "href=\"" + report + "\""},
+	} {
+		r := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+		r.Header.Set("User", tc.user)
+		r.Header.Set("Accept", tc.accept)
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		Routes(route.Options{}).ServeHTTP(w, r)
+		if w.Code != tc.status || !strings.Contains(w.Body.String(), tc.want) {
+			t.Errorf("%s %s: %d %q, want %d %q", tc.method, tc.path, w.Code, w.Body, tc.status, tc.want)
+		}
+	}
+}
+`)
+	var stderr bytes.Buffer
+	for _, args := range [][]string{{dir}, {"-check", dir}} {
+		if status := RunGen(args, &stderr); status != 0 {
+			t.Fatalf("gen %v: %s", args, &stderr)
+		}
+	}
+	if out, err := goCommand(t, dir, "test", "./..."); err != nil {
+		t.Fatalf("generated package: %v\n%s", err, out)
+	}
+	if out, err := goCommand(t, dir, "vet", "./..."); err != nil {
+		t.Errorf("vet: %v\n%s", err, out)
+	}
+
+	// The size of the pages does not list files without a page, but a public
+	// file must not take their URL.
+	tree, _, err := readRouteTree(filepath.Join(dir, "app"))
+	if err != nil || len(tree.routePages()) != 1 || tree.routePages()[0].Path != "/" {
+		t.Errorf("pages %v, %v", tree.routePages(), err)
 	}
 }
 

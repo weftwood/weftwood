@@ -54,6 +54,17 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare}, Layouts: 1},
 		},
 		{
+			Pattern: "/notes/export.csv", Handlers: map[string]weftRouting.Handler{
+				"GET": weftRoutef891c33f33e3b474HandleGET,
+			},
+			Layouts: []weftRouting.Stage{
+				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, ID: "e276ac0e29ff9ae6"},
+				weftRouting.Stage{Prepare: weftRoute29aaae428393a9faPrepare, Entry: "weft-route-29aaae428393a9fa", ID: "29aaae428393a9fa"},
+			},
+			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute24a1f6db5fc425f7Prepare}, Layouts: 2},
+			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare}, Layouts: 1},
+		},
+		{
 			Pattern: "/notes", Page: weftRouting.Stage{Prepare: weftRouted0e6e09209a41dc1Prepare},
 			Actions: map[string]weftRouting.Action{
 				"": weftRouted0e6e09209a41dc1FormSubmit,
@@ -105,6 +116,9 @@ func (weftPaths) NotesByID(id string) string {
 		return ""
 	}
 	return "/notes" + "/" + weftRouting.EscapeSegment(id)
+}
+func (weftPaths) NotesExportCsv() string {
+	return "/notes" + "/export.csv"
 }
 func (weftPaths) Notes() string {
 	return "/notes"

@@ -6,15 +6,18 @@ const A = "link[rel=stylesheet],link[rel=modulepreload],script[type=module][src]
 const M = "meta[name],link[rel=modulepreload],script[type=module][src]";
 const CSS = "[data-weft-announcer]{position:fixed;clip-path:inset(50%)}[tabindex='-1']:focus:not(:focus-visible){outline:none}::view-transition{pointer-events:none}";
 
-let on, lock, reload, nid = 0, st = 0, ann, bid = "", la;
+let on, lock, reload, nid = 0, st, ann, bid = "", la;
 // The link under the pointer, its hover timer, and the one prefetched page.
 let link, hover, pf;
 // The form that onSubmit is sending: { el, fd }.
 let sent;
-const loaded = new Set(), busy = new Set(), never = new Set(), warm = new Set();
+const loaded = new Set(), busy = new Set(), warm = new Set();
+// URLs not to prefetch. The value is true for what is no page of this app, such as
+// a download, which the browser opens itself.
+const never = new Map();
 
 const U = (s, b = location.href) => new URL(s, b);
-const http = (u) => /^https?:$/.test(u.protocol);
+const http = (u) => /^https?:$/.test(u?.protocol);
 const same = (u) => http(u) && u.origin === location.origin;
 const q = (r, s) => r.querySelector(s);
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -22,7 +25,7 @@ const ga = (e, k) => e?.getAttribute?.(k);
 const key = (u) => u.pathname + u.search;
 // Firefox sets the async property of every script it parses in a detached page.
 const lazy = (e) => e.hasAttribute("async");
-const html = (r) => /text\/html/i.test(r.headers.get("content-type") || "");
+const html = (r) => /text\/html/i.test(r.headers.get("content-type"));
 // Unlike DOMParser, this keeps declarative shadow roots.
 const parse = async (r) => Document.parseHTMLUnsafe(await r.text());
 // Links and forms the browser handles itself.
@@ -30,7 +33,8 @@ const skip = (el, u, target) =>
   !same(u) || /^\/(assets|__weft)\//.test(u.pathname) || el?.closest?.("[data-weft-nav=off]") ||
   el?.hasAttribute?.("download") || /\bexternal\b/i.test(el?.rel) || (target && target !== "_self");
 // A full load must not be intercepted again (it would loop on the same failure).
-const leave = (u) => { lock = 1; location.assign(u); };
+// If it saves a file, or the visitor stops it, this page goes on.
+const leave = (u) => { lock = 1; location.assign(u); lock = 0; };
 
 const chain = (r) => {
   const s = [], c = [], w = document.createTreeWalker(r, 128);
@@ -78,8 +82,8 @@ const drop = () => { clearTimeout(hover); pf?.c.abort(); pf = null; };
 const fresh = () => pf && Date.now() - pf.t < 1e4;
 
 const prefetch = (a) => {
-  let u;
-  try { u = U(ga(a, "href"), document.baseURI); } catch { return; }
+  const u = URL.parse(ga(a, "href"), document.baseURI);
+  if (!u) return;
   const k = key(u), net = navigator.connection;
   if (
     reload || skip(a, u, ga(a, "target")) || a.closest("[data-weft-prefetch=off]") ||
@@ -91,7 +95,7 @@ const prefetch = (a) => {
   pf.r = fetch(u.href, { headers: { "Weft-Nav": "prefetch" }, signal: c.signal }).then(async (res) => {
     // Only a page the server lets us keep; anything else waits for the click.
     if (!res.ok || !html(res) || /no-store/i.test(res.headers.get("cache-control"))) {
-      never.add(k);
+      never.set(k, res.headers.has("Weft-Redirect"));
       return c.abort();
     }
     const doc = await parse(res);
@@ -147,7 +151,7 @@ function onNavigate(ev) {
   const ft = ga(el, "formtarget") || el?.target || form?.target;
   if (
     lock || !ev.canIntercept || (ev.hashChange && !sent) || ev.downloadRequest || nt === "reload" ||
-    (reload && !fd) || skip(el, dest, ft)
+    (!fd && (reload || never.get(key(dest)))) || skip(el, dest, ft)
   ) return;
   if (form && busy.has(form)) return ev.preventDefault();
 
@@ -195,15 +199,20 @@ function onNavigate(ev) {
         if (sig.aborted) return;
         if (!res) return fail(dest.href, !fd);
 
-        const rd = res.headers.get("Weft-Redirect");
-        if (rd) {
-          try { const u = U(rd); if (http(u)) return leave(u.href); } catch {}
-          return fail(dest.href, !fd);
-        }
         // Response URLs carry no fragment; keep the link's (as browsers do).
         const fu = U(res.url || dest.href), go = !fd || res.redirected;
-        if (!fu.hash) fu.hash = dest.hash;
+        fu.hash = fu.hash || dest.hash;
         const url = fu.href;
+        const to = res.headers.get("Weft-Redirect") || (!html(res) && go && url);
+        if (to) {
+          if (!http(URL.parse(to, url))) return fail(url, go);
+          // No page of this app. The browser may save it as a file, and then this
+          // page stays, so return to its history entry first.
+          never.set(key(dest), true);
+          lock = 1;
+          if (nt === "push") await navigation.back().finished.catch(() => {});
+          return leave(to);
+        }
         if (!same(fu) || !html(res)) return fail(url, go);
         let doc, pump;
         if (got) doc = got[1];

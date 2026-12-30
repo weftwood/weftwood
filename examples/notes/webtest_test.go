@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/weftwood/weftwood/webtest"
@@ -35,4 +36,15 @@ func TestAttachment(t *testing.T) {
 	page.Attach("Image (PNG or JPEG, up to 2 MB)", "cat.png", png)
 	page.Click("Attach image")
 	page.See("A cat — cat.png (image/png, 18 bytes)")
+}
+
+func TestDownload(t *testing.T) {
+	page := webtest.Open(t, newHandler(), "/notes")
+	page.Click("Download all notes")
+	if got := string(page.Body()); !strings.HasPrefix(got, "id,title,text\nrouting,Routing,") {
+		t.Errorf("the file is %q", got)
+	}
+	if got := page.Header("Content-Disposition"); got != `attachment; filename="notes.csv"` {
+		t.Errorf("Content-Disposition: %s", got)
+	}
 }

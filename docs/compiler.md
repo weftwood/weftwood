@@ -376,8 +376,8 @@ diagnostic on stderr. Filesystem and staleness messages still use plain text.
 | WEFT0016 | Error | Unsupported SVG tag, attribute, or dynamic content |
 | WEFT0017 | Error | Invalid route segment or nonterminal catch-all |
 | WEFT0018 | Error | Duplicate or conflicting route pattern |
-| WEFT0019 | Error | Missing route component, invalid route prop, or incorrect package |
-| WEFT0020 | Error | Invalid route loader or metadata declaration |
+| WEFT0019 | Error | Missing route component or handler function, invalid route prop, or incorrect package |
+| WEFT0020 | Error | Invalid route loader, metadata or handler function declaration |
 | WEFT0021 | Error | Go source in a bracket or group directory |
 | WEFT0022 | Error | Repeated route parameter, conflicting Go fields, or manual Params declaration |
 | WEFT0023 | Error | Invalid action or form validation hook declaration |

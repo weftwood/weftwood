@@ -39,6 +39,7 @@ const (
 	layoutRoute  routeKind = "layout"
 	missingRoute routeKind = "not-found"
 	errorRoute   routeKind = "error"
+	handlerRoute routeKind = "route" // Go functions such as GET, without a page
 )
 
 func (kind routeKind) component() string {
@@ -73,6 +74,7 @@ type routeSource struct {
 	late          bool // it or something it uses has a late section
 	calls         []serverCall
 	actions       []routeAction
+	methods       []string // that a route.weft file has functions for
 }
 
 func (s *routeSource) prefix() string { return "weftRoute" + s.id }
@@ -87,7 +89,7 @@ func (s *routeSource) entryName() string { return "weft-route-" + s.id }
 type routeTree struct {
 	root    *routeNode
 	sources []*routeSource
-	pages   []*routeSource
+	pages   []*routeSource // everything with a URL: pages and route.weft files
 }
 
 var (
@@ -232,10 +234,10 @@ func readRouteTree(root string) (routeTree, []Diagnostic, error) {
 				continue
 			}
 			kind := routeKind(strings.TrimSuffix(name, ".weft"))
-			if name != string(kind)+".weft" || kind != pageRoute && kind != layoutRoute && kind != missingRoute && kind != errorRoute {
+			if name != string(kind)+".weft" || kind != pageRoute && kind != handlerRoute && kind != layoutRoute && kind != missingRoute && kind != errorRoute {
 				if strings.HasSuffix(name, ".weft") && !strings.HasPrefix(name, "_") && !strings.HasPrefix(name, ".") {
 					diags = append(diags, routeDiagnostic(path, routeComponentError,
-						"%s is not a page, layout, not-found or error file; move its components to a package outside the routes directory, such as components", name))
+						"%s is not a page, route, layout, not-found or error file; move its components to a package outside the routes directory, such as components", name))
 				}
 				continue
 			}
@@ -248,7 +250,7 @@ func readRouteTree(root string) (routeTree, []Diagnostic, error) {
 			src := &routeSource{path: path, rel: rel, id: fmt.Sprintf("%x", digest[:8]), kind: kind, node: node}
 			node.files[kind] = src
 			tree.sources = append(tree.sources, src)
-			if kind == pageRoute {
+			if kind == pageRoute || kind == handlerRoute {
 				tree.pages = append(tree.pages, src)
 			}
 		}
@@ -388,6 +390,9 @@ type RoutePage struct {
 func (t routeTree) routePages() []RoutePage {
 	var pages []RoutePage
 	for _, src := range t.pages {
+		if src.kind != pageRoute {
+			continue
+		}
 		page := RoutePage{Path: routePath(src.node.segments)}
 		add := func(src *routeSource) {
 			if src != nil {
@@ -469,7 +474,8 @@ func RouteEntries(root string) (map[string]string, error) {
 	return entries, nil
 }
 
-// StaticRoutes maps the URL of each page without parameters to its source.
+// StaticRoutes maps the URL of each page and route.weft file without parameters to
+// its source.
 func StaticRoutes(root string) (map[string]string, error) {
 	pages := make(map[string]string)
 	if root == "" {

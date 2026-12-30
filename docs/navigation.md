@@ -58,9 +58,15 @@ hash-only jumps on the same page, reloads, `/assets/` and `/__weft/` URLs, and
 anything inside an element with `data-weft-nav="off"`:
 
 ```html
-<a href="/export.csv" data-weft-nav="off">Download CSV</a>
+<a href="/export.csv" download>Download CSV</a>
 <form method="post" action="/billing" data-weft-nav="off">...</form>
 ```
+
+A link to something else than a page also works without these attributes: the browser opens
+or saves it, and the address of the current page stays right. For a
+[`route.weft`](routing.md#files-json-and-webhooks) file, the router answers such a request
+without running your function, so a file is made only once. The attributes save that request.
+A form that answers with a file needs `data-weft-nav="off"`.
 
 ## Prefetching
 

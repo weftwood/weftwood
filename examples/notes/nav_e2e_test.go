@@ -447,6 +447,9 @@ func TestE2EChromeNavRedirects(t *testing.T) {
 	noProblems(t, b, "refused redirect")
 	b.Run(submit("/__out/ok"))
 	b.WaitURL(other.URL + "/landing")
+	// The form's own address is not in the history, so one step leads back.
+	b.Eval(`history.back(); true`, nil)
+	b.WaitURL(server.URL + app.Path.About())
 }
 
 // TestE2EChromeNavRandomWalk takes a seeded random walk over links, history,

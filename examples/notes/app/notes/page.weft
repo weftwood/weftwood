@@ -43,6 +43,7 @@ component Page(data Data, form FormState) {
 			<li><a href={Path.NotesByID(note.ID)}>{note.Title}</a></li>
 		}
 	</ul>
+	<p><a href={Path.NotesExportCsv()} download>Download all notes</a></p>
 	<h2>New note</h2>
 	<form method="post" action={form.URL} id="new-note">
 		if form.Error != "" {

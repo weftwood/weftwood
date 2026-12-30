@@ -21,8 +21,9 @@ Commit them with your change.
 ## Pages
 
 `app/notes/[id]/page.weft` is `/notes/{id}`. The same directory can have `layout.weft`,
-`error.weft` and `not-found.weft`. No other `.weft` files go in `app/`: components
-belong in `components/`.
+`error.weft` and `not-found.weft`. A `route.weft` in place of `page.weft` answers without a
+page, for downloads, JSON and webhooks: `go tool weft docs routing files`. No other `.weft`
+files go in `app/`: components belong in `components/`.
 
 ```weft app/notes/[id]/page.weft
 package app
