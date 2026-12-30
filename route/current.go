@@ -101,8 +101,7 @@ func (p *currentPage) parse(href string) (same, below bool) {
 		p.base = &url.URL{Scheme: scheme, Host: p.r.Host, Path: p.r.URL.Path, RawPath: p.r.URL.RawPath}
 		p.parts = pathSegments(p.base)
 	}
-	// Browsers read more than two slashes as two.
-	if href == "" || href[0] == '#' || strings.HasPrefix(href, "///") {
+	if href == "" || href[0] == '#' {
 		return false, false
 	}
 	link, err := p.base.Parse(href)

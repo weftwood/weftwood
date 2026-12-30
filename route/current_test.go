@@ -55,6 +55,7 @@ func TestCurrentPageAndSection(t *testing.T) {
 		`<a data-weft-current="" href="https://other.example/docs">OtherOrigin</a>` +
 		`<a data-weft-current="" href="//other.example/docs">ProtoRel</a>` +
 		`<a data-weft-current="" href="///other.example/docs">TripleSlash</a>` +
+		`<a data-weft-current="" href="///docs">HostDocs</a>` +
 		`<a data-weft-current="" href="mailto:hi@example.com">Mail</a>` +
 		`<a data-weft-current="" href="http://example.com:80/docs">SameOrigin</a>` +
 		`<a data-weft-current="" href="#ZgotmplZ">Blocked</a>` +
@@ -117,6 +118,7 @@ func TestCurrentPageAndSection(t *testing.T) {
 				`href="https://other.example/docs" aria-current=`,
 				`href="//other.example/docs" aria-current=`,
 				`href="///other.example/docs" aria-current=`,
+				`href="///docs" aria-current=`,
 				`href="mailto:hi@example.com" aria-current=`,
 			},
 		},
