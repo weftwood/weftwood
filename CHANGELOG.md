@@ -3,9 +3,11 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
-## Unreleased
+## v0.6.0
 
-To upgrade, run `weft build` after `go get`: the generated Go code calls new functions.
+To upgrade: run `go get github.com/weftwood/weftwood@v0.6.0`, `weft update` and
+`weft build`. The build is needed even if you change nothing, because generated Go code calls
+functions that have changed.
 
 **New**
 
