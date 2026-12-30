@@ -312,9 +312,9 @@ always a page that exists. Then write the table as usual:
 <Pagination Page={data.Page} Pages={data.Pages} Query={data.Query} Label="Pages of orders" />
 ```
 
-The links keep the rest of the address, such as filters, and the page does not scroll. A
-form with filters can [do the same](navigation.md#focus-scroll-and-announcements). A new
-order starts at the first page. A row can be a component of its own. Cells with `class="ui-num"` line up their digits.
+The links keep the rest of the address, such as filters. A new order starts at the first
+page. With enhanced navigation, the page does not scroll, and a form with filters can [do
+the same](navigation.md#focus-scroll-and-announcements). A row can be a component of its own. Cells with `class="ui-num"` line up their digits.
 
 ### Dates
 
