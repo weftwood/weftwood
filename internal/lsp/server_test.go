@@ -427,3 +427,39 @@ func TestPositions(t *testing.T) {
 		}
 	}
 }
+
+func TestCurrentCompletion(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/comp\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "nav.weft")
+	base := "package comp\n\ntype P struct{}\n\ncomponent Nav() {\n\t<a href=\"/docs\" >Docs</a>\n}\n\nisland component I(props P) {\n\t<a href=\"/docs\" >Docs</a>\n}\n"
+	if err := os.WriteFile(path, []byte(base), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c := start(t)
+	c.open(path, base)
+	// Wait for the package to type-check once.
+	c.wait(path, none)
+
+	got := c.complete(path, strings.Replace(base, `<a href="/docs" >`, `<a href="/docs" |>`, 1))
+	if !slices.Contains(got, "weft:current") || !slices.Contains(got, `weft:current="section"`) {
+		t.Errorf("completions on <a>: %v", got)
+	}
+	// Typing weft:c replaces the full directive name including the colon.
+	gotPrefix := c.complete(path, strings.Replace(base, `<a href="/docs" >`, `<a href="/docs" weft:c|>`, 1))
+	if !slices.Contains(gotPrefix, "weft:current") {
+		t.Errorf("completions after weft:c: %v", gotPrefix)
+	}
+	// Already has aria-current -> no weft:current completion.
+	gotAria := c.complete(path, strings.Replace(base, `<a href="/docs" >`, `<a href="/docs" aria-current="page" |>`, 1))
+	if slices.Contains(gotAria, "weft:current") {
+		t.Errorf("unexpected weft:current alongside aria-current: %v", gotAria)
+	}
+	// Inside an island -> no weft:current completion.
+	gotIsland := c.complete(path, strings.Replace(base, "island component I(props P) {\n\t<a href=\"/docs\" >", "island component I(props P) {\n\t<a href=\"/docs\" |>", 1))
+	if slices.Contains(gotIsland, "weft:current") {
+		t.Errorf("unexpected weft:current in island: %v", gotIsland)
+	}
+}

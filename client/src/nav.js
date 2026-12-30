@@ -278,6 +278,10 @@ function onNavigate(ev) {
             box = q(B, "main") || B;
           } else {
             out.forEach((n) => n.remove());
+            // The layouts that stay have their links marked for the old page.
+            const cur = "data-weft-current", C = "aria-current", at = (a) => ga(a, cur) + ga(a, "href");
+            const marks = new Map(qa(doc, `[${cur}]`).map((a) => [at(a), ga(a, C)]));
+            for (const a of qa(B, `[${cur}]`)) marks.get(at(a)) ? a.setAttribute(C, marks.get(at(a))) : a.removeAttribute(C);
             live[k - 1][3].before(...range(next[k - 1][2], next[k - 1][3]).map(ad));
             box = live[k - 1][2].parentElement || B;
           }

@@ -634,6 +634,9 @@ func (req *request) stream(w http.ResponseWriter, c *lateCollector) {
 		}()
 	}
 
+	if req.hasCurrent {
+		req.markCurrent(req.buf)
+	}
 	b := req.buf.Bytes()
 	headEnd := req.document.headEnd
 	bodyClose := lastClosingBody(b)
@@ -728,6 +731,9 @@ func (req *request) stream(w http.ResponseWriter, c *lateCollector) {
 			}
 		}
 		chunk.WriteString(`</template>` + mark)
+		if req.hasCurrent {
+			req.markCurrent(&chunk)
+		}
 
 		if err := writeAndFlush(func() error {
 			_, err := out.Write(chunk.Bytes())

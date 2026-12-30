@@ -550,6 +550,9 @@ func (rt *router) serveLive(w http.ResponseWriter, r *http.Request, endpoint *En
 	if status >= 400 {
 		status = rt.renderStatus(&req, endpoint, status)
 	}
+	if status != http.StatusOK && status != http.StatusUnprocessableEntity {
+		req.hasCurrent = false
+	}
 	req.buf, req.document.buf = nil, nil // Blocks have a buffer of their own.
 	releaseBuffer(rb)
 
@@ -642,6 +645,9 @@ func (rt *router) writeChanges(req *request, c *liveConn, out *bytes.Buffer) boo
 			continue
 		}
 		b.hash = hash
+		if req.hasCurrent {
+			req.markCurrent(&html)
+		}
 		out.WriteString("data: ")
 		enc := json.NewEncoder(out)
 		enc.SetEscapeHTML(false)

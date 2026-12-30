@@ -15,7 +15,7 @@ th, td { padding: 0.5rem 0; text-align: start; border-block-end: 1px solid color
 td, #highest, #total { font-variant-numeric: tabular-nums; }
 button, input { font: inherit; }
 button { min-height: 2.75rem; padding-inline: 1rem; }
-[aria-pressed="true"] { font-weight: 600; }
+[aria-pressed="true"], [aria-current="page"] { font-weight: 600; }
 
 /* Without the script, or once updates have stopped for good, there is nothing to pause. */
 html:not([data-weft-live]) [data-weft-pause],

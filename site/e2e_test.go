@@ -149,11 +149,68 @@ func TestE2EChromeMenus(t *testing.T) {
 		t.Errorf("the bar stays: %q", got)
 	}
 
-	// The bars at the top and the bottom are kept inside a part of the site.
-	b.Eval(`document.querySelector(".top").kept = true`, nil)
+	// The top bar and its Search island stay alive across all parts of the site,
+	// while weft:current moves aria-current on clicks, Back, and Forward.
+	b.Eval(`document.querySelector(".top").kept = true; document.querySelector(".search").kept = true; true`, nil)
+	// Give the layout's Search island interactive state (input + server-fetched hits).
+	b.Run(chromedp.Click(`.search-open`, chromedp.ByQuery), chromedp.WaitVisible(`dialog[open] input`),
+		chromedp.SendKeys(`dialog input`, "migrations"), chromedp.WaitVisible(`dialog li a`))
+	b.Eval(`document.querySelector("dialog").close(); true`, nil)
+
+	// /docs -> /docs/navigation: Docs link switches from "page" to "true", docs sidebar stays kept.
+	b.Eval(`document.querySelector(".docs").kept = true; true`, nil)
 	b.Do(chromedp.Click(`.menu a[href="/docs/navigation"]`, chromedp.ByQuery))
-	b.WaitJS(`document.querySelector(".top").kept && location.pathname === "/docs/navigation"`)
+	b.WaitJS(`document.querySelector(".top").kept && document.querySelector(".docs").kept && location.pathname === "/docs/navigation"`)
 	marked("Docs")
+	var attrs struct {
+		Docs, Bench, NavGuide string
+		SearchKept            bool
+		SearchVal             string
+		SearchHits            int
+	}
+	checkState := func(wantDocs, wantBench, wantGuide string) {
+		t.Helper()
+		b.Eval(`({
+			Docs: document.querySelector('.top nav a[href="/docs"]').getAttribute("aria-current") || "",
+			Bench: document.querySelector('.top nav a[href="/benchmarks"]').getAttribute("aria-current") || "",
+			NavGuide: document.querySelector('.menu a[href="/docs/navigation"]')?.getAttribute("aria-current") || "",
+			SearchKept: !!document.querySelector(".search").kept,
+			SearchVal: document.querySelector(".search input").value,
+			SearchHits: document.querySelectorAll(".search li a").length,
+		})`, &attrs)
+		if attrs.Docs != wantDocs || attrs.Bench != wantBench || attrs.NavGuide != wantGuide ||
+			!attrs.SearchKept || attrs.SearchVal != "migrations" || attrs.SearchHits == 0 {
+			t.Errorf("%s: got %+v, want docs=%q bench=%q guide=%q and kept search island", b.Location(), attrs, wantDocs, wantBench, wantGuide)
+		}
+	}
+	checkState("true", "", "page")
+
+	// Navigate to another top-level section (/benchmarks): root layout + Search island still kept.
+	b.Do(chromedp.Click(`.top nav a[href="/benchmarks"]`, chromedp.ByQuery))
+	b.WaitURL(srv.URL + "/benchmarks")
+	b.Settle()
+	marked("Benchmarks")
+	checkState("", "page", "")
+
+	// Back to /docs/navigation: Search island STILL keeps its state and mark moves back.
+	b.Do(chromedp.Evaluate(`navigation.back(); true`, nil))
+	b.WaitURL(srv.URL + "/docs/navigation")
+	b.Settle()
+	marked("Docs")
+	checkState("true", "", "page")
+
+	// Back to /docs: Docs becomes "page" again, Search island STILL keeps its state.
+	b.Do(chromedp.Evaluate(`navigation.back(); true`, nil))
+	b.WaitURL(srv.URL + "/docs")
+	b.Settle()
+	marked("Docs")
+	checkState("page", "", "")
+
+	// Forward back to /docs/navigation for the scroll-target-group check below.
+	b.Do(chromedp.Evaluate(`navigation.forward(); true`, nil))
+	b.WaitURL(srv.URL + "/docs/navigation")
+	b.Settle()
+	checkState("true", "", "page")
 
 	var known bool
 	b.Eval(`CSS.supports("scroll-target-group: auto")`, &known)

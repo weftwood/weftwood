@@ -3,6 +3,16 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
+## Unreleased
+
+**New**
+
+- `weft:current` on a link sets `aria-current="page"` when the link leads to the page that
+  people are on, and `weft:current="section"` also marks it on the pages below. Unlike a
+  condition in a layout, it [keeps the layout](docs/navigation.md#marking-the-current-link)
+  in place from page to page.
+- A warning (`WEFT0035`) if an app has live blocks and no control to pause them.
+
 ## v0.7.1
 
 To upgrade: run `go get github.com/weftwood/weftwood@v0.7.1`, `weft update` and

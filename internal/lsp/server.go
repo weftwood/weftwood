@@ -630,16 +630,19 @@ func (s *server) answer(method, path string, at position) (result any) {
 
 func (s *server) complete(c *checked, path string, offset int) []completionItem {
 	items := []completionItem{}
-	if c.types == nil {
-		return items
-	}
 	t := c.texts[path]
 	if tag, ok := tagAt(t.src, offset); ok {
 		start := tag.at
 		if tag.attr {
-			start, _ = t.word(offset)
+			start = offset
+			for start > 0 && (wordByte(t.src[start-1]) || t.src[start-1] == ':' || t.src[start-1] == '-') {
+				start--
+			}
 		}
-		return c.tagCompletions(path, tag, t.span(start, offset))
+		return c.tagCompletions(path, tag, offset, t.span(start, offset))
+	}
+	if c.types == nil {
+		return items
 	}
 	start, end := t.word(offset)
 	src, dot := repair(t.src, start, end)

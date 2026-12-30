@@ -129,12 +129,12 @@ island component Copy(props CopyProps) {
 	</div>
 }
 
-component Menu(Current string) {
+component Menu() {
 	for _, group := range guides.Groups {
 		<p class="menu-title">{group.Title}</p>
 		<ul>
 			for _, g := range group.Guides {
-				<li><a href={"/docs/" + g.Name} aria-current={current(g.Name == Current)}>{g.Title}</a></li>
+				<li><a href={"/docs/" + g.Name} weft:current>{g.Title}</a></li>
 			}
 		</ul>
 	}
@@ -144,11 +144,4 @@ component Mark(Size int) {
 	<svg class="mark" viewBox="0 0 16 16" width={Size} height={Size} aria-hidden="true">
 		<path fill="currentColor" d="M0 0h8v4H0zM4 4h8v4H4zM8 8h8v4H8zM12 12h4v4h-4zM0 12h4v4H0zM12 0h4v4h-4z" />
 	</svg>
-}
-
-func current(yes bool) string {
-	if yes {
-		return "page"
-	}
-	return "false"
 }

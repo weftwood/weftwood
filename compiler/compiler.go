@@ -34,6 +34,7 @@ const (
 	idWarning       = "WEFT0031"
 	ariaWarning     = "WEFT0032"
 	keyboardWarning = "WEFT0033"
+	pauseWarning    = "WEFT0035"
 )
 
 // Diagnostic describes a compiler error or warning. Columns count UTF-8 bytes.
@@ -95,8 +96,10 @@ func compile(filename string, src []byte, siblings packageReader) (Output, []Dia
 		Go:           out,
 		Client:       client,
 		islands:      islandNames(program),
-		hasAwait:     programHas(program, false),
-		hasLive:      programHas(program, true),
+		hasAwait:     programHas(program, isAwait),
+		hasLive:      programHas(program, isLive),
+		hasCurrent:   programHas(program, isCurrent),
+		pause:        p.findPause(program),
 		calls:        serverCalls(program),
 		mapped:       mapped,
 		FileID:       p.fileID,
@@ -142,6 +145,8 @@ type Output struct {
 	islands      []string
 	hasAwait     bool
 	hasLive      bool
+	hasCurrent   bool
+	pause        livePause
 	calls        map[string][]serverCall // by island
 	mapped       []clientMapping
 }
@@ -242,20 +247,32 @@ func (awaitNode) templateNode()     {}
 
 func (a awaitNode) live() bool { return a.keyword.text == "live" }
 
-// programHas reports whether a program has await blocks, or live blocks.
-func programHas(prog program, live bool) bool {
-	return slices.ContainsFunc(prog.components, func(c component) bool { return nodesHave(c.body, live) })
+func isAwait(n node) bool { a, ok := n.(awaitNode); return ok && !a.live() }
+
+func isLive(n node) bool { a, ok := n.(awaitNode); return ok && a.live() }
+
+func isCurrent(n node) bool {
+	el, ok := n.(element)
+	return ok && !el.call && !el.svg && el.attr(currentAttr) != nil
 }
 
-func nodesHave(nodes []node, live bool) bool {
+// programHas reports whether a program has a node that is as asked for.
+func programHas(prog program, is func(node) bool) bool {
+	return slices.ContainsFunc(prog.components, func(c component) bool { return nodesHave(c.body, is) })
+}
+
+func nodesHave(nodes []node, is func(node) bool) bool {
 	return slices.ContainsFunc(nodes, func(n node) bool {
+		if is(n) {
+			return true
+		}
 		switch n := n.(type) {
 		case awaitNode:
-			return n.live() == live || nodesHave(n.body, live) || nodesHave(n.pending, live) || nodesHave(n.failed, live)
+			return nodesHave(n.body, is) || nodesHave(n.pending, is) || nodesHave(n.failed, is)
 		case element:
-			return nodesHave(n.body, live)
+			return nodesHave(n.body, is)
 		case control:
-			return nodesHave(n.body, live) || n.other != nil && nodesHave([]node{*n.other}, live)
+			return nodesHave(n.body, is) || n.other != nil && nodesHave([]node{*n.other}, is)
 		}
 		return false
 	})

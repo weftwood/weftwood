@@ -16,18 +16,18 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 				"": weftRoute194a74cbb9376cdfFormSubmit,
 			},
 			Layouts: []weftRouting.Stage{
-				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, ID: "e276ac0e29ff9ae6", Live: true},
+				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, ID: "e276ac0e29ff9ae6", Live: true, Current: true},
 			},
 		},
 		{
 			Pattern: "/{$}", Page: weftRouting.Stage{Prepare: weftRouteed57407ef0415afbPrepare, Live: true},
 			Layouts: []weftRouting.Stage{
-				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, ID: "e276ac0e29ff9ae6", Live: true},
+				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, ID: "e276ac0e29ff9ae6", Live: true, Current: true},
 			},
 		},
 	}, weftRouting.Endpoint{
 		Layouts: []weftRouting.Stage{
-			weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, ID: "e276ac0e29ff9ae6", Live: true},
+			weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, ID: "e276ac0e29ff9ae6", Live: true, Current: true},
 		},
 	})
 }

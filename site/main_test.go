@@ -92,7 +92,7 @@ func TestGuides(t *testing.T) {
 		page.Open("/docs/" + g.Name)
 		page.Status(200)
 		page.Within("h1").See(g.Title)
-		if n := strings.Count(page.HTML(), `aria-current="page"`); n != 2 { // the two menus
+		if n := len(regexp.MustCompile(`<a [^>]*aria-current="page"`).FindAllString(page.HTML(), -1)); n != 2 { // the two menus
 			t.Errorf("%s: %d links are current", g.Name, n)
 		}
 		if i+1 < len(guides.All) {

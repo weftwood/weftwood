@@ -107,7 +107,8 @@ asks for a way to stop it. This button does, with no script of your own:
 
 It gets `aria-pressed`, so keep its text the same in both states. Updates stay paused on the
 next pages, until people press it again or load a page anew. It then shows at once what has
-changed meanwhile.
+changed meanwhile. `weft build` warns (`WEFT0035`) if an app with live blocks has no such
+control.
 
 A screen reader does not read updates aloud. Add `aria-live="polite"` to a short text that
 matters, inside the block, and not to a whole list.

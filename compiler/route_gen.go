@@ -112,6 +112,7 @@ func generateRoutes(root string, compiled compileCache, check bool, report func(
 		}
 		return DevGenResult{}
 	}
+	graph.warnPause(report)
 
 	navigation, err := configuredNavigation(root)
 	if err != nil {
@@ -304,6 +305,9 @@ func writeRouteStage(out *strings.Builder, src *routeSource, withID bool) {
 	}
 	if src.live {
 		out.WriteString(", Live: true")
+	}
+	if src.current {
+		out.WriteString(", Current: true")
 	}
 	out.WriteString("}")
 }

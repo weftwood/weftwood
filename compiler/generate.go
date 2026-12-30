@@ -44,7 +44,7 @@ func generateWith(p parser, program program, imports, extra string) ([]byte, []s
 	g.emit("%s\n%s\n", generatedHeader, program.header.text)
 	if len(program.components) > 0 {
 		g.emit("import (\n%sIO %q\n%sRender %q\n", prefix, "io", prefix, "github.com/weftwood/weftwood/render")
-		if programHas(program, false) || programHas(program, true) {
+		if programHas(program, isAwait) || programHas(program, isLive) {
 			g.emit("%sLate %q\n", prefix, routeImport)
 		}
 		g.emit(")\n")
@@ -289,10 +289,18 @@ func (g *generator) element(el element) {
 		defer g.closeChoice()
 	}
 	g.static.WriteString("<" + tag)
-	var field *attribute
+	var field, current, currentHref *attribute
+	if !el.svg {
+		if cur := el.attr(currentAttr); cur != nil {
+			current, currentHref = cur, el.attr("href")
+		}
+	}
 	for i, a := range el.attrs {
 		if a.name.text == formFieldAttr && !el.svg {
 			field = &el.attrs[i]
+			continue
+		}
+		if current != nil && (a.name.text == currentAttr || a.name.text == "href") {
 			continue
 		}
 		name := a.name.text
@@ -327,6 +335,22 @@ func (g *generator) element(el element) {
 			}
 			g.static.WriteByte('"')
 		}
+	}
+	if current != nil && currentHref != nil {
+		// Emit the exact sequence data-weft-current="..." href="..." so the
+		// router can insert aria-current once on the finished buffer without
+		// ever matching escaped user text or attributes.
+		mode := ""
+		if !current.bare {
+			mode = current.value.text
+		}
+		g.static.WriteString(` data-weft-current="` + mode + `" href="`)
+		if currentHref.dynamic {
+			g.value("URL", currentHref.value)
+		} else {
+			g.static.WriteString(html.EscapeString(render.SafeURL(currentHref.value.text)))
+		}
+		g.static.WriteByte('"')
 	}
 	if field != nil {
 		if tag == "textarea" {

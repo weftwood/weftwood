@@ -333,8 +333,23 @@ func (c *checked) fileScope(path string) *types.Scope {
 }
 
 // tagCompletions lists components after < and props inside a component's tag.
-func (c *checked) tagCompletions(path string, tag tagContext, replace textRange) []completionItem {
+func (c *checked) tagCompletions(path string, tag tagContext, offset int, replace textRange) []completionItem {
 	items := []completionItem{}
+	if tag.attr && strings.EqualFold(tag.name, "a") {
+		comp := c.component(path, offset)
+		if (comp == nil || !comp.Island) &&
+			!slices.ContainsFunc(tag.used, func(u string) bool {
+				return strings.EqualFold(u, "weft:current") || strings.EqualFold(u, "aria-current")
+			}) {
+			items = append(items,
+				completionItem{Label: "weft:current", Kind: completeProperty,
+					Detail: `aria-current="page" on the current page`, Edit: &textEdit{replace, "weft:current"}},
+				completionItem{Label: `weft:current="section"`, Kind: completeProperty,
+					Detail: `aria-current="page" on this path, "true" on pages below it`, Edit: &textEdit{replace, `weft:current="section"`}},
+			)
+		}
+		return items
+	}
 	scope := c.fileScope(path)
 	if scope == nil {
 		return items
