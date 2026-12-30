@@ -150,13 +150,13 @@ func (g *clientGenerator) servers(funcs []serverFunc) {
 	}
 }
 
-// serverCalls returns the server functions of the islands in a file.
-func serverCalls(program program) []serverCall {
-	var calls []serverCall
+// serverCalls returns the server functions of each island in a file.
+func serverCalls(program program) map[string][]serverCall {
+	calls := make(map[string][]serverCall)
 	for _, c := range program.components {
 		if c.island != nil && c.island.plan != nil {
 			for _, f := range c.island.plan.servers {
-				calls = append(calls, f.serverCall)
+				calls[c.name.text] = append(calls[c.name.text], f.serverCall)
 			}
 		}
 	}

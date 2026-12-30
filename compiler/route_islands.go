@@ -51,13 +51,16 @@ type islandFile struct {
 	prefix   string // of the names that a route file's islands have in the browser
 	hasAwait bool
 	hasLive  bool
-	calls    []serverCall
+	calls    map[string][]serverCall // by island
 	pkg      *islandPackage
 	syntax   *ast.File
 	uses     []islandUse
 	linked   bool
 	later    map[*ast.Ident]bool // names of islands in calls with weft:load
 	renders  map[string]bool     // declarations that lead to an island of this file: true without weft:load
+	scopes   []*islandPackage
+	imports  map[string]*islandPackage
+	code     map[string]*declCode // by the name of a declaration
 }
 
 type islandUse struct {
@@ -247,6 +250,7 @@ func (g *islandGraph) link(file *islandFile) error {
 	file.linked = true
 	scopes := []*islandPackage{file.pkg}
 	imports := make(map[string]*islandPackage)
+	defer func() { file.scopes, file.imports = scopes, imports }()
 	for _, spec := range file.syntax.Imports {
 		path, err := strconv.Unquote(spec.Path.Value)
 		if err != nil {
@@ -493,7 +497,6 @@ func (g *islandGraph) modules(src *routeSource) (islandModules, error) {
 		if file.hasLive {
 			g.live, src.live = true, true
 		}
-		src.calls = append(src.calls, file.calls...)
 		if file.client != "" {
 			files = append(files, file)
 		}
@@ -502,6 +505,7 @@ func (g *islandGraph) modules(src *routeSource) (islandModules, error) {
 		}
 		reach(file.uses)
 	}
+	src.calls = reachableCalls(start, src.prefix(), seen)
 	var modules islandModules
 	for _, file := range files {
 		if load[file] != loadNever && file.prefix == "" {

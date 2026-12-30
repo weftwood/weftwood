@@ -835,7 +835,10 @@ see and do, as an action must.
 - The layouts of the page run first, as they do for [actions](routing.md#forms-and-actions).
   A layout that sends people to the sign-in page also guards the functions of its pages,
   and the function can read what the layout stored with a `route.Key`.
-- Only functions that an island of the page declares can be called through that page.
+- Only functions of the islands that the page or its layouts can show can be called through
+  that page. The compiler follows the names in your code to find them. It does not find an
+  island that a function other than `init` registers when the app starts. Its calls then
+  fail with status 404, until the page names the island.
 - Errors work as in a loader: `route.NotFound()`, `route.Status(403)` and
   `route.Redirect(...)`, which opens the other page. Any other error is reported with
   status 500, and the browser does not see its text. The call then throws an `Error` with

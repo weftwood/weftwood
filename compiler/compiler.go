@@ -142,7 +142,7 @@ type Output struct {
 	islands      []string
 	hasAwait     bool
 	hasLive      bool
-	calls        []serverCall
+	calls        map[string][]serverCall // by island
 	mapped       []clientMapping
 }
 
