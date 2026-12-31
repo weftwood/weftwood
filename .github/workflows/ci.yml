@@ -47,6 +47,37 @@ jobs:
             ' <<< "$deps"
           done
 
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.26"
+      - run: go build ./...
+      - if: always()
+        run: go vet ./...
+      - if: always()
+        run: go test -short ./...
+      - name: Create, check, build and start a new app
+        if: always()
+        run: |
+          go build -o "$RUNNER_TEMP/weft.exe" ./cmd/weft
+          root=$(pwd -W)
+          cd "$RUNNER_TEMP"
+          ./weft.exe new -local "$root" shop
+          cd shop
+          cat go.mod
+          ../weft.exe check .
+          ../weft.exe build .
+          go test ./...
+          go build -o shop.exe .
+          ./shop.exe -addr 127.0.0.1:4123 &
+          curl --retry 20 --retry-connrefused --retry-delay 1 -sSf http://127.0.0.1:4123/ | head -c 600
+
   race:
     runs-on: ubuntu-latest
     steps:
