@@ -7,6 +7,9 @@ change.
 
 **New**
 
+- [Typed values in the address](docs/routing.md#values-in-the-address): a page's `load` can
+  take a `Query` with its search, filters and page number, already checked. Links to it, such
+  as `Path.InvoicesWith(q)`, are checked by the compiler.
 - [Lists with filters, sorting and pages](docs/database.md#lists-with-filters-sorting-and-pages):
   `query.NewList` puts the SQL together for each request, and `query.Check` finds mistakes
   in every filter and order before people do.
@@ -21,6 +24,8 @@ change.
   error although nothing was wrong. They now answer 200. If a test of your app expects the 422
   there, change it. In pages that are open while you deploy this version, these two buttons do
   nothing until the page is reloaded. What people typed stays, and saving works.
+- In the UI kit, a table ignored `?dir=desc` in an address without `sort`. It now sorts its
+  first column from high to low. Run `weft update`.
 - In the UI kit, the link to the first page in a Pagination left a `?` at the end of the
   address. It now leads to `?page=1` if the address has no other values. Run `weft update`.
 

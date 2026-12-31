@@ -44,12 +44,13 @@ type Names struct {
 	Scope   string   // prefix of the names that a route file keeps to itself
 	Router  []string // names that a route file must use
 	Props   []int    // offsets of the props that the router sets
-	Forms   []Form   // types whose fields are those of an HTML form
+	Forms   []Form   // types whose fields are those of an HTML form or of the address
 	Islands []Island
 	Failed  *Diagnostic // the first error of a file with syntax errors, which has nothing else here
 }
 
-// Form is a struct whose fields are those of an HTML form or of its rows. The
+// Form is a struct whose fields are those of an HTML form, of its rows or of the
+// address, where they have a name of their own. The
 // structs of Copies have the same field names.
 type Form struct {
 	Type   string
@@ -138,6 +139,9 @@ func readRouteNames(root string, read func(string) ([]byte, error)) (*PackageNam
 			for _, param := range route.component.params {
 				names.Props = append(names.Props, param.name.at)
 			}
+		}
+		if src.query {
+			names.Forms = append(names.Forms, Form{Type: "Query"})
 		}
 		for _, action := range src.actions {
 			names.Forms = append(names.Forms, Form{action.form, []string{action.fieldsType, action.form + "FieldSet"}})

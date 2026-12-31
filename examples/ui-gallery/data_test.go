@@ -25,8 +25,8 @@ func TestTableSort(t *testing.T) {
 		"sort=amount":              {Column: "amount"},
 		"sort=amount&dir=desc":     {Column: "amount", Desc: true},
 		"sort=amount&dir=sideways": {Column: "amount"},
-		"sort=password&dir=desc":   {Column: "id"},
-		"dir=desc":                 {Column: "id"},
+		"sort=password&dir=desc":   {Column: "id", Desc: true},
+		"dir=desc":                 {Column: "id", Desc: true}, // route.QueryValues leaves out the default column
 	} {
 		if got := components.TableSort(query(t, raw), "id", "amount"); got.Column != want.Column || got.Desc != want.Desc {
 			t.Errorf("TableSort(%q) = %q, %v, want %q, %v", raw, got.Column, got.Desc, want.Column, want.Desc)
@@ -41,6 +41,7 @@ func TestSortHeader(t *testing.T) {
 		{"sort=amount", "amount", `<th scope="col" class="" aria-sort="ascending"><a class="ui-sort" href="?dir=desc&amp;sort=amount" data-weft-scroll="off">Head</a></th>`},
 		{"sort=amount&dir=desc", "amount", `<th scope="col" class="" aria-sort="descending"><a class="ui-sort" href="?sort=amount" data-weft-scroll="off">Head</a></th>`},
 		{"sort=amount&dir=desc", "id", `<th scope="col" class="" aria-sort="none"><a class="ui-sort" href="?sort=id" data-weft-scroll="off">Head</a></th>`},
+		{"dir=desc", "id", `<th scope="col" class="" aria-sort="descending"><a class="ui-sort" href="?sort=id" data-weft-scroll="off">Head</a></th>`},
 		// Filters stay. The page, and the action of a form with errors, do not.
 		{"q=caf%C3%A9+%26+%22co%22&tag=a&tag=b&page=4&action=date", "amount",
 			`<th scope="col" class="" aria-sort="none"><a class="ui-sort" href="?q=caf%C3%A9+%26+%22co%22&amp;sort=amount&amp;tag=a&amp;tag=b" data-weft-scroll="off">Head</a></th>`},

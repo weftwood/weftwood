@@ -81,6 +81,10 @@ func generateRoutes(root string, compiled compileCache, check bool, report func(
 			bad = true
 		}
 	}
+	for _, d := range checkRouteQueryLinks(tree.pages) {
+		report(d)
+		bad = true
+	}
 	if bad {
 		return DevGenResult{}
 	}
@@ -283,6 +287,9 @@ func routeTable(pkg string, tree routeTree) ([]byte, error) {
 	out.WriteString("type weftPaths struct{}\n\n// Path builds URLs for the app's pages.\nvar Path weftPaths\n")
 	for _, page := range tree.pages {
 		writeRoutePath(&out, page.node.segments)
+		if page.query {
+			writeRouteQueryPath(&out, page)
+		}
 	}
 	if slices.ContainsFunc(tree.pages, func(page *routeSource) bool { return len(page.actions) != 0 }) {
 		out.WriteString("type weftActions struct{}\n\n// Action builds URLs for the app's declared page actions.\nvar Action weftActions\n")

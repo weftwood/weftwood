@@ -433,6 +433,7 @@ diagnostic on stderr. Filesystem and staleness messages still use plain text.
 | WEFT0033 | Warning | Problem for keyboard users, such as `on:click` on a `<div>` |
 | WEFT0034 | Error | `weft fmt` would change what the file does; this is a bug in it |
 | WEFT0035 | Warning | The app has live blocks, but no control to pause them |
+| WEFT0036 | Error | Invalid field, tag or default in the `Query` of a page |
 
 Island diagnostics and accessibility warnings can include `endLine` and `endColumn` in JSON. These fields
 mark the exclusive end of the offending source span. Syntax errors from esbuild

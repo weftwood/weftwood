@@ -812,7 +812,7 @@ func (m *module) refusal(t *target) error {
 			return fmt.Errorf("%s is an embedded field, which has the name of its type", name)
 		}
 		if t.formField() && tag(t.file, t.id).Get("name") == "" {
-			return fmt.Errorf("%[1]s also names the form field %[2]q in HTML; give it the tag `name:%[2]q` to keep that name there, then rename it", name, strings.ToLower(name))
+			return fmt.Errorf("%[1]s also names the field %[2]q in the browser; give it the tag `name:%[2]q` to keep that name there, then rename it", name, strings.ToLower(name))
 		}
 	}
 	return nil
