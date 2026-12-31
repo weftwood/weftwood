@@ -62,6 +62,7 @@ func TestInvoices(t *testing.T) {
 	page.Fill("Line 1 item", "Bolts")
 	page.Fill("Line 1 qty", "4")
 	page.Click("Add line")
+	page.Status(200)
 	page.Fill("Line 2 item", "Temp")
 	page.Fill("Line 2 qty", "2")
 	page.Click("Add line")
@@ -69,6 +70,7 @@ func TestInvoices(t *testing.T) {
 	page.Fill("Line 3 qty", "7")
 	page.Check("Line 3 paid")
 	page.Click("Remove line 2")
+	page.Status(200)
 
 	// Row 3 slid to row 2 with its paid checkbox intact; row 1 stayed unchecked.
 	if got := page.Value("Line 2 item"); got != "sold out" {

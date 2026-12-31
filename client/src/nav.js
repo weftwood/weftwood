@@ -37,6 +37,7 @@ const skip = (el, u, target) =>
 // A full load must not be intercepted again (it would loop on the same failure).
 // If it saves a file, or the visitor stops it, this page goes on.
 const leave = (u) => { lock = 1; location.assign(u); lock = 0; };
+const closeMenus = () => qa(document, ":popover-open:not([popover=manual])").forEach((e) => e.hidePopover());
 
 const chain = (r) => {
   const s = [], c = [], w = document.createTreeWalker(r, 128);
@@ -154,7 +155,12 @@ function onNavigate(ev) {
   if (
     lock || !ev.canIntercept || (ev.hashChange && !sent) || ev.downloadRequest || nt === "reload" ||
     (!fd && (reload || never.get(key(dest)))) || skip(el, dest, ft)
-  ) return;
+  ) {
+    // The browser goes there itself, also after leave(). If it only saves a file, this
+    // page stays, but the menu that the link was in closes.
+    if (!dst.sameDocument) closeMenus();
+    return;
+  }
   if (form && busy.has(form)) return ev.preventDefault();
 
   try { navigation.updateCurrentEntry({ state: { ...navigation.currentEntry?.getState(), s: [scrollX, scrollY] } }); } catch {}
@@ -165,7 +171,7 @@ function onNavigate(ev) {
   drop();
 
   const dir = nt === "traverse" && dst.index < navigation.currentEntry.index ? "back" : "forward";
-  const saved = nt === "traverse" ? dst.getState()?.s : 0, prev = location.href, fid = form?.id;
+  const saved = nt === "traverse" ? dst.getState()?.s : 0, prev = location.href;
   const mp = (ga(form && el !== form ? el : 0, "formenctype") || form?.enctype) === "multipart/form-data";
   const setURL = (u) => { if (u !== location.href) { lock = 1; try { history.replaceState(history.state, "", u); } finally { lock = 0; } } };
   // GET: retry as a full load. POST: never resubmit; restore the URL and tell the form.
@@ -175,9 +181,8 @@ function onNavigate(ev) {
     scroll: "manual",
     focusReset: "manual",
     async handler() {
-      const id = ++nid, H = d.documentElement, B = d.body, H0 = d.head, ad = (n) => d.adoptNode(n), addCSS = [];
+      const id = ++nid, H = d.documentElement, B = d.body, H0 = d.head, addCSS = [];
       la?.abort();
-      la = null;
       const ac = new AbortController();
       // setURL ends this navigation too, but the page may still be streaming.
       sig.addEventListener("abort", () => lock || ac.abort());
@@ -224,10 +229,12 @@ function onNavigate(ev) {
         if (!doc) return fail(url, go);
 
         const nb = q(doc, "meta[name=weft-build]")?.content;
+        // The page of the form that was sent: with errors (422), or a row more or less (200).
+        const again = !go && (res.status === 422 || (nb && res.ok));
         if (nb !== bid) {
-          // New build: GET -> full load. A 422 still shows its errors, and the
-          // next navigation is a full load.
-          if (go || res.status !== 422) return fail(url, go);
+          // New build: GET -> full load. A form still shows its errors or rows, and
+          // the next navigation is a full load.
+          if (!again) return fail(url, go);
           reload = 1;
         }
 
@@ -237,10 +244,9 @@ function onNavigate(ev) {
           if (e.rel === "stylesheet" && ga(e, "href")) {
             const u = U(ga(e, "href"), url).href;
             if (!css.delete(u)) {
-              const l = ad(e);
-              H0.append(l);
-              addCSS.push(l);
-              waits.push(new Promise((r) => { l.onload = l.onerror = r; setTimeout(r, 5e3); }));
+              H0.append(e); // this also adopts it
+              addCSS.push(e);
+              waits.push(new Promise((r) => { e.onload = e.onerror = r; setTimeout(r, 5e3); }));
             }
           } else if (e.type === "module" && ga(e, "src") && !lazy(e)) {
             const u = U(ga(e, "src"), url);
@@ -253,19 +259,24 @@ function onNavigate(ev) {
         const swap = () => {
           if (sig.aborted) return addCSS.forEach((l) => l.remove());
           // A new page has no open menu or dialog, not even one in a layout that stays.
-          qa(d, "dialog:modal,:popover-open:not([popover=manual])").forEach((e) => e.open ? e.close() : e.hidePopover());
+          qa(d, "dialog:modal").forEach((e) => e.close());
+          closeMenus();
           d.title = doc.title;
-          // The same page with data-weft-scroll=off: stay here, on the link like the one used.
-          const stay = el?.closest?.("[data-weft-scroll=off]") && fu.pathname === U(prev).pathname &&
-            (() => qa(d, el.localName).filter((e) => e.textContent === el.textContent));
-          const nth = stay && stay().indexOf(el), [left, top] = saved || (stay ? [scrollX, scrollY] : [0, 0]);
+          // Of the form that was sent, or of the link that was used on the same page with
+          // data-weft-scroll=off, the new page has a copy: the one with the same place among
+          // those like it. An index over all forms would also count the one in a new toast.
+          const me = again ? form : el?.closest?.("[data-weft-scroll=off]") && fu.pathname === U(prev).pathname && el;
+          const like = (e) => again ? ga(e, "id") || ga(e, "method") + ga(e, "action") : e.textContent;
+          // Without such an element, this looks for <undefined> and finds nothing.
+          const copies = () => qa(d, me?.localName).filter((e) => like(e) === like(me));
+          const nth = copies().indexOf(me), [left, top] = saved || (me ? [scrollX, scrollY] : [0, 0]);
           const mg = (e) => !(lazy(e) || /^(viewport|weft-build|weft-dev-|\/__weft\/)/.test(e.name || ga(e, "src")));
           qa(H0, M).filter(mg).forEach((e) => e.remove());
-          q(H0, "meta[name=weft-build]").before(...qa(H1, M).filter(mg).map(ad));
+          q(H0, "meta[name=weft-build]").before(...qa(H1, M).filter(mg));
 
           const live = chain(B), next = chain(doc.body);
           let k = 0;
-          if (live && next) while (k < live.length && k < next.length && live[k][0] === next[k][0] && live[k][1] === next[k][1]) k++;
+          while (live?.[k] && live[k][0] === next?.[k]?.[0] && live[k][1] === next[k][1]) k++;
           const out = k ? range(live[k - 1][2], live[k - 1][3]) : [...B.childNodes].filter((n) => n !== ann);
           const is = [];
           for (const n of out) if (n.nodeType === 1) {
@@ -280,7 +291,7 @@ function onNavigate(ev) {
               for (const { name: ak } of [...a.attributes]) if (ak !== P && ak !== S && !b.hasAttribute(ak)) a.removeAttribute(ak);
               for (const { name: ak, value: av } of b.attributes) if (ga(a, ak) !== av) a.setAttribute(ak, av);
             }
-            B.replaceChildren(...[...doc.body.childNodes].map(ad), ann);
+            B.replaceChildren(...doc.body.childNodes, ann);
             box = q(B, "main") || B;
           } else {
             out.forEach((n) => n.remove());
@@ -288,7 +299,7 @@ function onNavigate(ev) {
             const cur = "data-weft-current", C = "aria-current", at = (a) => ga(a, cur) + ga(a, "href");
             const marks = new Map(qa(doc, `[${cur}]`).map((a) => [at(a), ga(a, C)]));
             for (const a of qa(B, `[${cur}]`)) marks.get(at(a)) ? a.setAttribute(C, marks.get(at(a))) : a.removeAttribute(C);
-            live[k - 1][3].before(...range(next[k - 1][2], next[k - 1][3]).map(ad));
+            live[k - 1][3].before(...range(next[k - 1][2], next[k - 1][3]));
             box = live[k - 1][2].parentElement || B;
           }
           H.removeAttribute("data-weft-late");
@@ -297,21 +308,21 @@ function onNavigate(ev) {
           css.forEach((l) => l.remove());
           setURL(url);
 
-          let tgt;
-          if (res.status === 422) {
-            const f = (fid && d.getElementById(fid)) || q(box, "form") || box;
+          let tgt, copy = copies()[nth];
+          if (again) {
+            const f = copy || box; // the box if the form has another address now
             tgt = q(f, "[aria-invalid=true]") || q(f, "[role=alert]") || q(f, "[autofocus]");
           } else {
             if (!saved && fu.hash[1]) try { tgt = d.getElementById(decodeURIComponent(fu.hash.slice(1))); } catch {}
             tgt ? tgt.scrollIntoView() : scrollTo({ left, top, behavior: "instant" }); // as after a full load
-            tgt = tgt || (stay && stay()[nth]) || (!saved && q(box, "[autofocus]:not(dialog *,[popover] *)")) || q(box, "h1") || box;
+            tgt = tgt || copy || (!saved && q(box, "[autofocus]:not(dialog *,[popover] *)")) || q(box, "h1") || box;
           }
           if (tgt) {
             if (tgt.tabIndex < 0 && !tgt.hasAttribute("tabindex")) {
               tgt.tabIndex = -1;
               tgt.addEventListener("blur", () => tgt.removeAttribute("tabindex"), { once: true });
             }
-            tgt.focus({ preventScroll: res.status !== 422 });
+            tgt.focus({ preventScroll: !again });
           }
           ann.textContent = "";
           queueMicrotask(() => (ann.textContent = d.title));

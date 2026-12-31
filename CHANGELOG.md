@@ -3,6 +3,21 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
+## Unreleased
+
+**Fixed**
+
+- With enhanced navigation, the focus was lost on a page with several forms when a form came
+  back with errors, or when `weft:add` or `weft:remove` changed its rows. It now moves to the
+  first problem or to the row in the form that was sent, also if no form has an `id`.
+- With enhanced navigation, a menu stayed open after a click on a link in it that saves a file.
+- `weft:add` and `weft:remove` answered with the status 422, so the browser's console showed an
+  error although nothing was wrong. They now answer 200. If a test of your app expects the 422
+  there, change it. In pages that are open while you deploy this version, these two buttons do
+  nothing until the page is reloaded. What people typed stays, and saving works.
+- In the UI kit, the link to the first page in a Pagination left a `?` at the end of the
+  address. It now leads to `?page=1` if the address has no other values. Run `weft update`.
+
 ## v0.9.0
 
 To upgrade: run `go get github.com/weftwood/weftwood@v0.9.0`, `weft update` and

@@ -22,8 +22,8 @@ const (
 )
 
 // Action parses known fields, validates them, and calls one generated handler.
-// It returns the typed page state when the submission needs a 422 response.
-// A nil state and nil error indicate success.
+// It returns the typed page state when the page has to be shown again: with its
+// errors (422), or with a row more or less (200). A nil state and nil error indicate success.
 type Action func(*http.Request, url.Values) (any, error)
 
 // uploadConfig lists the file fields one generated action accepts.
@@ -87,6 +87,12 @@ func (rt *router) servePost(w http.ResponseWriter, r *http.Request, endpoint *En
 	switch status {
 	case 0:
 		// A redirect has already been written.
+	case http.StatusOK:
+		// As after a 422, Back must not ask to send the form again.
+		if h := w.Header(); !hasNonEmptyDirective(h["Cache-Control"]) {
+			h["Cache-Control"] = privateNoCacheHeader
+		}
+		req.write(w, status)
 	case http.StatusUnprocessableEntity:
 		req.write(w, status)
 	default:
@@ -150,7 +156,11 @@ func (req *request) submit(w http.ResponseWriter, endpoint *Endpoint, formLimit,
 	Flash(original, "", "") // "Saved." does not go with form errors
 	req.r = original.WithContext(context.WithValue(original.Context(), submittedFormKey{}, state))
 	defer func() { req.r = original }()
-	return http.StatusUnprocessableEntity, req.attempt(endpoint.Layouts, endpoint.Page)
+	status = http.StatusUnprocessableEntity
+	if ChangesRows(values) {
+		status = http.StatusOK // nothing was checked, so nothing is wrong
+	}
+	return status, req.attempt(endpoint.Layouts, endpoint.Page)
 }
 
 func (req *request) runAction(name string, action Action, values url.Values) (state any, err error) {

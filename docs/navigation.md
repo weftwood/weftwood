@@ -49,7 +49,7 @@ the 2.5 KB runtime). Apps that do not enable it ship nothing extra.
 | Same-origin link click, `navigation.navigate()` | Fetch, swap, push a history entry |
 | Back / Forward | Fetch the entry's URL, swap, restore its scroll position |
 | `GET` form | Like a link to the form's URL with its query |
-| `POST` form | Fetch with the same encoding the browser would use (multipart only when the form or submitter asks for it). `303` follows to the result; `422` re-renders in place |
+| `POST` form | Fetch with the same encoding the browser would use (multipart only when the form or submitter asks for it). `303` follows to the result; `422`, and `200` for a new or removed row, re-render in place |
 | Status pages (404, 500, ...) | Swapped like any page; the URL updates |
 
 Not enhanced (the browser handles them): links with modifier keys,
@@ -196,13 +196,16 @@ constructed stylesheet (`adoptedStyleSheets`).
 ## Focus, scroll, and announcements
 
 - Open menus and dialogs close, also those in a layout that stays. A
-  `popover="manual"` stays open.
+  `popover="manual"` stays open. If a link only saves a file, the page stays, and so does
+  a dialog, but a menu closes.
 - After a navigation, focus moves to the first `[autofocus]` in the new
   content that is not in a dialog or popover, otherwise its first `<h1>`, otherwise the swapped container. A
   temporary `tabindex="-1"` is removed on blur, and mouse users see no focus
   ring.
-- After a `422`, focus moves to the first `[aria-invalid="true"]` field (or
-  `[role="alert"]`) in the form.
+- When a form comes back with errors (`422`) or with a row more or less, focus moves to the
+  first `[aria-invalid="true"]` field in that form, otherwise its first `[role="alert"]`,
+  otherwise its `[autofocus]`. It is found by its `id`, or by its `method`, `action` and
+  place among such forms, so a page can have several.
 - A visually hidden `role="status"` region announces the new page title.
 - New entries scroll to the URL's fragment target or the top. Back and Forward
   restore the saved position.
@@ -294,7 +297,7 @@ animation.
 | --- | --- | --- |
 | Network error | Full load of the URL | No resubmit: URL restored, form kept, `weft:error` fired on the form |
 | Response is not Weftwood HTML (wrong content type, no `weft-build` meta) | Full load | `weft:error` (or full load of the redirect target if the POST redirected) |
-| New deploy (the `weft-build` meta differs) | Full load | `303`: full load of the result (the mutation already happened). `422`: errors are shown, and the next navigation is a full load |
+| New deploy (the `weft-build` meta differs) | Full load | `303`: full load of the result (the mutation already happened). `422`, or a new or removed row: the form is shown, and the next navigation is a full load |
 | Redirect to another origin | Full load | See below |
 | A newer navigation starts | The older request is aborted and never painted | Same |
 
