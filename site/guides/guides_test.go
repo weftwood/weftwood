@@ -73,7 +73,7 @@ var markup = regexp.MustCompile("[^\\pL\\pN]+")
 
 // No word of a guide is lost, and no markup is left in the text.
 func TestNothingIsLost(t *testing.T) {
-	href := regexp.MustCompile(`\]\([^)\s"]*\)`)
+	href := regexp.MustCompile(`\]\([^)\s"]*[.#/][^)\s"]*\)`) // not the code F[T](r)
 	for _, g := range All {
 		source, err := docs.Files.ReadFile(g.Name + ".md")
 		if err != nil {

@@ -79,6 +79,7 @@ type routeSource struct {
 	style         bool // or sets CSS variables with style:--name={...}
 	calls         []serverCall
 	actions       []routeAction
+	query         bool     // load takes the Query of the page
 	methods       []string // that a route.weft file has functions for
 }
 

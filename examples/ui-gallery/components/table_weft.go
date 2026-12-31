@@ -31,7 +31,7 @@ type TableSorting struct {
 func TableSort(query url.Values, columns ...string) TableSorting {
 	column := query.Get("sort")
 	if !slices.Contains(columns, column) {
-		return TableSorting{Column: columns[0], query: query}
+		column = columns[0]
 	}
 	return TableSorting{Column: column, Desc: query.Get("dir") == "desc", query: query}
 }

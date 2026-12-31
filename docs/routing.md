@@ -134,6 +134,72 @@ is `Page`, `Layout`, `NotFound`, or `Error` according to the filename. Other
 top-level declarations, including helper components and island DTOs, share
 the routes package namespace. Avoid name collisions across route files.
 
+## Values in the address
+
+A list with a search, filters and pages keeps them in its address, as in
+`/invoices?status=paid&page=2`. Declare them as `type Query`, and take them as the third
+argument of `load`:
+
+```weft
+package app
+
+import "net/http"
+
+type Query struct {
+    Text   string `name:"q"`
+    Status string `oneof:"draft sent paid"`
+    Page   int    `default:"1" min:"1"`
+}
+
+type Data struct{ Invoices []Invoice }
+
+func load(r *http.Request, _ Params, q Query) (Data, error) {
+    invoices, err := findInvoices(r.Context(), q.Text, q.Status, q.Page)
+    return Data{Invoices: invoices}, err
+}
+
+component Page(data Data, query Query) {
+    <h1>Invoices</h1>
+    <form method="get" action={Path.Invoices()}>
+        <label for="q">Search</label>
+        <input id="q" type="search" name="q" value={query.Text}>
+        <input type="hidden" name="status" value={query.Status}>
+        <button>Search</button>
+    </form>
+    <a href={Path.InvoicesWith(InvoicesQuery{Text: query.Text, Status: "paid"})}>Only paid</a>
+    for _, invoice := range data.Invoices {
+        <p>{invoice.Number}</p>
+    }
+}
+```
+
+People edit addresses and keep old ones, so a wrong value is not an error. It becomes the
+default, or the zero value without one: `?status=lost&page=-3` gives an empty `Status` and
+page 1. `load` never sees a value that the tags don't allow.
+
+| Type | In the address | Tags |
+| --- | --- | --- |
+| `string` | the text | `name`, `default`, `oneof` |
+| `int`, `int64`, `float64` | `7`, `2.5` | `name`, `default`, `min`, `max` |
+| `bool` | `true`, `1` or `on`, which a checkbox sends | `name` |
+| `time.Time` | a date, `2027-01-31` | `name` |
+| `[]string` | the name again for each value | `name`, `oneof` |
+
+- The name in the address is the field's name in lower case, or that of the `name` tag.
+- The zero value always stands for the default. So with `default:"1"`, a 0 in the address
+  also gives 1.
+- `Path.InvoicesWith(q)` is the link to the page with these values. It leaves out the
+  defaults, so addresses stay short. The type of `q` has the name of the page too:
+  `InvoicesQuery`. A field with another name or type does not compile.
+- A form with `method="get"` sends only its own fields. Add a hidden one for each value
+  that should stay, such as `status` above. Leave out the page to start at the first.
+- Other code can read the same address. An export in a [`route.weft`](#files-json-and-webhooks)
+  file starts with `q := route.ReadQuery[InvoicesQuery](r)`.
+- `weft gen` reports wrong fields, tags and defaults as WEFT0036.
+
+[Lists](database.md#lists-with-filters-sorting-and-pages) put such values into a query, and
+[tables](ui.md#tables) have the links for sorting and pages.
+
 ## Link previews and search engines
 
 When someone shares a link, chat apps and social networks show a title, a text and
@@ -882,7 +948,8 @@ parameters. Readable names can collide, as `/sign-in` and `/sign_in` do, and
 `weft gen` reports such a collision with WEFT0018 so you can rename one
 segment. See `routes_weft.go` for the complete API. Renaming a URL segment or parameter or removing a page removes
 its old builder and breaks its callers at compile time. Moving a page into a
-group preserves its URL and link API.
+group preserves its URL and link API. Pages with a `Query` also have a link
+[with values](#values-in-the-address), such as `Path.InvoicesWith(q)`.
 
 Builders use `url.PathEscape` on each parameter or catch-all segment. Builders
 return an empty string for an empty segment or an empty catch-all. Single and

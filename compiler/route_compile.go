@@ -34,6 +34,9 @@ func (f *parsedRoute) scoped(src *routeSource) []string {
 		return append([]string{"Params", "Data"}, src.methods...)
 	}
 	names := []string{"Params", "Data", "load", "metadata", f.component.name.text, f.component.name.text + "Props"}
+	if src.query {
+		names = append(names, "Query")
+	}
 	for _, action := range src.actions {
 		names = append(names, action.function, action.form, action.state, action.fieldsType, action.fieldNames)
 		for _, f := range action.fields {
@@ -86,8 +89,12 @@ func parseRoute(src *routeSource, pkg string, input []byte) *parsedRoute {
 		return route
 	}
 
-	load := validateRouteFunc(p, file, pos, "load", "func load(r *http.Request, p Params) (Data, error)",
-		[]string{"net/http.Request*", "Params"}, []string{"Data", "error"})
+	src.query = src.kind == pageRoute && takesQuery(file)
+	loadArgs, loadSig := []string{"net/http.Request*", "Params"}, "func load(r *http.Request, p Params) (Data, error)"
+	if src.query {
+		loadArgs, loadSig = append(loadArgs, "Query"), "func load(r *http.Request, p Params, q Query) (Data, error)"
+	}
+	load := validateRouteFunc(p, file, pos, "load", loadSig, loadArgs, []string{"Data", "error"})
 	if data := file.Scope.Lookup("Data"); load && (data == nil || data.Kind != ast.Typ) {
 		p.error(pos(file.Scope.Lookup("load").Decl.(ast.Node)), routeLoaderError,
 			"declare the loader result as type Data in this route file")
@@ -110,6 +117,9 @@ func parseRoute(src *routeSource, pkg string, input []byte) *parsedRoute {
 		p.span(c.name, routeComponentError, "%s must be a server component; call an island inside its markup", c.name.text)
 	}
 	imports := routeImports(file)
+	if load && src.query {
+		checkRouteQuery(p, file, pos, imports)
+	}
 	src.actions = planRouteActions(p, src, file, pos, imports)
 	for _, prop := range c.params {
 		if slices.ContainsFunc(src.actions, func(a routeAction) bool {
@@ -126,6 +136,10 @@ func parseRoute(src *routeSource, pkg string, input []byte) *parsedRoute {
 			if load && prop.typ.text == "Data" {
 				continue
 			}
+		case "query":
+			if src.query && prop.typ.text == "Query" {
+				continue
+			}
 		case "head":
 			expr, _ := goparser.ParseExpr(prop.typ.text)
 			if src.kind == layoutRoute && src.node.parent == nil && routeType(expr, imports) == renderImport+".Children" {
@@ -134,7 +148,7 @@ func parseRoute(src *routeSource, pkg string, input []byte) *parsedRoute {
 			}
 		}
 		p.span(prop.name, routeComponentError,
-			"invalid route prop %q; use params Params, data Data with a loader, head render.Children in the root layout, or a declared action's form state", prop.name.text)
+			"invalid route prop %q; use params Params, data Data with a loader, query Query with a loader that takes it, head render.Children in the root layout, or a declared action's form state", prop.name.text)
 	}
 	route.program, route.component, route.load, route.meta = program, c, load, meta
 	return route
@@ -271,7 +285,12 @@ func routeAdapter(p *parser, src *routeSource, c component, load, meta bool) (im
 		}
 	}
 	if load {
-		fmt.Fprintf(&b, "data, err := load(r, params)\nif err != nil { return %sRoute.View{}, err }\n", prefix)
+		query := ""
+		if src.query {
+			fmt.Fprintf(&b, "query := %sRoute.ReadQuery[Query](r)\n", prefix)
+			query = ", query"
+		}
+		fmt.Fprintf(&b, "data, err := load(r, params%s)\nif err != nil { return %sRoute.View{}, err }\n", query, prefix)
 		if !hasProp("data") && !meta {
 			b.WriteString("_ = data\n")
 		}
@@ -388,7 +407,7 @@ func scopedNames(src []byte, names []string) ([]int, error) {
 	ast.Inspect(f, func(n ast.Node) bool {
 		if id, ok := n.(*ast.Ident); ok && objects[id.Obj] {
 			if lit, ok := literals[id]; ok {
-				if typ := info.TypeOf(lit); typ == nil {
+				if typ := info.TypeOf(lit); typ == nil || typ == types.Typ[types.Invalid] { // of another package
 					switch lit.Type.(type) {
 					case *ast.MapType, *ast.ArrayType:
 					default:

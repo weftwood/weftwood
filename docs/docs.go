@@ -9,7 +9,7 @@ var Files embed.FS
 // Topics lists the guides for people who build apps, most needed first.
 var Topics = []struct{ Name, About string }{
 	{"tutorial", "a small app from start to finish"},
-	{"routing", "pages, layouts, loaders, forms, uploads, errors, typed links"},
+	{"routing", "pages, layouts, loaders, values in the address, forms, uploads, errors, typed links"},
 	{"compiler", ".weft syntax, components, islands, error codes"},
 	{"ui", "the UI kit: weft add, diff and update, themes"},
 	{"build", "weft.json, assets, Tailwind CSS, public files"},

@@ -21,7 +21,7 @@ func TestE2EChromeDevShader(t *testing.T) {
 		t.Fatal(err)
 	}
 	work := t.TempDir()
-	for _, name := range []string{"assets", "render", "route", "serve", "internal/negotiate", "internal/timing", "examples/shader"} {
+	for _, name := range []string{"assets", "render", "route", "serve", "internal/address", "internal/negotiate", "internal/timing", "examples/shader"} {
 		if err := os.CopyFS(filepath.Join(work, name), os.DirFS(filepath.Join(root, name))); err != nil {
 			t.Fatal(err)
 		}

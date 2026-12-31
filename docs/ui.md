@@ -271,23 +271,30 @@ that change the address, so they work without JavaScript, and people can share w
 see. Read the order and the page in the loader:
 
 ```go
-var columns = []string{"date", "customer", "amount"} // the first is the default
+type Query struct {
+	Status string `oneof:"paid open"`
+	Sort   string `default:"date" oneof:"date customer amount"`
+	Dir    string `oneof:"desc"`
+	Page   int    `default:"1" min:"1"`
+}
 
-func load(r *http.Request, _ Params) (Data, error) {
-	query := r.URL.Query()
-	count, err := countOrders(r.Context(), query.Get("status"))
-	if err != nil {
-		return Data{}, err
+func load(r *http.Request, _ Params, q Query) (Data, error) {
+	list := orders.Query().Order(q.Sort, q.Dir == "desc")
+	if q.Status != "" {
+		list.Where(withStatus, q.Status)
 	}
-	pages := (count + 19) / 20
-	sort, page := components.TableSort(query, columns...), components.TablePage(query, pages)
-	rows, err := orders(r.Context(), query.Get("status"), sort.Column, sort.Desc, page)
-	return Data{Rows: rows, Query: query, Sort: sort, Page: page, Pages: pages}, err
+	rows, total, err := list.Page(r.Context(), db, q.Page, 20)
+	query, pages := route.QueryValues(q), max(1, (total+19)/20)
+	return Data{
+		Rows: rows, Query: query, Pages: pages, Page: components.TablePage(query, pages),
+		Sort: components.TableSort(query, "date", "customer", "amount"),
+	}, err
 }
 ```
 
-`Sort.Column` is always one of your columns, whatever the address says, and `Page` is
-always a page that exists. Then write the table as usual:
+The table's links use the names `sort`, `dir` and `page`. Give `TableSort` your default
+column first. See [values in the address](routing.md#values-in-the-address) for `Query`, and
+[lists](database.md#lists-with-filters-sorting-and-pages) for `orders`. Then write the table as usual:
 
 ```weft
 <Table Label="Orders">
