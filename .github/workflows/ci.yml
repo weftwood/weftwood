@@ -49,6 +49,7 @@ jobs:
 
   windows:
     runs-on: windows-latest
+    timeout-minutes: 25
     defaults:
       run:
         shell: bash
@@ -76,7 +77,37 @@ jobs:
           go test ./...
           go build -o shop.exe .
           ./shop.exe -addr 127.0.0.1:4123 &
-          curl --retry 20 --retry-connrefused --retry-delay 1 -sSf http://127.0.0.1:4123/ | head -c 600
+          curl --retry 20 --retry-connrefused --retry-delay 1 -sSf http://127.0.0.1:4123/ > page.html
+          kill %1
+          grep '</html>' page.html
+      - name: PROBE weft dev
+        if: always()
+        timeout-minutes: 6
+        run: |
+          cd "$RUNNER_TEMP/shop"
+          ../weft.exe dev -addr 127.0.0.1:4200 > dev.log 2>&1 &
+          get() { curl --retry 30 --retry-connrefused --retry-delay 1 -sS http://127.0.0.1:4200/ || true; }
+          wait_for() { for i in $(seq 40); do if get | grep -q "$1"; then echo "found $1 after $i"; return; fi; sleep 0.5; done; echo "NEVER found $1"; get | head -c 1500; }
+          get | head -c 300; echo
+          cp app/page.weft page.bak
+          sed -i 's/<h1\([^>]*\)>/<h1\1>PROBE1 /' app/page.weft; grep -n PROBE1 app/page.weft; wait_for PROBE1
+          printf '\nfunc probe() string { return "PROBE2" }\n' >> app/page.weft
+          sed -i 's/PROBE1 /{probe()} /' app/page.weft; wait_for PROBE2
+          sed -i 's/{probe()}/{nothing()}/' app/page.weft; wait_for nothing
+          sed -i 's/{nothing()}/PROBE3/' app/page.weft; wait_for PROBE3
+          echo '.probe4 { color: red }' >> app.css; sleep 3
+          echo "--- processes while running"; tasklist | grep -iE "weft|shop|tailwind|app|main" || true
+          taskkill //F //IM weft.exe || true
+          sleep 3
+          echo "--- processes after the end"; tasklist | grep -iE "weft|shop|tailwind|app|main" || true
+          echo "--- log"; cat dev.log
+          echo "--- files left in TEMP"; ls -la "$(cygpath "$TEMP")" | tail -30
+      - name: PROBE full tests
+        if: always()
+        run: |
+          export CHROME_PATH="C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+          ls "$CHROME_PATH"
+          go test -timeout 8m ./internal/dev ./internal/scaffold ./internal/lsp ./internal/appbuild ./internal/tsc ./webtest ./examples/notes ./examples/ui-gallery ./examples/auth
 
   race:
     runs-on: ubuntu-latest
