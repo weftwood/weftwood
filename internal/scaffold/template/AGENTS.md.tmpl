@@ -77,6 +77,8 @@ component Page(data Data) {
 - Components start with an uppercase letter. Their body is `{children}`.
 - Forms: a `Form` struct with tags, a `func action`, and a `form FormState` prop. See
   `app/messages/page.weft` and `go tool weft docs routing forms`.
+- The same form on two pages: put the struct in `components`, with `//weft:form` above it,
+  and write `type Form = components.InvoiceForm` in each page.
 
 ## Interactive parts
 

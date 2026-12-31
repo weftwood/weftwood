@@ -420,8 +420,8 @@ diagnostic on stderr. Filesystem and staleness messages still use plain text.
 | WEFT0020 | Error | Invalid route loader, metadata or handler function declaration |
 | WEFT0021 | Error | Go source in a bracket or group directory |
 | WEFT0022 | Error | Repeated route parameter, conflicting Go fields, or manual Params declaration |
-| WEFT0023 | Error | Invalid action or form validation hook declaration |
-| WEFT0024 | Error | Invalid form struct field or constraint tag |
+| WEFT0023 | Error | Invalid action or form validation hook declaration, or a declaration with the name of generated form code |
+| WEFT0024 | Error | Invalid form struct field or constraint tag, a misplaced `//weft:form`, or a [shared form](routing.md#one-form-on-several-pages) without it |
 | WEFT0025 | Error | Invalid use of a generated form control, or of `value={...}` on a `<select>` |
 | WEFT0026 | Error | Invalid GLSL shader fence, directive, or uniform declaration |
 | WEFT0027 | Error | `await` or `live` block used inside an island component, or something in a `live` block that cannot be there |

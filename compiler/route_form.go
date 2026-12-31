@@ -33,6 +33,8 @@ type routeAction struct {
 	form, prop, state, fieldsType, fieldNames string
 	fields                                    []formField
 	validate                                  bool
+	shared                                    string // the form of another package that the type is, such as ui.InvoiceForm
+	at                                        int    // of that name
 }
 
 // maxFields is how many fields a form with rows can have, or 0 without rows.
@@ -93,16 +95,17 @@ func planRouteActions(p *parser, src *routeSource, file *ast.File, pos func(ast.
 			p.error(at, routeActionError, "declare %s in a page.weft file", name)
 			continue
 		}
-		a := routeAction{function: name, form: "Form", prop: "form", method: "Default"}
+		a := routeAction{function: name, prop: "form", method: "Default"}
+		form := "Form"
 		if suffix := strings.TrimPrefix(name, "action"); suffix != "" {
 			if suffix == "Default" {
 				p.error(at, routeActionError, "use action for the default action; actionDefault is reserved")
 				continue
 			}
 			a.selector = strings.ToLower(suffix[:1]) + suffix[1:]
-			a.method, a.form, a.prop = suffix, suffix+"Form", a.selector+"Form"
+			a.method, form, a.prop = suffix, suffix+"Form", a.selector+"Form"
 		}
-		a.state, a.fieldsType, a.fieldNames = a.form+"State", a.form+"Fields", a.form+"FieldNames"
+		a.setForm(form)
 		f, ok := obj.Decl.(*ast.FuncDecl)
 		if !ok || f.Type.TypeParams != nil ||
 			!slices.Equal(routeTypes(f.Type.Params, imports), []string{"net/http.Request*", "Params", a.form, routeImport + ".FormErrors*"}) ||
@@ -118,31 +121,54 @@ func planRouteActions(p *parser, src *routeSource, file *ast.File, pos func(ast.
 			p.error(at, routeActionError, "declare type %s struct in this page file", a.form)
 			continue
 		}
-		structure, ok := spec.Type.(*ast.StructType)
-		if !ok || spec.Assign.IsValid() || spec.TypeParams != nil {
-			p.error(pos(spec), formSchemaError, "%s must be a named, non-generic struct", a.form)
-			continue
-		}
-		for _, name := range []string{a.state, a.fieldsType, a.fieldNames} {
-			if obj := file.Scope.Lookup(name); obj != nil {
-				p.error(pos(obj.Decl.(ast.Node)), routeActionError, "%s is generated for %s; remove this declaration", name, a.function)
-			}
-		}
-		a.fields = planFormFields(p, file, pos, structure, imports, false)
-		for _, f := range a.fields {
-			if f.kind != "rows" {
+		from := packageType(spec.Type)
+		if spec.Assign.IsValid() && spec.TypeParams == nil {
+			if from == "" {
+				p.error(pos(spec), formSchemaError, "%s must be a struct in this file, or a shared form such as type %[1]s = components.InvoiceForm; a shared form goes in a package outside the routes directory, such as components, with %s above it", a.form, formDirective)
 				continue
 			}
-			for _, name := range []string{a.rowsType(f), a.rowType(f)} {
-				if obj := file.Scope.Lookup(name); obj != nil {
-					p.error(pos(obj.Decl.(ast.Node)), routeActionError, "%s is generated for %s; remove this declaration", name, a.function)
-				}
+			a.shared, a.at = from, pos(spec.Type)
+			rejectDeclared(p, file, pos, a.function, a.generated())
+			rejectFormValidator(p, file, pos, imports, a)
+			actions = append(actions, a)
+			continue
+		}
+		structure, ok := spec.Type.(*ast.StructType)
+		if !ok || spec.TypeParams != nil {
+			hint := ""
+			if from != "" {
+				hint = fmt.Sprintf("; for a shared form, write type %s = %s", a.form, from)
+			}
+			p.error(pos(spec), formSchemaError, "%s must be a named, non-generic struct%s", a.form, hint)
+			continue
+		}
+		rejectDeclared(p, file, pos, a.function, a.generated())
+		a.fields = planFormFields(p, file, pos, structure, imports, false)
+		for _, f := range a.fields {
+			if f.kind == "rows" {
+				rejectDeclared(p, file, pos, a.function, []string{a.rowsType(f), a.rowType(f)})
 			}
 		}
 		a.validate = findFormValidator(p, file, pos, imports, a.form)
 		actions = append(actions, a)
 	}
 	return actions
+}
+
+func (a *routeAction) setForm(name string) {
+	a.form, a.state, a.fieldsType, a.fieldNames = name, name+"State", name+"Fields", name+"FieldNames"
+}
+
+// generated names what every form gets, besides the types of its rows.
+func (a routeAction) generated() []string { return []string{a.state, a.fieldsType, a.fieldNames} }
+
+// rejectDeclared reports declarations with the names of generated code.
+func rejectDeclared(p *parser, file *ast.File, pos func(ast.Node) int, owner string, names []string) {
+	for _, name := range names {
+		if obj := file.Scope.Lookup(name); obj != nil {
+			p.error(pos(obj.Decl.(ast.Node)), routeActionError, "%s is generated for %s; remove this declaration", name, owner)
+		}
+	}
 }
 
 func findFormValidator(p *parser, file *ast.File, pos func(ast.Node) int, imports map[string]string, form string) bool {
