@@ -5,6 +5,12 @@ change.
 
 ## Unreleased
 
+**New**
+
+- [Lists with filters, sorting and pages](docs/database.md#lists-with-filters-sorting-and-pages):
+  `query.NewList` puts the SQL together for each request, and `query.Check` finds mistakes
+  in every filter and order before people do.
+
 **Fixed**
 
 - With enhanced navigation, the focus was lost on a page with several forms when a form came

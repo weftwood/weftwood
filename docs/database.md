@@ -46,14 +46,58 @@ deleted, err := deleteNote.Run(ctx, db, id, user.ID) // the number of rows
 - A column without a field is an error, and so is a field without a column. A
   misspelled name never becomes an empty value.
 - A column that can be `NULL` needs a pointer or `sql.Null[T]`.
-- For SQL that you put together at run time, such as optional filters, use
-  `query.All[Note](ctx, db, text, args...)` and `query.One`. Pass values in
-  `args`, never inside the text.
+- For optional filters, sorting and pages, see the next section. For other SQL that
+  you put together at run time, use `query.All[Note](ctx, db, text, args...)` and
+  `query.One`. Pass values in `args`, never inside the text.
+
+## Lists with filters, sorting and pages
+
+`query.NewList` declares a query that people can filter and sort:
+
+```go
+var invoices = query.NewList[InvoiceRow](query.ListSQL{
+    Select: `SELECT i.id, i.number, c.name AS customer, i.due_date
+             FROM invoices i JOIN customers c ON c.id = i.customer_id`,
+    Where:  `i.user_id = $1`,
+    Order:  map[string]string{"due": "i.due_date", "customer": "c.name, i.number"},
+    Key:    "i.id",
+})
+
+var (
+    withStatus = invoices.Filter(`i.status = $1`)
+    withText   = invoices.Filter(`lower(i.number) LIKE $1 OR lower(c.name) LIKE $1`)
+)
+```
+
+A request picks the filters it needs, an order and a page:
+
+```go
+q := invoices.Query(user.ID).Order(sort, desc)
+if status != "" {
+    q.Where(withStatus, status)
+}
+if text != "" {
+    q.Where(withText, "%"+strings.ToLower(text)+"%")
+}
+rows, total, err := q.Page(ctx, db, page, 20)
+```
+
+- `total` counts the rows on all pages. A page number after the last page gives the
+  last page. `q.All(ctx, db)` returns every row, for example for an export.
+- All SQL is fixed when the app starts. What people send only travels in arguments,
+  and an unknown order sorts by the `Key`.
+- `Where` holds for every row, whatever the filters are, so put the check of the owner
+  there. Each filter counts its own arguments from `$1`.
+- The `Key` is a column with another value in every row. Each order ends with it, so
+  rows that are otherwise equal keep their place between pages. `desc` turns every
+  column of an order around.
+- `Select` ends before `WHERE`. For `GROUP BY` or `UNION`, select from a subquery:
+  `SELECT … FROM (SELECT … GROUP BY …) AS totals`.
 
 ## Test every query
 
-One test checks all queries that the app declared with `New` and `NewCommand`
-against the real tables:
+One test checks all queries that the app declared with `New`, `NewCommand` and
+`NewList`, with every filter and order, against the real tables:
 
 ```go
 func TestQueries(t *testing.T) {
