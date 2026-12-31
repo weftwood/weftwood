@@ -771,7 +771,8 @@ form shows an error or a message with `role="alert"`, because only the server ca
 away, and when a script has changed the rows so that they no longer look like a new one.
 
 The page has the empty row in a `<template>` after the last row. In CSS, use
-`:last-of-type` rather than `:last-child` for the last row. If other parts of the page depend
+`:last-of-type` rather than `:last-child` for the last row, and with Tailwind `gap-4` rather
+than `space-y-4` around the rows. If other parts of the page depend
 on the number of rows, such as a total from a Go function, they change with the next answer
 of the server.
 

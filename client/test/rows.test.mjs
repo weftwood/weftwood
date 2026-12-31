@@ -132,6 +132,13 @@ test("leaves to the server what it cannot be sure of", () => {
   both();
   page(rows("lines", ["a", "b"], { blank: "<script>1</script>" }));
   both();
+  // The marks of a late and a live part, as the parser of the browser leaves them.
+  for (const mark of ['<!--?start name="w:f26696c2-2-"-->', "<!--w:v:f9cc56b964e6-2-->"]) {
+    page(rows("lines", ["a", "b"], { more: mark }));
+    both();
+  }
+  page(rows("lines", ["a", "b"], { more: "<!-- new: 1 -->" }));
+  assert.equal(click("add:lines"), false);
   // The rows are not all there, in order and right before the template.
   page(row("lines", 1) + row("lines", 0) + rows("lines", []));
   both();

@@ -205,7 +205,7 @@ jobs:
           npx --yes esbuild@0.28.2 src/rows.js --bundle --minify --format=esm --target=es2020 --outfile=/tmp/rows.js
           rows_bytes=$(gzip -9c < /tmp/rows.js | wc -c)
           echo "rows: $(wc -c < /tmp/rows.js) B min, $rows_bytes B min+gzip"
-          test "$rows_bytes" -le 950
+          test "$rows_bytes" -le 970
       - name: Check style module size
         run: |
           npx --yes esbuild@0.28.2 src/style.js --bundle --minify --format=esm --target=es2020 --outfile=/tmp/style.js

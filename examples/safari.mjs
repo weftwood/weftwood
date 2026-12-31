@@ -115,6 +115,16 @@ const tests = {
 
   async notes() {
     const { origin } = await start("notes");
+    await open(origin + "/invoices");
+    await run(`globalThis.invoice = document.querySelector("#new-invoice");
+      const press = (value) => [...invoice.querySelectorAll("button")].find((b) => b.value === value).click();
+      press("add:lines"); press("add:lines");
+      for (const i of [0, 1, 2]) invoice.querySelector('[name="lines.' + i + '.name"]').value = "line " + i;
+      press("remove:lines:1");`);
+    await check("rows without a request",
+      `document.querySelector("#new-invoice") === globalThis.invoice && document.activeElement.name === "lines.1.name"
+        && [...invoice.querySelectorAll("[name$='.name']")].map((e) => e.name + "=" + e.value).join() === "lines.0.name=line 0,lines.1.name=line 2"
+        && [...invoice.querySelectorAll("label")].some((l) => l.textContent === "Line 2 item" && l.control === document.activeElement)`);
     await open(origin + "/notes");
     // GitHub's Macs ask for reduced motion, which turns the app's own rule off.
     await run(`globalThis.sameDocument = true;

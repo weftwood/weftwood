@@ -40,7 +40,9 @@ const onClick = (e) => {
     if (
       e.defaultPrevented || !add && !removes(b) || i < 0 || n > max || n < min ||
       // Only the server takes errors away.
-      query(form, "[aria-invalid],[role=alert]:not(:empty)")[0] || query(t.content, "[data-island],script")[0] ||
+      query(form, "[aria-invalid],[role=alert]:not(:empty)")[0] ||
+      // Copies of an island, or of the marks of a late or live part, would not work.
+      /data-island|<script|("|--)w:/.test(t.innerHTML) ||
       // All rows are here, once and in order.
       controls().some((c) => number(c) && !rows[number(c)]?.contains(c)) ||
       change.some((r, k) => differs(r, blank, was + k))
