@@ -11,6 +11,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/weftwood/weftwood/internal/atomicfile"
 )
 
 // RunGen runs the weft gen subcommand and returns a process exit code.
@@ -336,6 +338,6 @@ func syncGenerated(path string, out []byte, check bool) (bool, error) {
 	if err != nil || closeErr != nil {
 		return false, errors.Join(err, closeErr)
 	}
-	err = os.Rename(f.Name(), path)
+	err = atomicfile.Rename(f.Name(), path)
 	return err == nil, err
 }

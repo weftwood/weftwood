@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -47,6 +48,7 @@ func (s Span) Label() string {
 // Parts that run at the same time can use it.
 type Recorder struct {
 	start time.Time
+	last  atomic.Int64 // what elapsed returned last
 	mu    sync.Mutex
 	spans []Span
 	done  bool
@@ -63,13 +65,27 @@ func FromContext(ctx context.Context) *Recorder {
 	return r
 }
 
-// Now returns the time at which a part starts, for Add. It does not look at the
-// clock without a Recorder.
+// elapsed returns the time since the start. Each call returns a later time than
+// the one before, also if the clock did not move: on Windows it moves in steps of
+// about half a millisecond, and the order of the parts would be lost.
+func (r *Recorder) elapsed() time.Duration {
+	now := int64(time.Since(r.start))
+	for {
+		last := r.last.Load()
+		now = max(now, last+1)
+		if r.last.CompareAndSwap(last, now) {
+			return time.Duration(now)
+		}
+	}
+}
+
+// Now returns the time at which a part starts, for Add. No two calls return the
+// same time. It does not look at the clock without a Recorder.
 func (r *Recorder) Now() time.Time {
 	if r == nil {
 		return time.Time{}
 	}
-	return time.Now()
+	return r.start.Add(r.elapsed())
 }
 
 // Add records a part that started at the given time and ends now.
@@ -77,7 +93,8 @@ func (r *Recorder) Add(name, detail string, started time.Time) {
 	if r == nil {
 		return
 	}
-	took := time.Since(started)
+	begin := started.Sub(r.start)
+	took := max(0, r.elapsed()-begin)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.done {
@@ -85,14 +102,14 @@ func (r *Recorder) Add(name, detail string, started time.Time) {
 	}
 	for i := range r.spans {
 		if s := &r.spans[i]; s.Detail == detail && s.Name == name {
-			s.Start = min(s.Start, started.Sub(r.start))
+			s.Start = min(s.Start, begin)
 			s.Duration += took
 			s.Count++
 			return
 		}
 	}
 	if len(r.spans) < maxSpans {
-		r.spans = append(r.spans, Span{name, detail, started.Sub(r.start), took, 1})
+		r.spans = append(r.spans, Span{name, detail, begin, took, 1})
 	}
 }
 
@@ -103,7 +120,7 @@ func (r *Recorder) Finish() (start time.Time, took time.Duration, spans []Span) 
 	defer r.mu.Unlock()
 	r.done = true
 	sortByStart(r.spans)
-	return r.start, time.Since(r.start), r.spans
+	return r.start, r.elapsed(), r.spans
 }
 
 func sortByStart(spans []Span) {
@@ -117,7 +134,7 @@ func (r *Recorder) Header() string {
 	spans := slices.Clone(r.spans)
 	r.mu.Unlock()
 	sortByStart(spans)
-	out := appendMetric(nil, "total", "", time.Since(r.start))
+	out := appendMetric(nil, "total", "", r.elapsed())
 	var metric []byte
 	for _, s := range spans {
 		name, label := s.Name, s.Label()

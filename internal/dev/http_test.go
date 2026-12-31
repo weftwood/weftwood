@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -102,6 +103,23 @@ func TestInjectHTMLStreamsAfterHead(t *testing.T) {
 	}()
 	if rest, err := io.ReadAll(res.Body); err != nil || string(rest) != "second</body>" {
 		t.Fatalf("streaming rest = %s, %v", rest, err)
+	}
+}
+
+// A request that finds the app gone waits for the next one, also in the moment
+// before weft dev knows that the app has ended.
+func TestRetryAfterRefusedConnection(t *testing.T) {
+	addr, err := childAddr()
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, err := net.Dial("tcp", addr)
+	if err == nil {
+		conn.Close()
+		t.Fatalf("something listens on %s", addr)
+	}
+	if !retryable(&child{exited: make(chan struct{})}, err) {
+		t.Errorf("%v is not tried again", err)
 	}
 }
 

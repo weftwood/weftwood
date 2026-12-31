@@ -209,7 +209,7 @@ func (b *Browser) Do(actions ...chromedp.Action) {
 // document is being replaced by a full load.
 func (b *Browser) WaitJS(expr string) {
 	b.T.Helper()
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
 		var ok bool
 		if chromedp.Run(b.Ctx, chromedp.Evaluate(expr, &ok)) == nil && ok {

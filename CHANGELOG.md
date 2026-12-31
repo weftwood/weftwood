@@ -17,6 +17,19 @@ no changes.
   first: use `TableSortDesc` in place of `TableSort`. If the page has a `Query`, give its
   `Dir` the tags `default:"desc" oneof:"asc desc"`.
 
+**Fixed**
+
+- On Windows, the app kept running after `weft dev` was killed. Windows now ends all programs
+  that `weft dev` started when it ends for any reason.
+- On Windows, `weft dev` could wait forever at Ctrl-C if the app had started a program of its own.
+- On Windows, a page could answer with "Development app proxy failed" in the moment when the
+  app crashed. The request now waits for the next build.
+- On Windows, `weft dev`, `weft build` and `weft fmt` failed if an editor or a virus scanner
+  read a file that they replace. They now wait up to two seconds for it.
+- On Windows, `weft check` showed some errors of `go vet` with `vet.exe: ` before the file name.
+- On Windows, the parts of a request in `Server-Timing`, `Options.OnTrace` and the "slow" line of
+  `weft dev` could be in the wrong order, because the clock there moves in steps.
+
 ## v0.10.0
 
 To upgrade: run `go get github.com/weftwood/weftwood@v0.10.0`, `weft update` and

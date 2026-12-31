@@ -89,6 +89,55 @@ func TestConcurrent(t *testing.T) {
 	}
 }
 
+// The clock of some systems stands still for a while. The order of the parts must
+// not depend on it.
+func TestClockStandsStill(t *testing.T) {
+	r := New()
+	r.start = r.start.Add(time.Hour) // the clock does not get there during the test
+	outer := r.Now()
+	inner := r.Now()
+	r.Add("inner", "", inner) // ends first
+	r.Add("outer", "", outer)
+	r.Add("future", "", r.start.Add(time.Hour))
+	_, took, spans := r.Finish()
+	if len(spans) != 3 || spans[0].Name != "outer" || spans[1].Name != "inner" || spans[0].Start <= 0 {
+		t.Fatalf("got %+v", spans)
+	}
+	if spans[0].Duration <= spans[1].Duration || spans[1].Duration <= 0 || spans[2].Duration != 0 || took <= spans[0].Start+spans[0].Duration {
+		t.Errorf("got %+v in %v", spans, took)
+	}
+}
+
+func TestNowIncreases(t *testing.T) {
+	r := New()
+	const workers, calls = 8, 2000
+	times := make([][]time.Time, workers)
+	var wg sync.WaitGroup
+	for i := range workers {
+		wg.Go(func() {
+			for range calls {
+				times[i] = append(times[i], r.Now())
+			}
+		})
+	}
+	wg.Wait()
+	seen := make(map[time.Duration]bool)
+	for _, list := range times {
+		for i, at := range list {
+			if i > 0 && !at.After(list[i-1]) {
+				t.Fatalf("%v is not after %v", at, list[i-1])
+			}
+			seen[at.Sub(r.start)] = true
+		}
+	}
+	if len(seen) != workers*calls {
+		t.Errorf("%d different times in %d calls", len(seen), workers*calls)
+	}
+	if n := testing.AllocsPerRun(100, func() { r.Now() }); n != 0 {
+		t.Errorf("Now allocates %v times", n)
+	}
+}
+
 func TestPlace(t *testing.T) {
 	if got := Caller(0); !strings.HasPrefix(got, "timing/timing_test.go:") {
 		t.Fatal(got)
