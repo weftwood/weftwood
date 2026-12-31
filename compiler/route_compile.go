@@ -171,14 +171,18 @@ func compileRoute(src *routeSource, root, pkg string, input []byte, forms *formP
 	route := parseRoute(src, pkg, input)
 	p, program := route.parser, route.program
 	if !p.failed() && forms != nil {
+		p.read = forms.read // an editor has files that are not saved
 		forms.check(route, src.actions)
 	}
 	if p.failed() {
 		return Output{}, p.diagnostics
 	}
-	p.planIslands(&program, func(p *parser, pkg string) []goSource {
-		return readPackageDir(p, pkg, root, false)
-	})
+	siblings := func(p *parser, pkg string) []goSource { return readPackageDir(p, pkg, root, false) }
+	p.planIslands(&program, siblings)
+	if p.failed() {
+		return Output{}, p.diagnostics
+	}
+	calc := p.planCalc(&program, siblings, src.actions)
 	if p.failed() {
 		return Output{}, p.diagnostics
 	}
@@ -215,6 +219,7 @@ func compileRoute(src *routeSource, root, pkg string, input []byte, forms *formP
 		hasAwait:     programHas(program, isAwait),
 		hasLive:      programHas(program, isLive),
 		hasRows:      src.blankRows,
+		calc:         calc,
 		hasCurrent:   programHas(program, isCurrent),
 		styles:       p.styles,
 		pause:        p.findPause(program),

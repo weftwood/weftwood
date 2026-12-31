@@ -314,6 +314,10 @@ func (g *generator) element(el element) {
 			field = &el.attrs[i]
 			continue
 		}
+		if a.name.text == calcAttr && !el.svg {
+			g.static.WriteString(` data-weft-calc="` + el.calc + `"`)
+			continue
+		}
 		if row != nil && a.name.text == row.name.text {
 			continue
 		}
@@ -396,6 +400,9 @@ func (g *generator) element(el element) {
 			if _, ok := el.body[0].(interpolation); ok {
 				g.static.WriteByte('\n') // HTML drops the first newline, which may be the value's
 			}
+		}
+		if a := el.attr(calcAttr); a != nil && !el.svg {
+			g.value("CalcValue", a.value)
 		}
 		g.nodes(el.body)
 		g.static.WriteString("</" + tag + ">")

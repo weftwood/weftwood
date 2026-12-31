@@ -38,6 +38,7 @@ type islandGraph struct {
 	late      bool
 	live      bool
 	rows      bool
+	calc      []calcCode   // of the files with weft:calc that pages use
 	styles    []string     // the CSS variables that pages set
 	unpaused  []Diagnostic // warnings of the live blocks, if nothing pauses them
 	pausable  bool
@@ -57,6 +58,7 @@ type islandFile struct {
 	hasAwait   bool
 	hasLive    bool
 	hasRows    bool
+	calc       calcCode
 	hasCurrent bool
 	styles     []string
 	pause      livePause
@@ -112,7 +114,7 @@ func newIslandGraph(root string, compiled compileCache) (*islandGraph, error) {
 }
 
 func (g *islandGraph) addRoute(src *routeSource, out Output) error {
-	file := &islandFile{path: src.path, hasAwait: out.hasAwait, hasLive: out.hasLive, hasRows: out.hasRows, hasCurrent: out.hasCurrent, styles: out.styles, pause: out.pause, calls: out.calls, islands: out.islands, prefix: src.prefix() + "_"}
+	file := &islandFile{path: src.path, hasAwait: out.hasAwait, hasLive: out.hasLive, hasRows: out.hasRows, calc: out.calc, hasCurrent: out.hasCurrent, styles: out.styles, pause: out.pause, calls: out.calls, islands: out.islands, prefix: src.prefix() + "_"}
 	if out.Client != nil {
 		client, err := filepath.Abs(src.clientFile())
 		if err != nil {
@@ -221,6 +223,7 @@ func (g *islandGraph) load(dir string, pkg *islandPackage) error {
 			file.hasAwait, file.hasLive, file.hasRows, file.hasCurrent = out.hasAwait, out.hasLive, out.hasRows, out.hasCurrent
 			file.styles, file.calls = out.styles, out.calls
 			file.pause = out.pause
+			file.calc = out.calc
 			if out.Client != nil {
 				file.client = filepath.Join(dir, strings.TrimSuffix(name, ".weft")) + "_weft.client.ts"
 				file.islands = out.islands
@@ -528,6 +531,9 @@ func (g *islandGraph) modules(src *routeSource) (islandModules, error) {
 		}
 		if file.hasRows {
 			g.rows, src.rows = true, true
+		}
+		if file.calc.code != "" {
+			g.calc, src.calc = append(g.calc, file.calc), true
 		}
 		if file.hasCurrent {
 			src.current = true

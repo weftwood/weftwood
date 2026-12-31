@@ -99,6 +99,19 @@ func TestInvoices(t *testing.T) {
 	page.Within("#invoices-list").See("paid")
 }
 
+// The total follows what people type, before the page asks the server.
+func TestInvoicesTotal(t *testing.T) {
+	page := webtest.Open(t, newHandler(), "/invoices")
+	page.Within("#total-quantity").See("0")
+	page.Fill("Line 1 qty", "4")
+	page.Within("#total-quantity").See("4")
+	page.Click("Add line")
+	page.Fill("Line 2 qty", "38")
+	page.Within("#total-quantity").See("42")
+	page.Click("Remove line 1")
+	page.Within("#total-quantity").See("38")
+}
+
 // The page has a blank row for the browser, which is not one that people see.
 func TestInvoicesBlankRow(t *testing.T) {
 	page := webtest.Open(t, newHandler(), "/invoices")

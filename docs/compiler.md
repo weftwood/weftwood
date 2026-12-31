@@ -125,6 +125,9 @@ the results differ. It also leaves files with errors alone.
   `<a>` with `href`, `weft:current` or `weft:current="section"` sets
   `aria-current` from the request URL without changing the hash of an enclosing
   layout; see [enhanced navigation](navigation.md#marking-the-current-link).
+  On a server-rendered `<output>`, `weft:calc={Total(form.Values.Lines)}` shows the
+  result of a shared Go function and updates it while people type; see
+  [totals](routing.md#totals-while-people-type).
 - An uppercase tag calls a component in the same Go package, including one from
   another `.weft` file. Props are case-sensitive. A quoted prop is a Go string
   literal and a bare prop supplies `true`. Dynamic props are typed Go values.
@@ -434,6 +437,7 @@ diagnostic on stderr. Filesystem and staleness messages still use plain text.
 | WEFT0034 | Error | `weft fmt` would change what the file does; this is a bug in it |
 | WEFT0035 | Warning | The app has live blocks, but no control to pause them |
 | WEFT0036 | Error | Invalid field, tag or default in the `Query` of a page |
+| WEFT0037 | Error | `weft:calc` with something other than a call of a shared function, or a value that the function cannot take |
 
 Island diagnostics and accessibility warnings can include `endLine` and `endColumn` in JSON. These fields
 mark the exclusive end of the offending source span. Syntax errors from esbuild
@@ -799,7 +803,8 @@ island component Cart(props CartProps) {
 
 The function can be in a `.go` or `.weft` file of the island's package, or in another
 package of your Go module, such as `pricing.Total(lines, discount)`. Your server code
-and tests call it like any other function. To use the result in a script, give it to a
+and tests call it like any other function. It also works outside islands, for
+[totals in a form](routing.md#totals-while-people-type). To use the result in a script, give it to a
 `computed` and read that.
 
 Both versions return the same result, to the last bit. So only a part of Go is

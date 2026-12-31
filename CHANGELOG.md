@@ -22,6 +22,10 @@ no changes.
   form as before. Such a list has a `<template>` after its last row: if your CSS has
   `:last-child` for that row, use `:last-of-type`, and with Tailwind `gap-4` rather than
   `space-y-4` around the rows.
+- [Totals while people type](docs/routing.md#totals-while-people-type): with
+  `<output weft:calc={Total(form.Values.Lines)}></output>`, a form shows the result of a Go
+  function marked `//weft:shared`, and the browser updates it with each key and each row,
+  without a request. The action can save the result of the same function.
 
 **Fixed**
 

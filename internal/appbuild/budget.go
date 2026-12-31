@@ -121,6 +121,9 @@ func weighPages(cfg Config, routes []compiler.RoutePage, tree map[string][]byte,
 		if r.Rows {
 			entries = append(entries, route.RowsEntry)
 		}
+		if r.Calc {
+			entries = append(entries, route.CalcEntry)
+		}
 		if r.Style {
 			entries = append(entries, route.StyleEntry)
 		}

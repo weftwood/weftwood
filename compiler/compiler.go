@@ -84,6 +84,10 @@ func compile(filename string, src []byte, siblings packageReader) (Output, []Dia
 	if p.failed() {
 		return Output{}, p.diagnostics
 	}
+	calc := p.planCalc(&program, siblings, forms)
+	if p.failed() {
+		return Output{}, p.diagnostics
+	}
 	client, mapped := p.generateClient(program)
 	if p.failed() {
 		return Output{}, p.diagnostics
@@ -106,6 +110,7 @@ func compile(filename string, src []byte, siblings packageReader) (Output, []Dia
 		hasAwait:     programHas(program, isAwait),
 		hasLive:      programHas(program, isLive),
 		hasRows:      hasRows,
+		calc:         calc,
 		hasCurrent:   programHas(program, isCurrent),
 		styles:       p.styles,
 		pause:        p.findPause(program),
@@ -155,6 +160,7 @@ type Output struct {
 	hasAwait     bool
 	hasLive      bool
 	hasRows      bool // rows of a form that the browser adds and removes
+	calc         calcCode
 	hasCurrent   bool
 	styles       []string // CSS variables of style:--name={...}
 	pause        livePause
@@ -198,6 +204,7 @@ type element struct {
 	svg, selfClosing bool
 	call             bool
 	server           bool
+	calc             string   // the id of an output with weft:calc
 	load             fragment // when the code of an island loads: a key of loadModes
 }
 

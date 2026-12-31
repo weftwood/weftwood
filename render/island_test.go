@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
 	"os/exec"
 	"strings"
@@ -189,6 +190,26 @@ func TestIslandValueFloatTable(t *testing.T) {
 			t.Errorf("IslandInputValue(%.17g) = %q, want %q", tc.in, buf.String(), tc.want)
 		}
 	}
+}
+
+func TestCalcValue(t *testing.T) {
+	type euros float64
+	check := func(want string, write func(w io.Writer) error) {
+		t.Helper()
+		var buf strings.Builder
+		if err := write(&buf); err != nil || buf.String() != want {
+			t.Errorf("got %q, %v, want %q", buf.String(), err, want)
+		}
+	}
+	check("&lt;b&gt;", func(w io.Writer) error { return CalcValue(w, "<b>") })
+	check("true", func(w io.Writer) error { return CalcValue(w, true) })
+	check("1e+21", func(w io.Writer) error { return CalcValue(w, euros(1e21)) })
+	check("9007199254740991", func(w io.Writer) error { return CalcValue(w, 1<<53-1) })
+	check("-9007199254740991", func(w io.Writer) error { return CalcValue(w, int64(1-1<<53)) })
+	check("", func(w io.Writer) error { return CalcValue(w, 1<<53) })
+	check("", func(w io.Writer) error { return CalcValue(w, -1<<53) })
+	check("", func(w io.Writer) error { return CalcValue(w, math.NaN()) })
+	check("", func(w io.Writer) error { return CalcValue(w, math.Inf(-1)) })
 }
 
 func TestIslandValueFloatMatchesNode(t *testing.T) {
