@@ -294,7 +294,25 @@ func load(r *http.Request, _ Params, q Query) (Data, error) {
 
 The table's links use the names `sort`, `dir` and `page`. Give `TableSort` your default
 column first. See [values in the address](routing.md#values-in-the-address) for `Query`, and
-[lists](database.md#lists-with-filters-sorting-and-pages) for `orders`. Then write the table as usual:
+[lists](database.md#lists-with-filters-sorting-and-pages) for `orders`. Without a `Query`, pass
+`r.URL.Query()` to `TableSort`, and sort by the `Column` and `Desc` of its result.
+
+To start from high to low, such as newest first, use `TableSortDesc`, and make `desc` the
+default of `Dir` too:
+
+```go
+Dir string `default:"desc" oneof:"asc desc"`
+```
+
+```go
+Sort: components.TableSortDesc(query, "date", "customer", "amount"),
+```
+
+The rest of the loader stays the same. An address without `dir` now means from high to low,
+for every column. The first click on another header still sorts it from low to high, with
+`dir=asc` in the address.
+
+Then write the table as usual:
 
 ```weft
 <Table Label="Orders">

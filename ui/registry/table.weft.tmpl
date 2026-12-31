@@ -19,6 +19,8 @@ type TableSorting struct {
 	Column string
 	Desc   bool
 	query  url.Values
+	// startDesc means that an address without a direction is from high to low.
+	startDesc bool
 }
 
 // TableSort reads the order from the address of the page. It is always one of the
@@ -29,6 +31,14 @@ func TableSort(query url.Values, columns ...string) TableSorting {
 		column = columns[0]
 	}
 	return TableSorting{Column: column, Desc: query.Get("dir") == "desc", query: query}
+}
+
+// TableSortDesc is TableSort for a table that starts from high to low, such as newest first.
+// The typed Query of a page then needs `default:"desc" oneof:"asc desc"` for its Dir.
+func TableSortDesc(query url.Values, columns ...string) TableSorting {
+	s := TableSort(query, columns...)
+	s.Desc, s.startDesc = query.Get("dir") != "asc", true
+	return s
 }
 
 // TablePage reads the page number from the address of the page: 1 to pages.
@@ -62,9 +72,12 @@ func (s TableSorting) state(column string) string {
 }
 
 func (s TableSorting) link(column string) string {
+	desc := column == s.Column && !s.Desc
 	dir := ""
-	if column == s.Column && !s.Desc {
+	if desc && !s.startDesc {
 		dir = "desc"
+	} else if !desc && s.startDesc {
+		dir = "asc"
 	}
 	return tableLink(s.query, "sort", column, "dir", dir, "page", "")
 }
