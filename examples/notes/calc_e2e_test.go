@@ -440,7 +440,13 @@ func TestE2EChromeCalcLikeServer(t *testing.T) {
 			HTMLFormElement.prototype.submit.call(form);
 			form.removeAttribute("target");
 		})`, nil)
-		match := shown.FindStringSubmatch(<-answers)
+		var answer string
+		select {
+		case answer = <-answers:
+		case <-b.Ctx.Done():
+			t.Fatalf("step %d, %s: the server got no form", i, arg)
+		}
+		match := shown.FindStringSubmatch(answer)
 		if match == nil {
 			t.Fatalf("step %d, %s: no output in the answer", i, arg)
 		}
