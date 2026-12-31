@@ -232,7 +232,7 @@ component Page() {
 	if err != nil || len(diags) != 0 || len(tree.sources) != 1 {
 		t.Fatalf("readRouteTree: %v, %v", err, diags)
 	}
-	out1, diags := compileRoute(tree.sources[0], filepath.Join(dir, "app"), "app", []byte(base))
+	out1, diags := compileRoute(tree.sources[0], filepath.Join(dir, "app"), "app", []byte(base), nil)
 	if len(diags) != 0 || out1.Go == nil {
 		t.Fatalf("compileRoute base: %v", diags)
 	}
@@ -246,7 +246,7 @@ component Page() {
 	}
 
 	edited := strings.Replace(base, ">Notebook</h1>", ">Notebook 2</h1>", 1)
-	out2, diags := compileRoute(tree.sources[0], filepath.Join(dir, "app"), "app", []byte(edited))
+	out2, diags := compileRoute(tree.sources[0], filepath.Join(dir, "app"), "app", []byte(edited), nil)
 	if len(diags) != 0 || out2.Go == nil {
 		t.Fatalf("compileRoute edited: %v", diags)
 	}
@@ -255,7 +255,7 @@ component Page() {
 	}
 
 	renamedTag := strings.Replace(strings.Replace(base, `<h1 class="heading">`, `<h2 class="heading">`, 1), "</h1>", "</h2>", 1)
-	out3, diags := compileRoute(tree.sources[0], filepath.Join(dir, "app"), "app", []byte(renamedTag))
+	out3, diags := compileRoute(tree.sources[0], filepath.Join(dir, "app"), "app", []byte(renamedTag), nil)
 	if len(diags) != 0 || out3.Go == nil {
 		t.Fatalf("compileRoute renamed: %v", diags)
 	}

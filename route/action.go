@@ -119,7 +119,8 @@ func (req *request) submit(w http.ResponseWriter, endpoint *Endpoint, formLimit,
 		uploadLimit = defaultUploadBytes
 	}
 	uploadCfg := uploadConfig(endpoint.Uploads[name])
-	maxFields, hasRows := endpoint.FormFields[name]
+	maxFields := endpoint.FormFields[name]
+	hasRows := maxFields > 0
 	if !hasRows {
 		maxFields = maxFormFields
 	}

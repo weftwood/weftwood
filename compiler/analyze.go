@@ -133,6 +133,7 @@ func analyzeRoutes(root string, read func(string) ([]byte, error)) (*Package, er
 	if err != nil {
 		return nil, err
 	}
+	forms := newFormPackages(root, read)
 	for _, src := range tree.sources {
 		data, err := read(src.path)
 		if errors.Is(err, fs.ErrNotExist) {
@@ -141,7 +142,7 @@ func analyzeRoutes(root string, read func(string) ([]byte, error)) (*Package, er
 		if err != nil {
 			return nil, err
 		}
-		out, diags := compileRoute(src, root, pkg, data)
+		out, diags := compileRoute(src, root, pkg, data, forms)
 		result.Files = append(result.Files, File{
 			Path: src.path, GoPath: src.goFile(root), Go: out.Go, Scope: src.prefix(),
 			Diagnostics: diags, Components: Components(src.path, data),

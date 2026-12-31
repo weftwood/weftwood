@@ -76,7 +76,9 @@ func compile(filename string, src []byte, siblings packageReader) (Output, []Dia
 	}
 	p.fileID = sourceFileID(filename, filepath.Base(filename))
 	program := p.parse()
+	var forms []routeAction
 	if !p.failed() {
+		forms = p.planSharedForms(program)
 		p.planIslands(&program, siblings)
 	}
 	if p.failed() {
@@ -86,7 +88,11 @@ func compile(filename string, src []byte, siblings packageReader) (Output, []Dia
 	if p.failed() {
 		return Output{}, p.diagnostics
 	}
-	out, literals, prefix, err := generate(*p, program)
+	imports, extra := p.writeSharedForms(forms)
+	if len(program.components) == 0 && slices.ContainsFunc(forms, func(a routeAction) bool { return len(a.fields) != 0 }) {
+		imports += fmt.Sprintf("import %sRender %q\n", compilerPrefix(p.src), renderImport) // as components have it
+	}
+	out, literals, prefix, err := generateWith(*p, program, imports, extra)
 	if err != nil {
 		p.error(0, goSyntaxError, "cannot format generated Go: %v", err)
 		return Output{}, p.diagnostics

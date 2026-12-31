@@ -284,8 +284,7 @@ func (imp *wireImporter) neededImports(specs []*ast.ImportSpec, used map[string]
 
 // dir returns the directory of a package in this module.
 func (imp *wireImporter) dir(path string) (string, bool) {
-	rel, ok := strings.CutPrefix(path+"/", imp.module+"/")
-	return filepath.Join(imp.root, filepath.FromSlash(rel)), ok && imp.module != ""
+	return moduleDir(imp.root, imp.module, path)
 }
 
 // importedAs returns the package of this module that a file knows by name.

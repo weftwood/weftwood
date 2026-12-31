@@ -39,6 +39,8 @@ does not rename:
 - fields whose name is also that of a form field, a value in the browser, or the column of
   a [query](database.md#queries). Give the field a `name:"..."`, `json:"..."` or `db:"..."`
   tag first, which keeps that name
+- a type with `//weft:form`, because generated names such as `InvoiceFormState` start with
+  its name
 - methods, packages, embedded types, and names that only a script declares
 - names that a generated file, another Go module or a file with errors uses
 

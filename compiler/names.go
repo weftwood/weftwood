@@ -45,6 +45,7 @@ type Names struct {
 	Router  []string // names that a route file must use
 	Props   []int    // offsets of the props that the router sets
 	Forms   []Form   // types whose fields are those of an HTML form or of the address
+	Made    []Made   // names that the compiler makes from those of a shared form
 	Islands []Island
 	Failed  *Diagnostic // the first error of a file with syntax errors, which has nothing else here
 }
@@ -55,6 +56,14 @@ type Names struct {
 type Form struct {
 	Type   string
 	Copies []string
+}
+
+// Made is a name in the generated code of a shared form, such as InvoiceFormState or
+// InvoiceFormLinesRow. It starts with the name of the form, and can have that of a
+// field with rows in it.
+type Made struct {
+	Name, Form string
+	Rows       string // the field, or ""
 }
 
 // PackageNames are the names of the .weft files of one Go package.
@@ -104,7 +113,26 @@ func ReadNames(dir string, read func(path string) ([]byte, error)) (*PackageName
 		}
 		p := newParser(path, src)
 		program := p.parse()
-		result.Files = append(result.Files, p.names(program, "", ""))
+		var forms []routeAction
+		if !p.failed() {
+			forms = p.planSharedForms(program)
+		}
+		imports, extra := p.writeSharedForms(forms)
+		names := p.names(program, imports, extra)
+		if names.Failed == nil {
+			for _, a := range forms {
+				names.Forms = append(names.Forms, a.names(sharedFormNames(a, compilerPrefix(p.src)).base)...)
+				for _, name := range append(a.generated(), a.bindName(), a.bindingName()) {
+					names.Made = append(names.Made, Made{Name: name, Form: a.form})
+				}
+				for _, f := range a.fields {
+					if f.kind == "rows" {
+						names.Made = append(names.Made, Made{a.rowsType(f), a.form, f.name}, Made{a.rowType(f), a.form, f.name})
+					}
+				}
+			}
+		}
+		result.Files = append(result.Files, names)
 	}
 	return result, nil
 }
@@ -144,11 +172,8 @@ func readRouteNames(root string, read func(string) ([]byte, error)) (*PackageNam
 			names.Forms = append(names.Forms, Form{Type: "Query"})
 		}
 		for _, action := range src.actions {
-			names.Forms = append(names.Forms, Form{action.form, []string{action.fieldsType, action.form + "FieldSet"}})
-			for _, f := range action.fields {
-				if f.kind == "rows" {
-					names.Forms = append(names.Forms, Form{f.row, []string{action.rowType(f), action.rowType(f) + "FieldSet"}})
-				}
+			if action.shared == "" {
+				names.Forms = append(names.Forms, action.names(action.form)...)
 			}
 		}
 		at, err := scopedNames([]byte(names.Go.Text), names.Router)
@@ -160,6 +185,17 @@ func readRouteNames(root string, read func(string) ([]byte, error)) (*PackageNam
 	}
 	result.Table, err = routeTable(pkg, tree)
 	return result, err
+}
+
+// names returns the form and its rows. base starts the names of its handles.
+func (a routeAction) names(base string) []Form {
+	forms := []Form{{a.form, []string{a.fieldsType, base + "FieldSet"}}}
+	for _, f := range a.fields {
+		if f.kind == "rows" {
+			forms = append(forms, Form{f.row, []string{a.rowType(f), base + f.name + "RowFieldSet"}})
+		}
+	}
+	return forms
 }
 
 // insert puts text at each of the offsets, which are in order.

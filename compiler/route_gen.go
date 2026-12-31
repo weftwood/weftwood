@@ -41,6 +41,7 @@ func generateRoutes(root string, compiled compileCache, check bool, report func(
 		fail(err)
 		return DevGenResult{}
 	}
+	forms := newFormPackages(root, os.ReadFile)
 	seen := make(map[string]string)
 	bad := false
 	var files []DevFile
@@ -57,7 +58,7 @@ func generateRoutes(root string, compiled compileCache, check bool, report func(
 			bad = true
 			continue
 		}
-		out, diags := compileRoute(src, root, pkg, data)
+		out, diags := compileRoute(src, root, pkg, data, forms)
 		for _, d := range diags {
 			report(d)
 		}
@@ -259,19 +260,23 @@ func routeTable(pkg string, tree routeTree) ([]byte, error) {
 				fmt.Fprintf(&out, "%q: %s%sSubmit,\n", action.selector, page.prefix(), action.form)
 			}
 			out.WriteString("},\n")
-			if slices.ContainsFunc(page.actions, routeAction.hasFiles) {
+			if slices.ContainsFunc(page.actions, func(a routeAction) bool { return a.shared != "" || a.hasFiles() }) {
 				out.WriteString("Uploads: map[string][]weftRouting.UploadField{\n")
 				for _, action := range page.actions {
-					if action.hasFiles() {
+					if action.shared != "" { // which can have files
+						fmt.Fprintf(&out, "%q: %s%sBinding.Uploads(),\n", action.selector, page.prefix(), action.form)
+					} else if action.hasFiles() {
 						fmt.Fprintf(&out, "%q: %s%sUploads,\n", action.selector, page.prefix(), action.form)
 					}
 				}
 				out.WriteString("},\n")
 			}
-			if slices.ContainsFunc(page.actions, func(a routeAction) bool { return a.maxFields() != 0 }) {
+			if slices.ContainsFunc(page.actions, func(a routeAction) bool { return a.shared != "" || a.maxFields() != 0 }) {
 				out.WriteString("FormFields: map[string]int{\n")
 				for _, action := range page.actions {
-					if n := action.maxFields(); n != 0 {
+					if action.shared != "" {
+						fmt.Fprintf(&out, "%q: %s%sBinding.MaxFields(),\n", action.selector, page.prefix(), action.form)
+					} else if n := action.maxFields(); n != 0 {
 						fmt.Fprintf(&out, "%q: %d,\n", action.selector, n)
 					}
 				}
