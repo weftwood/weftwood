@@ -121,7 +121,10 @@ func pageNumbers(page, pages int) []int {
 
 func pageLink(query url.Values, page int) string {
 	if page == 1 {
-		return tableLink(query, "page", "")
+		// Without other values, "?" would stay in the address.
+		if link := tableLink(query, "page", ""); link != "?" {
+			return link
+		}
 	}
 	return tableLink(query, "page", strconv.Itoa(page))
 }

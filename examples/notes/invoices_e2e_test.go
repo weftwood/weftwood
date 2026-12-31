@@ -2,16 +2,22 @@ package main
 
 import (
 	"context"
+	"io"
+	"maps"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/chromedp/cdproto/emulation"
+	"github.com/chromedp/cdproto/log"
 	"github.com/chromedp/chromedp"
 
 	"github.com/weftwood/weftwood/examples/notes/app"
+	"github.com/weftwood/weftwood/internal/navtest"
 )
 
 func TestE2EChromeInvoicesWithJS(t *testing.T) {
@@ -134,6 +140,79 @@ func TestE2EChromeInvoicesWithJS(t *testing.T) {
 		t.Fatalf("after Back: %d saved invoices, want 1", invoiceCount)
 	}
 	noProblems(t, b, "invoices with JS")
+}
+
+// The page has several forms, and none has an id. After an error or a new row, the focus
+// is in the form that was sent, not at an alert or [autofocus] elsewhere. A new row is
+// no error in the console, and it also appears if the app was deployed in the meantime.
+func TestE2EChromeInvoicesManyForms(t *testing.T) {
+	b := navtest.New(t, 60*time.Second)
+	setMotion(b, "reduce")
+	notes := newHandler()
+	srv := navtest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Del("Accept-Encoding")
+		rec := httptest.NewRecorder()
+		notes.ServeHTTP(rec, r)
+		body := strings.Replace(rec.Body.String(), ` id="new-invoice"`, "", 1)
+		before := `<form method="post"><p role="alert">Other</p></form>
+			<form method="post" action="/invoices"><input name="other" aria-label="Other" autofocus></form>`
+		if r.Method == http.MethodPost {
+			before = `<dialog open><form method="dialog"><button autofocus>Close</button></form></dialog>` + before
+		}
+		body = strings.Replace(body, "<h2>New invoice</h2>", before+"<h2>New invoice</h2>", 1)
+		maps.Copy(w.Header(), rec.Header())
+		w.Header().Del("Content-Length")
+		w.WriteHeader(rec.Code)
+		io.WriteString(w, body)
+	}))
+	server := httptest.NewServer(srv)
+	t.Cleanup(server.Close)
+	var failed atomic.Int32
+	chromedp.ListenTarget(b.Ctx, func(event any) {
+		if e, ok := event.(*log.EventEntryAdded); ok && strings.Contains(e.Entry.URL, app.Path.Invoices()) {
+			failed.Add(1)
+		}
+	})
+	b.Run(log.Enable())
+	b.Load(server.URL + app.Path.Invoices())
+	b.Mark()
+	focus := func(step, want string) {
+		t.Helper()
+		var got string
+		b.Eval(`document.activeElement.name || document.activeElement.outerHTML.slice(0, 80)`, &got)
+		if got != want || !b.Marked() {
+			t.Fatalf("%s: the focus is at %s, want %s; marked %v", step, got, want, b.Marked())
+		}
+	}
+
+	b.Run(chromedp.SendKeys(`input[name="lines.0.name"]`, "sold out", chromedp.ByQuery),
+		chromedp.SendKeys(`input[name="lines.0.qty"]`, "4", chromedp.ByQuery))
+	b.Do(chromedp.Click(`button[value="add:lines"]`, chromedp.ByQuery))
+	focus("a new row", "lines.1.name")
+	b.Do(chromedp.Click(`button[value="remove:lines:1"]`, chromedp.ByQuery))
+	focus("a removed row", "lines.0.name")
+	if n := failed.Load(); n != 0 {
+		t.Errorf("adding and removing a row logged %d errors", n)
+	}
+	b.Run(chromedp.SendKeys(`input[name="customer"]`, "Acme Co", chromedp.ByQuery))
+	b.Do(chromedp.Click(`input[name="customer"]`, chromedp.ByQuery), chromedp.KeyEvent("\r"))
+	focus("an error", "lines.0.name")
+	if failed.Load() == 0 {
+		t.Error("the error of a form is not in the console, so this test sees none")
+	}
+
+	// A new version is deployed while the page is open.
+	srv.Skew(true)
+	b.Do(chromedp.Click(`button[value="add:lines"]`, chromedp.ByQuery))
+	focus("a new row after a deploy", "lines.1.name")
+	var typed string
+	b.Eval(`document.querySelector('[name="customer"]').value + ", " + document.querySelector('[name="lines.0.name"]').value`, &typed)
+	if typed != "Acme Co, sold out" {
+		t.Errorf("after a deploy, the form holds %q", typed)
+	}
+	b.Run(chromedp.Click(`nav a[href="`+app.Path.About()+`"]`, chromedp.ByQuery))
+	b.WaitJS(`location.pathname === "/about" && document.readyState === "complete" && !globalThis.__weftProbe`)
+	noProblems(t, b, "many forms")
 }
 
 func TestE2EChromeInvoicesNoJS(t *testing.T) {

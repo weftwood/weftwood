@@ -684,6 +684,7 @@ component Page(form FormState) {
 back with one row more or less. Everything that people typed stays, except passwords and
 chosen files, and the cursor moves to the new row. Nothing is checked or saved: neither
 `Validate` nor the action runs. Layout loaders do run, so that their access checks hold.
+The answer is a `200`, as nothing is wrong.
 Enter in a text field still saves the form.
 
 A new form shows `minrows` empty rows, and `form.WithInitial` fills in the rows you have.

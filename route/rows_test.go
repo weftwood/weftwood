@@ -1,6 +1,7 @@
 package route
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -167,6 +168,42 @@ func TestRowFormLimits(t *testing.T) {
 		h.ServeHTTP(w, r)
 		if w.Code != tc.status || (saved == 1) != (tc.status == http.StatusSeeOther) {
 			t.Errorf("%s with %.30s…: status %d, saved %d; want %d", tc.path, tc.body, w.Code, saved, tc.status)
+		}
+	}
+}
+
+// A page that is shown again with a row more or less has no errors. As after a 422,
+// the browser may keep it, so that Back does not ask to send the form again.
+func TestRowFormStatus(t *testing.T) {
+	page := Stage{Prepare: func(r *http.Request, d *Document) (View, error) {
+		switch r.URL.Query().Get("page") {
+		case "secret":
+			CacheControl(r, NoStore)
+		case "fails":
+			return View{}, errors.New("page failed")
+		}
+		return markup("<p>Form</p>").Prepare(r, d)
+	}}
+	h := New(Options{}, []Endpoint{{Pattern: "/rows", Page: page, FormFields: map[string]int{"": 320}, Actions: map[string]Action{
+		"": func(*http.Request, url.Values) (any, error) { return "shown again", nil },
+	}}}, Endpoint{})
+	for _, tc := range []struct {
+		path, body string
+		status     int
+		cache      string
+	}{
+		{"/rows", "_weft_row=add%3Alines", http.StatusOK, PrivateNoCache},
+		{"/rows", "_weft_row=remove%3Alines%3A0", http.StatusOK, PrivateNoCache},
+		{"/rows", "lines.0.name=", http.StatusUnprocessableEntity, PrivateNoCache},
+		{"/rows?page=secret", "_weft_row=add%3Alines", http.StatusOK, NoStore},
+		{"/rows?page=fails", "_weft_row=add%3Alines", http.StatusInternalServerError, NoStore},
+	} {
+		r := httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader(tc.body))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if cache := w.Header().Get("Cache-Control"); w.Code != tc.status || cache != tc.cache || w.Header().Get("ETag") != "" {
+			t.Errorf("%s with %s: status %d, headers %v; want %d, %s", tc.path, tc.body, w.Code, w.Header(), tc.status, tc.cache)
 		}
 	}
 }

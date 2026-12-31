@@ -106,7 +106,7 @@ when:
 
 - Every `Later` settles within 20 ms.
 - The request method is `HEAD` or anything other than `GET`.
-- The response is a `422` form re-render or an error page (`4xx`/`5xx`).
+- The response is a form re-render after a `POST` or an error page (`4xx`/`5xx`).
 - The author set a public/shared `Cache-Control` (such as `route.Public(...)`,
   `s-maxage`, or bare `max-age`) or their own `ETag`.
 - The request has the `?weft-late=wait` query parameter.

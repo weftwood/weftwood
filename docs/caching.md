@@ -14,7 +14,7 @@ When a route does not set `Cache-Control` via `route.CacheControl` or
 | Response | Default `Cache-Control` | `ETag` / `304` |
 | --- | --- | --- |
 | `200` `GET` / `HEAD` page render | `private, no-cache` | Yes |
-| `422` form validation re-render | `private, no-cache` | No |
+| `422` form validation re-render, `200` after `weft:add` or `weft:remove` | `private, no-cache` | No |
 | `4xx` / `5xx` boundaries and fallbacks | `no-store` | No |
 | Redirects (`route.Redirect`, action PRG `303`, trailing-slash `308`) | `no-store` | No |
 | `405` Method Not Allowed, `400`/`413`/`415` form protocol errors | `no-store` | No |
@@ -52,7 +52,7 @@ Redirects (especially login redirects and action PRG `303` responses) and
 `no-store` prevents stale redirects and transient error responses from sticking
 in browsers or proxies.
 
-The `422` form re-render is the exception: it uses `private, no-cache` without
+The form re-render after a `POST` is the exception: it uses `private, no-cache` without
 an `ETag`. It answers a POST, which shared caches never reuse, and `no-store`
 would make Back after a corrected submission show the browser's "Confirm Form
 Resubmission" page instead of the form. Secret fields are never echoed into the

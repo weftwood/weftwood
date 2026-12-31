@@ -58,6 +58,23 @@ func TestSortHeader(t *testing.T) {
 	}
 }
 
+// "?" would stay in the address, and an empty link would keep the page number.
+func TestPaginationFirstPage(t *testing.T) {
+	for address, want := range map[string]string{
+		"page=2":                 "?page=1",
+		"page=2&action=edit":     "?page=1", // the page of a form with errors
+		"page=2&sort=amount&q=a": "?q=a&amp;sort=amount",
+	} {
+		var b strings.Builder
+		if err := components.Pagination(&b, components.PaginationProps{Page: 2, Pages: 2, Query: query(t, address)}, nil); err != nil {
+			t.Fatal(err)
+		}
+		if n := strings.Count(b.String(), `href="`+want+`"`); n != 2 {
+			t.Errorf("%s: %d links to %s, want 2 (Previous and 1): %s", address, n, want, b.String())
+		}
+	}
+}
+
 func TestPagination(t *testing.T) {
 	for _, test := range []struct {
 		page        string

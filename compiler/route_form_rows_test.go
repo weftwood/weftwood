@@ -389,7 +389,7 @@ func TestRowsHTTPAndWebtest(t *testing.T) {
 		"lines.0.pin":       {"topsecret"},
 	})
 	body = rec.Body.String()
-	if rec.Code != 422 || validateHits != 0 || submitHits != 0 {
+	if rec.Code != 200 || validateHits != 0 || submitHits != 0 {
 		t.Fatalf("add row: %d v=%d a=%d", rec.Code, validateHits, submitHits)
 	}
 	if !strings.Contains(body, #name="lines.0.qty"#) || !strings.Contains(body, #value="abc"#) ||
@@ -414,7 +414,7 @@ func TestRowsHTTPAndWebtest(t *testing.T) {
 		"lines.2.paid":      {"on"},
 	})
 	body = rec.Body.String()
-	if rec.Code != 422 || validateHits != 0 || submitHits != 0 ||
+	if rec.Code != 200 || validateHits != 0 || submitHits != 0 ||
 		strings.Contains(body, #value="Middle"#) || !strings.Contains(body, #value="Last"#) ||
 		!strings.Contains(body, #value="oops"#) || !strings.Contains(body, #name="lines.1.paid"#) || !strings.Contains(body, " checked>") {
 		t.Fatalf("remove middle: %s", body)
@@ -436,7 +436,7 @@ func TestRowsHTTPAndWebtest(t *testing.T) {
 			v.Set("lines.2.qty", "3")
 		}
 		rec = post("/", v)
-		if rec.Code != 422 || validateHits != 0 || submitHits != 0 {
+		if rec.Code != 200 || validateHits != 0 || submitHits != 0 {
 			t.Fatalf("forged %q: %d v=%d a=%d", forged, rec.Code, validateHits, submitHits)
 		}
 		if forged == "add:lines" && strings.Contains(rec.Body.String(), #name="lines.3.name"#) {
@@ -500,7 +500,7 @@ func TestRowsHTTPAndWebtest(t *testing.T) {
 		"flags.0.label":     {"Old"},
 	})
 	body = rec.Body.String()
-	if rec.Code != 422 || !strings.Contains(body, #value="add:flags" formnovalidate autofocus#) {
+	if rec.Code != 200 || !strings.Contains(body, #value="add:flags" formnovalidate autofocus#) {
 		t.Fatalf("remove last flag autofocus: %d %s", rec.Code, body)
 	}
 

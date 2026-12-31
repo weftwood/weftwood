@@ -34,6 +34,7 @@ func TestE2EChromeFiles(t *testing.T) {
 	}{
 		{"download attribute", ``, true},
 		{"plain link", `a.removeAttribute("download")`, false},
+		{"without enhanced navigation", `a.removeAttribute("download"); a.dataset.weftNav = "off"`, false},
 		{"plain link after resting on it", `a.removeAttribute("download")`, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -42,7 +43,10 @@ func TestE2EChromeFiles(t *testing.T) {
 			b.Load(server.URL + about)
 			b.Do(click(notes))
 			b.Mark()
-			b.Eval(`{ const a = document.querySelector('a[href="`+file+`"]'); `+tc.setup+`; true }`, nil)
+			// The link is in a menu in a dialog. The page stays, and so does the dialog, but the menu closes.
+			b.Eval(`{ const a = document.querySelector('a[href="`+file+`"]'); `+tc.setup+`;
+				const box = document.createElement("dialog"), m = document.createElement("div"); m.popover = "auto";
+				a.replaceWith(box); box.append(m); m.append(a); box.showModal(); m.showPopover(); true }`, nil)
 			loads := srv.Count("load", file)
 			if tc.hover {
 				hover(b, `a[href="`+file+`"]`)
@@ -58,6 +62,12 @@ func TestE2EChromeFiles(t *testing.T) {
 			}
 			if n := srv.Count("load", file) - loads; n != 1 {
 				t.Errorf("the browser asked for the file %d times", n)
+			}
+			var open string
+			b.Eval(`{ const box = document.querySelector("dialog:modal"), menus = document.querySelectorAll(":popover-open").length;
+				box?.close(); (box ? "dialog" : "no dialog") + ", menus: " + menus }`, &open)
+			if open != "dialog, menus: 0" {
+				t.Errorf("still open: %s", open)
 			}
 			if !b.Marked() || b.Location() != server.URL+notes {
 				t.Errorf("at %s, marked %v", b.Location(), b.Marked())

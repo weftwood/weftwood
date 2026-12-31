@@ -162,8 +162,8 @@ test("keeps layout DOM node while moving aria-current across pages, Back, Forwar
   assert.equal(docs.getAttribute("aria-current"), "page");
   assert.equal(bench.getAttribute("aria-current"), null);
 
-  // 422 re-render without errors (e.g. adding or removing a form row) focuses [autofocus]
-  responses.set("/docs", { status: 422, html: pageHTML("Docs", { docs: "page" }, `<form><input name="lines.0.name"><input name="lines.1.name" autofocus></form>`) });
+  // A form with a row more or less (200) focuses [autofocus]
+  responses.set("/docs", { status: 200, html: pageHTML("Docs", { docs: "page" }, `<form><input name="lines.0.name"><input name="lines.1.name" autofocus></form>`) });
   let runRow;
   const evRow = {
     destination: entries[0],
@@ -177,7 +177,51 @@ test("keeps layout DOM node while moving aria-current across pages, Back, Forwar
     intercept({ handler }) { runRow = handler; },
   };
   for (const fn of listeners) fn(evRow);
-  assert.ok(runRow, "422 row navigation was not intercepted");
+  assert.ok(runRow, "row navigation was not intercepted");
   await runRow();
   assert.equal(document.activeElement?.getAttribute("name"), "lines.1.name");
+});
+
+// Sends form as onSubmit's caller would, and answers with status and mainHTML.
+async function send(form, status, mainHTML) {
+  responses.set("/docs", { status, html: pageHTML("Docs", { docs: "page" }, mainHTML) });
+  let run;
+  for (const fn of listeners) fn({
+    destination: entries[0], signal: new AbortController().signal, navigationType: "push", canIntercept: true,
+    hashChange: false, downloadRequest: null, sourceElement: form.querySelector("button"), formData: new FormData(),
+    intercept({ handler }) { run = handler; },
+  });
+  await run();
+  return document.activeElement.id;
+}
+
+test("after a form is shown again, the focus is in the form that was sent", async () => {
+  const main = document.querySelector("main");
+  const other = `<p role="alert">Other</p><form method="post" action="/docs?action=pay"><input id="other" autofocus></form>`;
+  const toast = `<dialog open><form method="dialog"><button id="toast" autofocus></button></form></dialog>`;
+  const form = (id, inner, attrs = 'action="/docs"') => `<form method="post" ${attrs}><input type="hidden" name="id"><input id="${id}" ${inner}><button></button></form>`;
+  const bad = 'aria-invalid="true"';
+  const show = (html) => {
+    const range = document.createRange();
+    main.querySelectorAll(":scope > *").forEach((e) => e.remove());
+    main.lastChild.before(range.createContextualFragment(html));
+  };
+  for (const [name, status, before, after, want] of [
+    ["errors", 422, other + form("a", ""), toast + other + form("a", bad), "a"],
+    ["a new row", 200, other + form("a", ""), toast + other + form("a", "autofocus"), "a"],
+    ["the second of two forms with the same address", 422, form("a", "") + form("b", ""), form("a", "autofocus") + form("b", bad), "b"],
+    ["a form without an address", 422, form("a", "", ""), toast + form("a", bad, ""), "a"],
+    ["a form with an id in a new place", 422, form("a", "", 'action="/docs" id="f"'), form("b", bad) + form("a", bad, 'action="/docs" id="f"'), "a"],
+    ["a form that has another address now", 422, form("a", ""), form("a", bad, 'action="/docs?x=1"'), "a"],
+  ]) {
+    show(before);
+    const forms = main.querySelectorAll("form");
+    assert.equal(await send(forms[forms.length - 1], status, after), want, name);
+  }
+
+  // Another page, such as an error page, gets the focus at its heading, as after a link.
+  for (const status of [403, 404, 500]) {
+    show(other + form("a", ""));
+    assert.equal(await send(main.querySelector("form"), status, `<p role="alert">Sorry</p><h1 id="title">Error</h1>`), "title", String(status));
+  }
 });
