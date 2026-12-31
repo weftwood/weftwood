@@ -256,7 +256,15 @@ func (b *backends) start(cmd *exec.Cmd, addr, manifest string) (*child, error) {
 		// The leader can exit before its descendants. Close the group before
 		// waiting to read the last bytes of its output.
 		_ = execgroup.Kill(cmd.Process)
-		_ = read.SetReadDeadline(time.Now().Add(250 * time.Millisecond))
+		if read.SetReadDeadline(time.Now().Add(250*time.Millisecond)) != nil {
+			// Pipes on Windows have no deadline, and there a descendant can still
+			// run and keep the pipe open.
+			select {
+			case <-copied:
+			case <-time.After(250 * time.Millisecond):
+				read.Close()
+			}
+		}
 		<-copied
 		var result failure
 		if crashed {

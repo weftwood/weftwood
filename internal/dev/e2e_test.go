@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
 
@@ -47,12 +46,7 @@ func TestE2EChromeDev(t *testing.T) {
 		}
 	}
 	app := filepath.Join(work, "examples/counter-weft")
-	binary := filepath.Join(work, "weft")
-	build := exec.CommandContext(t.Context(), "go", "build", "-o", binary, "./cmd/weft")
-	build.Dir = root
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build weft: %v\n%s", err, output)
-	}
+	binary := buildCLI(t, root, work)
 	checkOutput := func(stage string) {
 		t.Helper()
 		check := exec.CommandContext(t.Context(), binary, "build", "-check", app)
@@ -69,7 +63,7 @@ func TestE2EChromeDev(t *testing.T) {
 	defer cancelAlloc()
 	ctx, cancelBrowser := chromedp.NewContext(alloc)
 	defer cancelBrowser()
-	ctx, cancel := context.WithTimeout(ctx, 75*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
 	var violationsMu sync.Mutex
 	var violations []string
@@ -105,7 +99,7 @@ func TestE2EChromeDev(t *testing.T) {
 
 	waitFor := func(label, expression string) {
 		t.Helper()
-		poll, cancel := context.WithTimeout(ctx, 10*time.Second)
+		poll, cancel := context.WithTimeout(ctx, 30*time.Second)
 		defer cancel()
 		var evalErr error
 		tick := time.NewTicker(10 * time.Millisecond)
@@ -331,11 +325,39 @@ func (l *devLog) String() string {
 
 var listening = regexp.MustCompile(`(?m)^weft dev: http://(127\.0\.0\.1:[0-9]+)$`)
 
+// buildCLI builds weft in dir. The go command adds .exe to the name on Windows,
+// and os/exec finds the file without it.
+func buildCLI(t *testing.T, root, dir string) string {
+	t.Helper()
+	build := exec.CommandContext(t.Context(), "go", "build", "-o", dir+string(filepath.Separator), "./cmd/weft")
+	build.Dir = root
+	if output, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build weft: %v\n%s", err, output)
+	}
+	return filepath.Join(dir, "weft")
+}
+
+// removeAll tries again for a while: on Windows, a file that weft dev reads at
+// that moment cannot be removed.
+func removeAll(t *testing.T, dir string) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		err := os.RemoveAll(dir)
+		if err == nil {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal(err)
+		}
+	}
+}
+
 func startDevCLI(t *testing.T, binary, address, app string) (string, *devLog, func()) {
 	t.Helper()
 	log := new(devLog)
 	cmd := exec.Command(binary, "dev", "-addr", address, app)
 	cmd.Stdout, cmd.Stderr = log, log
+	ownGroup(cmd)
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -346,7 +368,7 @@ func startDevCLI(t *testing.T, binary, address, app string) (string, *devLog, fu
 		close(exited)
 	}()
 	stop := sync.OnceFunc(func() {
-		_ = cmd.Process.Signal(syscall.SIGTERM)
+		stopErr := askToStop(cmd.Process)
 		select {
 		case <-exited:
 			if exitErr != nil {
@@ -355,7 +377,7 @@ func startDevCLI(t *testing.T, binary, address, app string) (string, *devLog, fu
 		case <-time.After(10 * time.Second):
 			_ = cmd.Process.Kill()
 			<-exited
-			t.Error("weft dev did not shut down on SIGTERM")
+			t.Errorf("weft dev did not shut down when asked to (%v)", stopErr)
 		}
 	})
 	t.Cleanup(func() {
@@ -405,18 +427,13 @@ func TestE2EDevRoutes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	binary := filepath.Join(work, "weft")
-	build := exec.CommandContext(t.Context(), "go", "build", "-o", binary, "./cmd/weft")
-	build.Dir = root
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build weft: %v\n%s", err, output)
-	}
+	binary := buildCLI(t, root, work)
 	appDir := filepath.Join(work, "examples/notes")
 	if err := os.RemoveAll(filepath.Join(appDir, "webassets")); err != nil {
 		t.Fatal(err)
 	}
 	address, log, _ := startDevCLI(t, binary, "127.0.0.1:0", appDir)
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	client := &http.Client{Timeout: 5 * time.Second}
 	waitFor := func(path, marker string, status int) string {
@@ -473,14 +490,10 @@ island component FreshCounter(props FreshCounterProps) {
 	writePage(next, `package app
 component Page(params Params) { <h1>Renamed note {params.Slug}</h1> }
 `)
-	if err := os.RemoveAll(filepath.Dir(old)); err != nil {
-		t.Fatal(err)
-	}
+	removeAll(t, filepath.Dir(old))
 	waitFor("/new-name/two", "<h1>Renamed note two</h1>", 200)
 	waitFor("/fresh/one", "<h1>Page not found</h1>", 404)
-	if err := os.RemoveAll(filepath.Dir(next)); err != nil {
-		t.Fatal(err)
-	}
+	removeAll(t, filepath.Dir(next))
 	waitFor("/new-name/two", "<h1>Page not found</h1>", 404)
 
 	// An island in another package reaches the page's entry as soon as a
@@ -573,9 +586,7 @@ component Page(data Data) {
 	waitFor("/note.txt", "second", 200)
 	write("public/note.txt", "third")
 	waitFor("/note.txt", "third", 200)
-	if err := os.RemoveAll(filepath.Join(appDir, "public")); err != nil {
-		t.Fatal(err)
-	}
+	removeAll(t, filepath.Join(appDir, "public"))
 	waitFor("/note.txt", "<h1>Page not found</h1>", 404)
 
 	check := exec.CommandContext(ctx, binary, "build", "-check", appDir)

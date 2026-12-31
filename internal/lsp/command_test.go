@@ -12,6 +12,24 @@ import (
 	"github.com/weftwood/weftwood/compiler"
 )
 
+func TestVetLine(t *testing.T) {
+	for line, want := range map[string]string{
+		"vet: other/other.go:3:9: undefined: G":           "other/other.go",
+		`vet.exe: other\other.go:3:9: undefined: G`:       `other\other.go`,
+		`C:\app\page.weft:3:9: undefined: G`:              `C:\app\page.weft`,
+		"./main.go:3:9: result of fmt.Sprint is not used": "./main.go",
+		"# example.com/app/other":                         "",
+	} {
+		got := ""
+		if m := vetLine.FindStringSubmatch(line); m != nil {
+			got = m[1]
+		}
+		if got != want {
+			t.Errorf("%s: file %q, want %q", line, got, want)
+		}
+	}
+}
+
 func TestCheck(t *testing.T) {
 	if testing.Short() {
 		t.Skip("compiles an app's imports")
@@ -43,6 +61,10 @@ func TestCheck(t *testing.T) {
 	}
 	check := func(want ...string) {
 		t.Helper()
+		for i, line := range want {
+			file, rest, _ := strings.Cut(line, ":")
+			want[i] = filepath.FromSlash(file) + ":" + rest
+		}
 		var out, errs bytes.Buffer
 		status := Check([]string{"-json", dir}, &out, &errs)
 		if (status != 0) != (len(want) != 0) || errs.Len() != 0 {

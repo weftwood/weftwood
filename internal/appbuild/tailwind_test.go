@@ -120,8 +120,17 @@ func TestEnsureExecutableLeavesExecutableAlone(t *testing.T) {
 	if err := ensureExecutable(plain); err != nil {
 		t.Fatal(err)
 	}
-	if info, _ := os.Stat(plain); info.Mode().Perm() != 0o755 {
-		t.Fatalf("mode = %v, want 0755", info.Mode().Perm())
+	// Windows has no permission to execute, so compare with a file that has all of 0o755.
+	model := filepath.Join(dir, "model")
+	if err := os.WriteFile(model, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(model, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	want, _ := os.Stat(model)
+	if info, _ := os.Stat(plain); info.Mode() != want.Mode() {
+		t.Fatalf("mode = %v, want %v", info.Mode(), want.Mode())
 	}
 	// 0o711 is executable for everyone; a chmod would rewrite it to 0o755.
 	exe := filepath.Join(dir, "exe")
@@ -131,10 +140,11 @@ func TestEnsureExecutableLeavesExecutableAlone(t *testing.T) {
 	if err := os.Chmod(exe, 0o711); err != nil { // defeat the umask
 		t.Fatal(err)
 	}
+	want, _ = os.Stat(exe)
 	if err := ensureExecutable(exe); err != nil {
 		t.Fatal(err)
 	}
-	if info, _ := os.Stat(exe); info.Mode().Perm() != 0o711 {
-		t.Fatalf("mode = %v, want an untouched 0711", info.Mode().Perm())
+	if info, _ := os.Stat(exe); info.Mode() != want.Mode() {
+		t.Fatalf("mode = %v, want an untouched %v", info.Mode(), want.Mode())
 	}
 }

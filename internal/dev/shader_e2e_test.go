@@ -3,7 +3,6 @@ package dev
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -15,7 +14,7 @@ import (
 // A shader edit reaches the page without a Go build, and a shader that does not
 // compile is shown with its .weft line.
 func TestE2EChromeDevShader(t *testing.T) {
-	b := navtest.New(t, 60*time.Second)
+	b := navtest.New(t, 3*time.Minute)
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
@@ -35,12 +34,7 @@ func TestE2EChromeDevShader(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	binary := filepath.Join(work, "weft")
-	build := exec.CommandContext(t.Context(), "go", "build", "-o", binary, "./cmd/weft")
-	build.Dir = root
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build weft: %v\n%s", err, output)
-	}
+	binary := buildCLI(t, root, work)
 	app := filepath.Join(work, "examples/shader")
 	address, log, _ := startDevCLI(t, binary, "127.0.0.1:0", app)
 

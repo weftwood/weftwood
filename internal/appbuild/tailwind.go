@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/weftwood/weftwood/internal/atomicfile"
 	"github.com/weftwood/weftwood/internal/execgroup"
 )
 
@@ -111,7 +112,7 @@ func installTailwind(ctx context.Context, client *http.Client, release, dir stri
 	if got := hex.EncodeToString(hash.Sum(nil)); got != binary.sha256 {
 		return "", fmt.Errorf("Tailwind SHA-256 mismatch for %s: got %s, expected %s", binary.name, got, binary.sha256)
 	}
-	if err := os.Rename(file.Name(), target); err != nil {
+	if err := atomicfile.Rename(file.Name(), target); err != nil {
 		return "", err
 	}
 	return target, nil

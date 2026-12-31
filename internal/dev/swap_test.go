@@ -2,7 +2,6 @@ package dev
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -11,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -181,11 +181,67 @@ func TestProxySwapStress(t *testing.T) {
 		default:
 			t.Errorf("child %d still has a running waiter", p.cmd.Process.Pid)
 		}
-		if p.cmd.ProcessState == nil || !errors.Is(p.cmd.Process.Signal(os.Kill), os.ErrProcessDone) {
-			t.Errorf("child %d was not reaped", p.cmd.Process.Pid)
+		if p.cmd.ProcessState == nil {
+			t.Errorf("child %d has no exit state", p.cmd.Process.Pid)
 		}
-		checkProcessGroup(t, p.cmd.Process.Pid)
+		checkReaped(t, p.cmd.Process)
 	}
+}
+
+// An app can start programs that keep its output open. They must not keep weft
+// dev from stopping.
+func TestStopWithDescendant(t *testing.T) {
+	const key = "WEFT_TEST_DESCENDANT"
+	role, file, _ := strings.Cut(os.Getenv(key), "|")
+	switch role {
+	case "app":
+		cmd := exec.Command(os.Args[0], "-test.run=^TestStopWithDescendant$")
+		cmd.Env = append(os.Environ(), key+"=helper|"+file)
+		cmd.Stderr = os.Stderr
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Minute)
+		return
+	case "helper":
+		fmt.Fprintln(os.Stderr, "helper runs")
+		for range 1000 { // until the test removes the file
+			if _, err := os.Stat(file); err != nil {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		return
+	}
+
+	file = filepath.Join(t.TempDir(), "run")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out devLog
+	pool := newBackends(newEvents(), log.New(&out, "", 0))
+	cmd := exec.Command(os.Args[0], "-test.run=^TestStopWithDescendant$")
+	cmd.Env = append(os.Environ(), key+"=app|"+file)
+	p, err := pool.start(cmd, "127.0.0.1:0", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(10 * time.Second); !strings.Contains(out.String(), "helper runs"); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("the helper did not start: %s", out.String())
+		}
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	stopped := make(chan struct{})
+	go func() { p.stop(ctx); close(stopped) }()
+	select {
+	case <-stopped:
+	case <-time.After(5 * time.Second):
+		t.Error("the output of the helper keeps the app from stopping")
+	}
+	removeAll(t, file)
+	<-p.done
 }
 
 func containsLog(data any, part string) bool {

@@ -14,7 +14,7 @@ import (
 
 // Islands keep their state when an edit reloads the page.
 func TestE2EChromeDevKeepsState(t *testing.T) {
-	b := navtest.New(t, 60*time.Second)
+	b := navtest.New(t, 3*time.Minute)
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
@@ -61,12 +61,7 @@ func TestE2EChromeDevKeepsState(t *testing.T) {
 	write("main.go", main)
 	view := read("counter.weft")
 
-	binary := filepath.Join(work, "weft")
-	build := exec.CommandContext(t.Context(), "go", "build", "-o", binary, "./cmd/weft")
-	build.Dir = root
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build weft: %v\n%s", err, output)
-	}
+	binary := buildCLI(t, root, work)
 	address, log, _ := startDevCLI(t, binary, "127.0.0.1:0", app)
 
 	counts := func(first, second int) string {

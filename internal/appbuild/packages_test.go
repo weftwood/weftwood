@@ -3,6 +3,8 @@ package appbuild
 import (
 	"bytes"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -44,5 +46,12 @@ func TestImportedStyles(t *testing.T) {
 	cfg.JS["map"] = js{Path: "map.js", Deferred: true}
 	if _, _, err := prepareAssets(t.Context(), dir, cfg, &log); err == nil || !strings.Contains(err.Error(), `deferred entry "map" imports CSS`) {
 		t.Errorf("deferred entry: %v", err)
+	}
+}
+
+func writeWatchFile(t *testing.T, dir, name, content string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
 	}
 }
