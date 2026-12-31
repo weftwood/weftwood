@@ -122,7 +122,7 @@
     },
     "components/table.weft": {
       "component": "table",
-      "sha256": "f5b9dc6fb5808ec4ef8258e281dcef1702bbf9dea5187ce78bce35e6ba7d65b9",
+      "sha256": "44f9728e4e7e89ad66727a8d7d45e8d70b49f832e41064940479ed94b218a799",
       "registryVersion": "0.10.0",
       "source": "github.com/weftwood/weftwood/ui/registry/table.weft.tmpl",
       "license": "MIT"

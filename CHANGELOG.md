@@ -3,6 +3,17 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
+## Unreleased
+
+To upgrade: run `weft update` and `weft build`, and deploy your app again. Your code needs
+no changes.
+
+**New**
+
+- In the UI kit, a [table](docs/ui.md#tables) can start from high to low, such as newest
+  first: use `TableSortDesc` in place of `TableSort`. If the page has a `Query`, give its
+  `Dir` the tags `default:"desc" oneof:"asc desc"`.
+
 ## v0.10.0
 
 To upgrade: run `go get github.com/weftwood/weftwood@v0.10.0`, `weft update` and

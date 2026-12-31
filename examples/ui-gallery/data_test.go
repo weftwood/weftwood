@@ -1,13 +1,16 @@
 package main
 
 import (
+	"html"
 	"io"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
 
 	"github.com/weftwood/weftwood/examples/ui-gallery/components"
 	"github.com/weftwood/weftwood/render"
+	"github.com/weftwood/weftwood/route"
 )
 
 func query(t *testing.T, raw string) url.Values {
@@ -31,6 +34,117 @@ func TestTableSort(t *testing.T) {
 		if got := components.TableSort(query(t, raw), "id", "amount"); got.Column != want.Column || got.Desc != want.Desc {
 			t.Errorf("TableSort(%q) = %q, %v, want %q, %v", raw, got.Column, got.Desc, want.Column, want.Desc)
 		}
+	}
+}
+
+func TestTableSortDesc(t *testing.T) {
+	for raw, want := range map[string]components.TableSorting{
+		"":                         {Column: "id", Desc: true},
+		"dir=asc":                  {Column: "id"},
+		"dir=desc":                 {Column: "id", Desc: true},
+		"sort=amount":              {Column: "amount", Desc: true}, // route.QueryValues leaves out the default direction
+		"sort=amount&dir=asc":      {Column: "amount"},
+		"sort=amount&dir=sideways": {Column: "amount", Desc: true},
+		"sort=password&dir=asc":    {Column: "id"},
+	} {
+		if got := components.TableSortDesc(query(t, raw), "id", "amount"); got.Column != want.Column || got.Desc != want.Desc {
+			t.Errorf("TableSortDesc(%q) = %q, %v, want %q, %v", raw, got.Column, got.Desc, want.Column, want.Desc)
+		}
+	}
+}
+
+type ascQuery struct {
+	Q    string
+	Sort string `default:"date" oneof:"date customer amount"`
+	Dir  string `oneof:"desc"`
+	Page int    `default:"1" min:"1"`
+}
+
+type descQuery struct {
+	Q    string
+	Sort string `default:"date" oneof:"date customer amount"`
+	Dir  string `default:"desc" oneof:"asc desc"`
+	Page int    `default:"1" min:"1"`
+}
+
+// The order of the rows, aria-sort and the next click on each header agree at every address
+// that people can type, and at all those that clicks lead to from there.
+func TestSortClicks(t *testing.T) {
+	columns := []string{"date", "customer", "amount"}
+	type order struct {
+		column string
+		desc   bool
+	}
+	// Each load returns the order that the loader sorts by, and the Sort for the headers.
+	plain := func(sort func(url.Values, ...string) components.TableSorting) func(string) (order, components.TableSorting) {
+		return func(address string) (order, components.TableSorting) {
+			s := sort(httptest.NewRequest("GET", address, nil).URL.Query(), columns...)
+			return order{s.Column, s.Desc}, s
+		}
+	}
+	for _, test := range []struct {
+		name  string
+		start order
+		load  func(address string) (order, components.TableSorting)
+	}{
+		{"TableSort, plain", order{"date", false}, plain(components.TableSort)},
+		{"TableSort, typed", order{"date", false}, func(address string) (order, components.TableSorting) {
+			q := route.ReadQuery[ascQuery](httptest.NewRequest("GET", address, nil))
+			return order{q.Sort, q.Dir == "desc"}, components.TableSort(route.QueryValues(q), columns...)
+		}},
+		{"TableSortDesc, plain", order{"date", true}, plain(components.TableSortDesc)},
+		{"TableSortDesc, typed", order{"date", true}, func(address string) (order, components.TableSorting) {
+			q := route.ReadQuery[descQuery](httptest.NewRequest("GET", address, nil))
+			return order{q.Sort, q.Dir == "desc"}, components.TableSortDesc(route.QueryValues(q), columns...)
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got, _ := test.load("/?q=a"); got != test.start {
+				t.Errorf("starts with %v, want %v", got, test.start)
+			}
+			var addresses []string
+			for _, sort := range []string{"", "&sort=", "&sort=date", "&sort=customer", "&sort=amount", "&sort=password"} {
+				for _, dir := range []string{"", "&dir=", "&dir=asc", "&dir=desc", "&dir=DESC", "&dir=sideways", "&dir=asc&dir=desc"} {
+					addresses = append(addresses, "/?q=a&page=3"+sort+dir)
+				}
+			}
+			seen := map[string]bool{}
+			for len(addresses) > 0 {
+				address := addresses[0]
+				addresses = addresses[1:]
+				if seen[address] {
+					continue
+				}
+				seen[address] = true
+				rows, sort := test.load(address)
+				for _, column := range columns {
+					var b strings.Builder
+					if err := components.SortHeader(&b, components.SortHeaderProps{Column: column, Sort: sort}, nil); err != nil {
+						t.Fatal(err)
+					}
+					state, after := "none", order{column, false}
+					if column == rows.column {
+						state, after.desc = "ascending", !rows.desc
+						if rows.desc {
+							state = "descending"
+						}
+					}
+					if !strings.Contains(b.String(), `aria-sort="`+state+`"`) {
+						t.Errorf("%s: rows by %v, want %s for %s: %s", address, rows, state, column, b.String())
+					}
+					_, href, _ := strings.Cut(b.String(), `href="`)
+					href, _, _ = strings.Cut(href, `"`)
+					next := "/" + html.UnescapeString(href)
+					if got, _ := test.load(next); got != after {
+						t.Errorf("%s: a click on %s leads to %s with rows by %v, want %v", address, column, next, got, after)
+					}
+					if q := query(t, next[2:]); q.Get("q") != "a" || q.Has("page") {
+						t.Errorf("%s: a click on %s leads to %s, want the filter and no page", address, column, next)
+					}
+					addresses = append(addresses, next)
+				}
+			}
+		})
 	}
 }
 
