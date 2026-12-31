@@ -98,3 +98,19 @@ func TestInvoices(t *testing.T) {
 	page.Within("#invoices-list").See("Washers")
 	page.Within("#invoices-list").See("paid")
 }
+
+// The page has a blank row for the browser, which is not one that people see.
+func TestInvoicesBlankRow(t *testing.T) {
+	page := webtest.Open(t, newHandler(), "/invoices")
+	page.Click("Add line")
+	if n := strings.Count(page.HTML(), "<template data-weft-rows"); n != 1 {
+		t.Fatalf("%d templates", n)
+	}
+	page.Fill("Line 2 item", "Nuts")
+	if got := page.Value("lines.1.name"); got != "Nuts" {
+		t.Errorf("lines.1.name = %q", got)
+	}
+	if text := page.Text(); strings.Contains(text, "20000000") || strings.Count(text, "Remove line") != 2 {
+		t.Errorf("text %q", text)
+	}
+}

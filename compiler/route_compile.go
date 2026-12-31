@@ -187,6 +187,8 @@ func compileRoute(src *routeSource, root, pkg string, input []byte, forms *formP
 		return Output{}, p.diagnostics
 	}
 
+	src.blankRows = planRows(program)
+
 	// Component bodies and embedded Go share the same compiler. Scope the
 	// reserved objects in the complete Go file so lexical shadows, fields
 	// and qualified names retain ordinary Go semantics.
@@ -212,6 +214,7 @@ func compileRoute(src *routeSource, root, pkg string, input []byte, forms *formP
 		Client:       client,
 		hasAwait:     programHas(program, isAwait),
 		hasLive:      programHas(program, isLive),
+		hasRows:      src.blankRows,
 		hasCurrent:   programHas(program, isCurrent),
 		styles:       p.styles,
 		pause:        p.findPause(program),

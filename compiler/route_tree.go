@@ -31,6 +31,7 @@ const (
 	routeNavJSFile   = "routes_nav_weft.client.ts"
 	routeLateJSFile  = "routes_late_weft.client.ts"
 	routeLiveJSFile  = "routes_live_weft.client.ts"
+	routeRowsJSFile  = "routes_rows_weft.client.ts"
 	routeStyleJSFile = "routes_style_weft.client.ts"
 )
 
@@ -75,6 +76,8 @@ type routeSource struct {
 	entry         string
 	late          bool // it or something it uses has a late section
 	live          bool // or a live block
+	rows          bool // or a list of rows that the browser changes
+	blankRows     bool // the file itself has such a list
 	current       bool // or a weft:current link
 	style         bool // or sets CSS variables with style:--name={...}
 	calls         []serverCall
@@ -398,6 +401,7 @@ type RoutePage struct {
 	Entries []string // of its layouts and the page itself
 	Late    bool     // it can stream late sections
 	Live    bool     // it has live blocks
+	Rows    bool     // it has rows of a form that the browser adds and removes
 	Style   bool     // it has style:--name={...}
 }
 
@@ -412,6 +416,7 @@ func (t routeTree) routePages() []RoutePage {
 			if src != nil {
 				page.Late = page.Late || src.late
 				page.Live = page.Live || src.live
+				page.Rows = page.Rows || src.rows
 				page.Style = page.Style || src.style
 				if src.entry != "" {
 					page.Entries = append(page.Entries, src.entry)
@@ -496,6 +501,14 @@ func RouteEntries(root string) (map[string]string, error) {
 	}
 	if ownedLive {
 		entries[route.LiveEntry] = liveFile
+	}
+	rowsFile := filepath.Join(root, routeRowsJSFile)
+	ownedRows, err := hasHeader(rowsFile, routeHeader)
+	if err != nil {
+		return nil, err
+	}
+	if ownedRows {
+		entries[route.RowsEntry] = rowsFile
 	}
 	styleFile := filepath.Join(root, routeStyleJSFile)
 	ownedStyle, err := hasHeader(styleFile, routeHeader)

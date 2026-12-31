@@ -41,7 +41,7 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare}, Layouts: 1},
 		},
 		{
-			Pattern: "/invoices", Page: weftRouting.Stage{Prepare: weftRoutec20a09ca5684bc70Prepare},
+			Pattern: "/invoices", Page: weftRouting.Stage{Prepare: weftRoutec20a09ca5684bc70Prepare, Rows: true},
 			Actions: map[string]weftRouting.Action{
 				"": weftRoutec20a09ca5684bc70FormSubmit,
 			},

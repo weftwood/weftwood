@@ -88,6 +88,7 @@ func compile(filename string, src []byte, siblings packageReader) (Output, []Dia
 	if p.failed() {
 		return Output{}, p.diagnostics
 	}
+	hasRows := planRows(program)
 	imports, extra := p.writeSharedForms(forms)
 	if len(program.components) == 0 && slices.ContainsFunc(forms, func(a routeAction) bool { return len(a.fields) != 0 }) {
 		imports += fmt.Sprintf("import %sRender %q\n", compilerPrefix(p.src), renderImport) // as components have it
@@ -104,6 +105,7 @@ func compile(filename string, src []byte, siblings packageReader) (Output, []Dia
 		islands:      islandNames(program),
 		hasAwait:     programHas(program, isAwait),
 		hasLive:      programHas(program, isLive),
+		hasRows:      hasRows,
 		hasCurrent:   programHas(program, isCurrent),
 		styles:       p.styles,
 		pause:        p.findPause(program),
@@ -152,6 +154,7 @@ type Output struct {
 	islands      []string
 	hasAwait     bool
 	hasLive      bool
+	hasRows      bool // rows of a form that the browser adds and removes
 	hasCurrent   bool
 	styles       []string // CSS variables of style:--name={...}
 	pause        livePause
@@ -221,6 +224,7 @@ type control struct {
 	other   *control
 	key     *fragment
 	prelude *islandDecl
+	rows    *rowsLoop // set by planRows
 }
 
 // awaitNode is an await block, or a live block, which has only a body.

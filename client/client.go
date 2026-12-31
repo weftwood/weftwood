@@ -62,6 +62,14 @@ const LiveImportPath = ImportPath + "/live"
 //go:embed src/live.js
 var LiveSource string
 
+// RowsImportPath is the module specifier for the rows of forms.
+const RowsImportPath = ImportPath + "/rows"
+
+// RowsSource is the module that adds and removes rows (client/src/rows.js).
+//
+//go:embed src/rows.js
+var RowsSource string
+
 // ServerImportPath is the module specifier for calls of Go functions.
 const ServerImportPath = ImportPath + "/server"
 

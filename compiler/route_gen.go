@@ -147,6 +147,10 @@ func generateRoutes(root string, compiled compileCache, check bool, report func(
 		outputs[filepath.Join(root, routeLiveJSFile)] = []byte(routeHeader +
 			"import { startLive } from \"@weftwood/runtime/live\";\nstartLive();\n")
 	}
+	if graph.rows {
+		outputs[filepath.Join(root, routeRowsJSFile)] = []byte(routeHeader +
+			"import { startRows } from \"@weftwood/runtime/rows\";\nstartRows();\n")
+	}
 	if len(graph.styles) != 0 {
 		slices.Sort(graph.styles)
 		names := slices.Compact(graph.styles)
@@ -333,6 +337,9 @@ func writeRouteStage(out *strings.Builder, src *routeSource, withID bool) {
 	}
 	if src.live {
 		out.WriteString(", Live: true")
+	}
+	if src.rows {
+		out.WriteString(", Rows: true")
 	}
 	if src.current {
 		out.WriteString(", Current: true")

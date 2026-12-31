@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"bytes"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -148,4 +149,44 @@ component Page(form FormState) {
 	checkLabels("row.Name", "row.|", "Name", "Qty", "Paid")
 	checkLabels("FormFieldNames().Lines.Row(0).Qty", "FormFieldNames().Lines.Row(0).|", "Name", "Qty", "Paid")
 	checkLabels("FormFieldNames().Lines.Row(0).Qty", "FormFieldNames().Lines.|", "List", "Row")
+}
+
+// The generated code of these rows is also for a blank one, which must not show: a name
+// has each of its places once, and so does a problem.
+func TestBlankRowOfForm(t *testing.T) {
+	const page = `
+-- app/page.weft --
+package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+type Line struct{ Name string }
+
+type Form struct{ Lines []Line }
+
+func action(_ *http.Request, _ Params, _ Form, _ *route.FormErrors) error { return nil }
+
+component Page(form FormState) {
+	<form method="post" action={form.URL}>
+		for «i», row := range form.Fields.Lines.Rows {
+			<p>
+				{«i» + 1}
+				<input weft:field={row.Name} aria-label={"Name " + route.Text}>
+				<button weft:remove={row}>Remove {«i» + 1}</button>
+			</p>
+		}
+	</form>
+}
+`
+	p := newProject(t, page)
+	var out, errs bytes.Buffer
+	Check([]string{p.root}, &out, &errs)
+	if got := out.String() + errs.String(); strings.Count(got, "GO: ") != 1 || !strings.Contains(got, "undefined: route.Text") {
+		t.Errorf("got %s", got)
+	}
+	newProject(t, strings.Replace(page, ` + route.Text`, ` + "x"`, 1)).check("number")
 }
