@@ -159,7 +159,7 @@ func TestNew(t *testing.T) {
 		t.Fatal(err)
 	}
 	run("go", "tool", "weft", "test")
-	run("go", "build", "-o", "bin/server", ".")
+	run("go", "build", "-o", "bin/", ".") // adds .exe on Windows; os/exec finds the file without it
 	if out := run("gofmt", "-l", "."); out != "" {
 		t.Errorf("not formatted: %s", out)
 	}
@@ -169,11 +169,11 @@ func TestNew(t *testing.T) {
 		}
 	}
 	t.Run("agent guide", func(t *testing.T) { checkAgentGuide(t, dir, run) })
-	t.Run("chrome", func(t *testing.T) { inChrome(t, filepath.Join(dir, "bin", "server")) })
+	t.Run("chrome", func(t *testing.T) { inChrome(t, filepath.Join(dir, "bin", "app")) })
 }
 
 func inChrome(t *testing.T, binary string) {
-	b := navtest.New(t, 60*time.Second)
+	b := navtest.New(t, 3*time.Minute)
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

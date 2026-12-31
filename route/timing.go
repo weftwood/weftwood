@@ -72,7 +72,7 @@ func Time(ctx context.Context, name string) (stop func()) {
 	if rec == nil {
 		return func() {}
 	}
-	started := time.Now()
+	started := rec.Now()
 	return func() { rec.Add(name, "", started) }
 }
 

@@ -11,7 +11,6 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"strings"
-	"syscall"
 	"time"
 )
 
@@ -166,7 +165,7 @@ func (h devHandler) serveApp(w http.ResponseWriter, r *http.Request) {
 }
 
 func retryable(p *child, err error) bool {
-	if errors.Is(err, syscall.ECONNREFUSED) {
+	if errors.Is(err, connRefused) {
 		return true
 	}
 	select {

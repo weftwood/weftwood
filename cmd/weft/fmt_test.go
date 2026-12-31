@@ -37,6 +37,7 @@ func TestFormatCommand(t *testing.T) {
 	}
 
 	page := write("app/(shop)/items/[id]/page.weft", bad, 0o600)
+	private, _ := os.Stat(page) // Windows does not store 0600 as it is
 	done := write("done.weft", good, 0o400)
 	before, _ := os.Stat(done)
 	var skipped []string
@@ -54,8 +55,8 @@ func TestFormatCommand(t *testing.T) {
 	}
 	is(page, good)
 	is(broken, "package a\n\ncomponent A() {\n<p>\n}\n")
-	if info, err := os.Stat(page); err != nil || info.Mode().Perm() != 0o600 {
-		t.Errorf("mode = %v, %v", info.Mode(), err)
+	if info, err := os.Stat(page); err != nil || info.Mode() != private.Mode() {
+		t.Errorf("mode = %v, %v, want %v", info.Mode(), err, private.Mode())
 	}
 	if after, _ := os.Stat(done); !os.SameFile(before, after) || !after.ModTime().Equal(before.ModTime()) {
 		t.Error("a formatted file was written")

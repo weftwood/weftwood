@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/weftwood/weftwood/compiler"
+	"github.com/weftwood/weftwood/internal/atomicfile"
 )
 
 func runFormat(args []string, stdout, stderr io.Writer) int {
@@ -114,5 +115,5 @@ func replaceFile(path string, data []byte) error {
 	if err := errors.Join(err, f.Close()); err != nil {
 		return err
 	}
-	return os.Rename(f.Name(), path)
+	return atomicfile.Rename(f.Name(), path)
 }

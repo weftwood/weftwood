@@ -27,6 +27,7 @@ import (
 	"github.com/weftwood/weftwood/assets"
 	"github.com/weftwood/weftwood/compiler"
 	"github.com/weftwood/weftwood/internal/appbuild"
+	"github.com/weftwood/weftwood/internal/atomicfile"
 	"github.com/weftwood/weftwood/internal/execgroup"
 )
 
@@ -522,7 +523,7 @@ func publishFile(path string, data []byte) error {
 	if err := errors.Join(err, file.Close()); err != nil {
 		return err
 	}
-	return os.Rename(file.Name(), path)
+	return atomicfile.Rename(file.Name(), path)
 }
 
 func cssChanges(previous, next map[string][]byte) []cssPair {

@@ -24,6 +24,7 @@ import (
 	"github.com/weftwood/weftwood/compiler"
 	"github.com/weftwood/weftwood/internal/appbuild"
 	"github.com/weftwood/weftwood/internal/dev"
+	"github.com/weftwood/weftwood/internal/execgroup"
 	"github.com/weftwood/weftwood/internal/guide"
 	"github.com/weftwood/weftwood/internal/lsp"
 	"github.com/weftwood/weftwood/internal/scaffold"
@@ -73,6 +74,7 @@ func main() {
 	case "retain":
 		os.Exit(appbuild.RunRetain(os.Args[2:], os.Stderr))
 	case "dev":
+		_ = execgroup.Own() // without it, weft dev still stops its programs when it ends normally
 		os.Exit(dev.Run(os.Args[2:], os.Stderr))
 	case "gen":
 		os.Exit(compiler.RunGen(os.Args[2:], os.Stderr))

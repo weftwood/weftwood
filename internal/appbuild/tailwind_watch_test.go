@@ -159,10 +159,3 @@ func watchPID(t *testing.T, dir string) int {
 	}
 	return pid
 }
-
-func writeWatchFile(t *testing.T, dir, name, content string) {
-	t.Helper()
-	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}

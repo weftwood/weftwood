@@ -211,12 +211,14 @@ The parent chooses and releases a loopback port before launching a child,
 because the app accepts an address argument. Another process could claim that
 port in the gap. Requests that continue beyond the drain deadline can be
 interrupted. On Unix, Ctrl-C and SIGTERM also cancel and reap the Tailwind
-process groups. On platforms without Unix process groups, cleanup terminates
-each process directly. If `weft dev` is killed with SIGKILL, the app child
+process groups. If `weft dev` is killed with SIGKILL there, the app child
 can keep running until stopped by hand. Tailwind also monitors its stdin
 pipe for parent exit.
-Windows uses unique executable names so a running file
-can stay open. The watcher covers the app subtree and the listed source types.
+On Windows, Ctrl-C goes to `weft dev`, which then ends the app and Tailwind
+directly, without a signal that they can handle. All programs that `weft dev`
+starts, and those that they start, belong to a job object, so Windows ends them
+when `weft dev` ends for any reason, also when it is killed. Executables have
+unique names there so a running file can stay open. The watcher covers the app subtree and the listed source types.
 States owned by the app reset when it restarts. [Island state](#island-state)
 survives reloads after edits and resets on navigation. CSS hot swap covers manifest-backed stylesheet links.
 

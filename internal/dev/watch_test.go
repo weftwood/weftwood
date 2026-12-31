@@ -83,6 +83,10 @@ func TestSnapshotChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	write("entry.js", "after!")
+	// The size is the same, and the clock may not have moved since the first write.
+	if err := os.Chtimes(filepath.Join(dir, "entry.js"), now, now); err != nil {
+		t.Fatal(err)
+	}
 	write("webassets/asset.js", "ignored")
 	write("app.css", "new")
 	next, err := snapshot(t.Context(), dir, "webassets", prev)

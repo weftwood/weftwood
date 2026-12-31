@@ -126,7 +126,7 @@ func checkApp(dir string, stderr io.Writer) ([]compiler.Diagnostic, error) {
 	return result, err
 }
 
-var vetLine = regexp.MustCompile(`^(?:vet: )?(.+?\.(?:go|weft)):(\d+):(\d+): (.+)$`)
+var vetLine = regexp.MustCompile(`^(?:vet(?:\.exe)?: )?(.+?\.(?:go|weft)):(\d+):(\d+): (.+)$`)
 
 // vet covers the Go files outside .weft packages, tests, and go vet's own checks.
 func vet(root string, done analyses) ([]compiler.Diagnostic, error) {
