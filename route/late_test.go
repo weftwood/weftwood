@@ -925,6 +925,9 @@ func TestLateLayoutAlwaysWaitsAndRunsConcurrently(t *testing.T) {
 }
 
 func TestLateUniqueIDsAndNoBodyTag(t *testing.T) {
+	oldGrace := lateGrace
+	lateGrace = time.Millisecond
+	t.Cleanup(func() { lateGrace = oldGrace })
 	noBodyLayout := Stage{Prepare: func(_ *http.Request, doc *Document) (View, error) {
 		return View{Render: func(w io.Writer, children render.Children) error {
 			io.WriteString(w, "<!doctype html><head>")
@@ -935,7 +938,7 @@ func TestLateUniqueIDsAndNoBodyTag(t *testing.T) {
 	}}
 	page := Stage{Prepare: func(r *http.Request, _ *Document) (View, error) {
 		l := Go(r, func(ctx context.Context) (string, error) {
-			time.Sleep(35 * time.Millisecond)
+			time.Sleep(100 * time.Millisecond) // timers on Windows can be 15 ms late
 			return "ok", nil
 		})
 		return View{Render: func(w io.Writer, _ render.Children) error {
