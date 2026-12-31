@@ -84,6 +84,7 @@ type Stage struct {
 	ID      string
 	Live    bool // it has live blocks
 	Rows    bool // it has rows of a form that the browser adds and removes
+	Calc    bool // it has outputs with weft:calc
 	Current bool // it or a component it uses has weft:current links
 	Style   bool // or sets CSS variables with style:--name={...}
 }

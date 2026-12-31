@@ -150,6 +150,9 @@ func (p *parser) parseElement() (element, bool) {
 		if seen[currentAttr] {
 			p.validateCurrent(el)
 		}
+		if seen[calcAttr] {
+			p.validateCalc(&el)
+		}
 		for _, a := range el.attrs {
 			if instead := jsxAttrs[a.name.text]; instead != "" {
 				p.report(a.name.at, jsxAttrWarning, "warning", "%q is not an HTML attribute; %s", p.src[a.name.at:a.name.at+len(a.name.text)], instead)
@@ -190,6 +193,9 @@ func (p *parser) parseElement() (element, bool) {
 		el.body = p.sequence(true)
 	}
 	p.svg = outerSVG
+	if !el.call && !el.svg && seen[calcAttr] {
+		p.emptyCalc(&el)
+	}
 	if !el.call && !el.svg && el.name.text == "textarea" && seen[formFieldAttr] {
 		for _, child := range el.body {
 			if text, ok := child.(literal); !ok || strings.TrimSpace(string(text)) != "" {
@@ -285,8 +291,10 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 		p.span(name, formControlError, "%s={...} belongs on a <button> inside the component", name.text)
 	} else if el.call && strings.ToLower(name.text) == currentAttr {
 		p.span(name, componentError, "weft:current belongs on an <a> element, not on a component call")
+	} else if el.call && strings.ToLower(name.text) == calcAttr {
+		p.span(name, calcError, "weft:calc={...} belongs on an <output> inside the component; pass the form as a prop")
 	} else if !el.svg && name.text != loadAttr && (el.call && !token.IsIdentifier(name.text) ||
-		!el.call && strings.Contains(name.text, ":") && strings.ToLower(name.text) != formFieldAttr && strings.ToLower(name.text) != currentAttr && !rowAttrs[strings.ToLower(name.text)]) {
+		!el.call && strings.Contains(name.text, ":") && strings.ToLower(name.text) != formFieldAttr && strings.ToLower(name.text) != currentAttr && strings.ToLower(name.text) != calcAttr && !rowAttrs[strings.ToLower(name.text)]) {
 		p.error(name.at, syntaxError, "invalid attribute name %q", name.text)
 	}
 	if !el.call && !el.svg {
@@ -302,7 +310,7 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 			p.error(name.at, syntaxError, "style:--name needs a {Go expression}")
 			return a, true
 		}
-		if !el.call && !el.svg && !booleanAttrs[name.text] && !optionalAttrs[name.text] && name.text != formFieldAttr && !rowAttrs[name.text] && name.text != loadAttr && name.text != currentAttr {
+		if !el.call && !el.svg && !booleanAttrs[name.text] && !optionalAttrs[name.text] && name.text != formFieldAttr && !rowAttrs[name.text] && name.text != loadAttr && name.text != currentAttr && name.text != calcAttr {
 			p.error(name.at, syntaxError, "attribute %q needs a quoted or dynamic value", name.text)
 		}
 		return a, true

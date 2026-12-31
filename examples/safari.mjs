@@ -117,7 +117,7 @@ const tests = {
     const { origin } = await start("notes");
     await open(origin + "/invoices");
     await run(`globalThis.invoice = document.querySelector("#new-invoice");
-      const press = (value) => [...invoice.querySelectorAll("button")].find((b) => b.value === value).click();
+      globalThis.press = (value) => [...invoice.querySelectorAll("button")].find((b) => b.value === value).click();
       press("add:lines"); press("add:lines");
       for (const i of [0, 1, 2]) invoice.querySelector('[name="lines.' + i + '.name"]').value = "line " + i;
       press("remove:lines:1");`);
@@ -125,6 +125,15 @@ const tests = {
       `document.querySelector("#new-invoice") === globalThis.invoice && document.activeElement.name === "lines.1.name"
         && [...invoice.querySelectorAll("[name$='.name']")].map((e) => e.name + "=" + e.value).join() === "lines.0.name=line 0,lines.1.name=line 2"
         && [...invoice.querySelectorAll("label")].some((l) => l.textContent === "Line 2 item" && l.control === document.activeElement)`);
+    await run(`for (const [i, value] of ["4", "38"].entries()) {
+        const field = invoice.querySelector('[name="lines.' + i + '.qty"]');
+        field.value = value;
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      globalThis.sum = document.querySelector("#total-quantity").textContent;
+      press("remove:lines:0");`);
+    await check("a total while people type",
+      `document.querySelector("#new-invoice") === globalThis.invoice && globalThis.sum === "42" && document.querySelector("#total-quantity").textContent === "38"`);
     await open(origin + "/notes");
     // GitHub's Macs ask for reduced motion, which turns the app's own rule off.
     await run(`globalThis.sameDocument = true;

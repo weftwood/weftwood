@@ -27,6 +27,17 @@ type Form struct {
 	Lines    []Line `minrows:"1" maxrows:"50"`
 }
 
+// Quantity adds up the quantities, here and in the browser while people type.
+//
+//weft:shared
+func Quantity(lines []Line) int {
+	sum := 0
+	for _, line := range lines {
+		sum += line.Qty
+	}
+	return sum
+}
+
 func action(r *http.Request, _ Params, form Form, errs *route.FormErrors) error {
 	lines := make([]InvoiceLine, len(form.Lines))
 	for i, line := range form.Lines {
@@ -123,6 +134,10 @@ component InvoiceForm(form FormState) {
 			}
 			<p>
 				<button weft:add={form.Fields.Lines}>Add line</button>
+			</p>
+			<p>
+				<label for="total-quantity">Total quantity</label>
+				<output id="total-quantity" weft:calc={Quantity(form.Values.Lines)}></output>
 			</p>
 		</fieldset>
 		<p>

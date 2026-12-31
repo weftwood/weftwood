@@ -3,13 +3,18 @@
   "entries": {
     "style": "/assets/style-b48384c61a8c267a.css",
     "weft-route-29aaae428393a9fa": "/assets/weft-route-29aaae428393a9fa-WRK7F537.js",
+    "weft-route-calc": "/assets/weft-route-calc-TSKSWMS5.js",
     "weft-route-e0b31a2770191233": "/assets/weft-route-e0b31a2770191233-H65P4X7G.js",
     "weft-route-nav": "/assets/weft-route-nav-5RZJTJFL.js",
-    "weft-route-rows": "/assets/weft-route-rows-MAATWBP5.js",
+    "weft-route-rows": "/assets/weft-route-rows-ZYAGWW2G.js",
     "weft-route-start": "/assets/weft-route-start-RUVYZ7RF.js"
   },
   "preloads": {
     "weft-route-29aaae428393a9fa": [
+      "/assets/chunks/chunk-3VRZKMDL.js",
+      "/assets/chunks/chunk-DM7Q4LOR.js"
+    ],
+    "weft-route-calc": [
       "/assets/chunks/chunk-3VRZKMDL.js",
       "/assets/chunks/chunk-DM7Q4LOR.js"
     ],

@@ -440,6 +440,12 @@ component Page(data Data, form FormState, otherForm OtherFormState) {
 
 func startRowsApp(t *testing.T) (*navtest.Server, string, *navtest.Browser) {
 	t.Helper()
+	return startFixture(t, rowsApp, func(h http.Handler) http.Handler { return h })
+}
+
+// startFixture builds and runs an app from its files, where # stands for a backquote.
+func startFixture(t *testing.T, app map[string]string, wrap func(http.Handler) http.Handler) (*navtest.Server, string, *navtest.Browser) {
+	t.Helper()
 	b := navtest.New(t, 120*time.Second)
 	root, err := filepath.Abs("../..")
 	if err != nil {
@@ -447,7 +453,7 @@ func startRowsApp(t *testing.T) (*navtest.Server, string, *navtest.Browser) {
 	}
 	dir := t.TempDir()
 	files := map[string]string{"go.mod": "module fixture\n\ngo 1.26.0\nrequire github.com/weftwood/weftwood v0.0.0\nreplace github.com/weftwood/weftwood => " + strconv.Quote(root) + "\n"}
-	for name, text := range rowsApp {
+	for name, text := range app {
 		files[name] = strings.ReplaceAll(text, "#", "`")
 	}
 	for name, text := range files {
@@ -483,7 +489,7 @@ func startRowsApp(t *testing.T) (*navtest.Server, string, *navtest.Browser) {
 	if _, err := fmt.Fscanln(out, &addr); err != nil {
 		t.Fatal(err)
 	}
-	srv := navtest.NewServer(http.Handler(httputil.NewSingleHostReverseProxy(&url.URL{Scheme: "http", Host: addr})))
+	srv := navtest.NewServer(wrap(httputil.NewSingleHostReverseProxy(&url.URL{Scheme: "http", Host: addr})))
 	server := httptest.NewServer(srv)
 	t.Cleanup(server.Close)
 	setMotion(b, "reduce")

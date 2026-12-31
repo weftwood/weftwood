@@ -69,6 +69,26 @@ func IslandValue[T string | bool | int64 | float64](w io.Writer, value T) error 
 	panic("unreachable island value type")
 }
 
+// CalcValue writes the result of weft:calc as the browser does. For a number that
+// browsers do not have, both leave the output empty.
+func CalcValue[T ~string | ~bool | ~int | ~int64 | ~float64](w io.Writer, value T) error {
+	switch v := reflect.ValueOf(value); v.Kind() {
+	case reflect.String:
+		return IslandValue(w, v.String())
+	case reflect.Bool:
+		return IslandValue(w, v.Bool())
+	case reflect.Float64:
+		if f := v.Float(); !math.IsNaN(f) && !math.IsInf(f, 0) {
+			return IslandValue(w, f)
+		}
+	default:
+		if n := v.Int(); n >= -maxWireInteger && n <= maxWireInteger {
+			return IslandValue(w, n)
+		}
+	}
+	return nil
+}
+
 // formatJSFloat formats a finite f as JavaScript's String(f) does.
 func formatJSFloat(f float64) string {
 	if f == 0 {

@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -340,6 +341,130 @@ component Page(form FormState) {
 	if p.builds != builds {
 		t.Errorf("an edit of text ran go build:\n%s", &logs)
 	}
+}
+
+// After an edit of a shared function, the server and the browser have the new one.
+func TestCalcAfterEdit(t *testing.T) {
+	if testing.Short() {
+		t.Skip("compiles and runs a child binary")
+	}
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	write := func(name, content string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", "module example.com/calc\n\ngo 1.26.0\n"+
+		"require github.com/weftwood/weftwood v0.0.0\n"+
+		"replace github.com/weftwood/weftwood => "+strconv.Quote(root)+"\n")
+	write("weft.json", `{"output":"webassets","routes":"app","css":{"style":{"path":"app.css"}}}`)
+	write("app.css", "body { color: black; }\n")
+	write("main.go", `package main
+
+import (
+	"flag"
+	"log"
+	"net/http"
+
+	"example.com/calc/app"
+	"example.com/calc/webassets"
+	"github.com/weftwood/weftwood/route"
+)
+
+func main() {
+	addr := flag.String("addr", "127.0.0.1:0", "listen address")
+	flag.Parse()
+	log.Fatal(http.ListenAndServe(*addr, webassets.Build.Mount(app.Routes(route.Options{Assets: webassets.Build}))))
+}
+`)
+	page := `package app
+
+import (
+	"net/http"
+
+	"example.com/calc/pricing"
+	"github.com/weftwood/weftwood/route"
+)
+
+type Form struct{ N int }
+
+func action(_ *http.Request, _ Params, _ Form, _ *route.FormErrors) error { return nil }
+
+//weft:shared
+func Own(n int) int { return n + 11 }
+
+component Page(form FormState) {
+	<form method="post" action={form.URL}>
+		<output weft:calc={pricing.Total(Own(form.Values.N))}></output>
+	</form>
+}
+`
+	const pricing = "package pricing\n\n//weft:shared\nfunc Total(n int) int { return n * 13 }\n"
+	write("app/page.weft", page)
+	write("pricing/pricing.go", pricing)
+
+	temp := t.TempDir()
+	assetDir := filepath.Join(temp, "assets")
+	if err := os.Mkdir(assetDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var logs bytes.Buffer
+	logger := log.New(&logs, "", 0)
+	events := newEvents()
+	pool := newBackends(events, logger)
+	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+	defer cancel()
+	t.Cleanup(func() { pool.close(ctx) })
+	p := &pipeline{dir: dir, temp: temp, assetDir: assetDir, pool: pool, log: logger, assets: appbuild.NewDevAssets(temp)}
+	t.Cleanup(p.assets.Close)
+	// The page has the text of the server, and loads code with the parts of the functions.
+	check := func(text string, parts ...string) {
+		t.Helper()
+		get := func(path string) string {
+			w := httptest.NewRecorder()
+			devHandler{backends: pool, events: events}.serveApp(w, httptest.NewRequest("GET", "http://127.0.0.1"+path, nil))
+			if w.Code != 200 {
+				t.Fatalf("%s: status %d", path, w.Code)
+			}
+			return w.Body.String()
+		}
+		body := get("/")
+		src := regexp.MustCompile(`<script type="module" src="([^"]*weft-route-calc[^"]*)"`).FindStringSubmatch(body)
+		if !strings.Contains(body, ">"+text+"</output>") || src == nil {
+			t.Fatalf("want %s and the module in:\n%s", text, body)
+		}
+		code := get(src[1])
+		for _, part := range parts {
+			if !strings.Contains(code, part) {
+				t.Fatalf("no %s in:\n%s", part, code)
+			}
+		}
+	}
+	if !p.apply(ctx, &changes{full: true}) {
+		t.Fatalf("the first build failed:\n%s", &logs)
+	}
+	check("143", "13", "11")
+	edit := func(path, content string) {
+		t.Helper()
+		write(path, content)
+		var c changes
+		c.add(edits{path: {kind: classify(path)}})
+		if !p.apply(ctx, &c) {
+			t.Fatalf("the edit of %s failed:\n%s", path, &logs)
+		}
+	}
+	edit("pricing/pricing.go", strings.Replace(pricing, "13", "17", 1))
+	check("187", "17", "11")
+	edit("app/page.weft", strings.Replace(page, "11", "19", 1))
+	check("323", "17", "19")
 }
 
 func TestPublishLiteralsQuiescesInFlightRequests(t *testing.T) {

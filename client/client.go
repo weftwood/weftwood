@@ -44,6 +44,14 @@ const LateImportPath = ImportPath + "/late"
 //go:embed src/late.js
 var LateSource string
 
+// CalcImportPath is the module specifier for the outputs with weft:calc.
+const CalcImportPath = ImportPath + "/calc"
+
+// CalcSource is the module that computes them (client/src/calc.js).
+//
+//go:embed src/calc.js
+var CalcSource string
+
 // StyleImportPath is the module specifier for styles from data. With ".css?" and
 // the names of CSS variables, it is the stylesheet for them.
 const StyleImportPath = ImportPath + "/style"

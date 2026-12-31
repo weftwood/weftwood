@@ -772,9 +772,8 @@ away, and when a script has changed the rows so that they no longer look like a 
 
 The page has the empty row in a `<template>` after the last row. In CSS, use
 `:last-of-type` rather than `:last-child` for the last row, and with Tailwind `gap-4` rather
-than `space-y-4` around the rows. If other parts of the page depend
-on the number of rows, such as a total from a Go function, they change with the next answer
-of the server.
+than `space-y-4` around the rows. If other parts of the page depend on the rows, they change
+with the next answer of the server. A [total](#totals-while-people-type) changes at once.
 
 A new form shows `minrows` empty rows, and `form.WithInitial` fills in the rows you have.
 The buttons are disabled at the limits, and the server checks them again. Without tags, a
@@ -799,6 +798,110 @@ tags as those of a form, but no files and no further rows. It needs one field th
 checkbox or a `[]string`, because browsers send nothing for those when they are empty. Give
 each button its own text, such as "Remove line 2", so that a screen reader can tell them
 apart. The [notes example](../examples/notes/app/invoices/page.weft) has a complete page.
+
+### Totals while people type
+
+An invoice shows its total before anyone saves it. Write the total as a Go function, mark it
+with `//weft:shared`, and call it in the `weft:calc` of an `<output>`. The server fills in the
+result, and the browser computes it again with each key and each new or removed row, without a
+request:
+
+```go
+package app
+
+import (
+    "net/http"
+    "strconv"
+
+    "example.com/shop/store"
+    "github.com/weftwood/weftwood/route"
+)
+
+type Line struct {
+    Name  string `required:"true" maxlength:"80"`
+    Qty   int    `required:"true" min:"1" max:"1000"`
+    Cents int    `required:"true" min:"0" max:"10000000"`
+}
+
+type Form struct {
+    Lines []Line `minrows:"1" maxrows:"50"`
+}
+
+// Total is in cents.
+//
+//weft:shared
+func Total(lines []Line) int {
+    sum := 0
+    for _, line := range lines {
+        sum += line.Qty * line.Cents
+    }
+    return sum
+}
+
+// Dollars writes 123456 as $1234.56.
+//
+//weft:shared
+func Dollars(cents int) string {
+    if cents < 0 {
+        return "-" + Dollars(-cents)
+    }
+    rest := strconv.Itoa(cents % 100)
+    if len(rest) < 2 {
+        rest = "0" + rest
+    }
+    return "$" + strconv.Itoa(cents/100) + "." + rest
+}
+
+func action(r *http.Request, _ Params, form Form, _ *route.FormErrors) error {
+    return store.SaveInvoice(r.Context(), form.Lines, Total(form.Lines))
+}
+
+component Page(form FormState) {
+    <form method="post" action={form.URL}>
+        for i, row := range form.Fields.Lines.Rows {
+            <fieldset>
+                <legend>Line {i + 1}</legend>
+                <label for={row.Name.ID()}>Product</label>
+                <input weft:field={row.Name}>
+                <label for={row.Qty.ID()}>Quantity</label>
+                <input weft:field={row.Qty}>
+                <label for={row.Cents.ID()}>Price in cents</label>
+                <input weft:field={row.Cents}>
+                <button weft:remove={row}>Remove line {i + 1}</button>
+            </fieldset>
+        }
+        <button weft:add={form.Fields.Lines}>Add line</button>
+        <p>Total: <output weft:calc={Dollars(Total(form.Values.Lines))}></output></p>
+        <button type="submit">Save</button>
+    </form>
+}
+```
+
+**Compute the total again on the server**, as the action does here with the same function.
+Never put it in a hidden field and save that: a visitor can send any number.
+
+`weft:calc` takes a call of a shared function, from this package or another one of your
+module. Its arguments can be `form.Values`, one field such as `form.Values.Lines`, strings,
+numbers, `true`, `false`, and calls of other shared functions. The result is a string, bool,
+`int`, `int64` or `float64`, and always shows as text, never as HTML. What such a function can
+do is in [Go functions in islands](compiler.md#go-functions-in-islands).
+
+- The function gets what people have typed so far, before any check. A field that is empty or
+  not a number is zero, and a number can be negative or far too large.
+- Only fields on the page count. If a value from `form.WithInitial` has no field, add a
+  hidden one, so that the browser and the action get it, too.
+- A new form has no rows in `form.Values` yet, although it shows `minrows` empty ones. A
+  function that counts rows should skip those that are empty.
+- Secret fields, files, times, pointers and types with their own text format cannot go to the
+  function. If the form has one, pass the fields that the function needs.
+- An `<output>` cannot be in a row with `weft:remove`. Put it after the loop.
+- If the function fails in the browser, such as with an integer beyond 2^53, the output is
+  empty. If it panics on the server, such as in a division by zero, the page fails like any other.
+- When a script of yours sets a field, it must send an `input` event for the total to follow.
+- Without JavaScript, the total is that of the last answer of the server.
+
+The output needs the generated route table of [file-based routes](#pages-layouts-and-metadata). In an
+app without them, it keeps the text from the server.
 
 ### One form on several pages
 

@@ -29,6 +29,9 @@ const LiveEntry = "weft-route-live"
 // RowsEntry is the generated module that adds and removes the rows of forms.
 const RowsEntry = "weft-route-rows"
 
+// CalcEntry is the generated module that computes the outputs with weft:calc.
+const CalcEntry = "weft-route-calc"
+
 // StyleEntry is the generated module for the CSS variables that pages set.
 const StyleEntry = "weft-route-style"
 
@@ -107,6 +110,7 @@ type Document struct {
 	entries   []string
 	live      bool
 	rows      bool
+	calc      bool
 	style     bool
 	buf       *bytes.Buffer
 	headStart int
@@ -119,6 +123,7 @@ func (d *Document) reset() {
 	d.entries = d.entries[:0]
 	d.live = false
 	d.rows = false
+	d.calc = false
 	d.style = false
 	d.headStart = -1
 	d.headEnd = -1
@@ -143,6 +148,7 @@ func (d *Document) add(meta Metadata, stage Stage) {
 	}
 	d.live = d.live || stage.Live
 	d.rows = d.rows || stage.Rows
+	d.calc = d.calc || stage.Calc
 	d.style = d.style || stage.Style
 }
 
@@ -262,14 +268,18 @@ func (d *Document) Head(w io.Writer) error {
 		hasNav := d.opts.Navigation && d.opts.Assets.URL(NavEntry) != ""
 		hasLive := d.live && d.opts.Assets.URL(LiveEntry) != ""
 		hasRows := d.rows && d.opts.Assets.URL(RowsEntry) != ""
+		hasCalc := d.calc && d.opts.Assets.URL(CalcEntry) != ""
 		hasStyle := d.style && d.opts.Assets.URL(StyleEntry) != ""
-		if len(d.entries) != 0 || hasNav || hasLive || hasRows || hasStyle {
+		if len(d.entries) != 0 || hasNav || hasLive || hasRows || hasCalc || hasStyle {
 			entries = slices.Clone(entries)
 			if hasLive { // which looks at the page before the islands start
 				entries = append(entries, LiveEntry)
 			}
 			if hasRows {
 				entries = append(entries, RowsEntry)
+			}
+			if hasCalc {
+				entries = append(entries, CalcEntry)
 			}
 			if hasStyle {
 				entries = append(entries, StyleEntry)

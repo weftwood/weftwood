@@ -60,6 +60,7 @@ const onClick = (e) => {
     // The server puts the focus there, too.
     const first = fill(query(t.content, "[autofocus]")[0]?.name || "", Math.min(i, n - 1));
     all.find((c) => n ? c.name === first : adds(c))?.focus();
+    form.dispatchEvent(new Event("weft:rows", { bubbles: true })); // for calc.js
   }
 };
 
