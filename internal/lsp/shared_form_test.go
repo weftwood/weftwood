@@ -163,7 +163,7 @@ func TestCheckSharedForm(t *testing.T) {
 		p := newProject(t, strings.ReplaceAll(files, "#", "`"))
 		var out, errs bytes.Buffer
 		Check([]string{p.root}, &out, &errs)
-		return strings.ReplaceAll(out.String()+errs.String(), p.root+string(filepath.Separator), "")
+		return filepath.ToSlash(strings.ReplaceAll(out.String()+errs.String(), p.root+string(filepath.Separator), ""))
 	}
 	for _, test := range []struct{ name, files, want string }{
 		{"no problem", sharedForm, ""},
