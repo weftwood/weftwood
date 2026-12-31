@@ -513,6 +513,7 @@ class Attr {
   get value() { return this.ownerElement ? this.ownerElement.getAttribute(this.name) ?? "" : this._value; }
   set value(v) { if (this.ownerElement) this.ownerElement.setAttribute(this.name, v); else this._value = String(v); }
   get nodeValue() { return this.value; }
+  set nodeValue(v) { this.value = v; }
   get textContent() { return this.value; }
   cloneNode() { const a = new Attr(null, this.name); a.value = this.value; return a; }
 }

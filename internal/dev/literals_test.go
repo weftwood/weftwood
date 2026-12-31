@@ -234,6 +234,114 @@ component Page(Name string) {
 	}
 }
 
+// Text in the rows of a form is also in the blank row that a page has for the browser,
+// so an edit shows in both, without a build.
+func TestLiteralsInFormRows(t *testing.T) {
+	if testing.Short() {
+		t.Skip("compiles and runs a child binary")
+	}
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	write := func(name, content string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", "module example.com/rows\n\ngo 1.26.0\n"+
+		"require github.com/weftwood/weftwood v0.0.0\n"+
+		"replace github.com/weftwood/weftwood => "+strconv.Quote(root)+"\n")
+	write("weft.json", `{"output":"webassets","routes":"app","css":{"style":{"path":"app.css"}}}`)
+	write("app.css", "body { color: black; }\n")
+	write("main.go", `package main
+
+import (
+	"flag"
+	"log"
+	"net/http"
+
+	"example.com/rows/app"
+	"example.com/rows/webassets"
+	"github.com/weftwood/weftwood/route"
+)
+
+func main() {
+	addr := flag.String("addr", "127.0.0.1:0", "listen address")
+	flag.Parse()
+	log.Fatal(http.ListenAndServe(*addr, webassets.Build.Mount(app.Routes(route.Options{Assets: webassets.Build}))))
+}
+`)
+	page := `package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+type Line struct{ Name string }
+
+type Form struct {
+	Lines []Line ` + "`minrows:\"1\"`" + `
+}
+
+func action(_ *http.Request, _ Params, _ Form, _ *route.FormErrors) error { return nil }
+
+component Page(form FormState) {
+	<form method="post" action={form.URL}>
+		for i, row := range form.Fields.Lines.Rows {
+			<p class="old">Part {i + 1}<input weft:field={row.Name} aria-label="Name"><button weft:remove={row}>Remove</button></p>
+		}
+		<button weft:add={form.Fields.Lines}>Add</button>
+	</form>
+}
+`
+	write("app/page.weft", page)
+
+	temp := t.TempDir()
+	assetDir := filepath.Join(temp, "assets")
+	if err := os.Mkdir(assetDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var logs bytes.Buffer
+	logger := log.New(&logs, "", 0)
+	events := newEvents()
+	pool := newBackends(events, logger)
+	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+	defer cancel()
+	t.Cleanup(func() { pool.close(ctx) })
+	p := &pipeline{dir: dir, temp: temp, assetDir: assetDir, pool: pool, log: logger, assets: appbuild.NewDevAssets(temp)}
+	t.Cleanup(p.assets.Close)
+	check := func(row, blank string) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		devHandler{backends: pool, events: events}.serveApp(w, httptest.NewRequest("GET", "/", nil))
+		if body := w.Body.String(); w.Code != 200 || strings.Count(body, row) != 1 || strings.Count(body, blank) != 1 {
+			t.Fatalf("status %d, want %s and %s in:\n%s", w.Code, row, blank, body)
+		}
+	}
+	if !p.apply(ctx, &changes{full: true}) {
+		t.Fatalf("the first build failed:\n%s", &logs)
+	}
+	builds := p.builds
+	check(`<p class="old">Part 1<input`, `<p class="old">Part 2000000011<input`)
+
+	write("app/page.weft", strings.Replace(page, `<p class="old">Part {i`, `<p class="new">Line {i`, 1))
+	if !p.apply(ctx, &changes{weft: true, packages: map[string]bool{"app": true}}) {
+		t.Fatalf("the edit failed:\n%s", &logs)
+	}
+	check(`<p class="new">Line 1<input`, `<p class="new">Line 2000000011<input`)
+	if p.builds != builds {
+		t.Errorf("an edit of text ran go build:\n%s", &logs)
+	}
+}
+
 func TestPublishLiteralsQuiescesInFlightRequests(t *testing.T) {
 	events := newEvents()
 	pool := newBackends(events, log.New(io.Discard, "", 0))

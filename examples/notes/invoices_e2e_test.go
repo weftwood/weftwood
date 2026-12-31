@@ -118,8 +118,9 @@ func TestE2EChromeInvoicesWithJS(t *testing.T) {
 		t.Fatalf("saved invoice with JS: marked=%v text=%q", b.Marked(), savedText)
 	}
 
-	// Rapid double click on Add line only adds one row (busy guard).
+	// Rapid double click on Add line only adds one row (busy guard), if the server does it.
 	b.Eval(`(() => {
+		document.querySelector("[data-weft-rows]").remove();
 		const btn = document.querySelector('button[value="add:lines"]');
 		btn.click();
 		btn.click();
@@ -154,6 +155,7 @@ func TestE2EChromeInvoicesManyForms(t *testing.T) {
 		rec := httptest.NewRecorder()
 		notes.ServeHTTP(rec, r)
 		body := strings.Replace(rec.Body.String(), ` id="new-invoice"`, "", 1)
+		body = strings.Replace(body, " data-weft-rows=", " data-off=", 1) // so that the buttons send the form
 		before := `<form method="post"><p role="alert">Other</p></form>
 			<form method="post" action="/invoices"><input name="other" aria-label="Other" autofocus></form>`
 		if r.Method == http.MethodPost {

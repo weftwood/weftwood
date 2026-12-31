@@ -148,7 +148,11 @@ func (g *generator) nodes(nodes []node) {
 			}
 		case control:
 			g.flush()
-			g.control(n)
+			if n.rows != nil {
+				g.rowsLoop(n)
+			} else {
+				g.control(n)
+			}
 			g.emit("\n")
 		case awaitNode:
 			g.await(n)

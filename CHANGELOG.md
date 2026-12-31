@@ -16,6 +16,11 @@ no changes.
 - In the UI kit, a [table](docs/ui.md#tables) can start from high to low, such as newest
   first: use `TableSortDesc` in place of `TableSort`. If the page has a `Query`, give its
   `Dir` the tags `default:"desc" oneof:"asc desc"`.
+- In [forms with many rows](docs/routing.md#forms-with-many-rows), `weft:add` and
+  `weft:remove` work in the browser without a request, so chosen files and passwords stay.
+  Without JavaScript, or where the browser cannot be sure of the result, the button sends the
+  form as before. Such a list has a `<template>` after its last row: if your CSS has
+  `:last-child` for that row, use `:last-of-type`.
 
 ## v0.10.0
 

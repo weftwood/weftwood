@@ -15,6 +15,7 @@ type formNames struct {
 	specs string // before the name of a spec
 	param string // that passes the specs of a shared form
 	arg   string
+	blank bool // pages have a blank row for the browser
 }
 
 func (n formNames) spec(f formField) string { return n.specs + f.name + "Spec" }
@@ -69,12 +70,16 @@ func formImports(actions []routeAction, prefix string) string {
 
 func writeRouteForm(b *strings.Builder, src *routeSource, a routeAction, prefix string) {
 	base := src.prefix() + a.form
-	n := formNames{base: base, specs: base + "_"}
+	n := formNames{base: base, specs: base + "_", blank: src.blankRows}
 	id := src.formID(a)
 	writeFormTypes(b, n, a, prefix)
 	for _, field := range a.fields {
 		if field.kind == "rows" {
-			fmt.Fprintf(b, "var %s = %s\n", n.spec(field), formRowsSpec(strconv.Quote(id+"-"+field.name), field, prefix))
+			blank := ""
+			if n.blank {
+				blank = n.row(field).base + "Blank"
+			}
+			fmt.Fprintf(b, "var %s = %s\n", n.spec(field), formRowsSpec(strconv.Quote(id+"-"+field.name), field, blank, prefix))
 			for _, cell := range field.cells {
 				writeFormFieldSpec(b, n.row(field), id+"-"+field.name, cell, prefix)
 			}
@@ -282,8 +287,13 @@ func writeFormFieldHandles(b *strings.Builder, a routeAction, base, prefix strin
 	}
 }
 
-func formRowsSpec(id string, f formField, prefix string) string {
-	return fmt.Sprintf("%sRender.FormRowsSpec{Name: %q, ID: %s, Min: %d, Max: %d}", prefix, f.key, id, f.minRows, f.maxRows)
+// formRowsSpec returns the spec of a list. blank is the function for its blank row,
+// if it has one.
+func formRowsSpec(id string, f formField, blank, prefix string) string {
+	if blank != "" {
+		blank = ", Blank: " + blank
+	}
+	return fmt.Sprintf("%sRender.FormRowsSpec{Name: %q, ID: %s, Min: %d, Max: %d%s}", prefix, f.key, id, f.minRows, f.maxRows, blank)
 }
 
 // writeFormRows writes what a list of rows needs besides its handles and specs:
@@ -321,6 +331,14 @@ func %[1]sInitial(%[8]srows []%[6]s) %[3]s {
 		writeInitialFormField(b, row, "row", cell, prefix)
 	}
 	b.WriteString("})\n}\n")
+	if !n.blank {
+		return
+	}
+	fmt.Fprintf(b, "func %sBlank(%slist %sRender.FormRows) any {\nrows := make([]%s, 1)\nrow := &rows[0]\n", row.base, n.param, prefix, a.rowType(f))
+	for _, cell := range f.cells {
+		fmt.Fprintf(b, "row.%s = %sRender.NewFormField(&%s, nil, \"\")\n", cell.name, prefix, row.spec(cell))
+	}
+	fmt.Fprintf(b, "row.FormRow = list.Row(%sRender.RowIndex, %s)\nreturn rows\n}\n", prefix, strings.Join(cells, ", "))
 }
 
 // writeFormRowsParser uses the code for the fields of a form, with the names it

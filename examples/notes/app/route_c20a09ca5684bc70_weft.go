@@ -232,118 +232,138 @@ func InvoiceForm(__weftW __weftIO.Writer, __weftProps InvoiceFormProps, __weftCh
 			return __weftErr
 		}
 	}
-	for /*line invoices/page.weft:97:7*/ i, row := range form.Fields.Lines.Rows {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 27, "<div class=\"invoice-row\"><p><label for=\""); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.Value /*line invoices/page.weft:100:18*/ (__weftW, ( /*line invoices/page.weft:100:18*/ row.Name.ID())); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 28, "\">Line "); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.Value /*line invoices/page.weft:100:39*/ (__weftW, ( /*line invoices/page.weft:100:39*/ i + 1)); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 29, " item</label><input"); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.FormControl(__weftW, "input", ( /*line invoices/page.weft:101:25*/ row.Name)); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 30, "></p>"); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if /*line invoices/page.weft:103:8*/ row.Name.Error() != "" {
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 31, "<p id=\""); __weftErr != __weftOK {
+	{
+		__weftList := /*line invoices/page.weft:97:23*/ form.Fields.Lines
+		__weftRows := __weftList. /*line invoices/page.weft:97:41*/ Rows
+		for __weftBlank := false; ; __weftBlank = true {
+			for __weftIndex /*line invoices/page.weft:97:10*/, row := range /*line invoices/page.weft:97:23*/ __weftRows {
+				/*line invoices/page.weft:97:7*/ i := __weftRender.RowNumber(__weftBlank, __weftIndex)
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 27, "<div class=\"invoice-row\"><p><label for=\""); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.Value /*line invoices/page.weft:100:18*/ (__weftW, ( /*line invoices/page.weft:100:18*/ row.Name.ID())); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 28, "\">Line "); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.Value /*line invoices/page.weft:100:39*/ (__weftW, ( /*line invoices/page.weft:100:39*/ i + 1)); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 29, " item</label><input"); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.FormControl(__weftW, "input", ( /*line invoices/page.weft:101:25*/ row.Name)); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 30, "></p>"); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if /*line invoices/page.weft:103:8*/ row.Name.Error() != "" {
+					if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 31, "<p id=\""); __weftErr != __weftOK {
+						return __weftErr
+					}
+					if __weftErr := __weftRender.Value /*line invoices/page.weft:104:13*/ (__weftW, ( /*line invoices/page.weft:104:13*/ row.Name.ErrorID())); __weftErr != __weftOK {
+						return __weftErr
+					}
+					if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 32, "\" role=\"alert\">"); __weftErr != __weftOK {
+						return __weftErr
+					}
+					if __weftErr := __weftRender.Value /*line invoices/page.weft:104:47*/ (__weftW, ( /*line invoices/page.weft:104:47*/ row.Name.Error())); __weftErr != __weftOK {
+						return __weftErr
+					}
+					if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 33, "</p>"); __weftErr != __weftOK {
+						return __weftErr
+					}
+				}
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 34, "<p><label for=\""); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.Value /*line invoices/page.weft:107:18*/ (__weftW, ( /*line invoices/page.weft:107:18*/ row.Qty.ID())); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 35, "\">Line "); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.Value /*line invoices/page.weft:107:38*/ (__weftW, ( /*line invoices/page.weft:107:38*/ i + 1)); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 36, " qty</label><input"); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.FormControl(__weftW, "input", ( /*line invoices/page.weft:108:25*/ row.Qty)); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 37, "></p>"); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if /*line invoices/page.weft:110:8*/ row.Qty.Error() != "" {
+					if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 38, "<p id=\""); __weftErr != __weftOK {
+						return __weftErr
+					}
+					if __weftErr := __weftRender.Value /*line invoices/page.weft:111:13*/ (__weftW, ( /*line invoices/page.weft:111:13*/ row.Qty.ErrorID())); __weftErr != __weftOK {
+						return __weftErr
+					}
+					if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 39, "\" role=\"alert\">"); __weftErr != __weftOK {
+						return __weftErr
+					}
+					if __weftErr := __weftRender.Value /*line invoices/page.weft:111:46*/ (__weftW, ( /*line invoices/page.weft:111:46*/ row.Qty.Error())); __weftErr != __weftOK {
+						return __weftErr
+					}
+					if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 40, "</p>"); __weftErr != __weftOK {
+						return __weftErr
+					}
+				}
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 41, "<p><label><input"); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.FormControl(__weftW, "input", ( /*line invoices/page.weft:115:26*/ row.Paid)); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 42, ">Line "); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.Value /*line invoices/page.weft:116:13*/ (__weftW, ( /*line invoices/page.weft:116:13*/ i + 1)); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 43, " paid</label></p><p><span hidden><input type=\"submit\"></span><button"); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.RemoveRowButton /*line invoices/page.weft:120:27*/ (__weftW, ( /*line invoices/page.weft:120:27*/ row)); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 44, ">Remove line "); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.Value /*line invoices/page.weft:120:45*/ (__weftW, ( /*line invoices/page.weft:120:45*/ i + 1)); __weftErr != __weftOK {
+					return __weftErr
+				}
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 45, "</button></p></div>"); __weftErr != __weftOK {
+					return __weftErr
+				}
+			}
+			if __weftBlank {
+				if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 46, "</template>"); __weftErr != __weftOK {
+					return __weftErr
+				}
+				break
+			}
+			var __weftFound bool
+			if __weftRows, __weftFound = __weftRender.BlankRows(__weftList, __weftRows); !__weftFound {
+				break
+			}
+			if __weftErr := __weftRender.OpenBlankRow(__weftW, __weftList); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line invoices/page.weft:104:13*/ (__weftW, ( /*line invoices/page.weft:104:13*/ row.Name.ErrorID())); __weftErr != __weftOK {
-				return __weftErr
-			}
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 32, "\" role=\"alert\">"); __weftErr != __weftOK {
-				return __weftErr
-			}
-			if __weftErr := __weftRender.Value /*line invoices/page.weft:104:47*/ (__weftW, ( /*line invoices/page.weft:104:47*/ row.Name.Error())); __weftErr != __weftOK {
-				return __weftErr
-			}
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 33, "</p>"); __weftErr != __weftOK {
-				return __weftErr
-			}
-		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 34, "<p><label for=\""); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.Value /*line invoices/page.weft:107:18*/ (__weftW, ( /*line invoices/page.weft:107:18*/ row.Qty.ID())); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 35, "\">Line "); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.Value /*line invoices/page.weft:107:38*/ (__weftW, ( /*line invoices/page.weft:107:38*/ i + 1)); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 36, " qty</label><input"); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.FormControl(__weftW, "input", ( /*line invoices/page.weft:108:25*/ row.Qty)); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 37, "></p>"); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if /*line invoices/page.weft:110:8*/ row.Qty.Error() != "" {
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 38, "<p id=\""); __weftErr != __weftOK {
-				return __weftErr
-			}
-			if __weftErr := __weftRender.Value /*line invoices/page.weft:111:13*/ (__weftW, ( /*line invoices/page.weft:111:13*/ row.Qty.ErrorID())); __weftErr != __weftOK {
-				return __weftErr
-			}
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 39, "\" role=\"alert\">"); __weftErr != __weftOK {
-				return __weftErr
-			}
-			if __weftErr := __weftRender.Value /*line invoices/page.weft:111:46*/ (__weftW, ( /*line invoices/page.weft:111:46*/ row.Qty.Error())); __weftErr != __weftOK {
-				return __weftErr
-			}
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 40, "</p>"); __weftErr != __weftOK {
-				return __weftErr
-			}
-		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 41, "<p><label><input"); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.FormControl(__weftW, "input", ( /*line invoices/page.weft:115:26*/ row.Paid)); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 42, ">Line "); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.Value /*line invoices/page.weft:116:13*/ (__weftW, ( /*line invoices/page.weft:116:13*/ i + 1)); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 43, " paid</label></p><p><span hidden><input type=\"submit\"></span><button"); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.RemoveRowButton /*line invoices/page.weft:120:27*/ (__weftW, ( /*line invoices/page.weft:120:27*/ row)); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 44, ">Remove line "); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.Value /*line invoices/page.weft:120:45*/ (__weftW, ( /*line invoices/page.weft:120:45*/ i + 1)); __weftErr != __weftOK {
-			return __weftErr
-		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 45, "</button></p></div>"); __weftErr != __weftOK {
-			return __weftErr
 		}
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 46, "<p><span hidden><input type=\"submit\"></span><button"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 47, "<p><span hidden><input type=\"submit\"></span><button"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.AddRowButton /*line invoices/page.weft:125:22*/ (__weftW, ( /*line invoices/page.weft:125:22*/ form.Fields.Lines)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 47, ">Add line</button></p></fieldset><p><button type=\"submit\">Save invoice</button></p></form>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/notes/app/invoices/page.weft", 48, ">Add line</button></p></fieldset><p><button type=\"submit\">Save invoice</button></p></form>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK
@@ -426,7 +446,7 @@ var weftRoutec20a09ca5684bc70Form_CustomerSpec = __weftRender.FormFieldSpec{Name
 	MaxLength: "80",
 	Required:  true,
 }
-var weftRoutec20a09ca5684bc70Form_LinesSpec = __weftRender.FormRowsSpec{Name: "lines", ID: "weft-c20a09ca5684bc70-Default-Lines", Min: 1, Max: 50}
+var weftRoutec20a09ca5684bc70Form_LinesSpec = __weftRender.FormRowsSpec{Name: "lines", ID: "weft-c20a09ca5684bc70-Default-Lines", Min: 1, Max: 50, Blank: weftRoutec20a09ca5684bc70Form_LinesBlank}
 var weftRoutec20a09ca5684bc70Form_Lines_NameSpec = __weftRender.FormFieldSpec{Name: "name", ID: "weft-c20a09ca5684bc70-Default-Lines-Name",
 	MaxLength: "80",
 	Required:  true,
@@ -479,6 +499,15 @@ func weftRoutec20a09ca5684bc70Form_LinesInitial(rows []weftRoutec20a09ca5684bc70
 			row.Paid = __weftRender.InitialFormField(&weftRoutec20a09ca5684bc70Form_Lines_PaidSpec, "on")
 		}
 	})
+}
+func weftRoutec20a09ca5684bc70Form_LinesBlank(list __weftRender.FormRows) any {
+	rows := make([]weftRoutec20a09ca5684bc70FormLinesRow, 1)
+	row := &rows[0]
+	row.Name = __weftRender.NewFormField(&weftRoutec20a09ca5684bc70Form_Lines_NameSpec, nil, "")
+	row.Qty = __weftRender.NewFormField(&weftRoutec20a09ca5684bc70Form_Lines_QtySpec, nil, "")
+	row.Paid = __weftRender.NewFormField(&weftRoutec20a09ca5684bc70Form_Lines_PaidSpec, nil, "")
+	row.FormRow = list.Row(__weftRender.RowIndex, &row.Name, &row.Qty, &row.Paid)
+	return rows
 }
 func (s weftRoutec20a09ca5684bc70FormState) WithInitial(values weftRoutec20a09ca5684bc70Form) weftRoutec20a09ca5684bc70FormState {
 	if s.Submitted {

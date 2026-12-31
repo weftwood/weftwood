@@ -37,6 +37,7 @@ type islandGraph struct {
 	named     map[string][]string // files of the used islands outside root
 	late      bool
 	live      bool
+	rows      bool
 	styles    []string     // the CSS variables that pages set
 	unpaused  []Diagnostic // warnings of the live blocks, if nothing pauses them
 	pausable  bool
@@ -55,6 +56,7 @@ type islandFile struct {
 	prefix     string // of the names that a route file's islands have in the browser
 	hasAwait   bool
 	hasLive    bool
+	hasRows    bool
 	hasCurrent bool
 	styles     []string
 	pause      livePause
@@ -110,7 +112,7 @@ func newIslandGraph(root string, compiled compileCache) (*islandGraph, error) {
 }
 
 func (g *islandGraph) addRoute(src *routeSource, out Output) error {
-	file := &islandFile{path: src.path, hasAwait: out.hasAwait, hasLive: out.hasLive, hasCurrent: out.hasCurrent, styles: out.styles, pause: out.pause, calls: out.calls, islands: out.islands, prefix: src.prefix() + "_"}
+	file := &islandFile{path: src.path, hasAwait: out.hasAwait, hasLive: out.hasLive, hasRows: out.hasRows, hasCurrent: out.hasCurrent, styles: out.styles, pause: out.pause, calls: out.calls, islands: out.islands, prefix: src.prefix() + "_"}
 	if out.Client != nil {
 		client, err := filepath.Abs(src.clientFile())
 		if err != nil {
@@ -216,7 +218,8 @@ func (g *islandGraph) load(dir string, pkg *islandPackage) error {
 				continue
 			}
 			src = out.Go
-			file.hasAwait, file.hasLive, file.hasCurrent, file.styles, file.calls = out.hasAwait, out.hasLive, out.hasCurrent, out.styles, out.calls
+			file.hasAwait, file.hasLive, file.hasRows, file.hasCurrent = out.hasAwait, out.hasLive, out.hasRows, out.hasCurrent
+			file.styles, file.calls = out.styles, out.calls
 			file.pause = out.pause
 			if out.Client != nil {
 				file.client = filepath.Join(dir, strings.TrimSuffix(name, ".weft")) + "_weft.client.ts"
@@ -522,6 +525,9 @@ func (g *islandGraph) modules(src *routeSource) (islandModules, error) {
 		}
 		if file.hasLive {
 			g.live, src.live = true, true
+		}
+		if file.hasRows {
+			g.rows, src.rows = true, true
 		}
 		if file.hasCurrent {
 			src.current = true

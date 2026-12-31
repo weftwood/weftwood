@@ -149,6 +149,7 @@ func sharedFormNames(a routeAction, prefix string) formNames {
 		specs: prefix + "Specs.",
 		param: prefix + "Specs *" + base + "Specs, ",
 		arg:   prefix + "Specs, ",
+		blank: true, // the pages that need it are not known here
 	}
 }
 
@@ -176,15 +177,21 @@ func writeSharedForm(b *strings.Builder, a routeAction, prefix string) {
 	}, func(f formField) {
 		fmt.Fprintf(b, "%s %sRender.FormRowsSpec\n", key(n, f), prefix)
 	})
-	fmt.Fprintf(b, "}\nfunc new%[1]sSpecs(id string) *%[1]sSpecs {\nreturn &%[1]sSpecs{\n", n.base)
+	fmt.Fprintf(b, "}\nfunc new%[1]sSpecs(id string) *%[1]sSpecs {\ns := &%[1]sSpecs{\n", n.base)
 	eachSpec(func(n formNames, id string, f formField) {
 		fmt.Fprintf(b, "%s: ", key(n, f))
 		writeFormSpec(b, "id+"+strconv.Quote(id), f, prefix)
 		b.WriteString(",\n")
 	}, func(f formField) {
-		fmt.Fprintf(b, "%s: %s,\n", key(n, f), formRowsSpec("id+"+strconv.Quote("-"+f.name), f, prefix))
+		fmt.Fprintf(b, "%s: %s,\n", key(n, f), formRowsSpec("id+"+strconv.Quote("-"+f.name), f, "", prefix))
 	})
-	fmt.Fprintf(b, "}\n}\nvar %[1]sDefaults = new%[1]sSpecs(%[2]q)\n", n.base, "weft-"+a.form)
+	b.WriteString("}\n")
+	for _, f := range a.fields {
+		if f.kind == "rows" {
+			fmt.Fprintf(b, "s.%s.Blank = func(list %sRender.FormRows) any { return %sBlank(s, list) }\n", key(n, f), prefix, n.row(f).base)
+		}
+	}
+	fmt.Fprintf(b, "return s\n}\nvar %[1]sDefaults = new%[1]sSpecs(%[2]q)\n", n.base, "weft-"+a.form)
 	eachSpec(func(n formNames, _ string, f formField) { writeFormFieldRules(b, n, f, prefix) }, func(formField) {})
 	for _, f := range a.fields {
 		if f.kind == "rows" {

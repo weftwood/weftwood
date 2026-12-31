@@ -12,7 +12,14 @@ const RowParameter = "_weft_row"
 type FormRowsSpec struct {
 	Name, ID string
 	Min, Max int
+	// Blank returns a slice with one empty row, with the number RowIndex. It is
+	// nil if no page needs it.
+	Blank func(FormRows) any
 }
+
+// RowIndex is the number of the blank row that a page has for the browser, which
+// replaces it, and the nine numbers after it, in each copy (client/src/rows.js).
+const RowIndex = 2000000010
 
 // FormRows is a list of rows in a form, for weft:add={...}.
 type FormRows struct {
@@ -90,6 +97,44 @@ func RemoveRowButton[R row](w io.Writer, row R) error {
 		return noRowButton(w)
 	}
 	return rowButton(w, "remove:"+r.list.spec.Name+":"+strconv.Itoa(r.index), r.list.count <= r.list.spec.Min, false)
+}
+
+// BlankRows returns a blank row in a slice, in place of the rows that a page has.
+// There is none if list is not a list of a form, if the number of rows cannot
+// change, or if only the server can take away the list's error.
+func BlankRows[R any](list any, rows R) (blank R, ok bool) {
+	l, ok := list.(rowList)
+	if !ok {
+		return blank, false
+	}
+	f := l.formRows()
+	if f.spec == nil || f.spec.Blank == nil || f.message != "" || f.spec.Min >= f.spec.Max {
+		return blank, false
+	}
+	f.count, f.focus = RowIndex, RowIndex
+	blank, ok = f.spec.Blank(f).(R)
+	return blank, ok
+}
+
+// RowNumber returns the number of a row in the markup, given its index in the list.
+func RowNumber[I any](blank bool, index I) I {
+	if n, ok := any(&index).(*int); ok && blank {
+		*n = RowIndex
+	}
+	return index
+}
+
+// OpenBlankRow writes the start of the template for the row of BlankRows.
+func OpenBlankRow(w io.Writer, list any) error {
+	spec := list.(rowList).formRows().spec
+	if _, err := io.WriteString(w, `<template data-weft-rows="`); err != nil {
+		return err
+	}
+	if err := Text(w, spec.Name); err != nil {
+		return err
+	}
+	_, err := io.WriteString(w, `" data-min="`+strconv.Itoa(spec.Min)+`" data-max="`+strconv.Itoa(spec.Max)+`">`)
+	return err
 }
 
 // noRowButton is for a state that no form made, such as in a preview.

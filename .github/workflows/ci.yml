@@ -159,6 +159,12 @@ jobs:
           live_bytes=$(gzip -9c < /tmp/live.js | wc -c)
           echo "live: $(wc -c < /tmp/live.js) B min, $live_bytes B min+gzip"
           test "$live_bytes" -le 2250
+      - name: Check rows module size
+        run: |
+          npx --yes esbuild@0.28.2 src/rows.js --bundle --minify --format=esm --target=es2020 --outfile=/tmp/rows.js
+          rows_bytes=$(gzip -9c < /tmp/rows.js | wc -c)
+          echo "rows: $(wc -c < /tmp/rows.js) B min, $rows_bytes B min+gzip"
+          test "$rows_bytes" -le 950
       - name: Check style module size
         run: |
           npx --yes esbuild@0.28.2 src/style.js --bundle --minify --format=esm --target=es2020 --outfile=/tmp/style.js

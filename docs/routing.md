@@ -746,12 +746,34 @@ component Page(form FormState) {
 }
 ```
 
-`weft:add` and `weft:remove` turn a button into one that sends the form and gets the page
-back with one row more or less. Everything that people typed stays, except passwords and
-chosen files, and the cursor moves to the new row. Nothing is checked or saved: neither
-`Validate` nor the action runs. Layout loaders do run, so that their access checks hold.
-The answer is a `200`, as nothing is wrong.
-Enter in a text field still saves the form.
+`weft:add` adds an empty row and `weft:remove` takes its row away. Everything else that
+people typed stays, and the cursor moves to the new row. Nothing is checked or saved: neither
+`Validate` nor the action runs. Enter in a text field still saves the form.
+
+Without JavaScript, the button sends the form and gets the page back with one row more or
+less. The answer is a `200`, as nothing is wrong. Layout loaders do run, so that their access
+checks hold. Passwords and chosen files are lost, as browsers do not fill them in again.
+
+With JavaScript, the browser changes the rows without a request where it can be sure that the
+result is the same. Chosen files and passwords in other rows and in the rest of the form then
+stay, too. You write nothing for this, but the loop must have this form:
+
+- It is `for i, row := range form.Fields.Lines.Rows`, or with `_` in place of `i`.
+- Each row is one element, such as the `<fieldset>` above, without an `if`, a `for`, a
+  component or text next to it. In the row, you can use all of them.
+- `i` is only there as `{i}`, or as `{i + 1}` up to `{i + 9}`, in text and attributes, or as
+  `strconv.Itoa(i + 1)` or `fmt.Sprint(i + 1)`.
+- The row has a button with `weft:remove`, and no island, live part, `await` or `{children}`.
+- The component does not use the rows elsewhere, such as in `len(form.Fields.Lines.Rows)`.
+
+In all other loops, the button sends the form, as without JavaScript. So it does while the
+form shows an error or a message with `role="alert"`, because only the server can take that
+away, and when a script has changed the rows so that they no longer look like a new one.
+
+The page has the empty row in a `<template>` after the last row. In CSS, use
+`:last-of-type` rather than `:last-child` for the last row. If other parts of the page depend
+on the number of rows, such as a total from a Go function, they change with the next answer
+of the server.
 
 A new form shows `minrows` empty rows, and `form.WithInitial` fills in the rows you have.
 The buttons are disabled at the limits, and the server checks them again. Without tags, a

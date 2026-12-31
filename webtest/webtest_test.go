@@ -499,3 +499,34 @@ func TestAttachAfterNavigation(t *testing.T) {
 	page.Click("Send")
 	page.See(`a.png image/png "not a picture"`)
 }
+
+// What is in a template is not on the page, even if its labels, names and ids are
+// also those of fields, as with the blank row of a list in a form.
+func TestTemplateIsNotThere(t *testing.T) {
+	const blank = `<template data-weft-rows="lines"><p>Line 1<label for="a">Line 1 item</label><input id="a" name="item" value="blank">
+		<label><input type="checkbox" name="paid" checked>Paid</label><button>Add line</button></p></template>`
+	page := webtest.Open(t, app(map[string]string{
+		"/": `<form action="/sent">` + blank + `<label for="a">Line 1 item</label><input id="a" name="item" value="Bolt">
+			<label><input type="checkbox" name="paid">Paid</label><button>Add line</button>` + blank + `</form>`,
+		"/sent": `<p>Sent.</p>`,
+	}), "/")
+	if got := page.Value("Line 1 item") + page.Value("item") + page.Value("Paid"); got != "BoltBoltfalse" {
+		t.Errorf("values %q", got)
+	}
+	if got := page.Text(); strings.Count(got, "Line 1") != 1 || strings.Count(got, "Add line") != 1 {
+		t.Errorf("text %q", got)
+	}
+	page.Fill("Line 1 item", "Nut")
+	page.Click("Add line")
+	page.See("Sent.")
+	if got := page.URL(); got != "/sent?item=Nut" {
+		t.Errorf("sent %s", got)
+	}
+
+	failures, _ := record(func(t testing.TB) {
+		webtest.Open(t, app(map[string]string{"/": `<form>` + blank + `</form>`}), "/").Fill("Line 1 item", "Nut")
+	})
+	if failures == "" {
+		t.Error("Fill found a field in a template")
+	}
+}
