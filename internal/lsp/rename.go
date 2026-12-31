@@ -780,6 +780,9 @@ func (m *module) refusal(t *target) error {
 			t.id != nil && slices.Contains(names.Props, t.at) {
 			return fmt.Errorf("the router knows %s by its name, so it must keep it", name)
 		}
+		if err := t.madeFrom(); err != nil {
+			return err
+		}
 	}
 	if t.id == nil || t.file == nil {
 		if component, ok := strings.CutSuffix(name, "Props"); ok && t.file != nil && t.file.names != nil {
@@ -818,16 +821,63 @@ func (m *module) refusal(t *target) error {
 	return nil
 }
 
+// madeFrom refuses the name of a shared form, and those that the compiler makes from it.
+func (t *target) madeFrom() error {
+	if t.local() || t.field() != nil && t.id != nil {
+		return nil
+	}
+	for _, made := range t.file.names.Made {
+		switch {
+		case t.id == nil && made.Name == t.name && made.Rows != "":
+			return fmt.Errorf("%s is generated for the rows in %s of the form %s", t.name, made.Rows, made.Form)
+		case t.id == nil && made.Name == t.name:
+			return fmt.Errorf("%s is generated for the form %s", t.name, made.Form)
+		case t.id != nil && made.Form == t.name:
+			return fmt.Errorf("%s also gives generated code its names, such as %s, so weft lsp does not rename it; replace %[1]s in every file instead, also at the start of longer names", t.name, made.Name)
+		}
+	}
+	if t.id == nil && len(t.file.names.Made) != 0 && !strings.HasSuffix(t.name, "Props") {
+		return fmt.Errorf("%s is generated for a shared form", t.name)
+	}
+	return nil
+}
+
+// madeOfRows refuses to rename a field with rows if the types that the compiler
+// names after it are in use.
+func (m *module) madeOfRows(t *target) error {
+	if t.field() == nil || t.id == nil || t.file.names == nil {
+		return nil
+	}
+	for _, made := range t.file.names.Made {
+		if made.Rows != t.name || !t.file.declaresIn(made.Form, t.id) {
+			continue
+		}
+		for _, p := range closure(t.pkg) {
+			for _, f := range p.files {
+				if at := words(f.src, made.Name); len(at) != 0 {
+					return fmt.Errorf("%s is generated from the name %s, and %s uses it; use another name there first", made.Name, t.name, m.place(f, at[0]))
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// declaresIn reports whether a name is in the declaration of a type.
+func (f *goFile) declaresIn(typ string, name *ast.Ident) bool {
+	return slices.ContainsFunc(f.scoped(typ), func(id *ast.Ident) bool {
+		spec := typeSpec(f, id)
+		return spec != nil && spec.Pos() <= name.Pos() && name.Pos() < spec.End()
+	})
+}
+
 func (t *target) formField() bool {
 	if t.file.names == nil {
 		return false
 	}
 	for _, form := range t.file.names.Forms {
-		for _, id := range t.file.scoped(form.Type) {
-			spec := typeSpec(t.file, id)
-			if spec != nil && spec.Pos() <= t.id.Pos() && t.id.Pos() < spec.End() {
-				return true
-			}
+		if t.file.declaresIn(form.Type, t.id) {
+			return true
 		}
 	}
 	return false
@@ -872,6 +922,9 @@ func (m *module) rename(path string, offset int, name string) (map[string][]edit
 	}
 	if name == t.name {
 		return nil, nil
+	}
+	if err := m.madeOfRows(t); err != nil {
+		return nil, err
 	}
 	found := m.uses(t)
 	if found.unsure != nil {

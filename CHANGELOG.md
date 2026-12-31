@@ -10,6 +10,9 @@ no changes.
 
 **New**
 
+- [One form on several pages](docs/routing.md#one-form-on-several-pages): write a form's
+  struct, its `Validate` and its markup once, in a package such as `components`, with
+  `//weft:form` above the struct. A page uses it with `type Form = components.InvoiceForm`.
 - In the UI kit, a [table](docs/ui.md#tables) can start from high to low, such as newest
   first: use `TableSortDesc` in place of `TableSort`. If the page has a `Query`, give its
   `Dir` the tags `default:"desc" oneof:"asc desc"`.

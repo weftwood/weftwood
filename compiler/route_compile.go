@@ -26,6 +26,7 @@ type parsedRoute struct {
 	program    program
 	component  *component // nil in route.weft
 	load, meta bool
+	file       *ast.File
 }
 
 // scoped lists the names that the file keeps to itself.
@@ -73,14 +74,24 @@ func parseRoute(src *routeSource, pkg string, input []byte) *parsedRoute {
 	}
 
 	fs := token.NewFileSet()
-	file, err := goparser.ParseFile(fs, src.path, p.masked, 0)
+	file, err := goparser.ParseFile(fs, src.path, p.masked, goparser.ParseComments)
 	if err != nil {
 		p.goErrors(0, err)
 		return route
 	}
+	route.file = file
 	pos := func(n ast.Node) int { return fs.PositionFor(n.Pos(), false).Offset }
 	if obj := file.Scope.Lookup("Params"); obj != nil {
 		p.error(pos(obj.Decl.(ast.Node)), routeParamError, "Params is generated for each route file; remove this declaration")
+	}
+
+	marked, misplaced := markedTypes(file)
+	const elsewhere = "%s goes in a package outside the routes directory, such as components; a form in a route file is for this page only and needs no directive"
+	for _, spec := range marked {
+		p.error(pos(spec), formSchemaError, elsewhere, formDirective)
+	}
+	for _, c := range misplaced {
+		p.error(pos(c), formSchemaError, elsewhere, formDirective)
 	}
 
 	if src.kind == handlerRoute {
@@ -154,9 +165,14 @@ func parseRoute(src *routeSource, pkg string, input []byte) *parsedRoute {
 	return route
 }
 
-func compileRoute(src *routeSource, root, pkg string, input []byte) (Output, []Diagnostic) {
+// compileRoute compiles a route file. Without forms, it does not check that the shared
+// forms of the page exist.
+func compileRoute(src *routeSource, root, pkg string, input []byte, forms *formPackages) (Output, []Diagnostic) {
 	route := parseRoute(src, pkg, input)
 	p, program := route.parser, route.program
+	if !p.failed() && forms != nil {
+		forms.check(route, src.actions)
+	}
 	if p.failed() {
 		return Output{}, p.diagnostics
 	}

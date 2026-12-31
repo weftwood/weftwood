@@ -89,7 +89,7 @@ func routeCompiler(filename string) func([]byte) (Output, []Diagnostic) {
 	}
 	route := *tree.sources[i]
 	route.path = filename // for messages
-	return func(src []byte) (Output, []Diagnostic) { return compileRoute(&route, root, pkg, src) }
+	return func(src []byte) (Output, []Diagnostic) { return compileRoute(&route, root, pkg, src, nil) }
 }
 
 // sameGo compares generated code without its layout and positions.

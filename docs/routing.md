@@ -771,11 +771,156 @@ for i, line := range form.Lines {
 `FormFieldNames().Lines.List` is the list as a whole. The rows arrive in the order of the
 page, without gaps.
 
-Declare the struct of a row in the page's Go section. Its fields take the same types and
+Declare the struct of a row in the same file as the form. Its fields take the same types and
 tags as those of a form, but no files and no further rows. It needs one field that is not a
 checkbox or a `[]string`, because browsers send nothing for those when they are empty. Give
 each button its own text, such as "Remove line 2", so that a screen reader can tell them
 apart. The [notes example](../examples/notes/app/invoices/page.weft) has a complete page.
+
+### One form on several pages
+
+A page for a new invoice and one for an existing invoice often have the same form. Write
+it once, in a package outside the routes directory such as `components`, with
+`//weft:form` directly above the struct. Its name ends in `Form`:
+
+```go
+// components/invoice_form.weft
+package components
+
+import "github.com/weftwood/weftwood/route"
+
+type Line struct {
+    Description string `required:"true"`
+    Qty         int    `required:"true" min:"1"`
+}
+
+//weft:form
+type InvoiceForm struct {
+    Number string `required:"true" maxlength:"20"`
+    Lines  []Line `minrows:"1"`
+}
+
+func (f InvoiceForm) Validate(errs *route.FormErrors) {
+    if f.Number == "0" {
+        errs.SetField(InvoiceFormFieldNames().Number, "Enter a number above 0.")
+    }
+}
+
+component InvoiceFields(Form InvoiceFormState) {
+    if Form.Error != "" {
+        <p role="alert">{Form.Error}</p>
+    }
+    <label for={Form.Fields.Number.ID()}>Number</label>
+    <input weft:field={Form.Fields.Number}>
+    if Form.Fields.Number.Error() != "" {
+        <p id={Form.Fields.Number.ErrorID()}>{Form.Fields.Number.Error()}</p>
+    }
+    for i, row := range Form.Fields.Lines.Rows {
+        <fieldset>
+            <legend>Line {i + 1}</legend>
+            <label for={row.Description.ID()}>Description</label>
+            <input weft:field={row.Description}>
+            if row.Description.Error() != "" {
+                <p id={row.Description.ErrorID()}>{row.Description.Error()}</p>
+            }
+            <label for={row.Qty.ID()}>Quantity</label>
+            <input weft:field={row.Qty}>
+            if row.Qty.Error() != "" {
+                <p id={row.Qty.ErrorID()}>{row.Qty.Error()}</p>
+            }
+            <button weft:remove={row}>Remove line {i + 1}</button>
+        </fieldset>
+    }
+    if Form.Fields.Lines.Error() != "" {
+        <p id={Form.Fields.Lines.ErrorID()}>{Form.Fields.Lines.Error()}</p>
+    }
+    <button weft:add={Form.Fields.Lines}>Add line</button>
+    <button type="submit">Save</button>
+}
+```
+
+The prop `Form` starts with an uppercase letter, because pages in another package set it.
+
+Each page names the form with `=`, and has its own action. Here `invoices` is a package of
+your app that stores them:
+
+```go
+// app/invoices/new/page.weft
+package app
+
+import (
+    "net/http"
+
+    ui "example.com/shop/components"
+    "example.com/shop/invoices"
+    "github.com/weftwood/weftwood/route"
+)
+
+type Form = ui.InvoiceForm
+
+func action(r *http.Request, _ Params, form Form, errs *route.FormErrors) error {
+    id, err := invoices.Create(r.Context(), form)
+    if err == invoices.ErrNumberTaken {
+        errs.SetField(FormFieldNames().Number, "Another invoice has this number.")
+        return nil
+    }
+    if err != nil {
+        return err
+    }
+    return route.Redirect(Path.InvoicesByID(id), http.StatusSeeOther)
+}
+
+component Page(form FormState) {
+    <h1>New invoice</h1>
+    <form method="post" action={form.URL} enctype={form.Enctype}>
+        <ui.InvoiceFields Form={form} />
+    </form>
+}
+```
+
+The other page fills in what is stored:
+
+```go
+// app/invoices/[id]/page.weft
+package app
+
+import (
+    "net/http"
+
+    ui "example.com/shop/components"
+    "example.com/shop/invoices"
+    "github.com/weftwood/weftwood/route"
+)
+
+type Form = ui.InvoiceForm
+
+type Data struct{ Invoice Form }
+
+func load(r *http.Request, p Params) (Data, error) {
+    invoice, err := invoices.Find(r.Context(), p.ID)
+    return Data{invoice}, err
+}
+
+func action(r *http.Request, p Params, form Form, _ *route.FormErrors) error {
+    return invoices.Save(r.Context(), p.ID, form)
+}
+
+component Page(data Data, form FormState) {
+    <h1>Invoice {data.Invoice.Number}</h1>
+    <form method="post" action={form.URL} enctype={form.Enctype}>
+        <ui.InvoiceFields Form={form.WithInitial(data.Invoice)} />
+    </form>
+}
+```
+
+- In the package of the form, the generated names start with its name: `InvoiceFormState`
+  and `InvoiceFormFieldNames()`. In a page they are `FormState` and `FormFieldNames()`, as
+  for any form.
+- `Validate` belongs next to the struct. It runs on every page, before the action.
+- A named action works the same way: `actionCreate` with `type CreateForm = ui.InvoiceForm`.
+  Two actions of a page can have the same form. Each keeps its own values and errors.
+- A file can have several forms. Put `//weft:form` above each one. The struct of a row goes
+  in the same file.
 
 ### File uploads
 

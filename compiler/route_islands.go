@@ -239,11 +239,10 @@ func (g *islandGraph) display(path string) string {
 }
 
 func (g *islandGraph) importPackage(path string) (*islandPackage, error) {
-	rel, ok := strings.CutPrefix(path+"/", g.module+"/")
-	if !ok || g.module == "" {
+	dir, ok := moduleDir(g.moduleDir, g.module, path)
+	if !ok {
 		return nil, nil
 	}
-	dir := filepath.Join(g.moduleDir, filepath.FromSlash(rel))
 	if pkg := g.packages[dir]; pkg != nil {
 		return pkg, nil
 	}
@@ -626,6 +625,12 @@ func importIslands(src *routeSource, client []byte, modules islandModules) ([]by
 	}
 	end := bytes.LastIndex(client, []byte("//# sourceMappingURL="))
 	return slices.Concat(client[:end], imports.Bytes(), client[end:]), nil
+}
+
+// moduleDir returns the directory of a package in the module at root.
+func moduleDir(root, module, path string) (string, bool) {
+	rel, ok := strings.CutPrefix(path+"/", module+"/")
+	return filepath.Join(root, filepath.FromSlash(rel)), ok && module != ""
 }
 
 // findModule returns the directory and path of the Go module around dir.
