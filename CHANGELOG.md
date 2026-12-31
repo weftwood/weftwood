@@ -3,7 +3,11 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
-## Unreleased
+## v0.10.0
+
+To upgrade: run `go get github.com/weftwood/weftwood@v0.10.0`, `weft update` and
+`weft build`, and deploy your app again. Your code needs no changes. If your forms have
+`weft:add` or `weft:remove`, see the third fix below.
 
 **New**
 
