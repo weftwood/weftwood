@@ -781,7 +781,7 @@ apart. The [notes example](../examples/notes/app/invoices/page.weft) has a compl
 
 A page for a new invoice and one for an existing invoice often have the same form. Write
 it once, in a package outside the routes directory such as `components`, with
-`//weft:form` directly above the struct:
+`//weft:form` directly above the struct. Its name ends in `Form`:
 
 ```go
 // components/invoice_form.weft

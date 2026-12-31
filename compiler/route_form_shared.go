@@ -95,6 +95,11 @@ func (p *parser) planSharedForms(program program) []routeAction {
 			p.error(pos(spec), formSchemaError, "%s needs an exported, non-generic struct type, and %s is not one", formDirective, name)
 			continue
 		}
+		if !strings.HasSuffix(name, "Form") {
+			// The parser knows the state of a form by the end of its type.
+			p.error(pos(spec), formSchemaError, "the name of a shared form must end in Form, such as %sForm", name)
+			continue
+		}
 		var a routeAction
 		a.setForm(name)
 		a.fields = planFormFields(p, file, pos, structure, imports, false)
