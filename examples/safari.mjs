@@ -117,7 +117,7 @@ const tests = {
     const { origin } = await start("notes");
     await open(origin + "/invoices");
     await run(`globalThis.invoice = document.querySelector("#new-invoice");
-      const press = (value) => [...invoice.querySelectorAll("button")].find((b) => b.value === value).click();
+      globalThis.press = (value) => [...invoice.querySelectorAll("button")].find((b) => b.value === value).click();
       press("add:lines"); press("add:lines");
       for (const i of [0, 1, 2]) invoice.querySelector('[name="lines.' + i + '.name"]').value = "line " + i;
       press("remove:lines:1");`);
