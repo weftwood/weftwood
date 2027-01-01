@@ -173,6 +173,7 @@ for new pages, and new servers for pages that were open before the deploy.
 - **`weft retain` is not needed** once every server calls `Share`. The database
   keeps the files of the 5 builds that started last. A rollback counts as a
   start. A deploy that changes no file under `/assets/` is not another build.
+  If two apps use one database, they share these 5.
 - If `Share` returns an error, it has stored nothing. The app still works, but
   serves only its own files. You decide if it starts.
 - A server never asks the database for its own files. It keeps up to 16 MiB of
