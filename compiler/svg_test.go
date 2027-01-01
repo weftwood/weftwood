@@ -279,13 +279,22 @@ component Good(V string) { <svg viewBox={V}><text>fixed</text></svg> }
 	}
 }
 
-// As in HTML, a float needs a format in a server component.
 func TestSVGFloats(t *testing.T) {
+	for n, want := range map[float64]string{12.5: "12.5", -0.1: "-0.1", 3: "3", 1e21: "1e+21"} {
+		var b strings.Builder
+		want = `<svg width="` + want + `"><circle cx="` + want + `" fill-opacity="0.1"/></svg>`
+		if err := svg.Floats(&b, svg.FloatsProps{X: n, Share: 0.1}, nil); err != nil || b.String() != want {
+			t.Errorf("%g: %v, got %s, want %s", n, err, &b, want)
+		}
+	}
+	// As in HTML, a float in text needs a format, and a class is no number.
 	dir := tempModule(t)
-	compileIn(t, dir, "float", "package fixture\ncomponent P(n float64) {\n  <svg><circle cx={n}/></svg>\n}\n")
+	compileIn(t, dir, "float", "package fixture\ncomponent P(n float64) {\n  <svg class={n}>\n<text>{n}</text></svg>\n}\n")
 	out, err := goCommand(t, dir, "build", ".")
-	if err == nil || !strings.Contains(out, "float.weft:3:20:") || !strings.Contains(out, "float64 does not satisfy") {
-		t.Errorf("go build: %v\n%s", err, out)
+	for _, at := range []string{"float.weft:3:15:", "float.weft:4:8:"} {
+		if err == nil || !strings.Contains(out, at) || !strings.Contains(out, "float64 does not satisfy") {
+			t.Errorf("go build: %v, want %s in\n%s", err, at, out)
+		}
 	}
 
 	for n, want := range map[float64]string{0.1: "0.1", 1e21: "1e+21", math.Copysign(0, -1): "0"} {

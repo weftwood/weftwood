@@ -41,4 +41,4 @@ __weftRuntime.island("Gauge", (__weftRoot: __weftRuntime.ElementOf<"div">, props
     __weftDOM.attribute(__weftSites8.element<"circle">(11), "cx", () => __weftDOM.safeInteger(n()), "attribute");
   });
 });
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbInRyYXBzLndlZnQiXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6Ijs7Ozs7OzsyRUFnR3VCO1FBQ2hCO1FBQ0E7UUFDQTtRQUNBO1FBQ0E7O0FBQ1k7QUFDbkI7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7OytEQUdrQzsrREFDQSJ9
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbInRyYXBzLndlZnQiXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6Ijs7Ozs7OzsyRUFzR3VCO1FBQ2hCO1FBQ0E7UUFDQTtRQUNBO1FBQ0E7O0FBQ1k7QUFDbkI7QUFDQTtBQUNBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7OytEQUdrQzsrREFDQSJ9

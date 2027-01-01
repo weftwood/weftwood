@@ -19,7 +19,10 @@ func NewChart(label string, names []string, counts []int) Chart {
 //line traps.weft:27:1
 // Attributes has every attribute of geometry and text that takes a value.
 
-//line traps.weft:86:1
+//line traps.weft:34:1
+type Percent float32
+
+//line traps.weft:92:1
 type GaugeProps struct {
 	X     float64 `json:"x"`
 	Spots []Spot  `json:"spots"`
@@ -31,7 +34,7 @@ type Spot struct {
 	X  float64 `json:"x"`
 }
 
-//line traps.weft:132:1
+//line traps.weft:138:1
 // Draw shows the chart of chart.weft to tests outside this package.
 
 // TextProps holds the props for Text.
@@ -124,175 +127,175 @@ func Attributes(__weftW __weftIO.Writer, __weftProps AttributesProps, __weftChil
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 9, "<svg><g x=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:8*/ (__weftW, ( /*line traps.weft:30:8*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:8*/ (__weftW, ( /*line traps.weft:30:8*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 10, "\" x1=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:15*/ (__weftW, ( /*line traps.weft:30:15*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:15*/ (__weftW, ( /*line traps.weft:30:15*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 11, "\" x2=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:22*/ (__weftW, ( /*line traps.weft:30:22*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:22*/ (__weftW, ( /*line traps.weft:30:22*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 12, "\" y=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:28*/ (__weftW, ( /*line traps.weft:30:28*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:28*/ (__weftW, ( /*line traps.weft:30:28*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 13, "\" y1=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:35*/ (__weftW, ( /*line traps.weft:30:35*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:35*/ (__weftW, ( /*line traps.weft:30:35*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 14, "\" y2=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:42*/ (__weftW, ( /*line traps.weft:30:42*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:42*/ (__weftW, ( /*line traps.weft:30:42*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 15, "\" cx=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:49*/ (__weftW, ( /*line traps.weft:30:49*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:49*/ (__weftW, ( /*line traps.weft:30:49*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 16, "\" cy=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:56*/ (__weftW, ( /*line traps.weft:30:56*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:56*/ (__weftW, ( /*line traps.weft:30:56*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 17, "\" r=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:62*/ (__weftW, ( /*line traps.weft:30:62*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:62*/ (__weftW, ( /*line traps.weft:30:62*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 18, "\" rx=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:69*/ (__weftW, ( /*line traps.weft:30:69*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:69*/ (__weftW, ( /*line traps.weft:30:69*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 19, "\" ry=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:76*/ (__weftW, ( /*line traps.weft:30:76*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:76*/ (__weftW, ( /*line traps.weft:30:76*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 20, "\" d=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:82*/ (__weftW, ( /*line traps.weft:30:82*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:82*/ (__weftW, ( /*line traps.weft:30:82*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 21, "\" points=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:93*/ (__weftW, ( /*line traps.weft:30:93*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:93*/ (__weftW, ( /*line traps.weft:30:93*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 22, "\" viewBox=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:105*/ (__weftW, ( /*line traps.weft:30:105*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:105*/ (__weftW, ( /*line traps.weft:30:105*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 23, "\" transform=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:119*/ (__weftW, ( /*line traps.weft:30:119*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:119*/ (__weftW, ( /*line traps.weft:30:119*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 24, "\" pathLength=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:134*/ (__weftW, ( /*line traps.weft:30:134*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:134*/ (__weftW, ( /*line traps.weft:30:134*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 25, "\" offset=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:145*/ (__weftW, ( /*line traps.weft:30:145*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:145*/ (__weftW, ( /*line traps.weft:30:145*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 26, "\" dx=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:152*/ (__weftW, ( /*line traps.weft:30:152*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:152*/ (__weftW, ( /*line traps.weft:30:152*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 27, "\" dy=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:159*/ (__weftW, ( /*line traps.weft:30:159*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:159*/ (__weftW, ( /*line traps.weft:30:159*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 28, "\" rotate=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:170*/ (__weftW, ( /*line traps.weft:30:170*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:170*/ (__weftW, ( /*line traps.weft:30:170*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 29, "\" textLength=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:185*/ (__weftW, ( /*line traps.weft:30:185*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:185*/ (__weftW, ( /*line traps.weft:30:185*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 30, "\" startOffset=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:201*/ (__weftW, ( /*line traps.weft:30:201*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:201*/ (__weftW, ( /*line traps.weft:30:201*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 31, "\" stroke-dasharray=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:222*/ (__weftW, ( /*line traps.weft:30:222*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:222*/ (__weftW, ( /*line traps.weft:30:222*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 32, "\" stroke-dashoffset=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:244*/ (__weftW, ( /*line traps.weft:30:244*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:244*/ (__weftW, ( /*line traps.weft:30:244*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 33, "\" fill-opacity=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:261*/ (__weftW, ( /*line traps.weft:30:261*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:261*/ (__weftW, ( /*line traps.weft:30:261*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 34, "\" stroke-opacity=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:280*/ (__weftW, ( /*line traps.weft:30:280*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:280*/ (__weftW, ( /*line traps.weft:30:280*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 35, "\" stop-opacity=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:297*/ (__weftW, ( /*line traps.weft:30:297*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:297*/ (__weftW, ( /*line traps.weft:30:297*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 36, "\" font-size=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:311*/ (__weftW, ( /*line traps.weft:30:311*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:311*/ (__weftW, ( /*line traps.weft:30:311*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 37, "\" text-anchor=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:30:327*/ (__weftW, ( /*line traps.weft:30:327*/ V)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:30:327*/ (__weftW, ( /*line traps.weft:30:327*/ V)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 38, "\"/></svg>"); __weftErr != __weftOK {
@@ -301,13 +304,51 @@ func Attributes(__weftW __weftIO.Writer, __weftProps AttributesProps, __weftChil
 	return __weftOK
 }
 
-// NestedProps holds the props for Nested.
-type NestedProps struct {
-	/*line traps.weft:34:17*/ On/*line traps.weft:34:20*/ bool
-	/*line traps.weft:34:26*/ Groups/*line traps.weft:34:33*/ [][]int
+// FloatsProps holds the props for Floats.
+type FloatsProps struct {
+	/*line traps.weft:36:17*/ X/*line traps.weft:36:19*/ float64
+	/*line traps.weft:36:28*/ Share/*line traps.weft:36:34*/ Percent
 }
 
-//line traps.weft:34:6
+//line traps.weft:36:6
+func Floats(__weftW __weftIO.Writer, __weftProps FloatsProps, __weftChildren __weftRender.Children) error {
+	type __weftError = error
+	var __weftOK __weftError
+	X := __weftProps.X
+	_ = X
+	Share := __weftProps.Share
+	_ = Share
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 39, "<svg width=\""); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:37:13*/ (__weftW, ( /*line traps.weft:37:13*/ X)); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 40, "\"><circle cx=\""); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:37:28*/ (__weftW, ( /*line traps.weft:37:28*/ X)); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 41, "\" fill-opacity=\""); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:37:45*/ (__weftW, ( /*line traps.weft:37:45*/ Share)); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 42, "\"/></svg>"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	return __weftOK
+}
+
+// NestedProps holds the props for Nested.
+type NestedProps struct {
+	/*line traps.weft:40:17*/ On/*line traps.weft:40:20*/ bool
+	/*line traps.weft:40:26*/ Groups/*line traps.weft:40:33*/ [][]int
+}
+
+//line traps.weft:40:6
 func Nested(__weftW __weftIO.Writer, __weftProps NestedProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -315,75 +356,75 @@ func Nested(__weftW __weftIO.Writer, __weftProps NestedProps, __weftChildren __w
 	_ = On
 	Groups := __weftProps.Groups
 	_ = Groups
-	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 39, "<svg><defs><linearGradient id=\"fade\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 43, "<svg><defs><linearGradient id=\"fade\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	for /*line traps.weft:38:8*/ _, group := range Groups {
-		for /*line traps.weft:39:9*/ _, n := range group {
-			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 40, "<stop offset=\""); __weftErr != __weftOK {
+	for /*line traps.weft:44:8*/ _, group := range Groups {
+		for /*line traps.weft:45:9*/ _, n := range group {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 44, "<stop offset=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line traps.weft:40:20*/ (__weftW, ( /*line traps.weft:40:20*/ n)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.StyleValue /*line traps.weft:46:20*/ (__weftW, ( /*line traps.weft:46:20*/ n)); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 41, "\" stop-color=\"red\"/>"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 45, "\" stop-color=\"red\"/>"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		}
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 42, "</linearGradient><symbol id=\"dot\" viewBox=\"0 0 2 2\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 46, "</linearGradient><symbol id=\"dot\" viewBox=\"0 0 2 2\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line traps.weft:45:7*/ On {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 43, "<circle r=\"1\"/>"); __weftErr != __weftOK {
+	if /*line traps.weft:51:7*/ On {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 47, "<circle r=\"1\"/>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 44, "</symbol></defs>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 48, "</symbol></defs>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line traps.weft:50:5*/ On {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 45, "<g>"); __weftErr != __weftOK {
+	if /*line traps.weft:56:5*/ On {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 49, "<g>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		for /*line traps.weft:52:8*/ _, group := range Groups {
-			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 46, "<!-- group --><g>"); __weftErr != __weftOK {
+		for /*line traps.weft:58:8*/ _, group := range Groups {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 50, "<!-- group --><g>"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			for /*line traps.weft:56:10*/ _, n := range group {
-				if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 47, "<rect id=\"same\" x=\""); __weftErr != __weftOK {
+			for /*line traps.weft:62:10*/ _, n := range group {
+				if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 51, "<rect id=\"same\" x=\""); __weftErr != __weftOK {
 					return __weftErr
 				}
-				if __weftErr := __weftRender.Value /*line traps.weft:57:26*/ (__weftW, ( /*line traps.weft:57:26*/ n)); __weftErr != __weftOK {
+				if __weftErr := __weftRender.StyleValue /*line traps.weft:63:26*/ (__weftW, ( /*line traps.weft:63:26*/ n)); __weftErr != __weftOK {
 					return __weftErr
 				}
-				if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 48, "\"/>"); __weftErr != __weftOK {
+				if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 52, "\"/>"); __weftErr != __weftOK {
 					return __weftErr
 				}
 			}
-			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 49, "</g>"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 53, "</g>"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 50, "</g>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 54, "</g>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-	} else if /*line traps.weft:62:12*/ len(Groups) == 1 {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 51, "<path d=\"M0 0\"/>"); __weftErr != __weftOK {
+	} else if /*line traps.weft:68:12*/ len(Groups) == 1 {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 55, "<path d=\"M0 0\"/>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	} else {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 52, "<line x1=\""); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 56, "<line x1=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line traps.weft:65:13*/ (__weftW, ( /*line traps.weft:65:13*/ len(Groups))); __weftErr != __weftOK {
+		if __weftErr := __weftRender.StyleValue /*line traps.weft:71:13*/ (__weftW, ( /*line traps.weft:71:13*/ len(Groups))); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 53, "\"/>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 57, "\"/>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 54, "</svg>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 58, "</svg>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK
@@ -393,11 +434,11 @@ func Nested(__weftW __weftIO.Writer, __weftProps NestedProps, __weftChildren __w
 type FixedProps struct {
 }
 
-//line traps.weft:70:6
+//line traps.weft:76:6
 func Fixed(__weftW __weftIO.Writer, __weftProps FixedProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
-	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 55, "<svg viewBox=\"0 0 24 24\"><title> A\n\tB </title><text>1 &lt; 2 {x}</text><path d=\"M5 12h14\"/></svg>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 59, "<svg viewBox=\"0 0 24 24\"><title> A\n\tB </title><text>1 &lt; 2 {x}</text><path d=\"M5 12h14\"/></svg>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK
@@ -405,38 +446,38 @@ func Fixed(__weftW __weftIO.Writer, __weftProps FixedProps, __weftChildren __wef
 
 // LiveProps holds the props for Live.
 type LiveProps struct {
-	/*line traps.weft:75:15*/ chart /*line traps.weft:75:21*/ route.Live[Chart]
+	/*line traps.weft:81:15*/ chart /*line traps.weft:81:21*/ route.Live[Chart]
 }
 
-//line traps.weft:75:6
+//line traps.weft:81:6
 func Live(__weftW __weftIO.Writer, __weftProps LiveProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
 	chart := __weftProps.chart
 	_ = chart
-	__weftLive1 := ( /*line traps.weft:76:13*/ chart)
-	if __weftErr := __weftLate.LiveBlock /*line traps.weft:76:13*/ (__weftW, __weftLive1, "compiler/testdata/svg/traps.weft:1", func(__weftW __weftIO.Writer) __weftError {
-		/*line traps.weft:76:6*/ now := __weftLate.LiveValue /*line traps.weft:76:13*/ (__weftLive1)
-		if __weftErr := /*line traps.weft:77:3*/ Stock(__weftW, StockProps{
-			/*line traps.weft:77:9*/ chart: /*line traps.weft:77:16*/ now,
+	__weftLive1 := ( /*line traps.weft:82:13*/ chart)
+	if __weftErr := __weftLate.LiveBlock /*line traps.weft:82:13*/ (__weftW, __weftLive1, "compiler/testdata/svg/traps.weft:1", func(__weftW __weftIO.Writer) __weftError {
+		/*line traps.weft:82:6*/ now := __weftLate.LiveValue /*line traps.weft:82:13*/ (__weftLive1)
+		if __weftErr := /*line traps.weft:83:3*/ Stock(__weftW, StockProps{
+			/*line traps.weft:83:9*/ chart: /*line traps.weft:83:16*/ now,
 		}, __weftRender.NoChildren()); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 56, "<svg>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 60, "<svg>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		for /*line traps.weft:79:7*/ _, day := range now.Days {
-			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 57, "<text>"); __weftErr != __weftOK {
+		for /*line traps.weft:85:7*/ _, day := range now.Days {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 61, "<text>"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line traps.weft:80:11*/ (__weftW, ( /*line traps.weft:80:11*/ day.Name)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line traps.weft:86:11*/ (__weftW, ( /*line traps.weft:86:11*/ day.Name)); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 58, "</text>"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 62, "</text>"); __weftErr != __weftOK {
 				return __weftErr
 			}
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 59, "</svg>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 63, "</svg>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		return __weftOK
@@ -446,86 +487,86 @@ func Live(__weftW __weftIO.Writer, __weftProps LiveProps, __weftChildren __weftR
 	return __weftOK
 }
 
-//line traps.weft:97:13
-func Gauge(__weftW __weftIO.Writer /*line traps.weft:97:23*/, props /*line traps.weft:97:29*/ GaugeProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
+//line traps.weft:103:13
+func Gauge(__weftW __weftIO.Writer /*line traps.weft:103:23*/, props /*line traps.weft:103:29*/ GaugeProps, __weftChildren __weftRender.Children, __weftConfig ...__weftRender.IslandOptions) (__weftResult error) {
 	var __weftOK error
 	defer __weftRender.CatchIslandExpression(&__weftResult)
 	__weftWire, __weftErr := __weftRender.WireState(props, "spots", "x")
 	if __weftErr != __weftOK {
 		return __weftErr
 	}
-	__weftState0 := /*line traps.weft:98:11*/ float64(props.X)
+	__weftState0 := /*line traps.weft:104:11*/ float64(props.X)
 	_ = __weftState0
-	__weftState1 := /*line traps.weft:99:16*/ "0,0 1,1"
+	__weftState1 := /*line traps.weft:105:16*/ "0,0 1,1"
 	_ = __weftState1
-	__weftState2 := /*line traps.weft:100:11*/ int64(1)
+	__weftState2 := /*line traps.weft:106:11*/ int64(1)
 	_ = __weftState2
-	__weftState3 := /*line traps.weft:101:14*/ false
+	__weftState3 := /*line traps.weft:107:14*/ false
 	_ = __weftState3
-	__weftState4 := /*line traps.weft:102:15*/ props.Spots
+	__weftState4 := /*line traps.weft:108:15*/ props.Spots
 	_ = __weftState4
-	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 60, "<div"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 64, "<div"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.GeneratedIslandAttrs(__weftW, "Gauge", __weftWire, __weftChildren, __weftConfig); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 61, "><button data-w-b=\"1\" type=\"button\">Change</button><button data-w-b=\"2\" type=\"button\">Again</button><svg id=\"top\"><polyline data-w-b=\"3\" points=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 65, "><button data-w-b=\"1\" type=\"button\">Change</button><button data-w-b=\"2\" type=\"button\">Again</button><svg id=\"top\"><polyline data-w-b=\"3\" points=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line traps.weft:115:34*/ string(__weftState1)),
+		( /*line traps.weft:121:34*/ string(__weftState1)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 62, "\"/><circle data-w-b=\"4\" cx=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 66, "\"/><circle data-w-b=\"4\" cx=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.IslandValue(__weftW,
-		( /*line traps.weft:115:56*/ float64(__weftState0)),
+		( /*line traps.weft:121:56*/ float64(__weftState0)),
 	); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 63, "\" r=\"1\"/></svg>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 67, "\" r=\"1\"/></svg>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if /*line traps.weft:116:5*/ bool(__weftState3) {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 64, "<!--w:b5:1--><svg id=\"branch\"><polyline data-w-b=\"6\" points=\""); __weftErr != __weftOK {
+	if /*line traps.weft:122:5*/ bool(__weftState3) {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 68, "<!--w:b5:1--><svg id=\"branch\"><polyline data-w-b=\"6\" points=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line traps.weft:117:38*/ string(__weftState1)),
+			( /*line traps.weft:123:38*/ string(__weftState1)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 65, "\"/><circle data-w-b=\"7\" cx=\""); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 69, "\"/><circle data-w-b=\"7\" cx=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line traps.weft:117:60*/ float64(__weftState0)),
+			( /*line traps.weft:123:60*/ float64(__weftState0)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 66, "\" r=\"1\"/></svg>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 70, "\" r=\"1\"/></svg>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	} else {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 67, "<!--w:b5:0-->"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 71, "<!--w:b5:0-->"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 68, "<!--/w:b5--><ul data-w-b=\"12\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 72, "<!--/w:b5--><ul data-w-b=\"12\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	__weftSeen8 := make(map[string]struct{})
-	for _, __weftItem8 := range /*line traps.weft:120:24*/ __weftState4 {
+	for _, __weftItem8 := range /*line traps.weft:126:24*/ __weftState4 {
 		__weftKey8 := __weftRender.IslandKey(
-			( /*line traps.weft:120:35*/ string(__weftItem8.ID)),
+			( /*line traps.weft:126:35*/ string(__weftItem8.ID)),
 		)
 		if __weftErr := __weftRender.UniqueIslandKey(__weftSeen8, __weftKey8); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 69, "<li data-k=\""); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 73, "<li data-k=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
@@ -533,51 +574,51 @@ func Gauge(__weftW __weftIO.Writer /*line traps.weft:97:23*/, props /*line traps
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 70, "\"><svg><polyline data-w-b=\"9\" points=\""); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 74, "\"><svg><polyline data-w-b=\"9\" points=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line traps.weft:121:31*/ string(__weftState1)),
+			( /*line traps.weft:127:31*/ string(__weftState1)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 71, "\"/><circle data-w-b=\"10\" cx=\""); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 75, "\"/><circle data-w-b=\"10\" cx=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line traps.weft:121:53*/ float64(__weftItem8.X)),
+			( /*line traps.weft:127:53*/ float64(__weftItem8.X)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 72, "\" r=\""); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 76, "\" r=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line traps.weft:121:64*/ float64(__weftState0)),
+			( /*line traps.weft:127:64*/ float64(__weftState0)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 73, "\"/></svg><svg class=\"dot\"><circle data-w-b=\"11\" cx=\""); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 77, "\"/></svg><svg class=\"dot\"><circle data-w-b=\"11\" cx=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line traps.weft:121:76*/ int64(__weftState2)),
+			( /*line traps.weft:127:76*/ int64(__weftState2)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 74, "\" r=\"1\"/></svg></li>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 78, "\" r=\"1\"/></svg></li>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 75, "</ul><!--w:o13-->"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 79, "</ul><!--w:o13-->"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line traps.weft:124:10*/ Stock(__weftW, StockProps{
-		/*line traps.weft:124:16*/ chart: /*line traps.weft:124:23*/ NewChart(props.Chart, []string{"Mon"}, []int{3}),
+	if __weftErr := /*line traps.weft:130:10*/ Stock(__weftW, StockProps{
+		/*line traps.weft:130:16*/ chart: /*line traps.weft:130:23*/ NewChart(props.Chart, []string{"Mon"}, []int{3}),
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 76, "<!--/w:o13--></div>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 80, "<!--/w:o13--></div>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK
@@ -585,22 +626,22 @@ func Gauge(__weftW __weftIO.Writer /*line traps.weft:97:23*/, props /*line traps
 
 // DotProps holds the props for Dot.
 type DotProps struct {
-	/*line traps.weft:128:14*/ X /*line traps.weft:128:16*/ int
+	/*line traps.weft:134:14*/ X /*line traps.weft:134:16*/ int
 }
 
-//line traps.weft:128:6
+//line traps.weft:134:6
 func Dot(__weftW __weftIO.Writer, __weftProps DotProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
 	X := __weftProps.X
 	_ = X
-	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 77, "<svg class=\"dot\"><circle cx=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 81, "<svg class=\"dot\"><circle cx=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line traps.weft:129:30*/ (__weftW, ( /*line traps.weft:129:30*/ X)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line traps.weft:135:30*/ (__weftW, ( /*line traps.weft:135:30*/ X)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 78, "\" r=\"1\"/></svg>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/traps.weft", 82, "\" r=\"1\"/></svg>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK
@@ -608,17 +649,17 @@ func Dot(__weftW __weftIO.Writer, __weftProps DotProps, __weftChildren __weftRen
 
 // DrawProps holds the props for Draw.
 type DrawProps struct {
-	/*line traps.weft:133:15*/ Of /*line traps.weft:133:18*/ Chart
+	/*line traps.weft:139:15*/ Of /*line traps.weft:139:18*/ Chart
 }
 
-//line traps.weft:133:6
+//line traps.weft:139:6
 func Draw(__weftW __weftIO.Writer, __weftProps DrawProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
 	Of := __weftProps.Of
 	_ = Of
-	if __weftErr := /*line traps.weft:134:2*/ Stock(__weftW, StockProps{
-		/*line traps.weft:134:8*/ chart: /*line traps.weft:134:15*/ Of,
+	if __weftErr := /*line traps.weft:140:2*/ Stock(__weftW, StockProps{
+		/*line traps.weft:140:8*/ chart: /*line traps.weft:140:15*/ Of,
 	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}

@@ -31,6 +31,12 @@ component Attributes(V string) {
 	</svg>
 }
 
+type Percent float32
+
+component Floats(X float64, Share Percent) {
+	<svg width={X}><circle cx={X} fill-opacity={Share} /></svg>
+}
+
 component Nested(On bool, Groups [][]int) {
 	<svg>
 		<defs>

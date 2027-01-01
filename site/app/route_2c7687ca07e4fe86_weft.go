@@ -87,7 +87,7 @@ func weftRoute2c7687ca07e4fe86Page(__weftW __weftIO.Writer, __weftProps weftRout
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/benchmarks/page.weft", 5, "\" width=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line benchmarks/page.weft:40:126*/ (__weftW, ( /*line benchmarks/page.weft:40:126*/ bar.Width)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.StyleValue /*line benchmarks/page.weft:40:126*/ (__weftW, ( /*line benchmarks/page.weft:40:126*/ bar.Width)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "site/app/benchmarks/page.weft", 6, "\" height=\"10\"/></svg> <span>"); __weftErr != __weftOK {

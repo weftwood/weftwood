@@ -272,8 +272,8 @@ Values from Go can be in these places:
   `desc`. It is escaped as in HTML.
 - **`if`, `else` and `for`** between the elements, in server components.
 
-As in HTML, a server component takes strings and integers. Format a `float64` in Go, for
-example with `strconv.FormatFloat`. An island also takes a `float64` in an attribute.
+These attributes take strings, integers and floats. Text in a server component takes strings
+and integers, as in HTML: format a `float64` in Go, for example with `strconv.FormatFloat`.
 
 All other attributes have a fixed value, such as `id`, `href`, `fill` and `stroke`. For a
 color from data, choose between classes, or set a CSS variable with `style:--color={day.Color}`

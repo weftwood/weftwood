@@ -34,8 +34,15 @@ func Value[T textValue](w io.Writer, value T) error {
 	return writeValue(w, reflect.ValueOf(value))
 }
 
-// StyleValue writes the value of a CSS variable, which can also be a float.
+// StyleValue writes the value of a CSS variable or of an SVG attribute, which can also be
+// a float.
 func StyleValue[T textValue | ~float32 | ~float64](w io.Writer, value T) error {
+	switch value := any(value).(type) {
+	case string:
+		return Text(w, value)
+	case int:
+		return writeInt(w, int64(value))
+	}
 	return writeValue(w, reflect.ValueOf(value))
 }
 

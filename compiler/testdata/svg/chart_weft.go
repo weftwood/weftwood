@@ -69,7 +69,7 @@ func Stock(__weftW __weftIO.Writer, __weftProps StockProps, __weftChildren __wef
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/chart.weft", 1, "\"><polyline points=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line chart.weft:46:20*/ (__weftW, ( /*line chart.weft:46:20*/ chart.Points)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line chart.weft:46:20*/ (__weftW, ( /*line chart.weft:46:20*/ chart.Points)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/chart.weft", 2, "\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/>"); __weftErr != __weftOK {
@@ -79,13 +79,13 @@ func Stock(__weftW __weftIO.Writer, __weftProps StockProps, __weftChildren __wef
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/chart.weft", 3, "<circle cx=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line chart.weft:48:15*/ (__weftW, ( /*line chart.weft:48:15*/ day.X)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.StyleValue /*line chart.weft:48:15*/ (__weftW, ( /*line chart.weft:48:15*/ day.X)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/chart.weft", 4, "\" cy=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line chart.weft:48:26*/ (__weftW, ( /*line chart.weft:48:26*/ day.Y)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.StyleValue /*line chart.weft:48:26*/ (__weftW, ( /*line chart.weft:48:26*/ day.Y)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/chart.weft", 5, "\" r=\"3\"><title>"); __weftErr != __weftOK {
@@ -107,13 +107,13 @@ func Stock(__weftW __weftIO.Writer, __weftProps StockProps, __weftChildren __wef
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/chart.weft", 8, "<text x=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line chart.weft:50:13*/ (__weftW, ( /*line chart.weft:50:13*/ day.X)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.StyleValue /*line chart.weft:50:13*/ (__weftW, ( /*line chart.weft:50:13*/ day.X)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/chart.weft", 9, "\" y=\""); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line chart.weft:50:23*/ (__weftW, ( /*line chart.weft:50:23*/ day.Y)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.StyleValue /*line chart.weft:50:23*/ (__weftW, ( /*line chart.weft:50:23*/ day.Y)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/svg/chart.weft", 10, "\" dy=\"-8\" text-anchor=\"middle\">"); __weftErr != __weftOK {
