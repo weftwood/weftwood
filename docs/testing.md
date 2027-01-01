@@ -115,7 +115,7 @@ The app's own work, such as a background job, runs in real time.
 
 - Layout: every element has the size 0. Of the CSS, only `display` and `visibility` are
   used, for a mouse and a window 1280 pixels wide, in light mode.
-- `canvas` and WebGL, so also [shaders](shaders.md) and most charts and maps
+- `canvas` and WebGL, so also [shaders](shaders.md) and most packages for charts and maps
 - Images and fonts, which are not loaded, and new tabs, which open in the same page
 - Web workers, WebSocket, `Intl`, dates in local formats, and `await` outside a function
 - [Navigation without page loads](navigation.md): links and forms load whole pages here,

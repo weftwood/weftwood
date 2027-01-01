@@ -7,7 +7,9 @@ such as a chart, an editor or a map. Install it beside `weft.json`:
 npm install uplot
 ```
 
-Import it at the top of the island's script:
+A simple line or bar chart needs no package: [draw it in SVG](compiler.md#charts) from Go.
+
+Import the package at the top of the island's script:
 
 ```weft
 type ChartProps struct {
