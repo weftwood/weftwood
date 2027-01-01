@@ -3,11 +3,15 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
-## Unreleased
+## v0.12.0
 
-To upgrade: run `weft update` and `weft build`, and deploy your app again. Your code needs
-no changes, unless it shows a message at `weft:error`, see the item about forms that could
-not be sent, or adds a query to `form.URL` without a `+`, see the item about `form.URL`.
+To upgrade: run `go get github.com/weftwood/weftwood@v0.12.0`, `weft update` and
+`weft build`, and deploy your app again. Your code needs no changes, except in two cases:
+
+- It shows a message of its own at `weft:error`: see the item about forms that could not be sent.
+- It adds a query to `form.URL` in another way than with `+`: see the item about `form.URL`.
+
+If your app uses SQLite, add `db.SetMaxOpenConns(8)`: see the item about it.
 
 **New**
 
