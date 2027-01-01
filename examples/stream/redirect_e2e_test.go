@@ -115,13 +115,10 @@ func TestE2EChromeStreamRedirectAfterLeaving(t *testing.T) {
 	b.Mark()
 	b.Run(chromedp.Click("#about-link", chromedp.ByQuery))
 	b.WaitJS(`!!document.querySelector("#about-copy") && document.readyState === "loading"`)
+	b.Eval(`navigation.addEventListener("navigate", (e) => console.error("goes to " + e.destination.url)); true`, nil)
 	close(gate)
-	b.WaitJS(`document.readyState === "complete"`)
-	// A navigation that the response had started would end this one.
-	if problem := b.Navigate("/about?stay"); problem != "" {
-		t.Error(problem)
-	}
-	if !b.Marked() || !strings.HasSuffix(b.Location(), "/about?stay") {
+	b.WaitJS(`document.readyState === "complete" && !document.querySelector("weft-late,noscript[title]")`)
+	if !b.Marked() || !strings.HasSuffix(b.Location(), "/about") {
 		t.Errorf("taken to %s", b.Location())
 	}
 	if p := b.Problems(); len(p) != 0 {

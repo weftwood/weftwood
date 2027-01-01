@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/weftwood/weftwood/render"
 )
@@ -372,7 +373,8 @@ func (w *openOnFlush) Flush() {
 func TestLateRedirectInLayout(t *testing.T) {
 	layout := Stage{ID: "shop", Prepare: func(r *http.Request, _ *Document) (View, error) {
 		SetCookie(r, &http.Cookie{Name: "shop", Value: "1"})
-		l := Go(r, after(opened(), "", login))
+		// The router cancels it when a handler follows.
+		l := Go(r, func(context.Context) (string, error) { return "", login })
 		return View{Render: func(w io.Writer, children render.Children) error {
 			return errors.Join(awaitText(w, l), children(w))
 		}}, nil
@@ -391,7 +393,8 @@ func TestLateRedirectInLayout(t *testing.T) {
 		for _, r := range []*http.Request{httptest.NewRequest("GET", "/", nil), post} {
 			w := httptest.NewRecorder()
 			h.ServeHTTP(w, r)
-			if w.Code != 303 || w.Header().Get("Location") != "/login?next=%2F" || w.Header().Get("Set-Cookie") != "shop=1" {
+			if w.Code != 303 || w.Header().Get("Location") != "/login?next=%2F" || w.Header().Get("Set-Cookie") != "shop=1" ||
+				strings.Contains(w.Body.String(), "<html") {
 				t.Errorf("%s %s: %d %v %s", r.Method, name, w.Code, w.Header(), w.Body)
 			}
 		}
@@ -493,5 +496,73 @@ func TestLateRedirectSameBytes(t *testing.T) {
 		if b != bodies[0] || !strings.Contains(b, "refresh") {
 			t.Errorf("got  %s\nwant %s", b, bodies[0])
 		}
+	}
+}
+
+// flushed calls a function when the shell is out.
+type flushed struct {
+	*httptest.ResponseRecorder
+	do func()
+}
+
+func (w *flushed) Flush() {
+	if w.do != nil {
+		w.do()
+		w.do = nil
+	}
+}
+
+func TestLateRedirectFirstCountsInStream(t *testing.T) {
+	var settle func()
+	page := latePage(func(r *http.Request) func(io.Writer) error {
+		one, two := make(chan struct{}), make(chan struct{})
+		a, b := Go(r, after(two, "", Redirect("/second", 303))), Go(r, after(one, "", Redirect("/first", 303)))
+		settle = func() {
+			close(one)
+			<-b.box.node.done
+			close(two)
+			<-a.box.node.done
+		}
+		return func(w io.Writer) error { return errors.Join(awaitText(w, a), awaitText(w, b)) }
+	})
+	w := &flushed{httptest.NewRecorder(), func() { settle() }}
+	lateHandler(noErrors(t), page).ServeHTTP(w, httptest.NewRequest("GET", "/shop/cart", nil))
+	if b := w.Body.String(); !strings.Contains(b, "url=/first") || strings.Contains(b, "/second") {
+		t.Error(b)
+	}
+}
+
+// A redirect does not wait for the rest of the grace time.
+func TestLateRedirectAtOnce(t *testing.T) {
+	lateGrace = time.Minute
+	defer func() { lateGrace = lateGraceDefault }()
+	page := latePage(func(r *http.Request) func(io.Writer) error {
+		gate := make(chan struct{})
+		never, l := Go(r, after(nil, "", nil)), Go(r, after(gate, "", login))
+		return func(w io.Writer) error {
+			defer close(gate)
+			return errors.Join(awaitText(w, never), awaitText(w, l))
+		}
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	w := httptest.NewRecorder()
+	lateHandler(noErrors(t), page).ServeHTTP(w, httptest.NewRequest("GET", "/shop/cart", nil).WithContext(ctx))
+	if w.Code != 303 || ctx.Err() != nil {
+		t.Errorf("%d, %v", w.Code, ctx.Err())
+	}
+}
+
+// As from load, a panic is an error, whatever comes with it.
+func TestLateRedirectWithPanic(t *testing.T) {
+	var reported int
+	page := latePage(func(r *http.Request) func(io.Writer) error {
+		l := Go(r, after(opened(), "", errors.Join(&PanicError{Value: "boom"}, login)))
+		return func(w io.Writer) error { return awaitText(w, l) }
+	})
+	w := httptest.NewRecorder()
+	lateHandler(Options{OnError: func(*http.Request, int, error) { reported++ }}, page).ServeHTTP(w, httptest.NewRequest("GET", "/shop/cart", nil))
+	if w.Code != 200 || reported != 1 || !strings.Contains(w.Body.String(), "FAILED") {
+		t.Errorf("%d, %d reported: %s", w.Code, reported, w.Body)
 	}
 }
