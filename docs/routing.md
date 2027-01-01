@@ -852,11 +852,32 @@ func Dollars(cents int) string {
     return "$" + strconv.Itoa(cents/100) + "." + rest
 }
 
-func action(r *http.Request, _ Params, form Form, _ *route.FormErrors) error {
-    return store.SaveInvoice(r.Context(), form.Lines, Total(form.Lines))
+// LineTotal is in cents, too.
+//
+//weft:shared
+func LineTotal(line Line) int { return line.Qty * line.Cents }
+
+//weft:shared
+func WithTax(cents, percent int) int { return cents + cents*percent/100 }
+
+type Data struct {
+    TaxPercent int
 }
 
-component Page(form FormState) {
+func load(r *http.Request, _ Params) (Data, error) {
+    percent, err := store.TaxPercent(r.Context())
+    return Data{TaxPercent: percent}, err
+}
+
+func action(r *http.Request, _ Params, form Form, _ *route.FormErrors) error {
+    percent, err := store.TaxPercent(r.Context())
+    if err != nil {
+        return err
+    }
+    return store.SaveInvoice(r.Context(), form.Lines, WithTax(Total(form.Lines), percent))
+}
+
+component Page(data Data, form FormState) {
     <form method="post" action={form.URL}>
         for i, row := range form.Fields.Lines.Rows {
             <fieldset>
@@ -867,24 +888,37 @@ component Page(form FormState) {
                 <input weft:field={row.Qty}>
                 <label for={row.Cents.ID()}>Price in cents</label>
                 <input weft:field={row.Cents}>
+                <output weft:calc={Dollars(LineTotal(row.Values))}></output>
                 <button weft:remove={row}>Remove line {i + 1}</button>
             </fieldset>
         }
         <button weft:add={form.Fields.Lines}>Add line</button>
         <p>Total: <output weft:calc={Dollars(Total(form.Values.Lines))}></output></p>
+        <p>With tax: <output weft:calc={Dollars(WithTax(Total(form.Values.Lines), data.TaxPercent))}></output></p>
         <button type="submit">Save</button>
     </form>
 }
 ```
 
-**Compute the total again on the server**, as the action does here with the same function.
-Never put it in a hidden field and save that: a visitor can send any number.
+**Compute the total again on the server**, as the action does here with the same function
+and its own tax rate. Never put a total in a hidden field and save that: a visitor can send
+any number. Values of the page such as `data.TaxPercent` are in the HTML, so visitors can
+read and change them there. A struct goes with all of its exported fields. Pass nothing secret,
+such as what you pay for a product.
 
 `weft:calc` takes a call of a shared function, from this package or another one of your
-module. Its arguments can be `form.Values`, one field such as `form.Values.Lines`, strings,
-numbers, `true`, `false`, and calls of other shared functions. The result is a string, bool,
-`int`, `int64` or `float64`, and always shows as text, never as HTML. What such a function can
-do is in [Go functions in islands](compiler.md#go-functions-in-islands).
+module. Its arguments can be:
+
+- `form.Values`, or one field such as `form.Values.Lines`;
+- in a loop over the rows of a form, `row.Values`, which is the row as a `Line`, or one field
+  such as `row.Values.Qty`;
+- a value of the page, as names with dots: `data.TaxPercent`, `data.Shop.Prices`, or
+  `product.Cents` in a loop over products. It starts at a parameter of the component, or at a
+  variable of a `for`, `if`, `await` or `live` around the output;
+- strings, numbers, `true`, `false`, and calls of other shared functions.
+
+The result is a string, bool, `int`, `int64` or `float64`, and always shows as text, never as
+HTML. What such a function can do is in [Go functions in islands](compiler.md#go-functions-in-islands).
 
 - The function gets what people have typed so far, before any check. A field that is empty or
   not a number is zero, and a number can be negative or far too large.
@@ -894,7 +928,21 @@ do is in [Go functions in islands](compiler.md#go-functions-in-islands).
   function that counts rows should skip those that are empty.
 - Secret fields, files, times, pointers and types with their own text format cannot go to the
   function. If the form has one, pass the fields that the function needs.
-- An `<output>` cannot be in a row with `weft:remove`. Put it after the loop.
+- `row.Values` equals the row in `form.Values.Lines`. An empty row that is not there yet has
+  a `Line` without values. If `Line` has a field with the name `Values`, there is no
+  `row.Values`.
+- For a row in a component of its own, pass the row: `<LineFields row={row} />` with the
+  parameter `row FormLinesRow`. For a form of the package `components`, the type is
+  `components.InvoiceFormLinesRow`.
+- A value of the page has a type that an [island prop](compiler.md#wire-data) can have, and it
+  cannot be a call, an index or a sum. Compute those in `load`. If it is something that browsers
+  cannot have, such as an integer beyond 2^53 or text that is not UTF-8, the page fails, as
+  for an island.
+- A value of the page stays as the server sent it until the page or its [live block](live.md)
+  changes. So pass `form` to a component and not `form.Values.Lines`, which would not follow
+  what people type.
+- In a row with `weft:remove`, a value of the page cannot use `i` or `row`, as the browser
+  copies the row. Only `row.Values` can differ there.
 - If the function fails in the browser, such as with an integer beyond 2^53, the output is
   empty. If it panics on the server, such as in a division by zero, the page fails like any other.
 - When a script of yours sets a field, it must send an `input` event for the total to follow.

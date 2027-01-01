@@ -126,7 +126,8 @@ the results differ. It also leaves files with errors alone.
   `aria-current` from the request URL without changing the hash of an enclosing
   layout; see [enhanced navigation](navigation.md#marking-the-current-link).
   On a server-rendered `<output>`, `weft:calc={Total(form.Values.Lines)}` shows the
-  result of a shared Go function and updates it while people type; see
+  result of a shared Go function and updates it while people type. It can also take a
+  row, `row.Values`, and values of the page such as `data.TaxPercent`; see
   [totals](routing.md#totals-while-people-type).
 - An uppercase tag calls a component in the same Go package, including one from
   another `.weft` file. Props are case-sensitive. A quoted prop is a Go string

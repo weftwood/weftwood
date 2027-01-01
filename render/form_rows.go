@@ -99,6 +99,22 @@ func RemoveRowButton[R row](w io.Writer, row R) error {
 	return rowButton(w, "remove:"+r.list.spec.Name+":"+strconv.Itoa(r.index), r.list.count <= r.list.spec.Min, false)
 }
 
+// CalcRow writes the name of the row whose values an output with weft:calc has.
+func CalcRow[R row](w io.Writer, row R) error {
+	r, name := row.formRow(), ""
+	if r.list.spec != nil {
+		name = r.list.spec.Name + "." + strconv.Itoa(r.index)
+	}
+	if _, err := io.WriteString(w, ` data-weft-row="`); err != nil {
+		return err
+	}
+	if err := Text(w, name); err != nil {
+		return err
+	}
+	_, err := io.WriteString(w, `"`)
+	return err
+}
+
 // BlankRows returns a blank row in a slice, in place of the rows that a page has.
 // There is none if list is not a list of a form, if the number of rows cannot
 // change, or if only the server can take away the list's error.

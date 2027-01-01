@@ -2,6 +2,7 @@ package app
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/weftwood/weftwood/route"
@@ -10,10 +11,11 @@ import (
 type Data struct {
 	Invoices []Invoice
 	Message  route.FlashMessage
+	PackSize int
 }
 
 func load(r *http.Request, _ Params) (Data, error) {
-	return Data{notebookFor(r).listInvoices(), route.Flashed(r)}, nil
+	return Data{notebookFor(r).listInvoices(), route.Flashed(r), 6}, nil
 }
 
 type Line struct {
@@ -36,6 +38,20 @@ func Quantity(lines []Line) int {
 		sum += line.Qty
 	}
 	return sum
+}
+
+// Packs says how many packs a line needs, here and in its row while people type.
+//
+//weft:shared
+func Packs(line Line, size int) string {
+	if line.Qty < 1 {
+		return ""
+	}
+	n := (line.Qty + size - 1) / size
+	if n == 1 {
+		return "1 pack"
+	}
+	return strconv.Itoa(n) + " packs"
 }
 
 func action(r *http.Request, _ Params, form Form, errs *route.FormErrors) error {
@@ -85,10 +101,10 @@ component Page(data Data, form FormState) {
 		</ul>
 	}
 	<h2>New invoice</h2>
-	<InvoiceForm form={form} />
+	<InvoiceForm form={form} packSize={data.PackSize} />
 }
 
-component InvoiceForm(form FormState) {
+component InvoiceForm(form FormState, packSize int) {
 	<form method="post" action={form.URL} id="new-invoice">
 		if form.Error != "" {
 			<p role="alert">{form.Error}</p>
@@ -117,6 +133,7 @@ component InvoiceForm(form FormState) {
 					<p>
 						<label for={row.Qty.ID()}>Line {i + 1} qty</label>
 						<input weft:field={row.Qty}>
+						<output class="packs" for={row.Qty.ID()} weft:calc={Packs(row.Values, packSize)}></output>
 					</p>
 					if row.Qty.Error() != "" {
 						<p id={row.Qty.ErrorID()} role="alert">{row.Qty.Error()}</p>

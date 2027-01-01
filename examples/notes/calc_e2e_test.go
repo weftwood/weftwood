@@ -625,24 +625,38 @@ func TestE2EChromeInvoicesTotal(t *testing.T) {
 			t.Fatalf("%s: the total is %q, want %q", step, got, want)
 		}
 	}
+	packs := func(step, want string) {
+		t.Helper()
+		var got string
+		b.Eval(`[...document.querySelectorAll(".packs")].map((o) => o.textContent).join(",")`, &got)
+		if got != want {
+			t.Fatalf("%s: the packs are %q, want %q", step, got, want)
+		}
+	}
 	total("a new form", "0")
+	packs("a new form", "")
 	keys := func(i int, text string) {
 		b.Run(chromedp.SendKeys(fmt.Sprintf(`[name="lines.%d.qty"]`, i), text, chromedp.ByQuery))
 	}
 	keys(0, "4")
 	total("typing", "4")
+	packs("typing", "1 pack")
 	b.Run(chromedp.Click(`[value="add:lines"]`, chromedp.ByQuery))
 	total("a new row", "4")
+	packs("a new row", "1 pack,")
 	keys(1, "12")
 	total("typing in the new row", "16")
+	packs("typing in the new row", "1 pack,2 packs")
 	b.Run(chromedp.Click(`[value="remove:lines:0"]`, chromedp.ByQuery))
 	total("without the first row", "12")
+	packs("without the first row", "2 packs")
 	if srv.Posts() != 0 || !b.Marked() {
 		t.Fatalf("%d requests", srv.Posts())
 	}
 	b.Eval(`document.querySelector("[data-weft-rows]").remove()`, nil) // so that the server adds the row
 	b.Do(chromedp.Click(`[value="add:lines"]`, chromedp.ByQuery))
 	total("a new row from the server", "12")
+	packs("a new row from the server", "2 packs,")
 	if srv.Posts() != 1 {
 		t.Fatalf("%d requests, want 1", srv.Posts())
 	}

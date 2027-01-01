@@ -134,6 +134,7 @@ const tests = {
       press("remove:lines:0");`);
     await check("a total while people type",
       `document.querySelector("#new-invoice") === globalThis.invoice && globalThis.sum === "42" && document.querySelector("#total-quantity").textContent === "38"`);
+    await check("a result in a row", `[...document.querySelectorAll(".packs")].map((e) => e.textContent).join() === "7 packs"`);
     await open(origin + "/notes");
     // GitHub's Macs ask for reduced motion, which turns the app's own rule off.
     await run(`globalThis.sameDocument = true;

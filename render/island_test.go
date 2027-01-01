@@ -192,6 +192,39 @@ func TestIslandValueFloatTable(t *testing.T) {
 	}
 }
 
+func TestCalcArgs(t *testing.T) {
+	type item struct {
+		Name  string `json:"n"`
+		Price float64
+		On    bool
+	}
+	var out strings.Builder
+	err := CalcArgs(&out, "\"<&>'</output>\r\n\u2028\x00\U0001F600", []item{{"a", 0.1, true}, {"", 1e21, false}}, []string(nil), []int{}, -5, 1<<53-1)
+	const want = ` data-weft-args="[&#34;\&#34;\u003c\u0026\u003e&#39;\u003c/output\u003e\r\n\u2028\u0000😀&#34;,` +
+		`[{&#34;On&#34;:true,&#34;Price&#34;:0.1,&#34;n&#34;:&#34;a&#34;},{&#34;On&#34;:false,&#34;Price&#34;:1e+21,&#34;n&#34;:&#34;&#34;}],[],[],-5,9007199254740991]"`
+	if err != nil || out.String() != want {
+		t.Errorf("got  %s, %v\nwant %s", out.String(), err, want)
+	}
+	for _, bad := range []any{"a\xff", 1 << 53, math.NaN(), []item{{Price: math.Inf(1)}}} {
+		out.Reset()
+		if err := CalcArgs(&out, 1, bad); err == nil || out.Len() != 0 || !strings.Contains(err.Error(), "weft:calc: ") {
+			t.Errorf("%v: %v, %s", bad, err, out.String())
+		}
+	}
+}
+
+func TestCalcRow(t *testing.T) {
+	var out strings.Builder
+	list := NewFormRows(&FormRowsSpec{Name: `a"<`}, 1, -1, "")
+	if err := CalcRow(&out, list.Row(3)); err != nil || out.String() != ` data-weft-row="a&#34;&lt;.3"` {
+		t.Errorf("%s, %v", out.String(), err)
+	}
+	out.Reset()
+	if err := CalcRow(&out, FormRow{}); err != nil || out.String() != ` data-weft-row=""` {
+		t.Errorf("without a form: %s, %v", out.String(), err)
+	}
+}
+
 func TestCalcValue(t *testing.T) {
 	type euros float64
 	check := func(want string, write func(w io.Writer) error) {

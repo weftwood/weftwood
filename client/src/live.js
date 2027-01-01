@@ -24,9 +24,10 @@ const drop = (n) => {
 // menu, a class. Returns false for a node to replace.
 const patch = (n, a, b) => {
   if (!a.getAttributeNames) { if (a.data !== b.data) n.data = b.data; return 1; }
-  if (a.isEqualNode(b)) return 1;
+  // isEqualNode is fast, but does not see what is in a template.
+  if (a.isEqualNode(b) && (!(a.content || a.querySelector("template")) || a.outerHTML === b.outerHTML)) return 1;
   // An island renders itself. With other props, it starts again.
-  if (a.dataset?.island || b.dataset?.island) return;
+  if (a.dataset?.island || b.dataset?.island || a.content) return;
   // What someone is typing stays, too.
   const typing = n === document.activeElement && n.value !== a.defaultValue, text = b.defaultValue;
   for (const k of new Set([...a.getAttributeNames(), ...b.getAttributeNames()]))
