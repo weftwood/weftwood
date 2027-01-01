@@ -94,7 +94,7 @@ func TestDiagnostics(t *testing.T) {
 		{"base_href", `<base href={foo}>`, "WEFT0008", "error", "every relative URL", 3, 7},
 		{"style_attr", `<p style={foo}></p>`, "WEFT0008", "error", "dynamic \"style\"", 3, 4},
 		{"srcdoc", `<iframe srcdoc={foo}></iframe>`, "WEFT0008", "error", "dynamic \"srcdoc\"", 3, 9},
-		{"url_list", `<img alt="" srcset={foo}>`, "WEFT0008", "error", "dynamic \"srcset\"", 3, 13},
+		{"url_list", `<link imagesrcset={foo}>`, "WEFT0008", "error", "dynamic \"imagesrcset\"", 3, 7},
 		{"script_src", `<script src={foo}></script>`, "WEFT0008", "error", "dynamic \"src\"", 3, 9},
 		{"meta_content", `<meta content={foo}>`, "WEFT0008", "error", "dynamic \"content\"", 3, 7},
 		{"script_content", `<script>{foo}</script>`, "WEFT0008", "error", "raw text", 3, 9},
@@ -163,7 +163,7 @@ func TestRecovery(t *testing.T) {
 	out, diags := Compile("file.weft", []byte(`package p
 component First() {
 	<div><strong></div>
-	<img alt="" srcset={foo}>
+	<img alt="" imagesrcset={foo}>
 }
 component Second() { <p><li></li></p> }
 `))

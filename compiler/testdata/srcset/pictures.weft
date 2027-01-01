@@ -1,0 +1,48 @@
+package srcset
+
+import (
+	"github.com/weftwood/weftwood/render"
+	"github.com/weftwood/weftwood/route"
+)
+
+type Photo struct {
+	URL, Alt string
+	Sources  []render.ImageSource
+	Avif     []render.ImageSource
+}
+
+component Photos(Items []Photo) {
+	for _, p := range Items {
+		<Picture Alt={p.Alt} URL={p.URL} Sources={p.Sources} Avif={p.Avif} />
+	}
+}
+
+component Picture(URL, Alt string, Sources, Avif []render.ImageSource) {
+	<picture>
+		<source type="image/svg+xml" srcset={Avif} sizes="50vw">
+		<img src={URL} srcset={Sources} sizes="(min-width: 60rem) 50vw, 100vw" width="1600" height="900" alt={Alt}>
+	</picture>
+}
+
+component Fixed() {
+	<img src="/a.jpg" srcset="/a.jpg 480w, /b.jpg 800w" sizes="100vw" alt="">
+}
+
+component LivePhoto(Value route.Live[Photo]) {
+	live p := Value {
+		<img srcset={p.Sources} src={p.URL} alt={p.Alt}>
+	}
+}
+
+type FrameProps struct {
+	Title   string
+	Sources []render.ImageSource
+}
+
+island component Frame(props FrameProps) {
+	state open = false
+	<figure>
+		<button type="button" on:click={() => open.set(!open())}>{props.Title}</button>
+		<server:Picture URL="/a.jpg" Alt="A" Sources={props.Sources} />
+	</figure>
+}

@@ -346,6 +346,10 @@ func (g *generator) element(el element) {
 			} else {
 				g.staticOption(a.value.text)
 			}
+		case a.dynamic && !el.svg && takesSources(tag, name):
+			// Go reports a value of another type at the argument, so that has no parentheses,
+			// and a line of its own, where gofmt does not move the comma behind the comment.
+			g.checked("%[1]sRender.Srcset(%[1]sW,\n%[2]s)", g.prefix, g.mapped(a.value))
 		case a.dynamic && booleanAttrs[name]:
 			g.flush()
 			g.emit("if %s {\n", g.mapped(a.value))
