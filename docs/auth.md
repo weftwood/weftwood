@@ -235,6 +235,9 @@ Store keys in your deployment secret manager and pass them via environment
 variables (such as `WEFT_SESSION_KEYS` in [examples/auth/main.go](../examples/auth/main.go)).
 Never commit production keys to source control.
 
+`weft dev` sets `WEFT_SESSION_KEYS` to a random key if it is unset or empty. The key
+changes only when you start `weft dev` again, so a Go edit does not sign you out.
+
 To rotate keys with zero downtime:
 
 1. Generate a new 32-byte key and prepend it to `Options.Keys`:

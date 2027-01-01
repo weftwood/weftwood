@@ -386,7 +386,8 @@ such as axe.
 `weft check` reports these together with Go's type errors and `go vet` problems, for
 the whole app and without writing files. Go errors have the code `GO`. With `-json` it
 prints one object per line in the format below. It ends with status 1 if there are
-errors. With `"typescript": true` in `weft.json` it also checks the
+errors. When an imported Go package does not compile, it shows the errors in that package
+in place of the import. With `"typescript": true` in `weft.json` it also checks the
 [types in islands](#type-checking), with codes such as `TS2322`.
 
 Text diagnostics use `file:line:col: WEFTnnnn: message`, with one-based lines

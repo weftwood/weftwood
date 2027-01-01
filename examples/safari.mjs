@@ -16,7 +16,11 @@ async function send(method, path, body) {
   return value;
 }
 
-const open = (url) => send("POST", `/session/${session}/url`, { url });
+// Safari can answer before the module scripts of the page ran.
+async function open(url) {
+  await send("POST", `/session/${session}/url`, { url });
+  if (!await until(() => read(`document.readyState === "complete"`))) throw new Error(`${url} did not load`);
+}
 const run = (script) => send("POST", `/session/${session}/execute/sync`, { script, args: [] });
 const read = (expression) => run(`return ${expression}`);
 

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -311,18 +312,18 @@ func loadExports(dir string, imports []string, docs map[string][]byte, done anal
 		}
 		return readDisk(path)
 	}
-	overlay, err := writeOverlay(dir, temp, dir, read, done)
+	over, err := writeOverlay(dir, temp, dir, read, done)
 	if err != nil {
 		return fail(err.Error())
 	}
-	return listExports(dir, overlay, imports)
+	return listExports(dir, over, imports)
 }
 
-func listExports(dir, overlay string, imports []string) *exports {
-	result := &exports{files: make(map[string]string), failed: make(map[string]string), dirs: make(map[string]string)}
-	args := []string{"list", "-e", "-export", "-deps", "-json=ImportPath,Dir,Export,Standard,Error"}
-	if overlay != "" {
-		args = append(args, "-overlay", overlay)
+func listExports(dir string, over overlay, imports []string) *exports {
+	result := &exports{files: make(map[string]string), failed: make(map[string]string), dirs: make(map[string]string), causes: make(map[string][]compiler.Diagnostic)}
+	args := []string{"list", "-e", "-export", "-deps", "-json=ImportPath,Dir,Export,Standard,Error,DepsErrors"}
+	if over.file != "" {
+		args = append(args, "-overlay", over.file)
 	}
 	cmd := goCommand(dir, append(append(args, "--"), imports...)...)
 	var stderr bytes.Buffer
@@ -333,7 +334,8 @@ func listExports(dir, overlay string, imports []string) *exports {
 		var pkg struct {
 			ImportPath, Dir, Export string
 			Standard                bool
-			Error                   *struct{ Err string }
+			Error                   *listError
+			DepsErrors              []*listError
 		}
 		if decoder.Decode(&pkg) != nil {
 			break
@@ -344,8 +346,21 @@ func listExports(dir, overlay string, imports []string) *exports {
 		}
 		if pkg.Export != "" {
 			result.files[pkg.ImportPath] = pkg.Export
-		} else if pkg.Error != nil {
-			result.failed[pkg.ImportPath] = strings.TrimSpace(pkg.Error.Err)
+			continue
+		}
+		problems := pkg.DepsErrors
+		if pkg.Error != nil {
+			problems = append([]*listError{pkg.Error}, problems...)
+		}
+		for _, e := range problems {
+			for _, d := range e.diagnostics(dir, over, result.dirs) {
+				if !slices.Contains(result.causes[pkg.ImportPath], d) {
+					result.causes[pkg.ImportPath] = append(result.causes[pkg.ImportPath], d)
+				}
+			}
+		}
+		if len(problems) != 0 && len(result.causes[pkg.ImportPath]) == 0 {
+			result.failed[pkg.ImportPath] = problems[0].String()
 		}
 	}
 	if err != nil && len(result.files) == 0 {
@@ -355,6 +370,30 @@ func listExports(dir, overlay string, imports []string) *exports {
 		return result.fail(imports, err.Error())
 	}
 	return result.fail(imports, "the package has errors")
+}
+
+// listError is an error of go list. Err has the output of the Go compiler, or a
+// message about the import at Pos.
+type listError struct {
+	ImportStack []string
+	Pos, Err    string
+}
+
+func (e *listError) diagnostics(dir string, over overlay, packages map[string]string) []compiler.Diagnostic {
+	text := e.Err
+	if e.Pos != "" {
+		text = e.Pos + ": " + text
+	}
+	return goOutput(text, dir, over, packages)
+}
+
+func (e *listError) String() string {
+	text := strings.TrimSpace(e.Err)
+	if n := len(e.ImportStack); n > 1 && strings.HasPrefix(text, "import cycle") {
+		cycle := e.ImportStack[slices.Index(e.ImportStack, e.ImportStack[n-1]):]
+		text += ": " + strings.Join(cycle, " imports ")
+	}
+	return text
 }
 
 // fail sets the reason for the imports that have no compiled form or reason yet.
@@ -367,20 +406,46 @@ func (e *exports) fail(imports []string, why string) *exports {
 	return e
 }
 
+// overlay has the code that the go command reads in place of the files on disk.
+type overlay struct {
+	file string // for the -overlay flag, or "" if the code on disk is right
+	// dirs has the directory of each package by the name that its temporary one
+	// has. The name is always the same, because go vet repeats what it printed
+	// before for a package, with the temporary paths of that time.
+	dirs map[string]string
+}
+
+// original returns the path that people know for one in an error of the go command.
+func (o overlay) original(path string) string {
+	parts := strings.Split(path, string(filepath.Separator))
+	for i, part := range parts {
+		if dir := o.dirs[part]; dir != "" {
+			return filepath.Join(dir, filepath.Join(parts[i+1:]...))
+		}
+	}
+	return path
+}
+
 // writeOverlay passes the generated code of the module's .weft packages to the go
-// command, except for the package in the directory skip. It returns the file for
-// the -overlay flag, or "" if the code on disk is right.
-func writeOverlay(dir, temp, skip string, read func(string) ([]byte, error), done analyses) (string, error) {
+// command, except for the package in the directory skip.
+func writeOverlay(dir, temp, skip string, read func(string) ([]byte, error), done analyses) (overlay, error) {
+	over := overlay{dirs: make(map[string]string)}
 	root := moduleRoot(dir)
 	if root == "" {
-		return "", nil
+		return over, nil
 	}
 	replace := make(map[string]string)
 	add := func(path string, code []byte) error {
 		if old, err := os.ReadFile(path); code == nil || err == nil && bytes.Equal(old, code) {
 			return nil
 		}
-		file := filepath.Join(temp, strconv.Itoa(len(replace))+".go")
+		dir := filepath.Dir(path)
+		name := fmt.Sprintf("weft-%x", sha256.Sum256([]byte(dir)))[:25]
+		over.dirs[name] = dir
+		file := filepath.Join(temp, name, filepath.Base(path))
+		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+			return err
+		}
 		replace[path] = file
 		return os.WriteFile(file, code, 0o600)
 	}
@@ -418,14 +483,14 @@ func writeOverlay(dir, temp, skip string, read func(string) ([]byte, error), don
 		return nil
 	})
 	if err != nil || len(replace) == 0 {
-		return "", err
+		return over, err
 	}
 	data, err := json.Marshal(map[string]any{"Replace": replace})
 	if err != nil {
-		return "", err
+		return over, err
 	}
-	file := filepath.Join(temp, "overlay.json")
-	return file, os.WriteFile(file, data, 0o600)
+	over.file = filepath.Join(temp, "overlay.json")
+	return over, os.WriteFile(over.file, data, 0o600)
 }
 
 func moduleRoot(dir string) string {

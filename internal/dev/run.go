@@ -4,6 +4,8 @@ package dev
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -112,7 +114,7 @@ func serve(ctx context.Context, listener net.Listener, dir string, hosts map[str
 	events := newEvents()
 	logger := log.New(stderr, "", 0)
 	pool := newBackends(events, logger)
-	p := pipeline{dir: dir, temp: temp, assetDir: assetDir, baseURL: baseURL(listener.Addr()), pool: pool, log: logger, assets: appbuild.NewDevAssets(temp)}
+	p := pipeline{dir: dir, temp: temp, assetDir: assetDir, baseURL: baseURL(listener.Addr()), sessionKey: newSessionKey(), pool: pool, log: logger, assets: appbuild.NewDevAssets(temp)}
 	initial, _ := appbuild.ReadConfig(dir)
 	p.output.Store(initial.Output)
 	previous, err := snapshot(ctx, dir, initial.Output, nil)
@@ -167,9 +169,18 @@ func baseURL(addr net.Addr) string {
 	return "http://" + net.JoinHostPort(host, strconv.Itoa(tcp.Port))
 }
 
+// newSessionKey returns a key for one run of weft dev. It goes only into the
+// environment of the app.
+func newSessionKey() string {
+	key := make([]byte, 32)
+	rand.Read(key) // never fails
+	return base64.StdEncoding.EncodeToString(key)
+}
+
 type pipeline struct {
 	dir, temp, assetDir string
 	baseURL             string // where browsers reach the app, for links in emails
+	sessionKey          string // keeps people signed in when the app starts again
 	pool                *backends
 	log                 *log.Logger
 	output              atomic.Value // string, read by the watcher
@@ -449,6 +460,9 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 	)
 	if os.Getenv("WEFT_BASE_URL") == "" {
 		cmd.Env = append(cmd.Env, "WEFT_BASE_URL="+p.baseURL)
+	}
+	if strings.TrimSpace(os.Getenv("WEFT_SESSION_KEYS")) == "" {
+		cmd.Env = append(cmd.Env, "WEFT_SESSION_KEYS="+p.sessionKey)
 	}
 	next, err := p.pool.start(cmd, addr, manifest)
 	if err != nil {

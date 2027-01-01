@@ -19,9 +19,18 @@ no changes.
   `rollout`, old and new servers [share their built files](docs/deploy.md#rolling-deploys)
   through the app's PostgreSQL or SQLite database. Call `rollout.Share` at start. Pages that
   were open before the deploy keep working too, without `weft retain`.
+- Under `weft dev`, a Go edit no longer signs you out if the app reads its session keys from
+  `WEFT_SESSION_KEYS`: it gets a random key there that stays the same until you stop
+  `weft dev`. A key of your own is kept. See [development](docs/dev.md).
+- The guides show [live data from a database](docs/live.md#load-from-a-database) and
+  [a test in Chrome](docs/testing.md#a-test-in-chrome).
 
 **Fixed**
 
+- When a page imports a Go package that does not compile, `weft check` shows the errors in
+  that package, with file and line, and not only "could not import". Editors show the first
+  one at the import. For an import cycle, both name the packages in it.
+- `weft check` no longer names a temporary file for a `go vet` problem in a `.weft` file.
 - After an update of a [live block](docs/live.md) with a form in it, `weft:add` added a copy of
   the blank row from before the update.
 

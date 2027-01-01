@@ -121,7 +121,7 @@ The app's own work, such as a background job, runs in real time.
 - [Navigation without page loads](navigation.md): links and forms load whole pages here,
   so an island in a layout starts again on each page.
 
-Test those in Chrome. When a page uses something that is missing, the test fails and names
+Test those [in Chrome](#a-test-in-chrome). When a page uses something that is missing, the test fails and names
 it. To test the rest of such a page here, leave the island out. Its HTML from the server
 stays as it is:
 
@@ -131,3 +131,68 @@ page := webtest.Open(t, newHandler(), "/sales", webtest.SkipIslands("Chart"))
 
 The clicks, keys, form fields, selectors and other browser features in `webtest` are
 themselves tested against Chrome, which has to give the same answers.
+
+## A test in Chrome
+
+[chromedp](https://github.com/chromedp/chromedp) drives a Chrome that is installed on the
+computer. Weftwood's own tests use this version:
+
+```sh
+go get github.com/chromedp/chromedp@v0.15.1
+```
+
+This test is for the page that `weft new` makes. It starts the app on a free port, presses a
+button and waits for the result:
+
+```go
+// chrome_test.go
+package main
+
+import (
+	"context"
+	"net/http/httptest"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/chromedp/chromedp"
+)
+
+func TestCounterInChrome(t *testing.T) {
+	chrome := os.Getenv("CHROME_PATH")
+	if chrome == "" {
+		t.Skip("set CHROME_PATH to the program file of Chrome")
+	}
+	server := httptest.NewServer(newHandler())
+	defer server.Close()
+
+	options := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.ExecPath(chrome))
+	ctx, stop := chromedp.NewExecAllocator(t.Context(), options...)
+	defer stop()
+	ctx, closeTab := chromedp.NewContext(ctx)
+	defer closeTab()
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+
+	err := chromedp.Run(ctx,
+		chromedp.Navigate(server.URL),
+		chromedp.Click(`button[aria-label="Increase"]`, chromedp.ByQuery),
+		chromedp.Poll(`document.querySelector("output").textContent === "4"`, nil),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+```
+
+Without `CHROME_PATH` the test is skipped. To run it on a Mac:
+
+```sh
+export CHROME_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+go tool weft test ./... -run Chrome
+```
+
+On Linux the path is often `/usr/bin/google-chrome`. `chromedp.Poll` checks again until the
+expression is true. Use it after every step, since nothing else waits for the page.
+
+Only the test imports chromedp. It is in `go.mod`, but not in the app that you build.

@@ -738,7 +738,7 @@ func (m *module) need(packages []*goPackage) {
 	if len(missing) == 0 {
 		return
 	}
-	found := listExports(m.root, "", slices.Sorted(maps.Keys(missing)))
+	found := listExports(m.root, overlay{}, slices.Sorted(maps.Keys(missing)))
 	maps.Copy(m.exports.files, found.files)
 	maps.Copy(m.exports.failed, found.failed)
 	m.exports.local = append(m.exports.local, found.local...)
