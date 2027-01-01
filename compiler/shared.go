@@ -5,14 +5,12 @@ import (
 	"fmt"
 	"go/ast"
 	"go/constant"
-	goparser "go/parser"
 	"go/token"
 	"go/types"
 	"math"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"unicode/utf8"
 )
 
@@ -25,6 +23,7 @@ type references struct {
 	imp         *wireImporter
 	own         *types.Package
 	typeImports []string // packages that generated Go names
+	props       string   // parameter of the island whose markup is translated
 	shared      map[*types.Func]*sharedFunc
 	order       []*sharedFunc
 }
@@ -139,43 +138,6 @@ func (r *references) sharedCode(code string) string {
 		}
 	}
 	return out.String()
-}
-
-// sharedStd declares the functions of the standard library that shared functions
-// can call. sharedStdJS has the same results for them in the browser.
-var sharedStd = sync.OnceValue(func() map[string]*types.Package {
-	packages := make(map[string]*types.Package)
-	for path, src := range map[string]string{
-		"math":    "func Abs(x float64) float64; func Ceil(x float64) float64; func Floor(x float64) float64; func Round(x float64) float64; func Sqrt(x float64) float64; func Trunc(x float64) float64",
-		"strconv": "func Itoa(i int) string",
-		"strings": "func Contains(s, substr string) bool; func HasPrefix(s, prefix string) bool; func HasSuffix(s, suffix string) bool; func Join(elems []string, sep string) string; func ToLower(s string) string; func TrimSpace(s string) string",
-	} {
-		fs := token.NewFileSet()
-		f, err := goparser.ParseFile(fs, "", "package "+path+"; "+src, 0)
-		if err != nil {
-			panic(err)
-		}
-		cfg := types.Config{IgnoreFuncBodies: true, Error: func(error) {}}
-		packages[path], _ = cfg.Check(path, fs, []*ast.File{f}, nil)
-	}
-	return packages
-})
-
-// In a value, DOM is the module of the runtime's helpers.
-var sharedStdJS = map[string]string{
-	"math.Abs":          "Math.abs(%s)",
-	"math.Ceil":         "Math.ceil(%s)",
-	"math.Floor":        "Math.floor(%s)",
-	"math.Round":        "DOM.round(%s)",
-	"math.Sqrt":         "Math.sqrt(%s)",
-	"math.Trunc":        "Math.trunc(%s)",
-	"strconv.Itoa":      "String(%s)",
-	"strings.Contains":  "%s.includes(%s)",
-	"strings.HasPrefix": "%s.startsWith(%s)",
-	"strings.HasSuffix": "%s.endsWith(%s)",
-	"strings.Join":      "%s.join(%s)",
-	"strings.ToLower":   "DOM.toLower(%s)",
-	"strings.TrimSpace": "DOM.trimSpace(%s)",
 }
 
 // Names that a Go variable can have and a variable in a JavaScript module cannot,
@@ -975,12 +937,13 @@ func (c *sharedCompiler) call(e *ast.CallExpr) string {
 	if !ok || fn.Signature().Recv() != nil {
 		c.fail(e, "a shared function cannot call methods or function values")
 	}
-	if js, ok := sharedStdJS[fn.Pkg().Path()+"."+fn.Name()]; ok {
-		var args []any
+	if isStd(fn) {
+		var args []string
 		for _, arg := range e.Args {
 			args = append(args, c.factor(arg))
 		}
-		return fmt.Sprintf(strings.Replace(js, "DOM.", c.helper(""), 1), args...)
+		js, _ := stdCall(fn, c.helper(""), args)
+		return js
 	}
 	called := c.refs.function(fn, c.prefix)
 	if called.err != nil {

@@ -21,6 +21,7 @@ type islandPlan struct {
 	wire       []string // sorted JSON keys of the props that the browser reads
 	wholeWire  bool     // it may read any
 	uses       []string // components of other packages in the markup
+	std        []string // functions of the standard library in the expressions
 }
 
 type islandState struct {
@@ -151,7 +152,7 @@ func (p *parser) planIslands(program *program, siblings packageReader) {
 			continue
 		}
 		ctx := islandPlanner{
-			exprCompiler: exprCompiler{p, prefix, exprScope{param.name.text: {goCode: param.name.text, jsCode: param.name.text, typ: wire}}, pkg, imp.specs, nil},
+			exprCompiler: exprCompiler{p, prefix, exprScope{param.name.text: {goCode: param.name.text, jsCode: param.name.text, typ: wire}}, pkg, imp.specs, nil, new([]string), false},
 			mutable:      make(map[string]bool),
 			hasScript:    c.island.script != nil,
 			canvas:       -1,
@@ -163,7 +164,7 @@ func (p *parser) planIslands(program *program, siblings packageReader) {
 			p.span(param.typ, wireError, "use %sProps as the wire DTO or rename the conflicting declaration", c.name.text)
 			continue
 		}
-		ctx.uses = &plan.uses
+		ctx.uses, ctx.std, p.refs.props = &plan.uses, &plan.std, param.name.text
 		plan.states = ctx.states(c.island.states, prefix+"State")
 		plan.servers = p.serverFuncs(c.island.servers, pkg, imp)
 		names := map[string]bool{param.name.text: true}
@@ -264,8 +265,8 @@ func (ctx *islandPlanner) nodes(body []node, parent string, recreate bool) []isl
 				ctx.parser.span(n.fragment, islandError, "interpolate text inside an element instead of directly inside <%s>", parent)
 				continue
 			}
-			v := ctx.tryExpr(n.fragment)
 			fixed := ctx.fixed(n.fragment, recreate)
+			v := ctx.tryExpr(n.fragment, fixed)
 			if v == nil && fixed && ctx.inlined == nil {
 				ctx.checkOpaque(n, parent)
 				out = append(out, islandOpaque{0, n})
@@ -305,11 +306,14 @@ func (ctx *islandPlanner) fixed(f fragment, recreate bool) bool {
 	return !recreate && !nameIn(f, ctx.mutable) && f.text != "children"
 }
 
-func (ctx *islandPlanner) tryExpr(f fragment) *islandExpr {
+// tryExpr translates an expression if it can. Markup that only the server writes can
+// call anything in Go, so its calls need no translation.
+func (ctx *islandPlanner) tryExpr(f fragment, fixed bool) *islandExpr {
 	preview := *ctx.parser
 	preview.diagnostics = nil
 	probe := ctx.exprCompiler
 	probe.parser = &preview
+	probe.goOnly = fixed
 	return probe.parse(f)
 }
 
@@ -322,7 +326,7 @@ func (ctx *islandPlanner) control(n control, parent string, recreate bool) islan
 		return ctx.opaque(n, n.header, parent, recreate)
 	}
 	adoptOnly := !recreate && !nameIn(n.header, ctx.mutable)
-	cond := ctx.tryExpr(n.header)
+	cond := ctx.tryExpr(n.header, adoptOnly)
 	if cond == nil && (!adoptOnly || ctx.inlined != nil) {
 		cond = ctx.parse(n.header)
 		if cond == nil {
@@ -446,8 +450,8 @@ func (ctx *islandPlanner) element(n element, parent string, recreate, root bool)
 			}
 		} else if a.dynamic {
 			attr.mode = bindingMode(out.tag, a.name.text, inputType(n))
-			attr.value = ctx.tryExpr(a.value)
 			attr.fixed = ctx.fixed(a.value, recreate)
+			attr.value = ctx.tryExpr(a.value, attr.fixed)
 			if attr.value == nil && (!attr.fixed || ctx.inlined != nil) {
 				attr.value = ctx.parse(a.value)
 			}
