@@ -2,6 +2,7 @@ package compiler
 
 import (
 	"html"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -29,6 +30,7 @@ func (g *generator) island(c component) {
 	} else {
 		g.emit("%[1]sWire := %[1]sRender.NoState\n", g.prefix)
 	}
+	start := g.code.Len()
 	for _, name := range plan.uses {
 		g.emit("_ = %s\n", name) // their markup is below, but their import must be used
 	}
@@ -38,6 +40,12 @@ func (g *generator) island(c component) {
 	g.islandStates(plan.states)
 	g.islandElement(plan.root, g.islandPrefix+c.name.text, "")
 	g.flush()
+	// A component can ignore the parameter with the only use of an import.
+	for i, name := range plan.std {
+		if !slices.Contains(plan.std[:i], name) && !mentions(g.code.String()[start:], name) {
+			g.emit("_ = %s\n", name)
+		}
+	}
 	g.emit("return %sOK\n}\n", g.prefix)
 }
 

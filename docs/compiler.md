@@ -576,7 +576,8 @@ diagnostic on stderr. Filesystem and staleness messages still use plain text.
 | WEFT0034 | Error | `weft fmt` would change what the file does; this is a bug in it |
 | WEFT0035 | Warning | The app has live blocks, but no control to pause them |
 | WEFT0036 | Error | Invalid field, tag or default in the `Query` of a page |
-| WEFT0037 | Error | `weft:calc` with something other than a call of a shared function, or a value that the function cannot take |
+| WEFT0037 | Error | `weft:calc` with something other than a call of a shared function or one of Go that it can call, or a value that the function cannot take |
+| WEFT0038 | Error | Use of a name that is [private to other route files](routing.md#pages-layouts-and-metadata), because two or more of them declare it, or such a name for an embedded type |
 
 Island diagnostics and accessibility warnings can include `endLine` and `endColumn` in JSON. These fields
 mark the exclusive end of the offending source span. Syntax errors from esbuild
@@ -739,6 +740,9 @@ Shared markup and state can use these expressions.
 | `==`, `!=`, `<`, `<=`, `>`, `>=` | Compare equal scalar kinds, or a float with an untyped integer literal. String ordering is UTF-8 byte order. Booleans support equality and inequality. |
 | `&&`, `\|\|`, `!` | Boolean operands with short-circuiting. |
 | `len(value)` | UTF-8 bytes for strings, element count for slices. |
+| `min(a, b)`, `max(a, b)` | Any number of integers, or of floats. |
+| `strings.ToLower(name)` and other [functions of Go](#go-functions-in-islands) | The same ones that a shared function can call, with their import in the file. No wrapper is needed. |
+| `Total(lines)` | A [function of yours](#go-functions-in-islands) with `//weft:shared`. |
 | `sortBy(items, enabled, item, item.Field, "first", "second")` | Stably sort a copy of a slice by the given order of string keys. Unlisted keys follow listed keys, and ties preserve input order. A false flag returns the original slice. |
 
 The `sortBy` key expression can read its item binding and shared literals.
@@ -749,7 +753,7 @@ Text and attribute bindings print `float64` values identically to JavaScript's
 `String(n)` (for example `0.1`, `100`, `1e+21`, `1e-7`, and `0` for `-0`).
 
 State references in markup implicitly read signals. Only the shared subset
-can run in browser-created markup. Go-only calls, indexing, method calls,
+can run in browser-created markup. Other calls, indexing, method calls,
 other conversions, implicit coercion, and ternaries are outside it.
 The compiler reports the offending expression's source span. For any control
 whose value is browser-observed, replace arbitrary Go logic with wire fields or
@@ -962,14 +966,18 @@ possible, and anything else is an error that names the line:
 - **Statements:** variables, `if`, `switch`, `for` over a slice, a number or a
   condition, `break`, `continue` and `return` of one value.
 - **Calls:** other shared functions, `len`, `min`, `max`, `append`, conversions,
-  `strconv.Itoa`, `Contains`, `HasPrefix`, `HasSuffix`, `Join`, `ToLower` and
-  `TrimSpace` of `strings`, and `Abs`, `Ceil`, `Floor`, `Round`, `Sqrt` and `Trunc` of
-  `math`.
+  `strconv.Itoa`, `utf8.RuneCountInString`, `Contains`, `HasPrefix`, `HasSuffix`,
+  `Join`, `ToLower` and `TrimSpace` of `strings`, and `Abs`, `Ceil`, `Floor`, `Round`,
+  `Sqrt` and `Trunc` of `math`.
 - **No changes to what others hold:** a function can set its own variables, but not
   a field or an element. Build a new slice with `out = append(out, item)`, which can
   start as `append([]Line{}, lines...)`.
 - **Products of floats:** write `float64(a*b) + c`. On many processors Go computes
   `a*b + c` with one rounding instead of two, and browsers do not.
+
+An expression in an island can also call these functions of Go by itself, such as
+`{200 - utf8.RuneCountInString(text)} characters left`. That counts the characters that
+Go counts, so an emoji with several parts is more than one.
 
 There are three differences. An integer beyond ±(2^53-1) is exact in Go and an error in
 the browser, as is `items[:n]` with an `n` beyond the length but within the capacity.

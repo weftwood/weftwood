@@ -30,7 +30,7 @@ const (
 
 	calcHint = "weft:calc={...} takes a call of a function marked " + sharedDirective + ", such as Total(form.Values.Lines); " +
 		"its arguments can be form.Values or one of its fields, the same of a row, such as row.Values, values of the page, such as data.TaxPercent, " +
-		"strings, numbers, true, false, and other such calls"
+		"strings, numbers, true, false, and other such calls, also of min, max and the functions of Go that shared functions can call"
 )
 
 func (p *parser) validateCalc(el *element) {
@@ -376,10 +376,14 @@ func (c *calcPlanner) call(f fragment, n *ast.CallExpr, scope calcScope) (js str
 		return "", nil, false
 	}
 	var fn *types.Func
+	builtin := ""
 	switch fun := ast.Unparen(n.Fun).(type) {
 	case *ast.Ident:
 		if scope.find(fun.Name) == nil {
-			fn, _ = c.refs.own.Scope().Lookup(fun.Name).(*types.Func)
+			obj := c.refs.own.Scope().Lookup(fun.Name)
+			if fn, _ = obj.(*types.Func); obj == nil && (fun.Name == "min" || fun.Name == "max") {
+				builtin = fun.Name
+			}
 		}
 	case *ast.SelectorExpr:
 		if id, ok := fun.X.(*ast.Ident); ok && scope.find(id.Name) == nil && fun.Sel.IsExported() {
@@ -389,17 +393,12 @@ func (c *calcPlanner) call(f fragment, n *ast.CallExpr, scope calcScope) (js str
 		}
 	}
 	written := types.ExprString(n.Fun)
-	if fn == nil || c.refs.imp.funcs[fn] == nil || n.Ellipsis.IsValid() {
+	std := isStd(fn)
+	if builtin == "" && !std && (fn == nil || c.refs.imp.funcs[fn] == nil) || n.Ellipsis.IsValid() {
 		return bad(n.Fun, "%s is not a function of this module marked %s; %s", written, sharedDirective, calcHint)
 	}
 
-	sig := fn.Signature()
-	type argument struct {
-		js  string
-		typ types.Type // nil for a constant
-		val constant.Value
-	}
-	args := make([]argument, len(n.Args))
+	args := make([]calcArg, len(n.Args))
 	for i, arg := range n.Args {
 		a := &args[i]
 		if a.val = literalValue(arg); a.val != nil {
@@ -416,7 +415,15 @@ func (c *calcPlanner) call(f fragment, n *ast.CallExpr, scope calcScope) (js str
 			return "", nil, false
 		}
 	}
-	shared := c.refs.function(fn, c.prefix)
+	if builtin != "" {
+		return c.minMax(f, n, builtin, args)
+	}
+	var shared *sharedFunc
+	if std {
+		shared = exprCompiler{parser: c.parser}.stdFunc(fn)
+	} else {
+		shared = c.refs.function(fn, c.prefix)
+	}
 	if err := shared.check(); err != nil {
 		if !c.broken[fn] {
 			c.broken[fn] = true
@@ -439,7 +446,50 @@ func (c *calcPlanner) call(f fragment, n *ast.CallExpr, scope calcScope) (js str
 		}
 		list = append(list, a.js)
 	}
-	return shared.name + "(" + strings.Join(list, ", ") + ")", sig.Results().At(0).Type(), true
+	if js, ok = stdCall(fn, c.prefix+"DOM.", list); !ok {
+		js = shared.name + "(" + strings.Join(list, ", ") + ")"
+	}
+	return js, fn.Signature().Results().At(0).Type(), true
+}
+
+// calcArg is an argument of a call in weft:calc.
+type calcArg struct {
+	js  string
+	typ types.Type // nil for a constant
+	val constant.Value
+}
+
+// minMax translates a call of Go's min or max. All values have the type of the first
+// that is not a constant.
+func (c *calcPlanner) minMax(f fragment, n *ast.CallExpr, name string, args []calcArg) (string, types.Type, bool) {
+	bad := func(n ast.Expr, format string, args ...any) (string, types.Type, bool) {
+		c.span(subexpr(f, n), calcError, format, args...)
+		return "", nil, false
+	}
+	i := slices.IndexFunc(args, func(a calcArg) bool { return a.typ != nil })
+	if i < 0 {
+		return bad(n, "%s needs a value that can change; %s", name, calcHint)
+	}
+	typ, kind := args[i].typ, wireInt
+	basic, _ := typ.Underlying().(*types.Basic)
+	switch {
+	case basic != nil && basic.Kind() == types.Float64:
+		kind = wireFloat
+	case basic == nil || basic.Kind() != types.Int && basic.Kind() != types.Int64:
+		return bad(n.Args[i], "%s takes int, int64 or float64 here, and this is a %s", name, c.typeName(typ))
+	}
+	var list []string
+	for i, a := range args {
+		ok := a.val == nil && types.Identical(a.typ, typ)
+		if a.val != nil {
+			a.js, ok = literalJS(a.val, kind)
+		}
+		if !ok {
+			return bad(n.Args[i], "the values of %s must all have the type %s", name, c.typeName(typ))
+		}
+		list = append(list, a.js)
+	}
+	return "Math." + name + "(" + strings.Join(list, ", ") + ")", typ, true
 }
 
 // literalValue returns the value of a string, a number, true or false, or nil.

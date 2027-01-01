@@ -44,6 +44,7 @@ func generateRoutes(root string, compiled compileCache, check bool, report func(
 	forms := newFormPackages(root, os.ReadFile)
 	seen := make(map[string]string)
 	bad := false
+	parsed := make(map[*routeSource]*parsedRoute)
 	var files []DevFile
 	for _, src := range tree.sources {
 		if prev := seen[src.id]; prev != "" {
@@ -58,7 +59,17 @@ func generateRoutes(root string, compiled compileCache, check bool, report func(
 			bad = true
 			continue
 		}
-		out, diags := compileRoute(src, root, pkg, data, forms)
+		parsed[src] = parseRoute(src, pkg, data)
+	}
+	for _, d := range planPrivateNames(root, pkg, tree, parsed, os.ReadFile) {
+		report(d)
+		bad = true
+	}
+	for _, src := range tree.sources {
+		if parsed[src] == nil {
+			continue
+		}
+		out, diags := parsed[src].compile(src, root, forms)
 		for _, d := range diags {
 			report(d)
 		}

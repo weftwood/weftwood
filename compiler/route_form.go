@@ -130,7 +130,7 @@ func planRouteActions(p *parser, src *routeSource, file *ast.File, pos func(ast.
 		if !ok || f.Type.TypeParams != nil ||
 			!slices.Equal(routeTypes(f.Type.Params, imports), []string{"net/http.Request*", "Params", a.form, routeImport + ".FormErrors*"}) ||
 			!slices.Equal(routeTypes(f.Type.Results, imports), []string{"error"}) {
-			p.error(at, routeActionError, "expected func %s(r *http.Request, p Params, form %s, errors *route.FormErrors) error", name, a.form)
+			p.error(at, routeActionError, "expected func %s(r *http.Request, p Params, form %s, errors *route.FormErrors) error%s", name, a.form, formHint(a))
 			continue
 		}
 		var spec *ast.TypeSpec
@@ -138,7 +138,7 @@ func planRouteActions(p *parser, src *routeSource, file *ast.File, pos func(ast.
 			spec, _ = obj.Decl.(*ast.TypeSpec)
 		}
 		if spec == nil {
-			p.error(at, routeActionError, "declare type %s struct in this page file", a.form)
+			p.error(at, routeActionError, "declare type %s struct in this page file%s", a.form, formHint(a))
 			continue
 		}
 		from := packageType(spec.Type)
@@ -670,4 +670,12 @@ func validFormBound(value string) bool {
 		return err == nil && n >= -1000 && n <= 1000
 	}
 	return true
+}
+
+// formHint says how the name of a form follows from that of its action.
+func formHint(a routeAction) string {
+	if a.function != "action" {
+		return ""
+	}
+	return "; the form of action has the name Form, and an action with a name has its own, such as actionLogin with LoginForm"
 }

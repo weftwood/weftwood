@@ -84,8 +84,10 @@ type routeSource struct {
 	style         bool // or sets CSS variables with style:--name={...}
 	calls         []serverCall
 	actions       []routeAction
-	query         bool     // load takes the Query of the page
-	methods       []string // that a route.weft file has functions for
+	query         bool            // load takes the Query of the page
+	methods       []string        // that a route.weft file has functions for
+	private       map[string]bool // names that other route files declare too
+	names         *routeNames     // nil if the other route files are not known
 }
 
 func (s *routeSource) prefix() string { return "weftRoute" + s.id }

@@ -80,6 +80,14 @@ export const toLower = (s) => s.replace(/[A-Z\x80-\u{10FFFF}]/gu, (c) => c === "
 const space = "[\\t-\\r \\x85\\xA0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]+";
 export const trimSpace = (s) => s.replace(new RegExp(`^${space}|${space}$`, "g"), "");
 
+// A loop sees a surrogate pair as one character. Half of one counts too, as in Go, which
+// gets U+FFFD for it from a form.
+export function runeCount(s) {
+  let n = 0;
+  for (const _ of s) n++;
+  return n;
+}
+
 export function sortBy(items, enabled, key, order) {
   if (!enabled) return items;
   const rank = (item) => {

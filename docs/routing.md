@@ -133,7 +133,11 @@ The generator gives the required component, its generated props, `Params`,
 `Data`, `load`, and `metadata` a file-specific Go name. The required component
 is `Page`, `Layout`, `NotFound`, or `Error` according to the filename. Other
 top-level declarations, including helper components and island DTOs, share
-the routes package namespace. Avoid name collisions across route files.
+the routes package namespace. If two or more route files declare the same name, each
+of them has its own, so two pages can each have a helper `levelLabel`. No other file can
+then use that name: to share a helper, declare it once, in one route file or in a `.go`
+file. A name that a route file and a `.go` file both declare is still an error, and so is
+a type that a struct embeds and another route file also declares.
 
 ## Values in the address
 
@@ -1038,7 +1042,8 @@ read and change them there. A struct goes with all of its exported fields. Pass 
 such as what you pay for a product.
 
 `weft:calc` takes a call of a shared function, from this package or another one of your
-module. Its arguments can be:
+module, or of `min`, `max` or a function of Go that [shared functions can
+call](compiler.md#go-functions-in-islands). Its arguments can be:
 
 - `form.Values`, or one field such as `form.Values.Lines`;
 - in a loop over the rows of a form, `row.Values`, which is the row as a `Line`, or one field
@@ -1046,7 +1051,7 @@ module. Its arguments can be:
 - a value of the page, as names with dots: `data.TaxPercent`, `data.Shop.Prices`, or
   `product.Cents` in a loop over products. It starts at a parameter of the component, or at a
   variable of a `for`, `if`, `await` or `live` around the output;
-- strings, numbers, `true`, `false`, and calls of other shared functions.
+- strings, numbers, `true`, `false`, and other such calls.
 
 The result is a string, bool, `int`, `int64` or `float64`, and always shows as text, never as
 HTML. What such a function can do is in [Go functions in islands](compiler.md#go-functions-in-islands).

@@ -66,9 +66,13 @@ func (p *parser) serverFunc(decl serverDecl, pkg *types.Package, imp *wireImport
 	}
 	expr, _ := goparser.ParseExpr(decl.fn.text)
 	var obj types.Object
+	short := ""
 	switch expr := expr.(type) {
 	case *ast.Ident:
-		obj, f.fn = pkg.Scope().Lookup(expr.Name), expr.Name
+		obj, f.fn, short = pkg.Scope().Lookup(expr.Name), expr.Name, expr.Name
+		if p.private[short] { // the route table and other pages have a function of their own for it
+			f.fn = p.islandPrefix + short
+		}
 		if p.lineName == "" { // not a route file, so not in the package of the route table
 			switch {
 			case p.packageName == "main":
@@ -90,6 +94,7 @@ func (p *parser) serverFunc(decl serverDecl, pkg *types.Package, imp *wireImport
 		if name, ok := expr.X.(*ast.Ident); ok && expr.Sel.IsExported() {
 			if from := imp.importedAs(imp.specs, name.Name); from != nil {
 				obj, f.fn, f.path = from.Scope().Lookup(expr.Sel.Name), expr.Sel.Name, from.Path()
+				short = f.fn
 			}
 		}
 	}
@@ -112,7 +117,7 @@ func (p *parser) serverFunc(decl serverDecl, pkg *types.Package, imp *wireImport
 	results := routeTypes(source.decl.Type.Results, source.imports)
 	if sig.TypeParams().Len() > 0 || sig.Variadic() || len(params) == 0 || params[0] != "net/http.Request*" ||
 		len(results) == 0 || len(results) > 2 || results[len(results)-1] != "error" {
-		return fail("declare func %s(r *http.Request, ...) error, or with a result before the error; it cannot be generic or variadic", f.fn)
+		return fail("declare func %s(r *http.Request, ...) error, or with a result before the error; it cannot be generic or variadic", short)
 	}
 	for i := 1; i < sig.Params().Len(); i++ {
 		wire := p.checkWire(sig.Params().At(i).Type(), imp.fs, decl.fn, make(map[types.Type]*wireType))
@@ -136,7 +141,7 @@ func (p *parser) serverFunc(decl serverDecl, pkg *types.Package, imp *wireImport
 		}
 	}
 	digest := sha256.Sum256([]byte(f.path + "." + f.fn))
-	f.id = fmt.Sprintf("%s-%x", f.fn, digest[:4])
+	f.id = fmt.Sprintf("%s-%x", short, digest[:4])
 	return f, true
 }
 

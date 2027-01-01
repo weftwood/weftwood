@@ -34,6 +34,8 @@ type exprCompiler struct {
 	pkg    *types.Package
 	specs  []*ast.ImportSpec // of the file with the expressions
 	callAt *int              // where a component is used, for the expressions in it
+	std    *[]string         // functions of the standard library that the file calls
+	goOnly bool              // for markup that stays as it is in Go if it calls one
 }
 
 func (x exprCompiler) parse(f fragment) *islandExpr {
@@ -273,14 +275,21 @@ func (x exprCompiler) call(f fragment, n *ast.CallExpr, depth int) *islandExpr {
 			}
 		}
 	}
-	if fn == nil || refs.imp.funcs[fn] == nil || n.Ellipsis.IsValid() {
-		return x.bad(f, n, "only len, sortBy, float64 and functions of this module marked "+sharedDirective+" can be called in a shared expression")
+	builtin := (written == "min" || written == "max") && !x.has(written) && x.pkg.Scope().Lookup(written) == nil
+	std := isStd(fn)
+	if !builtin && !std && (fn == nil || refs.imp.funcs[fn] == nil) || n.Ellipsis.IsValid() || x.goOnly && (builtin || std) {
+		return x.bad(f, n, "only len, sortBy, float64 and functions of this module marked "+sharedDirective+" can be called in a shared expression, and of Go "+stdNames())
+	}
+	if builtin {
+		return x.minMax(f, n, written, depth)
 	}
 	fail := func(n ast.Expr, format string, args ...any) *islandExpr {
 		x.parser.span(subexpr(f, n), exprError, "%s cannot be called here: %s", written, fmt.Sprintf(format, args...))
 		return nil
 	}
 	switch {
+	case std && x.callAt != nil:
+		goName = x.stdImport(fn.Pkg().Path()) + "." + fn.Name()
 	case fn.Pkg() == refs.own:
 		goName = fn.Name()
 	case !fn.Exported():
@@ -290,7 +299,15 @@ func (x exprCompiler) call(f fragment, n *ast.CallExpr, depth int) *islandExpr {
 	default:
 		goName = refs.goImport(x.prefix, fn.Pkg().Path()) + "." + fn.Name()
 	}
-	shared := refs.function(fn, x.prefix)
+	var shared *sharedFunc
+	if std {
+		shared = x.stdFunc(fn)
+		if x.callAt == nil {
+			*x.std = append(*x.std, written)
+		}
+	} else {
+		shared = refs.function(fn, x.prefix)
+	}
 	if err := shared.check(); err != nil {
 		return fail(n.Fun, "%v", err)
 	}
@@ -323,7 +340,10 @@ func (x exprCompiler) call(f fragment, n *ast.CallExpr, depth int) *islandExpr {
 		jsArgs = append(jsArgs, value.jsCode)
 	}
 	goCode := goName + "(" + strings.Join(goArgs, ", ") + ")"
-	jsCode := shared.name + "(" + strings.Join(jsArgs, ", ") + ")"
+	jsCode, ok := stdCall(fn, x.jsHelper(""), jsArgs)
+	if !ok {
+		jsCode = shared.name + "(" + strings.Join(jsArgs, ", ") + ")"
+	}
 	switch shared.result.kind {
 	case wireInt: // the operations check the range of the result
 		goCode = fmt.Sprintf("%sRender.IntegerOp(\"+\", int64(%s), 0)", x.prefix, goCode)

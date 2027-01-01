@@ -58,6 +58,7 @@ declare module "@weftwood/runtime/dom" {
   export function round(x: number): number;
   export function toLower(s: string): string;
   export function trimSpace(s: string): string;
+  export function runeCount(s: string): number;
   export function sortBy<T>(items: readonly T[], enabled: boolean, key: (item: T) => string, order: readonly string[]): readonly T[];
   export function template(html: string): Clone;
   export function sites(root: Node, end?: Node | null): Sites;

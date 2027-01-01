@@ -94,7 +94,7 @@ func (p *goPackage) kind(f *goFile) string {
 func (f *goFile) scoped(name string) []*ast.Ident {
 	ids := f.named(name)
 	if f.names != nil && f.names.Scope != "" {
-		ids = append(slices.Clone(ids), f.named(f.names.Scope+name)...)
+		ids = slices.Concat(ids, f.named(f.names.Scope+name), f.named(f.names.Scope+"_"+name))
 	}
 	return ids
 }
@@ -197,11 +197,11 @@ func (m *module) target(name string, obj types.Object, id *ast.Ident) (*target, 
 		}
 	}
 	if obj != nil && componentProps(obj) != nil {
-		props := obj.Pkg().Scope().Lookup(obj.Name() + "Props").Pos()
+		props := propsOf(obj).Pos()
 		_, file := m.fileAt(props)
 		_, isFunc := obj.(*types.Func)
 		written := false
-		for _, id := range file.named(obj.Name() + "Props") {
+		for _, id := range file.scoped(name + "Props") {
 			if _, ok := m.source(file, id); ok && id.Pos() == props {
 				written = true
 			}
@@ -261,14 +261,14 @@ func links(f *goFile) map[token.Pos]token.Pos {
 						fields[name.Name] = name.Pos()
 					}
 				}
-				structs[spec.Name.Name] = fields
+				structs[f.short(spec.Name.Name)] = fields
 			}
 		}
 	}
 	for _, form := range f.names.Forms {
 		for _, generated := range form.Copies {
-			for name, pos := range structs[f.names.Scope+generated] {
-				if to, ok := structs[f.names.Scope+form.Type][name]; ok {
+			for name, pos := range structs[generated] {
+				if to, ok := structs[form.Type][name]; ok {
 					result[pos] = to
 				}
 			}
@@ -291,7 +291,7 @@ func links(f *goFile) map[token.Pos]token.Pos {
 			}
 			base, _ := field.X.(*ast.Ident)
 			if base != nil && strings.HasPrefix(base.Name, "__weft") && strings.HasSuffix(base.Name, "Props") {
-				if to, ok := structs[fn.Name.Name+"Props"][field.Sel.Name]; ok {
+				if to, ok := structs[f.short(fn.Name.Name)+"Props"][field.Sel.Name]; ok {
 					result[local.Pos()] = to
 				}
 			}
@@ -798,7 +798,7 @@ func (m *module) refusal(t *target) error {
 		return fmt.Errorf("%s is the name of a package, which weft lsp does not rename", name)
 	case *types.TypeName:
 		if component, ok := strings.CutSuffix(name, "Props"); ok && !t.local() {
-			if v, ok := obj.Pkg().Scope().Lookup(component).(*types.Var); ok && componentProps(v) != nil {
+			if v, ok := obj.Pkg().Scope().Lookup(strings.TrimSuffix(obj.Name(), "Props")).(*types.Var); ok && componentProps(v) != nil {
 				return fmt.Errorf("<%s> finds its props by the name %s; rename %[1]s instead", component, name)
 			}
 		}

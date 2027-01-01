@@ -41,7 +41,7 @@ func (c *Copy) Source(at int) (int, bool) {
 type Names struct {
 	Path    string
 	Go      Copy
-	Scope   string   // prefix of the names that a route file keeps to itself
+	Scope   string   // prefix of the names that a route file keeps to itself; see File
 	Router  []string // names that a route file must use
 	Props   []int    // offsets of the props that the router sets
 	Forms   []Form   // types whose fields are those of an HTML form or of the address
@@ -150,12 +150,17 @@ func readRouteNames(root string, read func(string) ([]byte, error)) (*PackageNam
 		return nil, err
 	}
 	result := &PackageNames{Dir: root}
+	parsed := make(map[*routeSource]*parsedRoute)
 	for _, src := range tree.sources {
 		data, err := read(src.path)
 		if err != nil {
 			return nil, err
 		}
-		route := parseRoute(src, pkg, data)
+		parsed[src] = parseRoute(src, pkg, data)
+	}
+	planPrivateNames(root, pkg, tree, parsed, read)
+	for _, src := range tree.sources {
+		route := parsed[src]
 		if route.failed() {
 			result.Files = append(result.Files, Names{Path: src.path, Failed: route.parser.firstError()})
 			continue
@@ -176,11 +181,11 @@ func readRouteNames(root string, read func(string) ([]byte, error)) (*PackageNam
 				names.Forms = append(names.Forms, action.names(action.form)...)
 			}
 		}
-		at, err := scopedNames([]byte(names.Go.Text), names.Router)
+		at, err := scopedNames([]byte(names.Go.Text), src.scopes(route), route.literalTypes(src, root))
 		if err != nil {
 			return nil, err
 		}
-		names.Go = names.Go.insert(at, names.Scope)
+		names.Go = names.Go.insert(at)
 		result.Files = append(result.Files, names)
 	}
 	result.Table, err = routeTable(pkg, tree)
@@ -198,8 +203,8 @@ func (a routeAction) names(base string) []Form {
 	return forms
 }
 
-// insert puts text at each of the offsets, which are in order.
-func (c *Copy) insert(at []int, text string) Copy {
+// insert puts each text at its offset. They are in order.
+func (c *Copy) insert(texts []fragment) Copy {
 	var out nameWriter
 	from, parts := 0, c.parts
 	upTo := func(end int) {
@@ -223,9 +228,9 @@ func (c *Copy) insert(at []int, text string) Copy {
 			}
 		}
 	}
-	for _, at := range at {
-		upTo(at)
-		out.WriteString(text)
+	for _, f := range texts {
+		upTo(f.at)
+		out.WriteString(f.text)
 	}
 	upTo(len(c.Text))
 	return out.result()
