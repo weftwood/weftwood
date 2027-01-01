@@ -2,6 +2,9 @@ package dev
 
 import (
 	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -56,8 +59,7 @@ func TestE2EChromeDevShader(t *testing.T) {
 	}
 	const drawn = `document.querySelector("canvas")?.dataset.shader === "ready" && !document.querySelector("weft-dev-overlay")`
 
-	// This has timed out on a Windows machine without a sign of the cause. Not a Cleanup:
-	// Chrome is gone by then.
+	// Not a Cleanup: Chrome is gone by then.
 	defer func() {
 		if t.Failed() {
 			var state string
@@ -82,4 +84,51 @@ func TestE2EChromeDevShader(t *testing.T) {
 	if got := strings.Count(log.String(), "go build #"); got != builds {
 		t.Fatalf("shader edits ran go build %d times", got-builds)
 	}
+}
+
+// On a slow machine, an island can fail before the page hears the first "ok" from the
+// server, which must not hide the error.
+func TestE2EChromeDevIslandErrorStays(t *testing.T) {
+	b := navtest.New(t, time.Minute)
+	next := make(chan string)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>x</title><canvas></canvas><script type="module" src="/__weft/dev.js"></script>`)
+	})
+	mux.HandleFunc("/__weft/dev.js", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript")
+		_, _ = io.WriteString(w, browserModule)
+	})
+	mux.HandleFunc("/__weft/events", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		_ = http.NewResponseController(w).Flush()
+		for {
+			select {
+			case <-r.Context().Done():
+				return
+			case kind := <-next:
+				fmt.Fprintf(w, "event: %s\ndata: {\"diagnostics\":[],\"log\":\"from the build\"}\n\n", kind)
+				_ = http.NewResponseController(w).Flush()
+			}
+		}
+	})
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	b.Load(server.URL + "/")
+	shows := func(kind, want string) {
+		t.Helper()
+		next <- kind
+		b.WaitJS(fmt.Sprintf(`(document.querySelector("weft-dev-overlay")?.shadowRoot.querySelectorAll("pre")[1].textContent ?? "") === %q`, want))
+		time.Sleep(50 * time.Millisecond) // and it stays
+		b.WaitJS(fmt.Sprintf(`(document.querySelector("weft-dev-overlay")?.shadowRoot.querySelectorAll("pre")[1].textContent ?? "") === %q`, want))
+	}
+	shows("error", "from the build")
+	shows("ok", "")
+	b.Eval(`document.querySelector("canvas").dispatchEvent(new CustomEvent("weftwood:island-error", { bubbles: true, detail: new Error("from the island") })), true`, nil)
+	shows("ok", "from the island")
+	shows("error", "from the build")
+	shows("ok", "from the island")
+	b.Eval(`document.querySelector("canvas").remove(), true`, nil) // as after a link to another page
+	shows("ok", "")
 }

@@ -44,10 +44,13 @@ function showError({ diagnostics, log }) {
   output.textContent = log;
 }
 
-// An island that fails in the browser, such as a shader that does not compile.
-document.addEventListener("weftwood:island-error", ({ detail }) => {
+// An island that fails in the browser, such as a shader that does not compile. The server
+// knows nothing of it: its "ok", also the first one after a load, leaves this error while the island is there.
+let broken, island;
+document.addEventListener("weftwood:island-error", ({ detail, target }) => {
+  island = target;
   console.error(detail);
-  showError({ diagnostics: [], log: detail?.message ?? String(detail) });
+  showError(broken = { diagnostics: [], log: detail?.message ?? String(detail) });
 });
 
 function swapCSS(pairs) {
@@ -78,7 +81,11 @@ function connect() {
   });
   listen("css", swapCSS);
   listen("error", showError);
-  listen("ok", () => { overlay?.remove(); overlay = undefined; });
+  listen("ok", () => {
+    if (island?.isConnected) return showError(broken);
+    overlay?.remove();
+    overlay = undefined;
+  });
   source.onerror = event => {
     if (event instanceof MessageEvent) return;
     source.close();
