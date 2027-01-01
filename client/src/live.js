@@ -24,8 +24,8 @@ const drop = (n) => {
 // menu, a class. Returns false for a node to replace.
 const patch = (n, a, b) => {
   if (!a.getAttributeNames) { if (a.data !== b.data) n.data = b.data; return 1; }
-  // Unlike isEqualNode, this sees what is in a template.
-  if (a.outerHTML === b.outerHTML) return 1;
+  // isEqualNode is fast, but does not see what is in a template.
+  if (a.isEqualNode(b) && (!(a.content || a.querySelector("template")) || a.outerHTML === b.outerHTML)) return 1;
   // An island renders itself. With other props, it starts again.
   if (a.dataset?.island || b.dataset?.island || a.content) return;
   // What someone is typing stays, too.

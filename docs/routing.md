@@ -903,7 +903,8 @@ component Page(data Data, form FormState) {
 **Compute the total again on the server**, as the action does here with the same function
 and its own tax rate. Never put a total in a hidden field and save that: a visitor can send
 any number. Values of the page such as `data.TaxPercent` are in the HTML, so visitors can
-read and change them there. Pass nothing secret, such as what you pay for a product.
+read and change them there. A struct goes with all of its exported fields. Pass nothing secret,
+such as what you pay for a product.
 
 `weft:calc` takes a call of a shared function, from this package or another one of your
 module. Its arguments can be:
@@ -916,9 +917,8 @@ module. Its arguments can be:
   variable of a `for`, `if`, `await` or `live` around the output;
 - strings, numbers, `true`, `false`, and calls of other shared functions.
 
-The result is a string, bool,
-`int`, `int64` or `float64`, and always shows as text, never as HTML. What such a function can
-do is in [Go functions in islands](compiler.md#go-functions-in-islands).
+The result is a string, bool, `int`, `int64` or `float64`, and always shows as text, never as
+HTML. What such a function can do is in [Go functions in islands](compiler.md#go-functions-in-islands).
 
 - The function gets what people have typed so far, before any check. A field that is empty or
   not a number is zero, and a number can be negative or far too large.

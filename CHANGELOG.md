@@ -10,10 +10,20 @@ no changes.
 
 **New**
 
+- [Totals while people type](docs/routing.md#totals-while-people-type) can show a result in each
+  row of a form, with `row.Values`, and can use values of the page, such as a tax rate or a
+  price list from the database: `weft:calc={WithTax(Total(form.Values.Lines), data.TaxPercent)}`.
+  They can also be in a live block. Visitors can read and change values of the page, so compute
+  the result again on the server.
 - With several servers, a deploy no longer breaks pages for a moment: with the package
   `rollout`, old and new servers [share their built files](docs/deploy.md#rolling-deploys)
   through the app's PostgreSQL or SQLite database. Call `rollout.Share` at start. Pages that
   were open before the deploy keep working too, without `weft retain`.
+
+**Fixed**
+
+- After an update of a [live block](docs/live.md) with a form in it, `weft:add` added a copy of
+  the blank row from before the update.
 
 ## v0.11.0
 
