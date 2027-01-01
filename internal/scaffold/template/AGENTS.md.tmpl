@@ -74,6 +74,7 @@ component Page(data Data) {
 - HTML attribute names: `class`, `for`. `style` cannot be dynamic.
 - Read `?q=…&page=2` with a third argument: `type Query struct { Page int `default:"1"` }`,
   `func load(r *http.Request, p Params, q Query) (Data, error)`, and `query Query` in `Page`.
+  A page with nothing to load needs only the type and the prop.
 - Components start with an uppercase letter. Their body is `{children}`.
 - Forms: a `Form` struct with tags, a `func action`, and a `form FormState` prop. See
   `app/messages/page.weft` and `go tool weft docs routing forms`.

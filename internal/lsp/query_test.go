@@ -2,6 +2,8 @@ package lsp
 
 import (
 	"bytes"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -161,6 +163,47 @@ component Page() {
 	<a href={Path.InvoicesWith(InvoicesQuery{«Text»: "hi"})}>Invoices</a>
 }
 `)
+		p.check("Search")
+	})
+
+	t.Run("page without load", func(t *testing.T) {
+		p := newProject(t, `
+-- app/find/page.weft --
+package app
+
+type Query struct {
+	«Text» string `+"`name:\"q\"`"+`
+	Page int
+}
+
+component Page(query Query) {
+	<a href={Path.FindWith(Query{«Text»: query.«Text», Page: 2})}>{query.Page}</a>
+}
+-- app/page.weft --
+package app
+
+component Page() {
+	<a href={Path.FindWith(FindQuery{«Text»: "hi"})}>Find</a>
+}
+`)
+		var out bytes.Buffer
+		if code := Check([]string{p.root}, &out, &out); code != 0 {
+			t.Fatalf("weft check failed (%d):\n%s", code, out.String())
+		}
+		page := filepath.Join(p.root, "app/find/page.weft")
+		src := p.files[page]
+		p.open(page, src)
+		p.change(page, strings.Replace(src, "{query.Page}", "{query.Missing}", 1))
+		p.wait(page, func(list []diagnostic) bool { return len(list) > 0 && strings.Contains(list[0].Message, "Missing") })
+		p.change(page, src)
+		p.wait(page, none)
+		if got := p.definition(page, src, "{query.Pa|ge}"); got != "page.weft:Page:5" {
+			t.Errorf("definition: %q", got)
+		}
+		if got := p.complete(page, strings.Replace(src, "{query.Page}", "{query.|}", 1)); !slices.Contains(got, "Text") || !slices.Contains(got, "Page") {
+			t.Errorf("completion: %v", got)
+		}
+		p.change(page, src)
 		p.check("Search")
 	})
 }

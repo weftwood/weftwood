@@ -100,7 +100,12 @@ func parseRoute(src *routeSource, pkg string, input []byte) *parsedRoute {
 		return route
 	}
 
-	src.query = src.kind == pageRoute && takesQuery(file)
+	index := slices.IndexFunc(program.components, func(c component) bool { return c.name.text == src.kind.component() })
+	var c *component
+	if index >= 0 {
+		c = &program.components[index]
+	}
+	src.query = src.kind == pageRoute && takesQuery(file, c)
 	loadArgs, loadSig := []string{"net/http.Request*", "Params"}, "func load(r *http.Request, p Params) (Data, error)"
 	if src.query {
 		loadArgs, loadSig = append(loadArgs, "Query"), "func load(r *http.Request, p Params, q Query) (Data, error)"
@@ -118,18 +123,17 @@ func parseRoute(src *routeSource, pkg string, input []byte) *parsedRoute {
 	}
 	meta := validateRouteFunc(p, file, pos, "metadata", metaSig, metaArgs, []string{routeImport + ".Metadata"})
 
-	index := slices.IndexFunc(program.components, func(c component) bool { return c.name.text == src.kind.component() })
-	if index < 0 {
+	if c == nil {
 		p.error(program.header.at, routeComponentError, "%s.weft must declare component %s", src.kind, src.kind.component())
 		return route
 	}
-	c := &program.components[index]
 	if c.island != nil {
 		p.span(c.name, routeComponentError, "%s must be a server component; call an island inside its markup", c.name.text)
 	}
 	imports := routeImports(file)
-	if load && src.query {
-		checkRouteQuery(p, file, pos, imports)
+	hasLoad := file.Scope.Lookup("load") != nil
+	if src.query && (load || !hasLoad) {
+		checkRouteQuery(p, file, c, pos, imports)
 	}
 	src.actions = planRouteActions(p, src, file, pos, imports)
 	for _, prop := range c.params {
@@ -151,6 +155,11 @@ func parseRoute(src *routeSource, pkg string, input []byte) *parsedRoute {
 			if src.query && prop.typ.text == "Query" {
 				continue
 			}
+			if src.kind == pageRoute && hasLoad && prop.typ.text == "Query" {
+				p.span(prop.name, routeComponentError,
+					"load does not take the query of this page; add it as the third argument: func load(r *http.Request, p Params, q Query) (Data, error)")
+				continue
+			}
 		case "head":
 			expr, _ := goparser.ParseExpr(prop.typ.text)
 			if src.kind == layoutRoute && src.node.parent == nil && routeType(expr, imports) == renderImport+".Children" {
@@ -159,7 +168,7 @@ func parseRoute(src *routeSource, pkg string, input []byte) *parsedRoute {
 			}
 		}
 		p.span(prop.name, routeComponentError,
-			"invalid route prop %q; use params Params, data Data with a loader, query Query with a loader that takes it, head render.Children in the root layout, or a declared action's form state", prop.name.text)
+			"invalid route prop %q; use params Params, data Data with a loader, query Query in a page, head render.Children in the root layout, or a declared action's form state", prop.name.text)
 	}
 	route.program, route.component, route.load, route.meta = program, c, load, meta
 	return route
@@ -316,10 +325,12 @@ func routeAdapter(p *parser, src *routeSource, c component, load, meta bool) (im
 			fmt.Fprintf(&b, "params := %sParamsFor(r)\n", src.prefix())
 		}
 	}
+	if src.query {
+		fmt.Fprintf(&b, "query := %sRoute.ReadQuery[Query](r)\n", prefix)
+	}
 	if load {
 		query := ""
 		if src.query {
-			fmt.Fprintf(&b, "query := %sRoute.ReadQuery[Query](r)\n", prefix)
 			query = ", query"
 		}
 		fmt.Fprintf(&b, "data, err := load(r, params%s)\nif err != nil { return %sRoute.View{}, err }\n", query, prefix)

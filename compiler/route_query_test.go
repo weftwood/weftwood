@@ -57,6 +57,36 @@ func TestRouteQueryMistakes(t *testing.T) {
 			t.Errorf("status %d: %s", status, &stderr)
 		}
 	})
+	t.Run("layout without load", func(t *testing.T) {
+		dir := t.TempDir()
+		routeFile(t, dir, "app/page.weft", "package app\ncomponent Page() { <p>ok</p> }\n")
+		routeFile(t, dir, "app/layout.weft", "package app\ntype Query struct{}\ncomponent Layout(query Query) { <main>{children}</main> }\n")
+		checkQueryError(t, dir, routeComponentError, `invalid route prop "query"`)
+	})
+	t.Run("load without the query", func(t *testing.T) {
+		dir := t.TempDir()
+		routeFile(t, dir, "app/page.weft", strings.Replace(strings.Replace(page, ", q Query", "", 1), "type Data", "type Query struct{}\ntype Data", 1))
+		checkQueryError(t, dir, routeComponentError, "add it as the third argument: func load(r *http.Request, p Params, q Query) (Data, error)")
+	})
+	for _, test := range []struct{ name, query, message string }{
+		{"no load, no type", "", "declare type Query struct in this page file"},
+		{"no load, wrong tag", "type Query struct{ Page int `defualt:\"1\"` }", `the tag defualt:"1"`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			dir := t.TempDir()
+			routeFile(t, dir, "app/page.weft", "package app\n\n"+test.query+"\ncomponent Page(query Query) { <p>ok</p> }\n")
+			checkQueryError(t, dir, querySchemaError, test.message)
+		})
+	}
+	t.Run("same link without load", func(t *testing.T) {
+		dir := t.TempDir()
+		routeFile(t, dir, "app/a/page.weft", "package app\ntype Query struct{}\ncomponent Page(query Query) { <p>ok</p> }\n")
+		routeFile(t, dir, "app/a/with/page.weft", "package app\ncomponent Page() { <p>ok</p> }\n")
+		var stderr bytes.Buffer
+		if status := RunGen([]string{dir}, &stderr); status != 1 || !strings.Contains(stderr.String(), "typed link Path.AWith") {
+			t.Errorf("status %d: %s", status, &stderr)
+		}
+	})
 	t.Run("other third argument", func(t *testing.T) {
 		dir := t.TempDir()
 		routeFile(t, dir, "app/page.weft", strings.Replace(page, "q Query", "q string", 1))
@@ -239,5 +269,177 @@ func Test(t *testing.T) {
 	}
 	if out, err := run(); err == nil || !strings.Contains(out, "unknown field Statuz") {
 		t.Errorf("a typo in a link: %v\n%s", err, out)
+	}
+}
+
+// A page that only shows its address needs no load.
+func TestRouteQueryWithoutLoad(t *testing.T) {
+	dir := tempModule(t)
+	write := func(name, src string) { routeFile(t, dir, name, strings.ReplaceAll(src, "#", "`")) }
+	const query = `type Query struct {
+	Text string   #name:"q"#
+	Sort string   #oneof:"name date" default:"name"#
+	Page int      #default:"1" min:"1"#
+	Tags []string #name:"tag"#
+}
+`
+	write("app/find/[id]/page.weft", `package app
+
+import (
+	"net/http"
+	"strings"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+`+query+`
+func metadata(p Params) route.Metadata { return route.Metadata{Title: "Find " + p.ID} }
+
+type Form struct{ Note string #required:"true"# }
+
+func action(_ *http.Request, _ Params, _ Form, _ *route.FormErrors) error { return nil }
+
+component Page(query Query, form FormState) {
+	<p>[{query.Text}] {query.Sort} {query.Page} {strings.Join(query.Tags, "+")}</p>
+	<form method="post" action={form.URL}><input aria-label="Note" weft:field={form.Fields.Note}><button>Save</button></form>
+}
+`)
+	// With load, the page is the same.
+	write("app/loaded/page.weft", `package app
+
+import (
+	"net/http"
+	"strings"
+)
+
+`+query+`
+type Data struct{}
+
+func load(*http.Request, Params, Query) (Data, error) { return Data{}, nil }
+
+component Page(query Query) { <p>[{query.Text}] {query.Sort} {query.Page} {strings.Join(query.Tags, "+")}</p> }
+`)
+	write("app/plain/page.weft", "package app\n\n"+strings.Replace(query, "Page ", "Side ", 1)+`
+component Page(query Query) { <p>[{query.Text}] {query.Sort} {query.Side}</p> }
+`)
+	write("app/page.weft", `package app
+
+type MenuProps struct{ ID string }
+
+island component Menu(props MenuProps) {
+	state open = false
+	<nav><a href={Path.FindByIDWith("7", FindByIDQuery{Text: "x y"})}>Find</a><button on:click={() => open.set(true)}>{open}</button></nav>
+}
+
+component Page() {
+	<Menu ID="7" />
+	<a href={Path.PlainWith(PlainQuery{Side: 2})}>Plain</a>
+}
+`)
+	// A Query that no prop takes is a type like any other.
+	write("app/own/page.weft", `package app
+
+type Query struct{ M map[string]int }
+
+func own() Query { return Query{M: map[string]int{"a": 7}} }
+
+component Page() { <p>{own().M["a"]}</p> }
+`)
+	write("app/export/route.weft", `package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+func GET(w http.ResponseWriter, r *http.Request, _ Params) error {
+	return route.JSON(w, 200, route.ReadQuery[PlainQuery](r).Side)
+}
+`)
+	write("app/query_test.go", `package app
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+func Test(t *testing.T) {
+	h := Routes(route.Options{})
+	get := func(address, etag string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", address, nil)
+		r.Header.Set("If-None-Match", etag)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	for address, want := range map[string]string{
+		"":                                  "<p>[] name 1 </p>",
+		"?q=a%26b&sort=date&page=3&tag=x&tag=y": "<p>[a&amp;b] date 3 x+y</p>",
+		"?sort=size&page=-2&q=a&q=b":        "<p>[a] name 1 </p>",
+		"?page=x":                           "<p>[] name 1 </p>",
+	} {
+		page, loaded := get("/find/7"+address, ""), get("/loaded"+address, "")
+		for _, w := range []*httptest.ResponseRecorder{page, loaded} {
+			if w.Code != 200 || !strings.Contains(w.Body.String(), want) {
+				t.Errorf("%s: %d, no %s in\n%s", address, w.Code, want, w.Body)
+			}
+		}
+		if a, b := page.Header()["Cache-Control"], loaded.Header()["Cache-Control"]; !reflect.DeepEqual(a, b) || a[0] != route.PrivateNoCache {
+			t.Errorf("%s: cached as %v, and as %v with load", address, a, b)
+		}
+	}
+	if body := get("/find/7", "").Body.String(); !strings.Contains(body, "<title>Find 7") {
+		t.Errorf("no title in %s", body)
+	}
+	// Nobody sees the page of another query.
+	first := get("/plain?q=one", "")
+	if w := get("/plain?q=two", first.Header().Get("Etag")); w.Code != 200 || !strings.Contains(w.Body.String(), "[two]") {
+		t.Errorf("after another query: %d %s", w.Code, w.Body)
+	}
+	home := get("/", "").Body.String()
+	for _, want := range []string{"/find/7?q=x+y", "/plain?side=2"} {
+		if !strings.Contains(strings.ReplaceAll(home, "%20", "+"), want) {
+			t.Errorf("no %s in %s", want, home)
+		}
+	}
+	if got := get("/own?m=1", "").Body.String(); !strings.Contains(got, "<p>7</p>") {
+		t.Error(got)
+	}
+	if got := get("/export?side=4", "").Body.String(); !strings.Contains(got, "4") {
+		t.Error(got)
+	}
+	post := func(address, body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", address, strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	for address, want := range map[string]string{"/find/7?page=3&q=z": "<p>[z] name 3 </p>", "/find/7": "<p>[] name 1 </p>"} {
+		if w := post(address, "note="); w.Code != 422 || !strings.Contains(w.Body.String(), want) {
+			t.Errorf("%s with errors: %d, no %s in %s", address, w.Code, want, w.Body)
+		}
+		if w := post(address, "note=ok"); w.Code != http.StatusSeeOther {
+			t.Errorf("%s: %d %s", address, w.Code, w.Body)
+		}
+	}
+}
+`)
+	var stderr bytes.Buffer
+	if status := RunGen([]string{dir}, &stderr); status != 0 {
+		t.Fatal(stderr.String())
+	}
+	if out, err := goCommand(t, dir, "test", "./..."); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	table := string(read(t, filepath.Join(dir, "app", routeGoFile)))
+	if strings.Contains(table, "OwnWith") || strings.Contains(table, "ExportWith") {
+		t.Errorf("a link for a Query that the router does not know:\n%s", table)
 	}
 }

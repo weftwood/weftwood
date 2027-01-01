@@ -53,7 +53,8 @@ segment's value.
 ## Pages, layouts, and metadata
 
 Put the component and its optional loader in the same file. A page may use
-`params Params`, `data Data` when it has a loader, both, or neither.
+`params Params`, `data Data` when it has a loader, both, or neither. A page can
+also take [`query Query`](#values-in-the-address).
 Declare the loader's result as `type Data` in the file. It can use any Go
 type suitable for those props, including an alias such as
 `type Data = SharedNote`. The loader signature is
@@ -176,6 +177,21 @@ component Page(data Data, query Query) {
 People edit addresses and keep old ones, so a wrong value is not an error. It becomes the
 default, or the zero value without one: `?status=lost&page=-3` gives an empty `Status` and
 page 1. `load` never sees a value that the tags don't allow.
+
+A page that has nothing to load needs no `load` and no `Data`. `type Query` and the prop are
+enough, and the rest of this section is the same:
+
+```weft
+package app
+
+type Query struct {
+    Plan string `oneof:"free team" default:"free"`
+}
+
+component Page(query Query) {
+    <p>You chose the {query.Plan} plan.</p>
+}
+```
 
 | Type | In the address | Tags |
 | --- | --- | --- |
