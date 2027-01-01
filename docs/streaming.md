@@ -62,12 +62,47 @@ component Page(data Data) {
   request ends, the client disconnects, or the page turns out to be a redirect
   or an error page. The handler never returns while a `route.Go` goroutine is
   still running.
-- Any error or panic in late work (including `route.NotFound()`,
-  `route.Redirect`, or `route.Status`) renders the `failed` block (or nothing if
+- `route.Redirect` from late work sends people to its address; see
+  [below](#redirects-from-late-work).
+- Any other error or panic in late work (including `route.NotFound()` or
+  `route.Status`) renders the `failed` block (or nothing if
   absent) and is reported through `route.Options.OnError` / `Logger` with status
   500. Client disconnects are not reported; a deadline that your own middleware
   puts on the request is. The zero `route.Later[T]` renders
   the `failed` block.
+
+## Redirects from late work
+
+A page that gets its data from another service may learn only there that the
+session has ended. Return `route.Redirect` from the late function, also wrapped
+in another error:
+
+```go
+Orders: route.Go(r, func(ctx context.Context) ([]Order, error) {
+	orders, err := api.Orders(ctx, token)
+	if errors.Is(err, api.ErrUnauthorized) { // the API answered 401
+		return nil, route.Redirect("/login?next=/orders", http.StatusSeeOther)
+	}
+	return orders, err
+}),
+```
+
+If nothing has been sent yet, the answer is the same as for a redirect from
+`load`, with its status, headers, and cookies. If the page has begun to stream,
+the browser goes to the address by itself, and Back leads to the page before.
+Without JavaScript this works too.
+
+- It is no error: nothing is logged, and the `failed` block does not appear.
+- The value must be awaited on the page. The first redirect that settles counts,
+  and the other late functions are cancelled. The response ends when they have
+  returned, so they should stop when their context is cancelled.
+- After the page has begun to stream, its status stays `200`, and it is too late
+  for cookies. So delete a session cookie on the page that you redirect to.
+- In an answer to a [live](live.md) request, such a value shows its `failed`
+  block, and the live blocks of the open page go on.
+
+Keep checks that decide who may see the page in `load`. People see the shell
+before late work settles.
 
 ## When a page streams
 
@@ -133,8 +168,8 @@ Islands wait for the end of the section. `<html>` has the attribute
 
 - **Status and headers are sent early.** Once streaming starts, the HTTP status
   is already `200` and headers/cookies cannot be changed. Put authentication
-  checks, 404 lookups, and redirects in the synchronous part of `load`, not in
-  `route.Go`.
+  checks and 404 lookups in the synchronous part of `load`, not in `route.Go`. Only
+  [redirects](#redirects-from-late-work) work there too.
 - **No `ETag` or `Content-Length`.** Streamed responses cannot be revalidated
   with `304 Not Modified` or cached by shared CDNs. Keep fast pages and public
   pages buffered.
