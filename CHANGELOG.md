@@ -3,10 +3,10 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
-## Unreleased
+## v0.13.0
 
-To upgrade: run `weft update` and `weft build`, and deploy your app again. Your code needs
-no changes.
+To upgrade: run `go get github.com/weftwood/weftwood@v0.13.0`, `weft update` and
+`weft build`, and deploy your app again. Your code needs no changes.
 
 **New**
 
