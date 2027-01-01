@@ -186,6 +186,10 @@ func (a routeAction) enctype() string {
 // writeFormSubmit writes the body of a function that checks a form. It runs call
 // if the fields are fine. state is the start of the literal that it returns.
 func writeFormSubmit(b *strings.Builder, n formNames, a routeAction, prefix, call, state string) {
+	if a.hasItems() && !a.hasRows() {
+		// The router refuses this itself for forms with the fixed limit of fields.
+		fmt.Fprintf(b, "if %[1]sRoute.ChangesRows(input) { return nil, %[1]sRoute.Status(%[1]sHTTP.StatusBadRequest) }\n", prefix)
+	}
 	fmt.Fprintf(b, "var values %s\nerrs := %sRoute.NewFormErrors(r, %sFieldHandles[:])\n", a.form, prefix, n.base)
 	if len(a.fields) != 0 {
 		fmt.Fprintf(b, "fields := %s()\n", a.fieldNames)
@@ -200,7 +204,7 @@ func writeFormSubmit(b *strings.Builder, n formNames, a routeAction, prefix, cal
 		}
 		writeFormFieldParser(b, n.base, field, prefix)
 	}
-	if a.maxFields() != 0 {
+	if a.hasRows() {
 		fmt.Fprintf(b, "if %sRoute.ChangesRows(input) {\nerrs = %[1]sRoute.FormErrors{}\n} else {\n", prefix)
 	}
 	if a.validate {
@@ -208,7 +212,7 @@ func writeFormSubmit(b *strings.Builder, n formNames, a routeAction, prefix, cal
 	}
 	fmt.Fprintf(b, "if !errs.Any() {\nif err := %s; err != nil { return nil, err }\n}\n", call)
 	b.WriteString("if !errs.Any() { return nil, nil }\n")
-	if a.maxFields() != 0 {
+	if a.hasRows() {
 		b.WriteString("}\n")
 	}
 	writeRedactedForm(b, a, "values", prefix)
@@ -572,6 +576,9 @@ func writeFormFieldParser(b *strings.Builder, base string, f formField, prefix s
 	}
 	if f.kind == "list" {
 		fmt.Fprintf(b, "%s = %sSlices.Clone(input[%q])\n%sRoute.CheckFormList(%s, %t, &errs, fields.%s)\n", dst, prefix, f.key, prefix, dst, f.required, f.name)
+		if f.maxItems > 0 {
+			fmt.Fprintf(b, "%sRoute.CheckFormItems(%s, %d, &errs, fields.%s)\n", prefix, dst, f.maxItems, f.name)
+		}
 		return
 	}
 	raw := "raw"

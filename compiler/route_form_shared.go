@@ -233,7 +233,11 @@ func (b %[1]s) Submit(r *%[2]sHTTP.Request, input %[2]sURL.Values, act func(%[3]
 	} else {
 		b.WriteString("nil\n")
 	}
-	fmt.Fprintf(b, "}\n\n// MaxFields is how many fields a form with rows can have, or 0 without rows. It is\n// for generated code only.\nfunc (b %s) MaxFields() int { return %d }\n", a.bindingName(), a.maxFields())
+	about := "a form with rows can have, or 0 without rows. It is\n// for generated code only."
+	if a.hasItems() {
+		about = "the form can have. It is for generated code only."
+	}
+	fmt.Fprintf(b, "}\n\n// MaxFields is how many fields %s\nfunc (b %s) MaxFields() int { return %d }\n", about, a.bindingName(), a.maxFields())
 }
 
 // writeSharedFormUse writes what a page has for an action with a shared form. The

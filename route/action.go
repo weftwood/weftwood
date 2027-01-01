@@ -120,8 +120,8 @@ func (req *request) submit(w http.ResponseWriter, endpoint *Endpoint, formLimit,
 	}
 	uploadCfg := uploadConfig(endpoint.Uploads[name])
 	maxFields := endpoint.FormFields[name]
-	hasRows := maxFields > 0
-	if !hasRows {
+	ownLimit := maxFields > 0
+	if !ownLimit {
 		maxFields = maxFormFields
 	}
 	values, files, status, err := readForm(w, req.r, formLimit, uploadLimit, maxFields, uploadCfg, uploads)
@@ -131,8 +131,9 @@ func (req *request) submit(w http.ResponseWriter, endpoint *Endpoint, formLimit,
 	if status != 0 {
 		return status, nil
 	}
-	if !hasRows && values.Has(render.RowParameter) {
-		// The page of an older version of the app had rows.
+	if !ownLimit && values.Has(render.RowParameter) {
+		// The page of an older version of the app had rows. A form with a limit of
+		// its own checks this itself, since it can have rows.
 		return http.StatusBadRequest, nil
 	}
 

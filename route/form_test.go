@@ -194,3 +194,19 @@ func TestFormMessage(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckFormItems(t *testing.T) {
+	field := GeneratedFormField("ids")
+	for _, tc := range []struct {
+		n, limit int
+		want     string
+	}{
+		{0, 2, ""}, {2, 2, ""}, {3, 2, "Enter at most 2 values."}, {2, 1, "Enter at most 1 value."},
+	} {
+		errs := NewFormErrors(nil, []Field{field})
+		CheckFormItems(make([]string, tc.n), tc.limit, &errs, field)
+		if got := errs.Field(field); got != tc.want {
+			t.Errorf("%d values, at most %d: %q, want %q", tc.n, tc.limit, got, tc.want)
+		}
+	}
+}

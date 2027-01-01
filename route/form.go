@@ -22,18 +22,18 @@ const (
 // FormProblem says what is wrong with a submitted field.
 type FormProblem struct {
 	// Rule is the struct tag that the value breaks: "required", "minlength",
-	// "maxlength", "pattern", "type", "min", "max", "step", "maxsize" or "accept".
-	// It is "type" also for a value that does not fit the Go type of the field,
-	// "single" for several values where the form has one, and any other text for a
-	// rule of your own.
+	// "maxlength", "pattern", "type", "min", "max", "step", "maxsize", "accept",
+	// "maxitems", "minrows" or "maxrows". It is "type" also for a value that does not
+	// fit the Go type of the field, "single" for several values where the form has
+	// one, and any other text for a rule of your own.
 	Rule string
 
 	// Type is the type of the input, such as "email", "number" or "date", for the
 	// rules type, min, max and step.
 	Type string
 
-	// Limit is the value of a minlength, maxlength, min, max, step or accept tag,
-	// such as "3", and the number of bytes of a maxsize tag.
+	// Limit is the value of a minlength, maxlength, min, max, step, accept, maxitems,
+	// minrows or maxrows tag, such as "3", and the number of bytes of a maxsize tag.
 	Limit string
 
 	// Message is the text in English.
@@ -142,6 +142,20 @@ func CheckFormList(values []string, required bool, errs *FormErrors, field Field
 	if required && len(values) == 0 {
 		errs.Report(field, FormProblem{Rule: "required", Message: formRequired})
 	}
+}
+
+// CheckFormItems applies maxitems to a repeated field. It is for generated code only.
+func CheckFormItems(values []string, maxitems int, errs *FormErrors, field Field) {
+	if len(values) > maxitems {
+		errs.Report(field, FormProblem{Rule: "maxitems", Limit: strconv.Itoa(maxitems), Message: "Enter at most " + valueCount(maxitems) + "."})
+	}
+}
+
+func valueCount(n int) string {
+	if n == 1 {
+		return "1 value"
+	}
+	return strconv.Itoa(n) + " values"
 }
 
 // InvalidFormValue records a conversion error without exposing the input or
