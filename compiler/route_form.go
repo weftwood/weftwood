@@ -37,6 +37,7 @@ type routeAction struct {
 	validate                                  bool
 	shared                                    string // the form of another package that the type is, such as ui.InvoiceForm
 	at                                        int    // of that name
+	ownQuery                                  bool   // the page adds a query to form.URL itself
 }
 
 // maxFields is how many fields a form with rows or a maxitems tag can have, or 0
@@ -121,6 +122,9 @@ func planRouteActions(p *parser, src *routeSource, file *ast.File, pos func(ast.
 			a.selector = strings.ToLower(suffix[:1]) + suffix[1:]
 			a.method, form, a.prop = suffix, suffix+"Form", a.selector+"Form"
 		}
+		// Pages from before form.URL had the query, such as those of the auth recipe with
+		// a token, would otherwise have it twice.
+		a.ownQuery = regexp.MustCompile("(?i)\\b" + a.prop + "\\.URL\\s*\\+\\s*[\"`][?&]").MatchString(p.src)
 		a.setForm(form)
 		f, ok := obj.Decl.(*ast.FuncDecl)
 		if !ok || f.Type.TypeParams != nil ||

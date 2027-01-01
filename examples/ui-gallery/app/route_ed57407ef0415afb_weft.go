@@ -345,7 +345,7 @@ func weftRouteed57407ef0415afbFormForPage(r *__weftHTTP.Request) weftRouteed5740
 			Updates:     __weftRender.NewFormField(&weftRouteed57407ef0415afbForm_UpdatesSpec, nil, ""),
 		}
 	}
-	s.URL = Action.Root().Default()
+	s.URL = __weftRoute.FormURL(r, Path.Root(), "")
 	s.Enctype = "application/x-www-form-urlencoded"
 	return s
 }
@@ -419,7 +419,7 @@ func weftRouteed57407ef0415afbDuplicateFormForPage(r *__weftHTTP.Request) weftRo
 	if !submitted {
 		s.Fields = weftRouteed57407ef0415afbDuplicateFormFields{}
 	}
-	s.URL = Action.Root().Duplicate()
+	s.URL = __weftRoute.FormURL(r, Path.Root(), "duplicate")
 	s.Enctype = "application/x-www-form-urlencoded"
 	return s
 }
@@ -469,7 +469,7 @@ func weftRouteed57407ef0415afbDeleteFormForPage(r *__weftHTTP.Request) weftRoute
 	if !submitted {
 		s.Fields = weftRouteed57407ef0415afbDeleteFormFields{}
 	}
-	s.URL = Action.Root().Delete()
+	s.URL = __weftRoute.FormURL(r, Path.Root(), "delete")
 	s.Enctype = "application/x-www-form-urlencoded"
 	return s
 }
@@ -536,7 +536,7 @@ func weftRouteed57407ef0415afbDateFormForPage(r *__weftHTTP.Request) weftRouteed
 			Due: __weftRender.NewFormField(&weftRouteed57407ef0415afbDateForm_DueSpec, nil, ""),
 		}
 	}
-	s.URL = Action.Root().Date()
+	s.URL = __weftRoute.FormURL(r, Path.Root(), "date")
 	s.Enctype = "application/x-www-form-urlencoded"
 	return s
 }

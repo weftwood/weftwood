@@ -250,7 +250,7 @@ func weftRoute5834b2dde9ed58f4ToggleFormForPage(r *__weftHTTP.Request) weftRoute
 		s.Fields = weftRoute5834b2dde9ed58f4ToggleFormFields{}
 	}
 	params := weftRoute5834b2dde9ed58f4ParamsFor(r)
-	s.URL = Action.BooksByID(params.ID).Toggle()
+	s.URL = __weftRoute.FormURL(r, Path.BooksByID(params.ID), "toggle")
 	s.Enctype = "application/x-www-form-urlencoded"
 	return s
 }
@@ -301,7 +301,7 @@ func weftRoute5834b2dde9ed58f4DeleteFormForPage(r *__weftHTTP.Request) weftRoute
 		s.Fields = weftRoute5834b2dde9ed58f4DeleteFormFields{}
 	}
 	params := weftRoute5834b2dde9ed58f4ParamsFor(r)
-	s.URL = Action.BooksByID(params.ID).Delete()
+	s.URL = __weftRoute.FormURL(r, Path.BooksByID(params.ID), "delete")
 	s.Enctype = "application/x-www-form-urlencoded"
 	return s
 }

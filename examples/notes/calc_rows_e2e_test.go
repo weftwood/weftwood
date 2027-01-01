@@ -610,10 +610,13 @@ func TestE2EChromeCalcRowsPages(t *testing.T) {
 		t.Fatal("the browser loaded a page")
 	}
 	b.Do(chromedp.Click(`form button[type=submit]`, chromedp.ByQuery))
-	// The address of the form has no percent.
-	check("an answer with an error", "2 0 202 100 | 103 200 203 600 303 1200")
-	if srv.Posts() != 1 {
-		t.Fatalf("%d requests, want 1", srv.Posts())
+	check("an answer with an error", "2 0 202 150 | 103 300 203 900 303 1800")
+	// An answer with other data: this address has no percent.
+	b.Eval(`document.querySelector("form").setAttribute("action", "/two"); true`, nil)
+	b.Do(chromedp.Click(`form button[type=submit]`, chromedp.ByQuery))
+	check("an answer with other data", "2 0 202 100 | 103 200 203 600 303 1200")
+	if srv.Posts() != 2 {
+		t.Fatalf("%d requests, want 2", srv.Posts())
 	}
 	noProblems(t, b, "two forms")
 

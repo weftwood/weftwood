@@ -193,6 +193,8 @@ page 1. `load` never sees a value that the tags don't allow.
   `InvoicesQuery`. A field with another name or type does not compile.
 - A form with `method="get"` sends only its own fields. Add a hidden one for each value
   that should stay, such as `status` above. Leave out the page to start at the first.
+- A form with `method="post"` and `action={form.URL}` [keeps the query](#forms-and-actions) by
+  itself.
 - Other code can read the same address. An export in a [`route.weft`](#files-json-and-webhooks)
   file starts with `q := route.ReadQuery[InvoicesQuery](r)`.
 - `weft gen` reports wrong fields, tags and defaults as WEFT0036.
@@ -513,7 +515,14 @@ component Page(form FormState) {
 }
 ```
 
-`form.URL` comes from the typed `Action` builder. For example,
+`form.URL` is the address of the page with its query, so an action sees the same filter as
+the page. On `/articles?q=steel`, the form for `actionBulk` posts to
+`/articles?q=steel&action=bulk`. There, `route.ReadQuery[ArticlesQuery](r)` gives the filter,
+and after the action people are back on `/articles?q=steel`. Everybody can write such a link,
+so check what the query says as you check a form.
+In a page that adds a query itself, with `form.URL + "?" + ...`, `form.URL` is without one.
+
+For an address without a query, use the typed `Action` builder. For example,
 `Action.Notes().Default()` returns `/notes` and
 `Action.NotesByID(id).Delete()` returns `/notes/{id}?action=delete` with the
 escaped ID. Unknown, empty, or repeated selectors return 404. A named action
@@ -642,8 +651,8 @@ a general error. A handle outside the submitted form sends its message to
 shown above. A non-nil action error takes precedence. With form errors the
 router runs the page loader and renders a buffered 422 with the selected
 action's state. The other forms retain their initial state. Successful actions
-return nil for a 303 to the same page with the submitted query preserved
-except for the action selector. Use `route.Redirect(location, http.StatusSeeOther)`
+return nil for a 303 to the same page with the query of `form.URL`, but without
+the action selector. Use `route.Redirect(location, http.StatusSeeOther)`
 for a different destination. The page loader runs on the follow-up GET.
 
 ### Messages after a redirect

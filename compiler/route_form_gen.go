@@ -94,7 +94,7 @@ func writeRouteForm(b *strings.Builder, src *routeSource, a routeAction, prefix 
 	fmt.Fprintf(b, "s, submitted := %sRoute.SubmittedForm[%s](r)\nif !submitted {\ns.Fields = ", prefix, a.state)
 	writeNewFormFields(b, n, a, prefix)
 	b.WriteString("\n}\n")
-	writeActionURL(b, src, a, "s.URL =")
+	writeFormURL(b, src, a, prefix, "s.URL =")
 	fmt.Fprintf(b, "s.Enctype = %q\nreturn s\n}\n", a.enctype())
 
 	fmt.Fprintf(b, "func %sSubmit(r *%sHTTP.Request, input %sURL.Values) (any, error) {\n", base, prefix, prefix)
@@ -158,8 +158,8 @@ func writeNewFormFields(b *strings.Builder, n formNames, a routeAction, prefix s
 	b.WriteString("}")
 }
 
-// writeActionURL assigns the address of an action to target.
-func writeActionURL(b *strings.Builder, src *routeSource, a routeAction, target string) {
+// writeFormURL assigns the address that a form of the page is sent to.
+func writeFormURL(b *strings.Builder, src *routeSource, a routeAction, prefix, target string) {
 	var args []string
 	for _, segment := range src.node.segments {
 		if segment.param != "" {
@@ -173,7 +173,12 @@ func writeActionURL(b *strings.Builder, src *routeSource, a routeAction, target 
 	if len(args) != 0 {
 		fmt.Fprintf(b, "params := %sParamsFor(r)\n", src.prefix())
 	}
-	fmt.Fprintf(b, "%s Action.%s(%s).%s()\n", target, pathMethod(src.node.segments), strings.Join(args, ", "), a.method)
+	path := fmt.Sprintf("%s(%s)", pathMethod(src.node.segments), strings.Join(args, ", "))
+	if a.ownQuery {
+		fmt.Fprintf(b, "%s Action.%s.%s()\n", target, path, a.method)
+		return
+	}
+	fmt.Fprintf(b, "%s %sRoute.FormURL(r, Path.%s, %q)\n", target, prefix, path, a.selector)
 }
 
 func (a routeAction) enctype() string {

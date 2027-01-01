@@ -525,7 +525,7 @@ func withoutLiveParam(r *http.Request) (_ *http.Request, once bool) {
 	for part := range strings.SplitSeq(r.URL.RawQuery, "&") {
 		if value, ok := strings.CutPrefix(part, liveParam+"="); ok {
 			once = value == "once"
-		} else if part != "" {
+		} else {
 			kept = append(kept, part)
 		}
 	}

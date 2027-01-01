@@ -336,7 +336,7 @@ func weftRoute119839b85dbb87f8FormForPage(r *__weftHTTP.Request) weftRoute119839
 			Image:   __weftRender.NewFormField(&weftRoute119839b85dbb87f8Form_ImageSpec, nil, ""),
 		}
 	}
-	s.URL = Action.Attachments().Default()
+	s.URL = __weftRoute.FormURL(r, Path.Attachments(), "")
 	s.Enctype = "multipart/form-data"
 	return s
 }

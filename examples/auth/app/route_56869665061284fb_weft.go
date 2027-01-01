@@ -128,7 +128,7 @@ func weftRoute56869665061284fbFormForPage(r *__weftHTTP.Request) weftRoute568696
 	if !submitted {
 		s.Fields = weftRoute56869665061284fbFormFields{}
 	}
-	s.URL = Action.Logout().Default()
+	s.URL = __weftRoute.FormURL(r, Path.Logout(), "")
 	s.Enctype = "application/x-www-form-urlencoded"
 	return s
 }

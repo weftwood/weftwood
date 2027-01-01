@@ -254,7 +254,7 @@ func writeSharedFormUse(b *strings.Builder, src *routeSource, a routeAction, pre
 	// page can have the same form.
 	fmt.Fprintf(b, "type %sSubmitted struct { state %s }\n", base, a.state)
 	fmt.Fprintf(b, "func %sForPage(r *%sHTTP.Request) %s {\n", base, prefix, a.state)
-	writeActionURL(b, src, a, "url :=")
+	writeFormURL(b, src, a, prefix, "url :=")
 	fmt.Fprintf(b, `if submitted, ok := %[1]sRoute.SubmittedForm[%[2]sSubmitted](r); ok {
 submitted.state.URL = url
 return submitted.state

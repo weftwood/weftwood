@@ -59,6 +59,19 @@ func ActionURL(path, name string) string {
 	return path + separator + actionParameter + "=" + url.QueryEscape(name)
 }
 
+// FormURL adds the query of the current address and an action selector to the path of
+// a page. It is for generated code only.
+func FormURL(r *http.Request, path, name string) string {
+	if path != "" && r.URL.RawQuery != "" {
+		// An address that someone else made cannot choose the action, or cut off the
+		// selector with a #, which no browser sends.
+		if query, _ := cutActions(r.URL.RawQuery); query != "" {
+			path += "?" + strings.ReplaceAll(query, "#", "%23")
+		}
+	}
+	return ActionURL(path, name)
+}
+
 func (rt *router) servePost(w http.ResponseWriter, r *http.Request, endpoint *Endpoint) {
 	rb := buffers.Get().(*renderBuf)
 	defer releaseBuffer(rb)
@@ -192,31 +205,31 @@ func (req *request) protect(where string, run func() error) (err error) {
 	return run()
 }
 
-// Strip only selector keys so repeated, encoded, and unordered application
-// query parameters retain their original spelling in the redirect.
 func actionQuery(raw string) (name, query string, ok bool) {
-	var kept []string
-	found := false
-	for part := range strings.SplitSeq(raw, "&") {
-		key, value, _ := strings.Cut(part, "=")
-		if decoded, _ := url.QueryUnescape(key); decoded != actionParameter {
-			kept = append(kept, part)
-			continue
-		}
-		if found {
-			return "", "", false
-		}
-		found = true
-		var err error
-		name, err = url.QueryUnescape(value)
-		if err != nil || name == "" {
-			return "", "", false
-		}
-	}
-	if !found {
+	query, actions := cutActions(raw)
+	if len(actions) == 0 {
 		return "", raw, true
 	}
-	return name, strings.Join(kept, "&"), true
+	name, err := url.QueryUnescape(actions[0])
+	if err != nil || name == "" || len(actions) > 1 {
+		return "", "", false
+	}
+	return name, query, true
+}
+
+// cutActions strips only selector keys, and returns their values, so that repeated,
+// encoded, and unordered application query parameters retain their original spelling.
+func cutActions(raw string) (query string, actions []string) {
+	var kept []string
+	for part := range strings.SplitSeq(raw, "&") {
+		key, value, _ := strings.Cut(part, "=")
+		if decoded, _ := url.QueryUnescape(key); decoded == actionParameter {
+			actions = append(actions, value)
+		} else {
+			kept = append(kept, part)
+		}
+	}
+	return strings.Join(kept, "&"), actions
 }
 
 func readForm(w http.ResponseWriter, r *http.Request, formLimit, uploadLimit int64, maxFields int, uploadCfg uploadConfig, uploads *uploadCleanup) (url.Values, map[string][]File, int, error) {

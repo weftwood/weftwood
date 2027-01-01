@@ -320,7 +320,7 @@ func weftRouted93279eb1b454017FormForPage(r *__weftHTTP.Request) weftRouted93279
 			Next:     __weftRender.NewFormField(&weftRouted93279eb1b454017Form_NextSpec, nil, ""),
 		}
 	}
-	s.URL = Action.Login().Default()
+	s.URL = __weftRoute.FormURL(r, Path.Login(), "")
 	s.Enctype = "application/x-www-form-urlencoded"
 	return s
 }
