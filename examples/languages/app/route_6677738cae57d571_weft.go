@@ -352,7 +352,7 @@ func weftRoute6677738cae57d571FormForPage(r *__weftHTTP.Request) weftRoute667773
 		}
 	}
 	params := weftRoute6677738cae57d571ParamsFor(r)
-	s.URL = Action.ByLangEventsByID(params.Lang, params.ID).Default()
+	s.URL = __weftRoute.FormURL(r, Path.ByLangEventsByID(params.Lang, params.ID), "")
 	s.Enctype = "application/x-www-form-urlencoded"
 	return s
 }

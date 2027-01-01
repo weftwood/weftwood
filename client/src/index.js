@@ -274,6 +274,9 @@ export const ABI_VERSION = "0";
 
 const defs = Object.create(null);
 const pending = new WeakMap();
+// The fields that a person changed before the code of their island was there, each with
+// the last event of both types, and the later one of the two.
+const edits = new Map();
 const active = new WeakMap();
 const cancel = new WeakMap();
 const loading = new WeakSet();
@@ -319,11 +322,18 @@ function mount(el, setup) {
     onCleanup(() => active.delete(el));
     setup(el, JSON.parse(el.dataset.state || "{}"));
   });
-  const events = pending.get(el);
-  pending.delete(el);
-  for (const ev of events || []) {
-    if (el.contains(ev.target)) ev.target.dispatchEvent(new ev.constructor(ev.type, ev));
+  const again = (ev) => el.contains(ev?.target) && ev.target.dispatchEvent(new ev.constructor(ev.type, ev));
+  for (const [f, { input, change, last }] of edits) if (!f.isConnected || f.closest("[data-island]") === el) {
+    edits.delete(f);
+    // A radio button has no events once another one is chosen.
+    if (f.type === "radio" && !f.checked) continue;
+    // An event that is still on its way reaches the island by itself. So does the next
+    // change event of a field that someone is typing in.
+    input?.eventPhase || again(input);
+    change?.eventPhase || last === input && f === document.activeElement || again(change);
   }
+  pending.get(el)?.forEach(again);
+  pending.delete(el);
 }
 
 function load(url) {
@@ -390,6 +400,10 @@ function capture(ev) {
   const later = module || (!defs[name] && loaders[name]);
   if (ev.type === "pointerdown" && !later) return;
 
+  if (later && ev.isTrusted && /input|change/.test(ev.type)) {
+    edits.set(ev.target, { ...edits.get(ev.target), [ev.type]: ev, last: ev });
+  }
+
   // Focus and editing events keep their native behavior. Before a module is
   // available, only explicit type=button clicks can safely wait for replay.
   const replay = later
@@ -431,7 +445,7 @@ export function activateTree(root = document) {
 export function start(root = document) {
   if (!listened.has(root)) {
     listened.add(root);
-    for (const type of ["click", "input", "submit", "keydown", "focusin", "pointerdown"]) {
+    for (const type of ["click", "input", "change", "submit", "keydown", "focusin", "pointerdown"]) {
       root.addEventListener(type, capture, true);
     }
   }

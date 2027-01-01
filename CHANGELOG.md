@@ -6,8 +6,8 @@ change.
 ## Unreleased
 
 To upgrade: run `weft update` and `weft build`, and deploy your app again. Your code needs
-no changes, unless it shows a message at `weft:error`: see the item about forms that could
-not be sent.
+no changes, unless it shows a message at `weft:error`, see the item about forms that could
+not be sent, or adds a query to `form.URL` without a `+`, see the item about `form.URL`.
 
 **New**
 
@@ -57,6 +57,16 @@ not be sent.
 
 **Fixed**
 
+- A double click or double Enter sends a form once with enhanced navigation. In Chrome, the
+  second one cancelled the first request and sent the form again, after the action had run.
+- `form.URL` keeps the [query of the page](docs/routing.md#forms-and-actions). On
+  `/articles?q=steel`, an action now sees the filter, and people are back on the filtered list
+  afterwards. For an address without the query, use `Action.Articles().Bulk()`. A page that
+  adds its own query with `form.URL + "?" + ...` works as before. If your app adds one in
+  another way, such as with `fmt.Sprintf`, remove that, or the query is there twice.
+- A field that someone changes before the code of its island has loaded is no longer lost with
+  [`weft:load`](docs/compiler.md#when-an-island-loads): its `input` and `change` handlers run
+  once the code is there.
 - The guides open SQLite with `db.SetMaxOpenConns(8)`. Without a limit, many requests at once
   were up to ten times slower. Add the line to your app too, and read
   [what to avoid with it](docs/jobs.md#sqlite).

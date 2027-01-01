@@ -298,7 +298,7 @@ func weftRoute194a74cbb9376cdfFormForPage(r *__weftHTTP.Request) weftRoute194a74
 		}
 	}
 	params := weftRoute194a74cbb9376cdfParamsFor(r)
-	s.URL = Action.AuctionsByID(params.ID).Default()
+	s.URL = __weftRoute.FormURL(r, Path.AuctionsByID(params.ID), "")
 	s.Enctype = "application/x-www-form-urlencoded"
 	return s
 }

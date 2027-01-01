@@ -181,13 +181,13 @@ jobs:
           npx --yes esbuild@0.28.2 src/index.js --bundle --minify --format=esm --target=es2020 --outfile=/tmp/rt.js
           runtime_bytes=$(gzip -9c < /tmp/rt.js | wc -c)
           echo "runtime: $(wc -c < /tmp/rt.js) B min, $runtime_bytes B min+gzip"
-          test "$runtime_bytes" -le 2600
+          test "$runtime_bytes" -le 2720
       - name: Check navigation module size
         run: |
           npx --yes esbuild@0.28.2 src/nav.js --bundle --minify --format=esm --target=es2020 --external:./index.js --external:./late.js --external:./fields.js --outfile=/tmp/nav.js
           nav_bytes=$(gzip -9c < /tmp/nav.js | wc -c)
           echo "navigation: $(wc -c < /tmp/nav.js) B min, $nav_bytes B min+gzip"
-          test "$nav_bytes" -le 4840
+          test "$nav_bytes" -le 4860
       - name: Check fields module size
         run: |
           npx --yes esbuild@0.28.2 src/fields.js --bundle --minify --format=esm --target=es2020 --outfile=/tmp/fields.js

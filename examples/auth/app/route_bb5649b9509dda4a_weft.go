@@ -215,7 +215,7 @@ func weftRoutebb5649b9509dda4aRevokeFormForPage(r *__weftHTTP.Request) weftRoute
 	if !submitted {
 		s.Fields = weftRoutebb5649b9509dda4aRevokeFormFields{}
 	}
-	s.URL = Action.Dashboard().Revoke()
+	s.URL = __weftRoute.FormURL(r, Path.Dashboard(), "revoke")
 	s.Enctype = "application/x-www-form-urlencoded"
 	return s
 }

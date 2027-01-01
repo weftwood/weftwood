@@ -592,7 +592,7 @@ func weftRoutec20a09ca5684bc70FormForPage(r *__weftHTTP.Request) weftRoutec20a09
 			Lines:    weftRoutec20a09ca5684bc70Form_LinesInitial(nil),
 		}
 	}
-	s.URL = Action.Invoices().Default()
+	s.URL = __weftRoute.FormURL(r, Path.Invoices(), "")
 	s.Enctype = "application/x-www-form-urlencoded"
 	return s
 }

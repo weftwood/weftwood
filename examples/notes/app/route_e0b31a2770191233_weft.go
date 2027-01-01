@@ -395,7 +395,7 @@ func weftRoutee0b31a2770191233EditFormForPage(r *__weftHTTP.Request) weftRoutee0
 		}
 	}
 	params := weftRoutee0b31a2770191233ParamsFor(r)
-	s.URL = Action.NotesByID(params.ID).Edit()
+	s.URL = __weftRoute.FormURL(r, Path.NotesByID(params.ID), "edit")
 	s.Enctype = "application/x-www-form-urlencoded"
 	return s
 }
@@ -458,7 +458,7 @@ func weftRoutee0b31a2770191233DeleteFormForPage(r *__weftHTTP.Request) weftRoute
 		s.Fields = weftRoutee0b31a2770191233DeleteFormFields{}
 	}
 	params := weftRoutee0b31a2770191233ParamsFor(r)
-	s.URL = Action.NotesByID(params.ID).Delete()
+	s.URL = __weftRoute.FormURL(r, Path.NotesByID(params.ID), "delete")
 	s.Enctype = "application/x-www-form-urlencoded"
 	return s
 }

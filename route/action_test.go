@@ -236,3 +236,55 @@ func TestManyFieldsAreRefusedEarly(t *testing.T) {
 		t.Errorf("multipart: status %d after %d bytes, want 413 after at most %d", code, read, most)
 	}
 }
+
+func TestFormURL(t *testing.T) {
+	long := "q=" + strings.Repeat("a%20", 2<<10) + "&page=2"
+	for _, test := range []struct{ query, name, want string }{
+		{"", "", "/list"},
+		{"", "bulk", "/list?action=bulk"},
+		{"q=steel", "", "/list?q=steel"},
+		{"q=steel", "bulk", "/list?q=steel&action=bulk"},
+		// The spelling and the order stay.
+		{"b=2&a=1&b=%31+x&b=", "bulk", "/list?b=2&a=1&b=%31+x&b=&action=bulk"},
+		{"a=1&&b=2&", "bulk", "/list?a=1&&b=2&&action=bulk"},
+		{"a;b=1;c&q=%zz&%zz", "bulk", "/list?a;b=1;c&q=%zz&%zz&action=bulk"},
+		{`q="<b>'`, "bulk", `/list?q="<b>'&action=bulk`},
+		{long, "bulk", "/list?" + long + "&action=bulk"},
+		// Selectors in an address that someone else made.
+		{"action=delete", "", "/list"},
+		{"action=delete", "bulk", "/list?action=bulk"},
+		{"action=delete&q=1&action=x", "bulk", "/list?q=1&action=bulk"},
+		{"%61ction=delete&q=1&act%69on", "bulk", "/list?q=1&action=bulk"},
+		{"action", "bulk", "/list?action=bulk"},
+		{"q=1#", "bulk", "/list?q=1%23&action=bulk"},
+		{"actions=1&Action=2", "bulk", "/list?actions=1&Action=2&action=bulk"},
+	} {
+		r := httptest.NewRequest("GET", "/list", nil)
+		r.URL.RawQuery = test.query
+		got := FormURL(r, "/list", test.name)
+		if got != test.want {
+			t.Errorf("%.40q for %q: %.80q, want %.80q", test.query, test.name, got, test.want)
+		}
+		// The page that comes back with errors has the same address in its form, and the
+		// router finds the action.
+		_, r.URL.RawQuery, _ = strings.Cut(got, "?")
+		if again := FormURL(r, "/list", test.name); again != got {
+			t.Errorf("%.40q for %q: after an error %.80q, want %.80q", test.query, test.name, again, got)
+		}
+		if name, _, ok := actionQuery(r.URL.RawQuery); !ok || name != test.name {
+			t.Errorf("%.40q for %q: the router finds %q, %t", test.query, test.name, name, ok)
+		}
+	}
+	r := httptest.NewRequest("GET", "/list?q=1", nil)
+	if got := FormURL(r, "", "bulk"); got != "" {
+		t.Errorf("without a path: %q", got)
+	}
+	r = httptest.NewRequest("GET", "/list?", nil)
+	path := "/list"
+	before := testing.AllocsPerRun(100, func() { formURL = ActionURL(path, "bulk") })
+	if n := testing.AllocsPerRun(100, func() { formURL = FormURL(r, path, "bulk") }); n > before {
+		t.Errorf("%v allocations without a query, want %v", n, before)
+	}
+}
+
+var formURL string

@@ -260,7 +260,7 @@ func weftRouted0e6e09209a41dc1FormForPage(r *__weftHTTP.Request) weftRouted0e6e0
 			Text:  __weftRender.NewFormField(&weftRouted0e6e09209a41dc1Form_TextSpec, nil, ""),
 		}
 	}
-	s.URL = Action.Notes().Default()
+	s.URL = __weftRoute.FormURL(r, Path.Notes(), "")
 	s.Enctype = "application/x-www-form-urlencoded"
 	return s
 }

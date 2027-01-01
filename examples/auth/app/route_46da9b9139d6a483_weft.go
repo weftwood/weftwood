@@ -225,7 +225,7 @@ func weftRoute46da9b9139d6a483FormForPage(r *__weftHTTP.Request) weftRoute46da9b
 			Email: __weftRender.NewFormField(&weftRoute46da9b9139d6a483Form_EmailSpec, nil, ""),
 		}
 	}
-	s.URL = Action.ForgotPassword().Default()
+	s.URL = __weftRoute.FormURL(r, Path.ForgotPassword(), "")
 	s.Enctype = "application/x-www-form-urlencoded"
 	return s
 }

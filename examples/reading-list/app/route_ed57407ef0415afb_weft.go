@@ -270,7 +270,7 @@ func weftRouteed57407ef0415afbFormForPage(r *__weftHTTP.Request) weftRouteed5740
 			Notes:  __weftRender.NewFormField(&weftRouteed57407ef0415afbForm_NotesSpec, nil, ""),
 		}
 	}
-	s.URL = Action.Root().Default()
+	s.URL = __weftRoute.FormURL(r, Path.Root(), "")
 	s.Enctype = "application/x-www-form-urlencoded"
 	return s
 }

@@ -263,7 +263,7 @@ func weftRoute3f8d1602112acca7FormForPage(r *__weftHTTP.Request) weftRoute3f8d16
 			Next:  __weftRender.NewFormField(&weftRoute3f8d1602112acca7Form_NextSpec, nil, ""),
 		}
 	}
-	s.URL = Action.Signup().Default()
+	s.URL = __weftRoute.FormURL(r, Path.Signup(), "")
 	s.Enctype = "application/x-www-form-urlencoded"
 	return s
 }

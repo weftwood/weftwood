@@ -170,7 +170,7 @@ func weftRouteed57407ef0415afbFormForPage(r *__weftHTTP.Request) weftRouteed5740
 			Photos:  __weftRender.NewFormField(&weftRouteed57407ef0415afbForm_PhotosSpec, nil, ""),
 		}
 	}
-	s.URL = Action.Root().Default()
+	s.URL = __weftRoute.FormURL(r, Path.Root(), "")
 	s.Enctype = "multipart/form-data"
 	return s
 }

@@ -562,7 +562,7 @@ func weftRoute1c0e231149a67daaFormForPage(r *__weftHTTP.Request) weftRoute1c0e23
 		}
 	}
 	params := weftRoute1c0e231149a67daaParamsFor(r)
-	s.URL = Action.InvoicesByID(params.ID).Default()
+	s.URL = __weftRoute.FormURL(r, Path.InvoicesByID(params.ID), "")
 	s.Enctype = "application/x-www-form-urlencoded"
 	return s
 }
