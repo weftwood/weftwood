@@ -130,10 +130,18 @@ Open the database in WAL mode with a busy timeout, or concurrent writes fail
 with "database is locked". With `modernc.org/sqlite`:
 
 ```go
-sql.Open("sqlite", "file:app.db?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_txlock=immediate")
+db, err := sql.Open("sqlite", "file:app.db?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_txlock=immediate")
+// ...
+db.SetMaxOpenConns(8)
 ```
 
 `_txlock=immediate` matters for transactions that read before they write.
+
+Without `SetMaxOpenConns`, many requests at once each open a connection with a cache of its
+own, which makes them several times slower and takes more memory. With it, code that holds
+one connection must not ask for a second, because requests that all do so wait for each
+other forever: inside a transaction use `tx` and not `db`, and read all rows before the next
+query.
 
 ## Limits
 

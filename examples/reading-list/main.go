@@ -33,6 +33,9 @@ func openDB(ctx context.Context, file string) (*sql.DB, error) {
 	if err != nil {
 		return nil, err
 	}
+	// More connections at once make SQLite slower. Code that holds one, such as a
+	// transaction or a loop over open rows, must not ask for a second.
+	db.SetMaxOpenConns(8)
 	if _, err := migrate.Up(ctx, db, migrate.SQLite, migrations); err != nil {
 		db.Close()
 		return nil, err
