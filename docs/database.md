@@ -139,6 +139,11 @@ CREATE TABLE notes (
 CREATE INDEX notes_title ON notes (title);
 ```
 
+On SQLite, open the database [as for background jobs](jobs.md#sqlite), with
+`db.SetMaxOpenConns(8)`, because many connections at once make it slow. Then a query inside
+a transaction must use `tx`, and one inside a loop over open rows, such as
+[`Each`](#queries), can wait forever for a second connection.
+
 Run them when the app starts, before it serves:
 
 ```go

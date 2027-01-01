@@ -1,12 +1,16 @@
 package compiler
 
 import (
+	"bytes"
 	"cmp"
 	"crypto/sha256"
 	"fmt"
 	"go/ast"
 	goparser "go/parser"
+	"go/token"
 	"go/types"
+	"io/fs"
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -97,6 +101,9 @@ func (p *parser) serverFunc(decl serverDecl, pkg *types.Package, imp *wireImport
 	if fn == nil || !ok {
 		// The body of another package's function is not checked, so its
 		// declaration is only known with the directive.
+		if file := p.otherRoute(f); file != "" {
+			return fail("%s is in %s, and a route file keeps its functions to itself; move it to this file or to a .go file in the routes directory", f.fn, file)
+		}
 		return fail("%s is not a function with the comment %s before it", decl.fn.text, serverDirective)
 	}
 
@@ -131,6 +138,45 @@ func (p *parser) serverFunc(decl serverDecl, pkg *types.Package, imp *wireImport
 	digest := sha256.Sum256([]byte(f.path + "." + f.fn))
 	f.id = fmt.Sprintf("%s-%x", f.fn, digest[:4])
 	return f, true
+}
+
+// otherRoute returns the route file that declares f for its own islands, or "".
+func (p *parser) otherRoute(f serverFunc) string {
+	if p.lineName == "" || f.path != "" {
+		return ""
+	}
+	read := p.read
+	if read == nil {
+		read = os.ReadFile
+	}
+	rel := filepath.FromSlash(p.lineName)
+	root := strings.TrimSuffix(filepath.Clean(p.file.Name()), string(filepath.Separator)+rel)
+	found := ""
+	_ = filepath.WalkDir(root, func(file string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || filepath.Ext(file) != ".weft" || file == filepath.Clean(p.file.Name()) {
+			return nil
+		}
+		src, err := read(file)
+		if err != nil || !bytes.Contains(src, []byte(serverDirective)) {
+			return nil
+		}
+		other := newParser(file, src)
+		other.parse()
+		parsed, _ := goparser.ParseFile(token.NewFileSet(), "", other.masked, goparser.ParseComments|goparser.SkipObjectResolution)
+		if parsed == nil {
+			return nil
+		}
+		for _, d := range parsed.Decls {
+			if fn, ok := d.(*ast.FuncDecl); ok && fn.Recv == nil && fn.Name.Name == f.fn && hasDirective(fn, serverDirective) {
+				if name, err := filepath.Rel(filepath.Dir(root), file); err == nil {
+					found = filepath.ToSlash(name)
+				}
+				return fs.SkipAll
+			}
+		}
+		return nil
+	})
+	return found
 }
 
 func (g *clientGenerator) servers(funcs []serverFunc) {

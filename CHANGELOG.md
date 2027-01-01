@@ -51,9 +51,19 @@ not be sent.
   `Close` of Dialog and Sheet, `Label` and `Dismiss` of Toast, `Previous` and `Next` of
   Pagination, `Label`, `Light`, `Dark` and `System` of ThemeToggle, and what the Combobox tells
   screen readers. Without them, the words stay English. Run `weft update` to get them.
+- A form can take [more than 256 values in one field](docs/routing.md#many-values-in-one-field),
+  such as the ticked rows of a long table: `maxitems:"1000"` on a `[]string`. One value too
+  many is an error of that field, with the rule `maxitems` for `FormMessage`.
 
 **Fixed**
 
+- The guides open SQLite with `db.SetMaxOpenConns(8)`. Without a limit, many requests at once
+  were up to ten times slower. Add the line to your app too, and read
+  [what to avoid with it](docs/jobs.md#sqlite).
+- `webtest` is fast on long pages: a step on a page with 300 labelled checkboxes took 1.7
+  seconds, and now takes about 20 milliseconds.
+- For a `//weft:server` function in another route file, WEFT0029 now says where it is and where
+  to move it.
 - Under `weft dev`, the error of an island, such as a shader that does not compile, could
   disappear at once on a slow computer. It now stays until the page loads again.
 - `webtest` stopped long scripts after 10 seconds also under `go test -race`, where they run more

@@ -211,3 +211,28 @@ func TestActionBodyLimits(t *testing.T) {
 		})
 	}
 }
+
+// A higher limit for one form does not let it read more than that.
+func TestManyFieldsAreRefusedEarly(t *testing.T) {
+	const limit, sent = 1256, 100_000
+	h := New(Options{}, []Endpoint{{Pattern: "/{$}", Page: Stage{Prepare: PrepareDocument},
+		Actions:    map[string]Action{"": func(*http.Request, url.Values) (any, error) { t.Error("the action ran"); return nil, nil }},
+		FormFields: map[string]int{"": limit}}}, Endpoint{})
+	send := func(body io.Reader, kind string) (int, int64) {
+		counted := &countingReader{r: body}
+		r := httptest.NewRequest(http.MethodPost, "/", counted)
+		r.Header.Set("Content-Type", kind)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code, counted.n
+	}
+	if code, _ := send(strings.NewReader(strings.Repeat("ids=1&", sent)), "application/x-www-form-urlencoded"); code != http.StatusRequestEntityTooLarge {
+		t.Errorf("URL-encoded: status %d", code)
+	}
+	const part = "--b\r\nContent-Disposition: form-data; name=\"i\"\r\n\r\n1\r\n"
+	// Less than the limit for the whole body, which a longer one would meet first.
+	code, read := send(strings.NewReader(strings.Repeat(part, 15_000)+"--b--\r\n"), "multipart/form-data; boundary=b")
+	if most := int64((limit+1)*len(part) + 64<<10); code != http.StatusRequestEntityTooLarge || read > most {
+		t.Errorf("multipart: status %d after %d bytes, want 413 after at most %d", code, read, most)
+	}
+}

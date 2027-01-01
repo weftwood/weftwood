@@ -66,7 +66,11 @@ function inScope(scope) {
     const all = found.length;
     found = found.filter((el) => isVisible(el) && (!text || has(words(el), text)));
     // With text, prefer the innermost match: li in li.
-    if (text) found = found.filter((el) => !found.some((o) => o !== el && el.contains(o)));
+    if (text) {
+      const outer = new Set();
+      for (const el of found) for (let n = el.parentNode; n && !outer.has(n); n = n.parentNode) outer.add(n);
+      found = found.filter((el) => !outer.has(el));
+    }
     const what = `${selector}${text ? ` with "${text}"` : ""}`;
     if (!found.length) throw new Failure(all && !text ? `${what} is not visible` : `nothing on the page matches ${what}`, true);
     if (found.length > 1) throw new Failure(`${found.length} elements match ${what}; choose one with a more specific selector or text`);
@@ -288,7 +292,7 @@ const skipsTab = (el) => { const group = radioGroup(el); return !el.checked && g
 function pressKey(el, key, plainKey, init) {
   const name = el.localName, type = el.type ?? "";
   if (key === "Tab") {
-    const list = select(modals.at(-1) ?? document, "*", false).filter((e) => focusable(e) && e.tabIndex >= 0 && !(e.type === "radio" && skipsTab(e)));
+    const list = lookup(() => select(modals.at(-1) ?? document, "*", false).filter((e) => focusable(e) && e.tabIndex >= 0 && !(e.type === "radio" && skipsTab(e))));
     const order = [...list.filter((e) => e.tabIndex > 0).sort((a, b) => a.tabIndex - b.tabIndex), ...list.filter((e) => e.tabIndex === 0)];
     if (order.length) moveFocus(order[(order.indexOf(document._active) + (init.shiftKey ? -1 : 1) + order.length * 2) % order.length] ?? order[0]);
     return;

@@ -285,17 +285,23 @@ class ValidityState {
   constructor(flags) { this.valid = !Object.keys(flags).length; for (const k of ["valueMissing", "typeMismatch", "patternMismatch", "tooLong", "tooShort", "rangeUnderflow", "rangeOverflow", "stepMismatch", "badInput", "customError"]) this[k] = !!flags[k]; }
 }
 
+// labelsIn gives the labels of each field in root.
+const labelsIn = (root) => {
+  const all = new Map();
+  for (const l of select(root, "label", false)) {
+    const c = l.control;
+    if (all.has(c)) all.get(c).push(l); else if (c) all.set(c, [l]);
+  }
+  return all;
+};
+
 const field = {
   get form() {
     const id = this.getAttribute("form");
     if (id !== null) { const f = byId(this.getRootNode(), id); return f?.localName === "form" ? f : null; }
     return this.closest("form");
   },
-  get labels() {
-    const out = new NodeList();
-    for (const l of select(this.getRootNode(), "label", false)) if (l.control === this) out.push(l);
-    return out;
-  },
+  get labels() { return lookup(() => NodeList.from(once("labels", this.getRootNode(), labelsIn).get(this) ?? [])); },
   get willValidate() { return !isDisabled(this) && !this.readOnly && !/^(hidden|button|reset|submit|image)$/.test(this.type) && !this.closest("datalist"); },
   get validity() { return new ValidityState(this.willValidate ? problems(this) : {}); },
   get validationMessage() { return this.willValidate ? Object.values(problems(this))[0] ?? "" : ""; },
@@ -306,10 +312,10 @@ const field = {
 
 function invalidControls(el) {
   const list = el.localName === "form" || el.localName === "fieldset" ? el.elements : [el];
-  return list.filter((e) => e.willValidate && !e.validity.valid);
+  return lookup(() => list.filter((e) => e.willValidate && !e.validity.valid));
 }
 function checkFields(list, focus) {
-  const bad = list.filter((e) => e.willValidate && !e.validity.valid);
+  const bad = lookup(() => list.filter((e) => e.willValidate && !e.validity.valid));
   for (const e of bad) fire(e, "invalid", { cancelable: true });
   if (focus) bad[0]?.focus();
   return !bad.length;
@@ -370,7 +376,19 @@ const textField = {
 const radioGroup = (el) => {
   const name = el.name;
   if (!name) return [el];
-  return select(el.getRootNode(), "input", false).filter((r) => r.type === "radio" && r.name === name && r.form === el.form);
+  return lookup(() => once("radios", el.getRootNode(), radiosIn).get(el.form)?.get(name) ?? []);
+};
+// radiosIn gives the radio buttons in root by their form and their name.
+const radiosIn = (root) => {
+  const all = new Map();
+  for (const r of select(root, "input", false)) {
+    if (r.type !== "radio") continue;
+    const { form, name } = r;
+    if (!all.has(form)) all.set(form, new Map());
+    const names = all.get(form);
+    if (names.has(name)) names.get(name).push(r); else names.set(name, [r]);
+  }
+  return all;
 };
 const inputTypes = new Set("hidden text search tel url email password date month week time datetime-local number range color checkbox radio file submit image reset button".split(" "));
 const clean = {
@@ -600,7 +618,7 @@ class HTMLFormElement extends HTMLElement {
   }
   get elements() {
     const out = new HTMLFormControlsCollection();
-    for (const el of select(this.getRootNode(), "button,fieldset,input,object,output,select,textarea", false)) if (el.form === this && el.type !== "image") out.push(el);
+    lookup(() => { for (const el of select(this.getRootNode(), "button,fieldset,input,object,output,select,textarea", false)) if (el.form === this && el.type !== "image") out.push(el); });
     return named(out);
   }
   get length() { return this.elements.length; }

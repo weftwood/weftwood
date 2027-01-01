@@ -26,6 +26,8 @@ const (
 
 	defaultMaxRows = 100
 	maxMaxRows     = 1000
+	maxMaxItems    = 1000
+	maxRowItems    = 10000 // of one field in all rows
 )
 
 type routeAction struct {
@@ -37,14 +39,15 @@ type routeAction struct {
 	at                                        int    // of that name
 }
 
-// maxFields is how many fields a form with rows can have, or 0 without rows.
-// Other forms keep the limit of the route package, which this is added to.
+// maxFields is how many fields a form with rows or a maxitems tag can have, or 0
+// for other forms. Those keep the limit of the route package, which this is added to.
 func (a routeAction) maxFields() int {
 	n := 0
 	for _, f := range a.fields {
+		n += f.maxItems
 		for _, cell := range f.cells {
 			if cell.kind == "list" {
-				n += 7 * f.maxRows
+				n += max(7, cell.maxItems) * f.maxRows
 			}
 			n += f.maxRows
 		}
@@ -53,6 +56,17 @@ func (a routeAction) maxFields() int {
 		n += 256
 	}
 	return n
+}
+
+func (a routeAction) hasRows() bool {
+	return slices.ContainsFunc(a.fields, func(f formField) bool { return f.kind == "rows" })
+}
+
+// hasItems reports whether a field has a maxitems tag.
+func (a routeAction) hasItems() bool {
+	return slices.ContainsFunc(a.fields, func(f formField) bool {
+		return f.maxItems > 0 || slices.ContainsFunc(f.cells, func(c formField) bool { return c.maxItems > 0 })
+	})
 }
 
 func (a routeAction) hasFiles() bool {
@@ -70,6 +84,8 @@ type formField struct {
 	row                        string      // of rows: the name of their struct
 	cells                      []formField // of rows: the fields of the struct
 	minRows, maxRows           int
+	maxItems                   int // of a []string, or 0 without the tag
+	tagAt                      int
 }
 
 var (
@@ -228,12 +244,19 @@ func planFormFields(p *parser, file *ast.File, pos func(ast.Node) int, structure
 			f.kind = "time"
 		}
 		at := pos(field)
+		f.tagAt = at
 		if field.Tag != nil {
 			at = pos(field.Tag)
+			f.tagAt = at
 			raw, _ := strconv.Unquote(field.Tag.Value)
 			if err := f.parseTags(raw); err != nil {
 				p.error(at, formSchemaError, "%s: %v", name, err)
 				continue
+			}
+		}
+		for _, c := range f.cells {
+			if c.maxItems*f.maxRows > maxRowItems {
+				p.error(c.tagAt, formSchemaError, "%s: maxitems %d in each of %d rows is more than %d values; use a lower maxitems here or a lower maxrows on %s", c.name, c.maxItems, f.maxRows, maxRowItems, name)
 			}
 		}
 		if f.kind == "time" && !f.temporal() {
@@ -409,6 +432,15 @@ func (f *formField) setTag(key, value string) error {
 		} else {
 			f.maxRows = n
 		}
+	case "maxitems":
+		if f.kind != "list" {
+			return fmt.Errorf("maxitems requires a []string field")
+		}
+		n, err := strconv.Atoi(value)
+		if err != nil || n < 1 || n > maxMaxItems {
+			return fmt.Errorf("maxitems must be a number from 1 to %d", maxMaxItems)
+		}
+		f.maxItems = n
 	case "name":
 		if value == "" || strings.ContainsFunc(value, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) {
 			return fmt.Errorf("name must be nonempty and have no whitespace or controls")

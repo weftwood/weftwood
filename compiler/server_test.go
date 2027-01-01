@@ -2,6 +2,7 @@ package compiler
 
 import (
 	"bytes"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -100,5 +101,57 @@ func TestServerFunctionErrors(t *testing.T) {
 		if _, diags := CompileAssets(filepath.Join(dir, "x.weft"), []byte(src)); len(diags) == 0 || !strings.Contains(diags[0].Message, "cannot import package main") {
 			t.Errorf("%s: %v", name, diags)
 		}
+	}
+}
+
+// A route file keeps its functions to itself, so the message says where the function is.
+func TestServerFunctionOfAnotherRoute(t *testing.T) {
+	const (
+		page = "package app\ncomponent Page() { <Saver Start={1} /> }\n"
+		has  = "package app\nimport \"net/http\"\n//weft:server\nfunc Save(r *http.Request) error { return nil }\ncomponent Page() { <p>A</p> }\n"
+		none = "package app\nimport \"net/http\"\nfunc Save(r *http.Request) error { return nil }\ncomponent Page() { <p>A</p> }\n"
+	)
+	for _, test := range []struct{ name, file, src, want string }{
+		{"another route", "app/a/[id]/page.weft", has, "Save is in app/a/[id]/page.weft, and a route file keeps its functions to itself; move it to this file or to a .go file in the routes directory"},
+		{"no comment there", "app/a/page.weft", none, "Save is not a function with the comment //weft:server before it"},
+		{"a .go file", "app/save.go", "package app\nimport \"net/http\"\n//weft:server\nfunc Save(r *http.Request) error { return nil }\n", ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			dir := tempModule(t)
+			routeFile(t, dir, "weft.json", `{"routes":"app"}`)
+			routeFile(t, dir, test.file, test.src)
+			routeFile(t, dir, "app/b/page.weft", page+serverIsland("Saver", "server call = Save"))
+			var stderr bytes.Buffer
+			RunGen([]string{dir}, &stderr)
+			if got := stderr.String(); test.want == "" && got != "" || !strings.Contains(got, test.want) {
+				t.Errorf("gen: %s", got)
+			}
+			pkg, err := AnalyzePackage(filepath.Join(dir, "app"), os.ReadFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := ""
+			for _, f := range pkg.Files {
+				for _, d := range f.Diagnostics {
+					got += d.Message + "\n"
+				}
+			}
+			if test.want == "" && got != "" || !strings.Contains(got, test.want) {
+				t.Errorf("editor: %s", got)
+			}
+		})
+	}
+}
+
+func TestReservedDataState(t *testing.T) {
+	island := func(attr string) string {
+		return "package x\ntype AProps struct{ Open bool }\nisland component A(props AProps) {\n\tstate open = props.Open\n\t<button " + attr + "={open} on:click={() => open.set(true)}>A</button>\n}\n"
+	}
+	if _, diags := CompileAssets("a.weft", []byte(island("data-state"))); len(diags) != 1 || diags[0].Code != islandError {
+		t.Errorf("data-state: %v", diags)
+	}
+	// What the guide says to use instead.
+	if _, diags := CompileAssets("a.weft", []byte(island("data-status"))); len(diags) != 0 {
+		t.Errorf("data-status: %v", diags)
 	}
 }

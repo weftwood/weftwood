@@ -534,6 +534,7 @@ when you build the page.
 | String and text unmarshaler, as a date or time | `type:"date"`, `type:"time"` or `type:"datetime-local"`, with `min`, `max` and `step` |
 | `time.Time` and `*time.Time` | `type:"date"` or `type:"datetime-local"`, with `min`, `max` and `step` |
 | `int`, `int64`, `uint`, `float64` and their pointers | `min`, `max`, `step` with a positive number or `any` |
+| `[]string` | `maxitems`, for [more than 256 values](#many-values-in-one-field) |
 | A slice of a struct, for [many rows](#forms-with-many-rows) | `name`, `minrows`, `maxrows` |
 | `route.File` and `[]route.File` | `accept:"image/png,image/jpeg"` (MIME types or wildcards such as `image/*`), `maxsize:"5MB"` (`B`, `KB`, `MB`, `GB`, `KiB`, `MiB`, `GiB`) |
 
@@ -591,8 +592,8 @@ app.Routes(route.Options{
 ```
 
 `Rule` is the name of the struct tag that the value breaks: `required`, `minlength`,
-`maxlength`, `pattern`, `type`, `min`, `max`, `step`, `maxsize`, `accept`, `minrows` or
-`maxrows`. `Limit` is the value of the tag, and `Type` the type of the input, such as
+`maxlength`, `pattern`, `type`, `min`, `max`, `step`, `maxsize`, `accept`, `maxitems`,
+`minrows` or `maxrows`. `Limit` is the value of the tag, and `Type` the type of the input, such as
 `email` or `date`. The rule is `single` when a field came several times but the form has one
 value. [An app in several languages](languages.md) has the rest: addresses, texts and a switch.
 
@@ -697,10 +698,32 @@ fields, the default body limit is 1 MiB and can be set with
 `route.Options.MaxFormBytes`; any file part on such a form receives 415. Forms
 with `route.File` or `[]route.File` fields allow multipart bodies up to 32 MiB
 (set with `route.Options.MaxUploadBytes`) and up to 16 uploaded files per request, while file parts sent for non-file
-fields still receive 415. Both encodings allow at most 256 parts or fields, and
+fields still receive 415. Both encodings allow at most 256 parts or fields, more with
+[`maxitems`](#many-values-in-one-field) or [rows](#forms-with-many-rows), and
 multipart retains at most 256 KiB of text field names and values. Limits return
 413 without reading the rest of the body into memory, malformed bodies return
 400, and unsupported content types return 415.
+
+### Many values in one field
+
+Each ticked row of a table is a field of its own in the request. So 300 of them are more
+than the 256 fields that a form can have, and the answer is 413. Say with `maxitems` how
+many values a `[]string` takes:
+
+```go
+type Form struct {
+    IDs []string `name:"ids" maxitems:"1000"`
+}
+```
+
+The form may then have that many fields more. One value too many is an error of that field,
+"Enter at most 1000 values.", and the action does not run. The highest `maxitems` is 1000.
+Without the tag, only the limits of the whole form apply.
+
+The tag also works on a `[]string` in a [row](#forms-with-many-rows), for each row by
+itself. There, `maxitems` times `maxrows` can be at most 10,000, so the 100 rows of a list
+without `maxrows` can have 100 values each. The whole form must still fit in
+`route.Options.MaxFormBytes`, and a multipart form in the 256 KiB above.
 
 ### Choices and hidden fields
 
