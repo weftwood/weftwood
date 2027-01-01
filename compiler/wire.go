@@ -81,7 +81,11 @@ func readPackageDir(p *parser, pkg, dir string, weft bool) []goSource {
 // ignored: a type that cannot be resolved still reaches wire validation as an
 // invalid type if a DTO refers to it.
 func (p *parser) wirePackage(siblings packageReader) (*types.Package, *wireImporter) {
-	sources := []goSource{{p.file.Name(), p.masked}}
+	own := p.masked
+	for _, typ := range p.emptyLists {
+		own = fmt.Appendf(slices.Clip(own), "\ntype %s = %s\n", emptyListName(compilerPrefix(p.src), typ), typ.text)
+	}
+	sources := []goSource{{p.file.Name(), own}}
 	imp := &wireImporter{p: p, fs: token.NewFileSet(), packages: make(map[string]*types.Package), funcs: make(map[*types.Func]*ast.FuncDecl), servers: make(map[*types.Func]serverSource)}
 	imp.calc = strings.Contains(p.src, calcAttr)
 	if siblings != nil {
@@ -468,7 +472,7 @@ func (p *parser) checkWire(t types.Type, fs *token.FileSet, at fragment, seen ma
 			field := base.Field(index)
 			fieldAt := at
 			pos := fs.PositionFor(field.Pos(), false)
-			if pos.Filename == p.file.Name() {
+			if pos.Filename == p.file.Name() && pos.Offset < len(p.src) {
 				fieldAt = fragment{field.Name(), pos.Offset}
 			}
 			// Keep names consistent with projection across build targets.

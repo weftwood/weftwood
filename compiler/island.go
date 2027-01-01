@@ -115,6 +115,7 @@ func (p *parser) planIslands(program *program, siblings packageReader) {
 	if !slices.ContainsFunc(program.components, func(c component) bool { return c.island != nil }) {
 		return
 	}
+	p.emptyLists = emptyLists(program)
 	pkg, imp := p.wirePackage(siblings)
 	prefix := compilerPrefix(p.src)
 	components := &islandComponents{p, imp, make(map[string][]*weftFile)}
@@ -205,7 +206,10 @@ func (ctx *islandPlanner) states(decls []stateDecl, prefix string) []islandState
 			ctx.parser.span(decl.name, islandError, "state name %q conflicts with a shared name; choose another identifier", name)
 			continue
 		}
-		init := ctx.parse(decl.init)
+		init, ok := ctx.emptyList(decl)
+		if !ok {
+			init = ctx.parse(decl.init)
+		}
 		if init == nil {
 			continue
 		}

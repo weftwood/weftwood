@@ -175,6 +175,38 @@ func TestE2EChromeDevKeepsState(t *testing.T) {
 	click(1, 1)
 	b.WaitJS(notes("Second 21,Second 21,Second 11,Second 11"))
 
+	// A state that started as an empty list keeps its rows.
+	list := `package main
+
+type Entry struct{ Name string }
+
+island component Counter(props CounterProps) {
+	state entries = []Entry{}
+	<div>
+		<h2 id="counter-heading">List</h2>
+		<button id="increment" on:click={() => entries.update((all) => [...all, { Name: "n" + all.length }])}>Add</button>
+		<ul>
+			for _, entry := range entries key={entry.Name} {
+				<li class="entry">{entry.Name}</li>
+			}
+		</ul>
+	</div>
+}
+`
+	entries := func(names string) string {
+		return fmt.Sprintf(`[...document.querySelectorAll(".entry")].map((el) => el.textContent).join() === %q`, names)
+	}
+	write("counter.weft", list)
+	b.WaitJS(heading("List"))
+	b.WaitJS(entries(""))
+	click(0, 2)
+	b.WaitJS(entries("n0,n1"))
+	write("counter.weft", replace(list, ">List</h2>", ">Edited</h2>"))
+	b.WaitJS(heading("Edited"))
+	b.WaitJS(entries("n0,n1"))
+	write("counter.weft", script)
+	b.WaitJS(heading("Script"))
+
 	if problems := b.Problems(); len(problems) != 0 {
 		t.Errorf("browser problems: %v", problems)
 	}

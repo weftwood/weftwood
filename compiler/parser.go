@@ -32,6 +32,7 @@ type parser struct {
 	diagnostics  []Diagnostic
 	read         func(path string) ([]byte, error) // other files of the module; nil reads the disk
 	refs         *references
+	emptyLists   []fragment // types of the states of islands that start as []T{}
 }
 
 func (p *parser) position(at int) token.Position {

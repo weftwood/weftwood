@@ -206,6 +206,24 @@ func TestScriptsOfExamples(t *testing.T) {
 	}
 }
 
+// A state that starts as []Row{} is a list of rows, not an empty tuple.
+func TestScriptsWithEmptyList(t *testing.T) {
+	if testing.Short() {
+		t.Skip("downloads TypeScript")
+	}
+	reportOwnErrors(t)
+	const src = "package app\n\ntype Row struct {\n\tID   int\n\tName string `json:\"name\"`\n}\n\ntype P struct{}\n\nisland component A(p P) {\n" +
+		"\tstate rows = []Row{}\n\t<button on:click={() => rows.set([{ ID: 1, name: \"a\" }])}>{len(rows)}</button>\n}\n"
+	files := map[string]string{"go.mod": "module example.com/app\n\ngo 1.26.0\n", "weft.json": `{"typescript": true}`, "a.weft": src}
+	if list := scriptsIn(t, writeFiles(t, files)); len(list) != 0 {
+		t.Errorf("a right row: %v", list)
+	}
+	files["a.weft"] = strings.Replace(src, `name: "a"`, "name: 2", 1)
+	if list := scriptsIn(t, writeFiles(t, files)); len(list) != 1 || list[0].Code != "TS2322" || list[0].Line != 12 {
+		t.Errorf("a wrong field: %v", list)
+	}
+}
+
 func TestCheckReportsScripts(t *testing.T) {
 	if testing.Short() {
 		t.Skip("downloads TypeScript")

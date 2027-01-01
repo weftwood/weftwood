@@ -179,6 +179,8 @@ var formatFiles = []struct{ name, src, want string }{
 	{"empty comment", "package views\n//\ntype T int\n", "package views\n\ntype T int\n"},
 	{"form feed in a script", "package views\n\ntype P struct{ N int }\n\nisland component A(p P) {\n\t<script lang=\"ts\">\n  let a = 1\n\f\n  </script>\n\t<p>{p.N}</p>\n}\n",
 		"package views\n\ntype P struct{ N int }\n\nisland component A(p P) {\n\t<script lang=\"ts\">\n\t\t  let a = 1\n\t\t\f\n\t</script>\n\t<p>{p.N}</p>\n}\n"},
+	{"empty list", "package views\n\ntype P struct{ N int }\n\nisland component A(p P) {\n\tstate   rows=[]  P{  }\n\t<p>{len(rows)}</p>\n}\n",
+		"package views\n\ntype P struct{ N int }\n\nisland component A(p P) {\n\tstate rows = []P{}\n\t<p>{len(rows)}</p>\n}\n"},
 	{"blank line at the start of a shader", "package views\n\ntype P struct{ N int }\n\nisland component A(p P) {\n\tstate n = p.N\n\t<script lang=\"glsl\"> \n \n\t\tuniform int n;\n\t</script>\n\t<canvas></canvas>\n}\n",
 		"package views\n\ntype P struct{ N int }\n\nisland component A(p P) {\n\tstate n = p.N\n\t<script lang=\"glsl\">\n\n\t\tuniform int n;\n\t</script>\n\t<canvas></canvas>\n}\n"},
 }

@@ -31,6 +31,7 @@ func App(dir string) (http.Handler, error) {
 	mux.HandleFunc("GET /fresh/groups", fresh(Groups))
 	mux.HandleFunc("GET /fresh/parts", fresh(Parts))
 	mux.HandleFunc("GET /fresh/shared", fresh(Shared))
+	mux.HandleFunc("GET /fresh/lists", fresh(Lists))
 	mux.HandleFunc("GET /unicode", func(w http.ResponseWriter, r *http.Request) {
 		if r.Form = r.URL.Query(); r.Form.Has("known") {
 			_, _ = io.WriteString(w, strings.Map(func(c rune) rune {

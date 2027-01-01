@@ -681,6 +681,11 @@ preserve the initializer's wire shape. `$root` is the island's root
 element and `$onCleanup(fn)` registers a disposer for the current setup
 scope.
 
+A list that the browser fills can start empty: `state rows = []Row{}`. `Row` is any type
+that a prop can have, also of another package, and `[]string{}` or a named list type work
+too. This is only for the whole initializer of a `state`, and only for an empty list. Pass
+other values as props.
+
 The fenced TypeScript runs inside setup. It can define handlers, closures,
 and helpers. esbuild checks syntax and removes types. Import declarations go at
 the top of the fence, before other code, and move to the top level of the
