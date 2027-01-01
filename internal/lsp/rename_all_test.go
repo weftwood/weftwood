@@ -32,7 +32,7 @@ func TestRenameEveryName(t *testing.T) {
 	}
 	for _, app := range []string{
 		"examples/hello-weft", "examples/counter-weft", "examples/workbench", "examples/auth", "examples/notes", "examples/shader",
-		"examples/stream", "examples/ui-gallery", "examples/libraries", "site", "benchmarks/weft",
+		"examples/stream", "examples/ui-gallery", "examples/libraries", "examples/languages", "site", "benchmarks/weft",
 		"compiler/testdata/fields", "compiler/testdata/islands",
 	} {
 		if !*everyName && app != "examples/hello-weft" {

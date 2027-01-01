@@ -1,0 +1,11 @@
+package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+func GET(_ http.ResponseWriter, r *http.Request, _ Params) error {
+	return route.Redirect(Path.ByLang(string(langOf(r))), http.StatusFound)
+}

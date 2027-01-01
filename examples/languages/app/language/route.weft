@@ -1,0 +1,31 @@
+package app
+
+import (
+	"net/http"
+	"net/url"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+// POST remembers the language and leads to the page that people were on, in that language.
+func POST(_ http.ResponseWriter, r *http.Request, _ Params) error {
+	lang, ok := ParseLang(r.PostFormValue("lang"))
+	if !ok {
+		return route.Status(http.StatusBadRequest)
+	}
+	route.SetCookie(r, &http.Cookie{
+		Name: langCookie, Value: string(lang), Path: "/", MaxAge: 365 * 24 * 60 * 60,
+		HttpOnly: true, Secure: route.IsHTTPS(r), SameSite: http.SameSiteLaxMode,
+	})
+	target := Path.ByLang(string(lang))
+	if from, err := url.Parse(r.Referer()); err == nil && from.Host == r.Host {
+		same := lang.In(from.EscapedPath())
+		if from.RawQuery != "" {
+			same += "?" + from.RawQuery
+		}
+		if path, ok := route.LocalPath(same); ok {
+			target = path
+		}
+	}
+	return route.Redirect(target, http.StatusSeeOther)
+}

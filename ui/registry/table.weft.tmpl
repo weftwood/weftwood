@@ -1,6 +1,7 @@
 package components
 
 import (
+	"cmp"
 	"maps"
 	"net/url"
 	"slices"
@@ -83,13 +84,13 @@ func (s TableSorting) link(column string) string {
 }
 
 // Pagination has links to the pages of a table or list, and nothing if there is only one.
-component Pagination(Page, Pages int, Query url.Values, Label string) {
+component Pagination(Page, Pages int, Query url.Values, Label, Previous, Next string) {
 	if Pages > 1 {
 		<nav class="ui-pagination" aria-label={Label} data-weft-scroll="off">
 			if Page > 1 {
-				<a class="ui-page" href={pageLink(Query, Page-1)} rel="prev">Previous</a>
+				<a class="ui-page" href={pageLink(Query, Page-1)} rel="prev">{cmp.Or(Previous, "Previous")}</a>
 			} else {
-				<span class="ui-page" aria-disabled="true">Previous</span>
+				<span class="ui-page" aria-disabled="true">{cmp.Or(Previous, "Previous")}</span>
 			}
 			for _, n := range pageNumbers(Page, Pages) {
 				if n == 0 {
@@ -101,9 +102,9 @@ component Pagination(Page, Pages int, Query url.Values, Label string) {
 				}
 			}
 			if Page < Pages {
-				<a class="ui-page" href={pageLink(Query, Page+1)} rel="next">Next</a>
+				<a class="ui-page" href={pageLink(Query, Page+1)} rel="next">{cmp.Or(Next, "Next")}</a>
 			} else {
-				<span class="ui-page" aria-disabled="true">Next</span>
+				<span class="ui-page" aria-disabled="true">{cmp.Or(Next, "Next")}</span>
 			}
 		</nav>
 	}

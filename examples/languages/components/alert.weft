@@ -1,0 +1,21 @@
+package components
+
+// Alert shows a message. Kind is success, warning, error or info, as for route.Flash.
+component Alert(Kind, Title string) {
+	<div class="ui-alert" data-kind={Kind} role={alertRole(Kind)}>
+		<div>
+			if Title != "" {
+				<p class="ui-alert-title">{Title}</p>
+			}
+			{children}
+		</div>
+	</div>
+}
+
+// Screen readers interrupt what they are reading for the role alert.
+func alertRole(kind string) string {
+	if kind == "error" {
+		return "alert"
+	}
+	return "status"
+}

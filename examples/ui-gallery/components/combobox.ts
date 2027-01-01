@@ -44,8 +44,10 @@ export function mountCombobox(widget: HTMLElement): () => void {
     highlight();
     list.hidden = matches.length === 0;
     input.setAttribute("aria-expanded", String(!list.hidden));
-    announce(matches.length === 0 ? "No suggestions." :
-      `${matches.length} suggestion${matches.length === 1 ? "" : "s"} available.`);
+    const { none, one, many } = status.dataset;
+    const words = matches.length === 0 ? none || "No suggestions." :
+      matches.length === 1 ? one || "{n} suggestion available." : many || "{n} suggestions available.";
+    announce(words.replace("{n}", String(matches.length)));
   }
 
   function close() {
@@ -61,7 +63,7 @@ export function mountCombobox(widget: HTMLElement): () => void {
     input.focus();
     input.setSelectionRange(input.value.length, input.value.length);
     input.dispatchEvent(new Event("change", { bubbles: true }));
-    announce(`${input.value} selected.`);
+    announce((status.dataset.selected || "{value} selected.").replace("{value}", () => input.value));
   }
 
   input.addEventListener("compositionstart", () => {

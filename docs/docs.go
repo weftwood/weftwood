@@ -19,6 +19,7 @@ var Topics = []struct{ Name, About string }{
 	{"streaming", "send slow parts of a page later with await"},
 	{"live", "parts of a page that update themselves"},
 	{"navigation", "navigation without full page loads, prefetching"},
+	{"languages", "an app in several languages: addresses, texts, a switch, search engines"},
 	{"packages", "npm packages and web workers in islands"},
 	{"shaders", "WebGL shaders in islands"},
 	{"auth", "sessions, signup, login, password reset"},

@@ -50,7 +50,7 @@ var Groups = load([]Group{
 	{Title: "Add features"},
 	{Title: "Develop and ship"},
 }, map[string]int{
-	"auth": 1, "mail": 1, "database": 1, "jobs": 1, "ratelimit": 1, "packages": 1, "shaders": 1,
+	"languages": 1, "auth": 1, "mail": 1, "database": 1, "jobs": 1, "ratelimit": 1, "packages": 1, "shaders": 1,
 	"dev": 2, "testing": 2, "editor": 2, "build": 2, "caching": 2, "security": 2, "deploy": 2,
 })
 

@@ -10,14 +10,14 @@
     },
     "components/combobox.ts": {
       "component": "combobox",
-      "sha256": "d6f06c7e9b320ecd2948806c1ad7e717215899f6cfba3f9fb42de3f39f9bce66",
+      "sha256": "9abff961d0d17c5aece2110a7db0e07af6fd7fb8a94ea1f02683dd7c80196a91",
       "registryVersion": "0.11.0",
       "source": "github.com/weftwood/weftwood/ui/registry/combobox.ts",
       "license": "MIT"
     },
     "components/combobox.weft": {
       "component": "combobox",
-      "sha256": "796e2ca6e1241a19763b874e8e3e53f21cd4ecea7a849d7559c7203257637423",
+      "sha256": "09a03cc62bfb20042c7beba567a983854ac80761153faf1907ba0a8d8a9e4c2a",
       "registryVersion": "0.11.0",
       "source": "github.com/weftwood/weftwood/ui/registry/combobox.weft.tmpl",
       "license": "MIT"

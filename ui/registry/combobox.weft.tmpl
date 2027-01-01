@@ -5,7 +5,9 @@ import (
 	"strconv"
 )
 
-component Combobox(ID, DatalistID, ErrorID, Name, Label, Value, Error string, Options []string) {
+// Combobox is a text field with suggestions. The last four props are what screen readers
+// hear: {n} stands for the number of suggestions, and {value} for the chosen one.
+component Combobox(ID, DatalistID, ErrorID, Name, Label, Value, Error string, Options []string, NoSuggestions, Suggestion, Suggestions, Selected string) {
 	<div class="ui-combobox" data-ui-combobox="">
 		<label class="ui-label" id={ID + ":label"} for={ID + ":input"}>{Label}</label>
 		<input class="ui-control" id={ID + ":input"} name={Name} type="text" value={Value} aria-invalid={strconv.FormatBool(Error != "")} list={comboboxID(ID, DatalistID, ":datalist")} role="combobox" aria-autocomplete="list" aria-controls={ID + ":content"} aria-expanded="false" aria-describedby={comboboxID(ID, ErrorID, ":error")} autocomplete="off" autocapitalize="none" spellcheck="false" data-ui-combobox-input="">
@@ -19,7 +21,11 @@ component Combobox(ID, DatalistID, ErrorID, Name, Label, Value, Error string, Op
 				<li id={ID + ":option:" + url.PathEscape(option)} role="option" aria-selected={strconv.FormatBool(option == Value)} data-value={option}>{option}</li>
 			}
 		</ul>
-		<span class="ui-sr-only" data-ui-combobox-status="" role="status" aria-atomic="true"></span>
+		if NoSuggestions+Suggestion+Suggestions+Selected == "" {
+			<span class="ui-sr-only" data-ui-combobox-status="" role="status" aria-atomic="true"></span>
+		} else {
+			<span class="ui-sr-only" data-ui-combobox-status="" role="status" aria-atomic="true" data-none={NoSuggestions} data-one={Suggestion} data-many={Suggestions} data-selected={Selected}></span>
+		}
 		<p id={comboboxID(ID, ErrorID, ":error")} class="ui-error" role="status">{Error}</p>
 	</div>
 }

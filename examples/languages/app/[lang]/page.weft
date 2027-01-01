@@ -1,0 +1,40 @@
+package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+type Data struct {
+	Lang   Lang
+	T      *Texts
+	Events []Event
+}
+
+func load(_ *http.Request, p Params) (Data, error) {
+	lang := Lang(p.Lang)
+	return Data{Lang: lang, T: lang.T(), Events: events}, nil
+}
+
+func metadata(_ Params, data Data) route.Metadata {
+	return route.Metadata{Title: data.T.Events + " – " + data.T.App}
+}
+
+component Page(data Data) {
+	<div class="grid gap-2">
+		<h1 class="text-3xl font-semibold tracking-tight text-balance">{data.T.Events}</h1>
+		<p class="text-pretty text-ui-muted-foreground">{data.T.About}</p>
+	</div>
+	<ul class="divide-y divide-ui-border border-y border-ui-border">
+		for _, event := range data.Events {
+			<li class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-4">
+				<div>
+					<a class="font-medium hover:underline" href={Path.ByLangEventsByID(string(data.Lang), event.ID)}>{event.Name[data.Lang]}</a>
+					<p class="text-sm text-ui-muted-foreground">{data.T.Date(event.Day)}</p>
+				</div>
+				<p class="text-sm tabular-nums text-ui-muted-foreground">{data.T.Price(event.Cents)} · {data.T.Free(event.Free)}</p>
+			</li>
+		}
+	</ul>
+}

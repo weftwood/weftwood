@@ -1,12 +1,16 @@
 package components
 
-import "github.com/weftwood/weftwood/route"
+import (
+	"cmp"
 
-component ThemeToggle(Action string, Theme route.Theme) {
-	<form class="ui-theme-toggle" method="post" action={Action} aria-label="Color theme">
-		<button class="ui-button" type="submit" name="theme" value="light" aria-pressed={themePressed(Theme, route.ThemeLight)}>Light</button>
-		<button class="ui-button" type="submit" name="theme" value="dark" aria-pressed={themePressed(Theme, route.ThemeDark)}>Dark</button>
-		<button class="ui-button" type="submit" name="theme" value="system" aria-pressed={themePressed(Theme, route.ThemeSystem)}>System</button>
+	"github.com/weftwood/weftwood/route"
+)
+
+component ThemeToggle(Action string, Theme route.Theme, Label, Light, Dark, System string) {
+	<form class="ui-theme-toggle" method="post" action={Action} aria-label={cmp.Or(Label, "Color theme")}>
+		<button class="ui-button" type="submit" name="theme" value="light" aria-pressed={themePressed(Theme, route.ThemeLight)}>{cmp.Or(Light, "Light")}</button>
+		<button class="ui-button" type="submit" name="theme" value="dark" aria-pressed={themePressed(Theme, route.ThemeDark)}>{cmp.Or(Dark, "Dark")}</button>
+		<button class="ui-button" type="submit" name="theme" value="system" aria-pressed={themePressed(Theme, route.ThemeSystem)}>{cmp.Or(System, "System")}</button>
 	</form>
 }
 

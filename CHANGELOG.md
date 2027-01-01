@@ -44,6 +44,13 @@ not be sent.
   action that a record belongs to the user. `form.Fields.Days.Name()` is the name of a field, for
   controls that you write yourself.
 - The UI kit has a [Radio](docs/ui.md#typed-form-fields) component: `weft add radio`.
+- A guide for [apps in several languages](docs/languages.md), with a small example in English and
+  German: the language in the address, texts in Go, a start page that reads `Accept-Language`, a
+  switch, search engines, forms, dates and prices.
+- The words of the UI kit [can be in other languages](docs/ui.md#words-in-other-languages):
+  `Close` of Dialog and Sheet, `Label` and `Dismiss` of Toast, `Previous` and `Next` of
+  Pagination, `Label`, `Light`, `Dark` and `System` of ThemeToggle, and what the Combobox tells
+  screen readers. Without them, the words stay English. Run `weft update` to get them.
 
 **Fixed**
 
