@@ -325,7 +325,7 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 			return a, true
 		}
 		a.value = p.expression()
-		if !el.call && !el.svg && unsafeDynamic(el.name.text, name.text) {
+		if !el.call && !el.svg && unsafeDynamic(el.name.text, name.text) && !takesSources(el.name.text, name.text) {
 			hint := ""
 			if event, ok := strings.CutPrefix(name.text, "on"); ok {
 				hint = "; handle events in an island component with on:" + event + "={...}"

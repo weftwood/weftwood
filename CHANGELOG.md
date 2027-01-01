@@ -33,6 +33,10 @@ not be sent.
   [says so](docs/navigation.md#failures-and-fallbacks) next to the button. Change the words with
   `data-weft-failed-text`, for example on `<html>`. If your app shows its own message at
   `weft:error`, call `event.preventDefault()` there, or people see both.
+- [Pictures in several sizes](docs/compiler.md#pictures-in-several-sizes): `srcset={photo.Sources}`
+  on an `<img>` or a `<source>` takes a `[]render.ImageSource` from Go, so that a phone can load
+  a smaller file. Your app makes the files. In an island, put the picture in a server component
+  and call it with `<server:Name .../>`.
 
 **Fixed**
 

@@ -194,6 +194,54 @@ second value of `var()`, such as `gray` above. Only pages with `style:` load the
 script. They need [file routes](routing.md), and do nothing in [emails](mail.md), where you
 can write `style` attributes with fixed values.
 
+### Pictures in several sizes
+
+A phone does not need the large file of a photo. Give `srcset` on an `<img>` or a
+`<source>` a `[]render.ImageSource`, and the browser chooses the file:
+
+```go
+type Photo struct {
+    URL, Alt string
+    Sources  []render.ImageSource
+}
+
+func lake() Photo {
+    return Photo{URL: "/photos/lake-1600.jpg", Alt: "A lake", Sources: []render.ImageSource{
+        {URL: "/photos/lake-480.jpg", Width: 480},
+        {URL: "/photos/lake-1600.jpg", Width: 1600},
+    }}
+}
+
+component PhotoCard(Photo Photo) {
+    <img src={Photo.URL} srcset={Photo.Sources} sizes="(min-width: 60rem) 50vw, 100vw"
+        width="1600" height="900" loading="lazy" alt={Photo.Alt}>
+}
+```
+
+- Your app makes the files, for example when somebody uploads a photo. Weftwood does not
+  resize pictures.
+- `Width` is the width of the file in pixels. For a picture that always has the same size
+  on the page, such as an avatar, set `Density` instead: 1 for the normal file, 2 for the
+  one with twice the pixels. Do not mix the two in one list.
+- `sizes` says how wide the picture is on the page. Without it, the browser assumes the
+  width of the window. It is for lists with `Width`.
+- `width` and `height` give the browser the shape of the picture, so that the page does not
+  move when the file arrives. In your CSS, add `height: auto` if you set the width there.
+- `loading="lazy"` loads the picture when it comes near the window. Leave it out for
+  pictures at the top of the page.
+
+For several formats, put a `<source type="image/avif" srcset={...}>` for each in a
+`<picture>`, before the `<img>`.
+
+The addresses follow the [rules for URLs](#escaping). An address that they refuse is left
+out with its size, and so is an empty one. If none is left, there is no `srcset`. Spaces
+become `%20`, and commas at the start or end become `%2C`, because they separate the
+addresses. Commas inside an address stay. A fixed value, as in
+`srcset="/a.jpg 480w, /b.jpg 800w"`, is written as it is.
+
+In an island, put the picture in a server component and [call it](#opaque-server-calls)
+with `<server:PhotoCard .../>`. Emails cannot have `srcset`.
+
 ### Inline SVG
 
 Write a lowercase `<svg>` with case-sensitive SVG element and attribute
@@ -302,7 +350,9 @@ Dynamic values are prohibited for the following contexts.
 
 - `style` ([set a CSS variable](#styles-from-data)), names starting with `on`, and `srcdoc`
 - URL lists and specialized URL syntaxes in `archive`, `attributionsrc`,
-  `imagesrcset`, `itemtype`, `ping`, and `srcset`
+  `imagesrcset`, `itemtype`, and `ping`
+- `srcset`, except on `<img>` and `<source>` in server components, where it takes
+  [a list of sources](#pictures-in-several-sizes)
 - `script src`, `meta content`, `meta http-equiv`, and `param value`
 
 `script`, `style`, `iframe`, `xmp`, `noembed`, `noframes`, and `noscript`

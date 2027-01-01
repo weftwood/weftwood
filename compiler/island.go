@@ -706,6 +706,8 @@ func (ctx *islandPlanner) checkElement(n element, parent string, root bool) {
 			ctx.parser.span(a.name, islandError, "%s is reserved for compiler markers; choose a different attribute", name)
 		case (strings.HasPrefix(name, "on") && !strings.HasPrefix(name, "on:")) || name == "style" || name == "srcdoc" || name == "is":
 			ctx.parser.span(a.name, unsafeContext, "attribute %s is unsupported in islands; use on:event or external CSS where applicable", name)
+		case a.dynamic && takesSources(tag, name):
+			ctx.parser.span(a.name, unsafeContext, "dynamic %q on <%s> is not supported in an island%s", name, tag, srcsetInIsland)
 		case a.dynamic && tag == "textarea" && name == "value":
 			ctx.parser.span(a.name, islandError, "put the text of a textarea between its tags: <textarea>{text}</textarea>")
 		case a.dynamic && name == "selected":
