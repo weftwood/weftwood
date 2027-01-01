@@ -26,6 +26,10 @@ no changes.
 - Components with Tailwind can [let their caller change a class](docs/build.md#classes-that-a-caller-can-change):
   with `base:w-full` in the component, `w-40` from the caller always wins. New apps have this;
   others add one line to their stylesheet.
+- `route.Redirect` from work that is still running [now works](docs/streaming.md#redirects-from-late-work):
+  when another service answers 401 to a `route.Go` function, people get to the login page,
+  also when the page has begun to appear, and without JavaScript. Until now the `failed` block
+  appeared and a 500 was logged. This also counts for a layout around a 404 or error page.
 
 ## v0.12.0
 
