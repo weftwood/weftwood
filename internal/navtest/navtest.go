@@ -84,7 +84,7 @@ func New(t *testing.T, timeout time.Duration) *Browser {
 		chromedp.WSURLReadTimeout(time.Minute)) // the first start on a busy CI machine takes more than the usual 20 s
 	alloc, cancelAlloc := chromedp.NewExecAllocator(t.Context(), options...)
 	t.Cleanup(cancelAlloc)
-	ctx, closeBrowser := chromedp.NewContext(alloc)
+	ctx, closeBrowser := chromedp.NewContext(alloc, chromedp.WithBrowserOption(chromedp.WithDialTimeout(time.Minute)))
 	t.Cleanup(closeBrowser)
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	t.Cleanup(cancel)
