@@ -1,0 +1,54 @@
+package svg
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
+
+type Chart struct {
+	Label, Points string
+	Days          []Day
+}
+
+type Day struct {
+	Name        string
+	Count, X, Y int
+	Low         bool
+}
+
+// newChart places the counts from left to right in a drawing of 400 by 120, with a
+// margin of 20. There is a name for each count.
+func newChart(label string, names []string, counts []int) Chart {
+	chart := Chart{Label: label}
+	if len(counts) == 0 {
+		return chart
+	}
+	low, high := slices.Min(counts), slices.Max(counts)
+	var points []string
+	for i, n := range counts {
+		x, y := 200, 60 // the middle, for one value or equal ones
+		if len(counts) > 1 {
+			x = 20 + i*360/(len(counts)-1)
+		}
+		if high > low {
+			y = 100 - (n-low)*80/(high-low)
+		}
+		points = append(points, fmt.Sprintf("%d,%d", x, y))
+		chart.Days = append(chart.Days, Day{Name: names[i], Count: n, X: x, Y: y, Low: n < 5})
+	}
+	chart.Points = strings.Join(points, " ")
+	return chart
+}
+
+component Stock(chart Chart) {
+	<svg viewBox="0 0 400 120" role="img" aria-label={chart.Label}>
+		<polyline points={chart.Points} fill="none" stroke="currentColor" stroke-width="2" />
+		for _, day := range chart.Days {
+			<circle cx={day.X} cy={day.Y} r="3"><title>{day.Name}: {day.Count}</title></circle>
+			if day.Low {
+				<text x={day.X} y={day.Y} dy="-8" text-anchor="middle">{day.Count}</text>
+			}
+		}
+	</svg>
+}
