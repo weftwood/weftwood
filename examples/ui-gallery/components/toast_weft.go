@@ -8,10 +8,12 @@ import (
 )
 
 //line toast.weft:3:1
+import "cmp"
+
 // Toast shows a brief message in the corner, as for route.Flash.
 // Kind is success, warning, error or info.
 
-//line toast.weft:14:1
+//line toast.weft:16:1
 func toastRole(kind string) string {
 	if kind == "error" {
 		return "alert"
@@ -21,34 +23,52 @@ func toastRole(kind string) string {
 
 // ToastProps holds the props for Toast.
 type ToastProps struct {
-	/*line toast.weft:5:16*/ Kind /*line toast.weft:5:21*/ string
+	/*line toast.weft:7:16*/ Kind/*line toast.weft:7:37*/ string
+	/*line toast.weft:7:22*/ Label/*line toast.weft:7:37*/ string
+	/*line toast.weft:7:29*/ Dismiss/*line toast.weft:7:37*/ string
 }
 
-//line toast.weft:5:6
+//line toast.weft:7:6
 func Toast(__weftW __weftIO.Writer, __weftProps ToastProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
 	Kind := __weftProps.Kind
 	_ = Kind
+	Label := __weftProps.Label
+	_ = Label
+	Dismiss := __weftProps.Dismiss
+	_ = Dismiss
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/toast.weft", 0, "<dialog class=\"ui-toast\" data-kind=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line toast.weft:6:37*/ (__weftW, ( /*line toast.weft:6:37*/ Kind)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line toast.weft:8:37*/ (__weftW, ( /*line toast.weft:8:37*/ Kind)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/toast.weft", 1, "\" aria-label=\"Notification\" open><div class=\"ui-toast-body\" role=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/toast.weft", 1, "\" aria-label=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line toast.weft:7:35*/ (__weftW, ( /*line toast.weft:7:35*/ toastRole(Kind))); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line toast.weft:8:55*/ (__weftW, ( /*line toast.weft:8:55*/ cmp.Or(Label, "Notification"))); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/toast.weft", 2, "\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/toast.weft", 2, "\" open><div class=\"ui-toast-body\" role=\""); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.Value /*line toast.weft:9:35*/ (__weftW, ( /*line toast.weft:9:35*/ toastRole(Kind))); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/toast.weft", 3, "\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteChildren(__weftW, __weftChildren); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/toast.weft", 3, "</div><form method=\"dialog\"><button class=\"ui-button ui-toast-close\" data-variant=\"ghost\" type=\"submit\" aria-label=\"Dismiss\">×</button></form></dialog>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/toast.weft", 4, "</div><form method=\"dialog\"><button class=\"ui-button ui-toast-close\" data-variant=\"ghost\" type=\"submit\" aria-label=\""); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.Value /*line toast.weft:11:91*/ (__weftW, ( /*line toast.weft:11:91*/ cmp.Or(Dismiss, "Dismiss"))); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/toast.weft", 5, "\">×</button></form></dialog>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

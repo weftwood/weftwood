@@ -13,7 +13,10 @@ import (
 	"strconv"
 )
 
-//line combobox.weft:27:1
+// Combobox is a text field with suggestions. The last four props are what screen readers
+// hear: {n} stands for the number of suggestions, and {value} for the chosen one.
+
+//line combobox.weft:33:1
 func comboboxID(id, override, suffix string) string {
 	if override != "" {
 		return override
@@ -23,17 +26,21 @@ func comboboxID(id, override, suffix string) string {
 
 // ComboboxProps holds the props for Combobox.
 type ComboboxProps struct {
-	/*line combobox.weft:8:19*/ ID/*line combobox.weft:8:70*/ string
-	/*line combobox.weft:8:23*/ DatalistID/*line combobox.weft:8:70*/ string
-	/*line combobox.weft:8:35*/ ErrorID/*line combobox.weft:8:70*/ string
-	/*line combobox.weft:8:44*/ Name/*line combobox.weft:8:70*/ string
-	/*line combobox.weft:8:50*/ Label/*line combobox.weft:8:70*/ string
-	/*line combobox.weft:8:57*/ Value/*line combobox.weft:8:70*/ string
-	/*line combobox.weft:8:64*/ Error/*line combobox.weft:8:70*/ string
-	/*line combobox.weft:8:78*/ Options/*line combobox.weft:8:86*/ []string
+	/*line combobox.weft:10:19*/ ID/*line combobox.weft:10:70*/ string
+	/*line combobox.weft:10:23*/ DatalistID/*line combobox.weft:10:70*/ string
+	/*line combobox.weft:10:35*/ ErrorID/*line combobox.weft:10:70*/ string
+	/*line combobox.weft:10:44*/ Name/*line combobox.weft:10:70*/ string
+	/*line combobox.weft:10:50*/ Label/*line combobox.weft:10:70*/ string
+	/*line combobox.weft:10:57*/ Value/*line combobox.weft:10:70*/ string
+	/*line combobox.weft:10:64*/ Error/*line combobox.weft:10:70*/ string
+	/*line combobox.weft:10:78*/ Options/*line combobox.weft:10:86*/ []string
+	/*line combobox.weft:10:96*/ NoSuggestions/*line combobox.weft:10:145*/ string
+	/*line combobox.weft:10:111*/ Suggestion/*line combobox.weft:10:145*/ string
+	/*line combobox.weft:10:123*/ Suggestions/*line combobox.weft:10:145*/ string
+	/*line combobox.weft:10:136*/ Selected/*line combobox.weft:10:145*/ string
 }
 
-//line combobox.weft:8:6
+//line combobox.weft:10:6
 func Combobox(__weftW __weftIO.Writer, __weftProps ComboboxProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -53,80 +60,88 @@ func Combobox(__weftW __weftIO.Writer, __weftProps ComboboxProps, __weftChildren
 	_ = Error
 	Options := __weftProps.Options
 	_ = Options
+	NoSuggestions := __weftProps.NoSuggestions
+	_ = NoSuggestions
+	Suggestion := __weftProps.Suggestion
+	_ = Suggestion
+	Suggestions := __weftProps.Suggestions
+	_ = Suggestions
+	Selected := __weftProps.Selected
+	_ = Selected
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 0, "<div class=\"ui-combobox\" data-ui-combobox=\"\"><label class=\"ui-label\" id=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line combobox.weft:10:30*/ (__weftW, ( /*line combobox.weft:10:30*/ ID + ":label")); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line combobox.weft:12:30*/ (__weftW, ( /*line combobox.weft:12:30*/ ID + ":label")); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 1, "\" for=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line combobox.weft:10:50*/ (__weftW, ( /*line combobox.weft:10:50*/ ID + ":input")); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line combobox.weft:12:50*/ (__weftW, ( /*line combobox.weft:12:50*/ ID + ":input")); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 2, "\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line combobox.weft:10:66*/ (__weftW, ( /*line combobox.weft:10:66*/ Label)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line combobox.weft:12:66*/ (__weftW, ( /*line combobox.weft:12:66*/ Label)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 3, "</label><input class=\"ui-control\" id=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line combobox.weft:11:32*/ (__weftW, ( /*line combobox.weft:11:32*/ ID + ":input")); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line combobox.weft:13:32*/ (__weftW, ( /*line combobox.weft:13:32*/ ID + ":input")); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 4, "\" name=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line combobox.weft:11:53*/ (__weftW, ( /*line combobox.weft:11:53*/ Name)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line combobox.weft:13:53*/ (__weftW, ( /*line combobox.weft:13:53*/ Name)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 5, "\" type=\"text\" value=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line combobox.weft:11:78*/ (__weftW, ( /*line combobox.weft:11:78*/ Value)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line combobox.weft:13:78*/ (__weftW, ( /*line combobox.weft:13:78*/ Value)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 6, "\" aria-invalid=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line combobox.weft:11:99*/ (__weftW, ( /*line combobox.weft:11:99*/ strconv.FormatBool(Error != ""))); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line combobox.weft:13:99*/ (__weftW, ( /*line combobox.weft:13:99*/ strconv.FormatBool(Error != ""))); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 7, "\" list=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line combobox.weft:11:138*/ (__weftW, ( /*line combobox.weft:11:138*/ comboboxID(ID, DatalistID, ":datalist"))); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line combobox.weft:13:138*/ (__weftW, ( /*line combobox.weft:13:138*/ comboboxID(ID, DatalistID, ":datalist"))); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 8, "\" role=\"combobox\" aria-autocomplete=\"list\" aria-controls=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line combobox.weft:11:235*/ (__weftW, ( /*line combobox.weft:11:235*/ ID + ":content")); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line combobox.weft:13:235*/ (__weftW, ( /*line combobox.weft:13:235*/ ID + ":content")); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 9, "\" aria-expanded=\"false\" aria-describedby=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line combobox.weft:11:292*/ (__weftW, ( /*line combobox.weft:11:292*/ comboboxID(ID, ErrorID, ":error"))); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line combobox.weft:13:292*/ (__weftW, ( /*line combobox.weft:13:292*/ comboboxID(ID, ErrorID, ":error"))); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 10, "\" autocomplete=\"off\" autocapitalize=\"none\" spellcheck=\"false\" data-ui-combobox-input=\"\"><datalist id=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line combobox.weft:12:16*/ (__weftW, ( /*line combobox.weft:12:16*/ comboboxID(ID, DatalistID, ":datalist"))); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line combobox.weft:14:16*/ (__weftW, ( /*line combobox.weft:14:16*/ comboboxID(ID, DatalistID, ":datalist"))); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 11, "\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	for /*line combobox.weft:13:7*/ _, option := range Options {
+	for /*line combobox.weft:15:7*/ _, option := range Options {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 12, "<option value=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line combobox.weft:14:19*/ (__weftW, ( /*line combobox.weft:14:19*/ option)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line combobox.weft:16:19*/ (__weftW, ( /*line combobox.weft:16:19*/ option)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 13, "\"></option>"); __weftErr != __weftOK {
@@ -136,60 +151,96 @@ func Combobox(__weftW __weftIO.Writer, __weftProps ComboboxProps, __weftChildren
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 14, "</datalist><ul class=\"ui-options\" role=\"listbox\" id=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line combobox.weft:17:44*/ (__weftW, ( /*line combobox.weft:17:44*/ ID + ":content")); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line combobox.weft:19:44*/ (__weftW, ( /*line combobox.weft:19:44*/ ID + ":content")); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 15, "\" aria-labelledby=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line combobox.weft:17:78*/ (__weftW, ( /*line combobox.weft:17:78*/ ID + ":label")); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line combobox.weft:19:78*/ (__weftW, ( /*line combobox.weft:19:78*/ ID + ":label")); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 16, "\" hidden>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	for /*line combobox.weft:18:7*/ _, option := range Options {
+	for /*line combobox.weft:20:7*/ _, option := range Options {
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 17, "<li id=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line combobox.weft:19:12*/ (__weftW, ( /*line combobox.weft:19:12*/ ID + ":option:" + url.PathEscape(option))); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line combobox.weft:21:12*/ (__weftW, ( /*line combobox.weft:21:12*/ ID + ":option:" + url.PathEscape(option))); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 18, "\" role=\"option\" aria-selected=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line combobox.weft:19:83*/ (__weftW, ( /*line combobox.weft:19:83*/ strconv.FormatBool(option == Value))); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line combobox.weft:21:83*/ (__weftW, ( /*line combobox.weft:21:83*/ strconv.FormatBool(option == Value))); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 19, "\" data-value=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line combobox.weft:19:132*/ (__weftW, ( /*line combobox.weft:19:132*/ option)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line combobox.weft:21:132*/ (__weftW, ( /*line combobox.weft:21:132*/ option)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 20, "\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line combobox.weft:19:141*/ (__weftW, ( /*line combobox.weft:19:141*/ option)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line combobox.weft:21:141*/ (__weftW, ( /*line combobox.weft:21:141*/ option)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 21, "</li>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 22, "</ul><span class=\"ui-sr-only\" data-ui-combobox-status=\"\" role=\"status\" aria-atomic=\"true\"></span><p id=\""); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 22, "</ul>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line combobox.weft:23:9*/ (__weftW, ( /*line combobox.weft:23:9*/ comboboxID(ID, ErrorID, ":error"))); __weftErr != __weftOK {
+	if /*line combobox.weft:24:5*/ NoSuggestions+Suggestion+Suggestions+Selected == "" {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 23, "<span class=\"ui-sr-only\" data-ui-combobox-status=\"\" role=\"status\" aria-atomic=\"true\"></span>"); __weftErr != __weftOK {
+			return __weftErr
+		}
+	} else {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 24, "<span class=\"ui-sr-only\" data-ui-combobox-status=\"\" role=\"status\" aria-atomic=\"true\" data-none=\""); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.Value /*line combobox.weft:27:99*/ (__weftW, ( /*line combobox.weft:27:99*/ NoSuggestions)); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 25, "\" data-one=\""); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.Value /*line combobox.weft:27:124*/ (__weftW, ( /*line combobox.weft:27:124*/ Suggestion)); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 26, "\" data-many=\""); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.Value /*line combobox.weft:27:147*/ (__weftW, ( /*line combobox.weft:27:147*/ Suggestions)); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 27, "\" data-selected=\""); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.Value /*line combobox.weft:27:175*/ (__weftW, ( /*line combobox.weft:27:175*/ Selected)); __weftErr != __weftOK {
+			return __weftErr
+		}
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 28, "\"></span>"); __weftErr != __weftOK {
+			return __weftErr
+		}
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 29, "<p id=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 23, "\" class=\"ui-error\" role=\"status\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line combobox.weft:29:9*/ (__weftW, ( /*line combobox.weft:29:9*/ comboboxID(ID, ErrorID, ":error"))); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line combobox.weft:23:76*/ (__weftW, ( /*line combobox.weft:23:76*/ Error)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 30, "\" class=\"ui-error\" role=\"status\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 24, "</p></div>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line combobox.weft:29:76*/ (__weftW, ( /*line combobox.weft:29:76*/ Error)); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/combobox.weft", 31, "</p></div>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

@@ -1,12 +1,14 @@
 package components
 
+import "cmp"
+
 // Toast shows a brief message in the corner, as for route.Flash.
 // Kind is success, warning, error or info.
-component Toast(Kind string) {
-	<dialog class="ui-toast" data-kind={Kind} aria-label="Notification" open>
+component Toast(Kind, Label, Dismiss string) {
+	<dialog class="ui-toast" data-kind={Kind} aria-label={cmp.Or(Label, "Notification")} open>
 		<div class="ui-toast-body" role={toastRole(Kind)}>{children}</div>
 		<form method="dialog">
-			<button class="ui-button ui-toast-close" data-variant="ghost" type="submit" aria-label="Dismiss">&times;</button>
+			<button class="ui-button ui-toast-close" data-variant="ghost" type="submit" aria-label={cmp.Or(Dismiss, "Dismiss")}>&times;</button>
 		</form>
 	</dialog>
 }

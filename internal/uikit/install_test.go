@@ -10,6 +10,7 @@ import (
 	"testing/fstest"
 
 	"github.com/weftwood/weftwood/compiler"
+	"github.com/weftwood/weftwood/ui"
 )
 
 func TestUpdateRegistryVersion(t *testing.T) {
@@ -225,5 +226,52 @@ func TestRegistryIsFormatted(t *testing.T) {
 		if len(diags) != 0 || !bytes.Equal(out, file.data) {
 			t.Errorf("%s is not formatted %v", file.Source, diags)
 		}
+	}
+}
+
+// An app with the components of v0.11.0 gets those that take words in other languages.
+func TestUpdateFromLastRelease(t *testing.T) {
+	dir := t.TempDir()
+	names := []string{"dialog", "sheet", "toast", "table", "theme-toggle", "combobox"}
+	old := fstest.MapFS{}
+	for _, name := range []string{"ui.css", "LICENSE", "combobox.ts"} {
+		data, err := ui.Source.ReadFile("registry/" + name)
+		if name == "combobox.ts" {
+			data, err = os.ReadFile("testdata/v0.11.0/combobox.ts")
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		old["registry/"+name] = &fstest.MapFile{Data: data}
+	}
+	for _, name := range names {
+		data, err := os.ReadFile("testdata/v0.11.0/" + name + ".weft.tmpl")
+		if err != nil {
+			t.Fatal(err)
+		}
+		old["registry/"+name+".weft.tmpl"] = &fstest.MapFile{Data: data}
+	}
+	if err := (registry{"0.11.0", old, builtin.items}).run("add", dir, names, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if err := Run("update", dir, nil, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	for file, prop := range map[string]string{
+		"dialog.weft": "Trigger, Close string", "sheet.weft": "Side, Close string", "toast.weft": "Label, Dismiss string",
+		"table.weft": "Previous, Next string", "theme-toggle.weft": "Label, Light, Dark, System string",
+		"combobox.weft": "NoSuggestions, Suggestion, Suggestions, Selected string", "combobox.ts": "status.dataset",
+	} {
+		if got, err := os.ReadFile(filepath.Join(dir, "components", file)); err != nil || !strings.Contains(string(got), prop) {
+			t.Errorf("%s has no %s after weft update: %v", file, prop, err)
+		}
+	}
+	var diff bytes.Buffer
+	if err := Run("diff", dir, nil, &diff); err != nil || diff.Len() != 0 {
+		t.Errorf("diff after update = %q, %v", diff.String(), err)
+	}
+	var stderr bytes.Buffer
+	if status := compiler.RunGen([]string{dir}, &stderr); status != 0 {
+		t.Errorf("weft gen: %s", stderr.String())
 	}
 }

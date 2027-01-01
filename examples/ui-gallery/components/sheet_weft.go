@@ -8,9 +8,11 @@ import (
 )
 
 //line sheet.weft:3:1
+import "cmp"
+
 // Sheet is a panel that slides in from the end (default), start, or bottom of the window.
 
-//line sheet.weft:15:1
+//line sheet.weft:17:1
 func sheetSide(side string) string {
 	if side == "start" || side == "bottom" {
 		return side
@@ -20,13 +22,14 @@ func sheetSide(side string) string {
 
 // SheetProps holds the props for Sheet.
 type SheetProps struct {
-	/*line sheet.weft:4:16*/ ID/*line sheet.weft:4:41*/ string
-	/*line sheet.weft:4:20*/ Title/*line sheet.weft:4:41*/ string
-	/*line sheet.weft:4:27*/ Trigger/*line sheet.weft:4:41*/ string
-	/*line sheet.weft:4:36*/ Side/*line sheet.weft:4:41*/ string
+	/*line sheet.weft:6:16*/ ID/*line sheet.weft:6:48*/ string
+	/*line sheet.weft:6:20*/ Title/*line sheet.weft:6:48*/ string
+	/*line sheet.weft:6:27*/ Trigger/*line sheet.weft:6:48*/ string
+	/*line sheet.weft:6:36*/ Side/*line sheet.weft:6:48*/ string
+	/*line sheet.weft:6:42*/ Close/*line sheet.weft:6:48*/ string
 }
 
-//line sheet.weft:4:6
+//line sheet.weft:6:6
 func Sheet(__weftW __weftIO.Writer, __weftProps SheetProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -38,73 +41,81 @@ func Sheet(__weftW __weftIO.Writer, __weftProps SheetProps, __weftChildren __wef
 	_ = Trigger
 	Side := __weftProps.Side
 	_ = Side
+	Close := __weftProps.Close
+	_ = Close
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/sheet.weft", 0, "<button class=\"ui-button\" data-variant=\"outline\" type=\"button\" command=\"show-modal\" commandfor=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line sheet.weft:5:97*/ (__weftW, ( /*line sheet.weft:5:97*/ ID)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line sheet.weft:7:97*/ (__weftW, ( /*line sheet.weft:7:97*/ ID)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/sheet.weft", 1, "\" popovertarget=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line sheet.weft:5:116*/ (__weftW, ( /*line sheet.weft:5:116*/ ID)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line sheet.weft:7:116*/ (__weftW, ( /*line sheet.weft:7:116*/ ID)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/sheet.weft", 2, "\" popovertargetaction=\"show\" aria-haspopup=\"dialog\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line sheet.weft:5:171*/ (__weftW, ( /*line sheet.weft:5:171*/ Trigger)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line sheet.weft:7:171*/ (__weftW, ( /*line sheet.weft:7:171*/ Trigger)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/sheet.weft", 3, "</button><dialog class=\"ui-sheet\" id=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line sheet.weft:6:30*/ (__weftW, ( /*line sheet.weft:6:30*/ ID)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line sheet.weft:8:30*/ (__weftW, ( /*line sheet.weft:8:30*/ ID)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/sheet.weft", 4, "\" data-side=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line sheet.weft:6:45*/ (__weftW, ( /*line sheet.weft:6:45*/ sheetSide(Side))); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line sheet.weft:8:45*/ (__weftW, ( /*line sheet.weft:8:45*/ sheetSide(Side))); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/sheet.weft", 5, "\" popover=\"auto\" closedby=\"any\" aria-labelledby=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line sheet.weft:6:109*/ (__weftW, ( /*line sheet.weft:6:109*/ ID + "-title")); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line sheet.weft:8:109*/ (__weftW, ( /*line sheet.weft:8:109*/ ID + "-title")); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/sheet.weft", 6, "\"><header class=\"ui-sheet-header\"><h2 id=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line sheet.weft:8:11*/ (__weftW, ( /*line sheet.weft:8:11*/ ID + "-title")); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line sheet.weft:10:11*/ (__weftW, ( /*line sheet.weft:10:11*/ ID + "-title")); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/sheet.weft", 7, "\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line sheet.weft:8:27*/ (__weftW, ( /*line sheet.weft:8:27*/ Title)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line sheet.weft:10:27*/ (__weftW, ( /*line sheet.weft:10:27*/ Title)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/sheet.weft", 8, "</h2><button class=\"ui-button ui-sheet-close\" data-variant=\"ghost\" type=\"button\" command=\"close\" commandfor=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line sheet.weft:9:107*/ (__weftW, ( /*line sheet.weft:9:107*/ ID)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line sheet.weft:11:107*/ (__weftW, ( /*line sheet.weft:11:107*/ ID)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/sheet.weft", 9, "\" popovertarget=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line sheet.weft:9:126*/ (__weftW, ( /*line sheet.weft:9:126*/ ID)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line sheet.weft:11:126*/ (__weftW, ( /*line sheet.weft:11:126*/ ID)); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/sheet.weft", 10, "\" popovertargetaction=\"hide\" aria-label=\"Close\" autofocus>×</button></header><div class=\"ui-sheet-body\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/sheet.weft", 10, "\" popovertargetaction=\"hide\" aria-label=\""); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.Value /*line sheet.weft:11:169*/ (__weftW, ( /*line sheet.weft:11:169*/ cmp.Or(Close, "Close"))); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/sheet.weft", 11, "\" autofocus>×</button></header><div class=\"ui-sheet-body\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteChildren(__weftW, __weftChildren); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/sheet.weft", 11, "</div></dialog>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/sheet.weft", 12, "</div></dialog>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK
