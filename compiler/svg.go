@@ -14,7 +14,13 @@ var svgAttrs = words("id class role xmlns xmlns:xlink href xlink:href viewBox pr
 	"gradientUnits gradientTransform spreadMethod offset stop-color stop-opacity " +
 	"patternUnits patternContentUnits patternTransform marker-start marker-mid marker-end markerUnits markerWidth markerHeight refX refY orient " +
 	"font-family font-size font-weight text-anchor dominant-baseline alignment-baseline dx dy rotate textLength lengthAdjust startOffset")
-var svgDynamicAttrs = words("class width height stroke-width opacity")
+
+// svgDynamicAttrs are numbers, lengths, shapes and keywords. Browsers never read a
+// URL, CSS rules or a script from them, whatever the value is.
+var svgDynamicAttrs = words("class width height stroke-width opacity " +
+	"x x1 x2 y y1 y2 cx cy r rx ry d points viewBox transform pathLength offset dx dy rotate textLength startOffset " +
+	"stroke-dasharray stroke-dashoffset fill-opacity stroke-opacity stop-opacity font-size text-anchor")
+var svgColorAttrs = words("fill stroke color stop-color")
 var svgPaintAttrs = words("fill stroke")
 var svgResourceAttrs = words("clip-path mask marker-start marker-mid marker-end")
 var svgAria = regexp.MustCompile(`^aria-[a-z][a-z0-9-]*$`)
@@ -36,7 +42,11 @@ func (p *parser) validateSVG(el element) {
 			p.span(attr.name, svgError, "SVG attribute %q requires a value", name)
 		case attr.dynamic:
 			if !aria && !svgDynamicAttrs[name] {
-				p.span(attr.name, svgError, "SVG attribute %q must be a static literal", name)
+				hint := ""
+				if svgColorAttrs[name] {
+					hint = "; for a color from data, choose between classes, or set a CSS variable with style:--name={...} and read it in your CSS"
+				}
+				p.span(attr.name, svgError, "SVG attribute %q must be a static literal%s", name, hint)
 			}
 		case name == "href" || name == "xlink:href":
 			if !svgFragment.MatchString(value) {
