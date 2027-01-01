@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/chromedp"
@@ -162,13 +163,19 @@ func chooseInRows(t *testing.T, srv *navtest.Server, b *navtest.Browser, page st
 	check := func(step, want, focus string) {
 		t.Helper()
 		var got []string
-		b.Eval(`(() => {
-			const a = document.activeElement;
-			return [[...document.querySelector("form").querySelectorAll("[data-row]")].map((r) => r.querySelector("[name$='.id']").value + ":" +
-				[...r.querySelectorAll(":checked")].map((c) => c.value).join("")).join(" "), a.name + "=" + a.value];
-		})()`, &got)
-		if got[0] != want || focus != "" && got[1] != focus {
-			t.Fatalf("%s: %q, want %q with the focus on %q", step, got, want, focus)
+		// Without JavaScript, the browser moves the focus (autofocus) a moment after the load.
+		for end := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+			b.Eval(`(() => {
+				const a = document.activeElement;
+				return [[...document.querySelector("form").querySelectorAll("[data-row]")].map((r) => r.querySelector("[name$='.id']").value + ":" +
+					[...r.querySelectorAll(":checked")].map((c) => c.value).join("")).join(" "), a.name + "=" + a.value];
+			})()`, &got)
+			if got[0] == want && (focus == "" || got[1] == focus) {
+				return
+			}
+			if time.Now().After(end) {
+				t.Fatalf("%s: %q, want %q with the focus on %q", step, got, want, focus)
+			}
 		}
 	}
 	check("start", "7:s 8:", "")

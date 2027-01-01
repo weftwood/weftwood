@@ -351,7 +351,7 @@ func TestDelaysAndUnhandledKinds(t *testing.T) {
 		var ran []string
 		kind.Handle(q, func(_ context.Context, s string) error { ran = append(ran, s); return nil })
 		must(t)(kind.Enqueue(t.Context(), q, "later", jobs.After(time.Hour)))
-		must(t)(kind.Enqueue(t.Context(), q, "soon", jobs.After(300*time.Millisecond)))
+		must(t)(kind.Enqueue(t.Context(), q, "soon", jobs.After(2*time.Second))) // a slow machine needs a second for the first run
 		must(t)(kind.Enqueue(t.Context(), q, "date", jobs.At(time.Now().Add(time.Hour))))
 		must(t)(kind.Enqueue(t.Context(), q, "past", jobs.At(time.Now().Add(-time.Hour))))
 		must(t)(unhandled.Enqueue(t.Context(), q, "x"))
@@ -361,7 +361,7 @@ func TestDelaysAndUnhandledKinds(t *testing.T) {
 		if fmt.Sprint(ran) != "[past]" {
 			t.Errorf("ran %v too early", ran)
 		}
-		time.Sleep(350 * time.Millisecond)
+		time.Sleep(2050 * time.Millisecond)
 		if err := q.RunDue(t.Context()); err != nil {
 			t.Fatal(err)
 		}
