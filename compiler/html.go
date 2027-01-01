@@ -310,7 +310,7 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 			p.error(name.at, syntaxError, "style:--name needs a {Go expression}")
 			return a, true
 		}
-		if !el.call && !el.svg && !booleanAttrs[name.text] && !optionalAttrs[name.text] && name.text != formFieldAttr && !rowAttrs[name.text] && name.text != loadAttr && name.text != currentAttr && name.text != calcAttr {
+		if !el.call && !el.svg && !booleanAttrs[name.text] && !optionalAttrs[name.text] && !bareData(name.text) && name.text != formFieldAttr && !rowAttrs[name.text] && name.text != loadAttr && name.text != currentAttr && name.text != calcAttr {
 			p.error(name.at, syntaxError, "attribute %q needs a quoted or dynamic value", name.text)
 		}
 		return a, true
@@ -359,6 +359,13 @@ func (p *parser) parseAttr(el element) (attribute, bool) {
 		p.i++
 	}
 	return a, false
+}
+
+// bareData reports whether an attribute is one of the author's data attributes, which
+// need no value. Those of the runtime have values that mean something.
+func bareData(name string) bool {
+	own, ok := strings.CutPrefix(name, "data-")
+	return ok && own != "" && own != "weft" && !strings.HasPrefix(own, "weft-")
 }
 
 func unsafeDynamic(tag, attr string) bool {

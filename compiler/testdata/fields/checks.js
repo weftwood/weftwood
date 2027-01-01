@@ -306,7 +306,7 @@ async function checkShared() {
 // States that start as an empty list.
 async function checkLists() {
   const root = await render({ groups: ["a", "b"] }, "lists");
-  const seen = () => [root.querySelector("p").textContent, !!root.querySelector("em"), [...root.querySelectorAll("ul > li")].map((el) => el.textContent)];
+  const seen = () => [root.querySelector("p").textContent, !!root.querySelector('em[data-empty=""]'), [...root.querySelectorAll('ul > li[data-added=""]')].map((el) => el.textContent)];
   const send = (name, detail) => {
     root.dispatchEvent(new CustomEvent(name, { detail }));
     flush();

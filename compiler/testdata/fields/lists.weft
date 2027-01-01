@@ -11,11 +11,11 @@ island component Lists(props ListsProps) {
 	<section on:weft-add={(event) => added.update((all) => [...all, event.detail])} on:weft-clear={() => added.set([])}>
 		<p>{len(added)}</p>
 		if len(added) == 0 {
-			<em>Nothing yet</em>
+			<em data-empty>Nothing yet</em>
 		}
 		<ul>
 			for _, row := range added key={row.ID} {
-				<li>{row.Label}</li>
+				<li data-added>{row.Label}</li>
 			}
 		</ul>
 		<ol>

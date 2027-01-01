@@ -2,8 +2,8 @@
 import * as __weftRuntime from "@weftwood/runtime";
 import * as __weftDOM from "@weftwood/runtime/dom";
 const __weftTemplateLists_3_0 = __weftDOM.template("");
-const __weftTemplateLists_3_1 = __weftDOM.template("\u003cem\u003eNothing yet\u003c/em\u003e");
-const __weftTemplateLists_4_ = __weftDOM.template("\u003cli\u003e\u003c!--w:t5--\u003e\u003c!--/w:t5--\u003e\u003c/li\u003e");
+const __weftTemplateLists_3_1 = __weftDOM.template("\u003cem data-empty\u003eNothing yet\u003c/em\u003e");
+const __weftTemplateLists_4_ = __weftDOM.template("\u003cli data-added\u003e\u003c!--w:t5--\u003e\u003c!--/w:t5--\u003e\u003c/li\u003e");
 const __weftTemplateLists_7_ = __weftDOM.template("\u003cli\u003e\u003cbutton data-w-b=\"8\" type=\"button\"\u003e\u003c!--w:t9--\u003e\u003c!--/w:t9--\u003e: \u003c!--w:t10--\u003e\u003c!--/w:t10--\u003e\u003c/button\u003e\u003c/li\u003e");
 
 __weftRuntime.island("Lists", (__weftRoot: __weftRuntime.ElementOf<"section">, props: { readonly "groups": readonly (string)[] }) => {

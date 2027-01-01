@@ -44,7 +44,7 @@ func Lists(__weftW __weftIO.Writer /*line lists.weft:8:23*/, props /*line lists.
 		return __weftErr
 	}
 	if /*line lists.weft:13:5*/ int64(len(__weftState0)) == int64(0) {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/lists.weft", 3, "<!--w:b3:1--><em>Nothing yet</em>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/lists.weft", 3, "<!--w:b3:1--><em data-empty>Nothing yet</em>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 	} else {
@@ -71,11 +71,11 @@ func Lists(__weftW __weftIO.Writer /*line lists.weft:8:23*/, props /*line lists.
 		); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/lists.weft", 7, "\"><!--w:t5-->"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/fields/lists.weft", 7, "\" data-added><!--w:t5-->"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.IslandValue(__weftW,
-			( /*line lists.weft:18:9*/ string(__weftItem4.Label)),
+			( /*line lists.weft:18:20*/ string(__weftItem4.Label)),
 		); __weftErr != __weftOK {
 			return __weftErr
 		}

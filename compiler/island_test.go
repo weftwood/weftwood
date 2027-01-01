@@ -51,6 +51,7 @@ func TestIslandDiagnostics(t *testing.T) {
 		{"two roots", "type P struct{}", "p P", "<div></div><div></div>", islandError, "one real HTML root"},
 		{"reserved comment", "type P struct{}", "p P", "<div><!--w:t1--></div>", islandError, "comment prefix"},
 		{"reserved attribute", "type P struct{}", "p P", `<div data-w-b="1"></div>`, islandError, "reserved"},
+		{"reserved attribute without a value", "type P struct{}", "p P", `<div data-state></div>`, islandError, "data-state is reserved"},
 		{"unkeyed state loop", "type P struct{ Items []int }", "p P", "state items = p.Items\n<ul>\nfor _, i := range items { <li>{i}</li> }\n</ul>", islandError, "Go-only markup"},
 		{"non-shared row", "type P struct{ Items []int }", "p P", "state items = p.Items\n<ul>\nfor _, i := range items key={i} { <li><Other/></li> }\n</ul>", islandError, "<Other> cannot be used in this island"},
 		{"invalid row shape", "type P struct{ Items []int }", "p P", "state items = p.Items\n<ul>\nfor _, i := range items key={i} {\nif i > 0 { <li></li> }\n}\n</ul>", islandError, "start each row"},

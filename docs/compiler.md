@@ -121,7 +121,9 @@ the results differ. It also leaves files with errors alone.
   follow Go syntax. Attribute names are static. Recognized HTML boolean
   attributes support a bare name or a Go boolean expression. A false expression
   omits the attribute. Quoted values on HTML boolean attributes still express
-  presence, so `disabled="false"` disables the control. On a server-rendered
+  presence, so `disabled="false"` disables the control. Your own `data-`
+  attributes need no value either: `<span data-picked>` is the same as
+  `<span data-picked="">`. On a server-rendered
   `<a>` with `href`, `weft:current` or `weft:current="section"` sets
   `aria-current` from the request URL without changing the hash of an enclosing
   layout; see [enhanced navigation](navigation.md#marking-the-current-link).
