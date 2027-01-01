@@ -497,11 +497,22 @@ class Range {
 const byId = (root, id) => {
   let found = null;
   id = String(id);
+  if (known) return once("ids", root, idsIn).get(id) ?? null;
   walk(root, (n) => {
     if (found) return false;
     if (n.nodeType === 1 && n._attrs.get("id") === id) found = n;
   });
   return found;
+};
+
+// idsIn gives the first element of each id in root.
+const idsIn = (root) => {
+  const all = new Map();
+  walk(root, (n) => {
+    const id = n.nodeType === 1 ? n._attrs.get("id") : undefined;
+    if (id !== undefined && !all.has(id)) all.set(id, n);
+  });
+  return all;
 };
 
 // ---------- elements ----------

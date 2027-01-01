@@ -277,8 +277,16 @@ function loadRules() {
 let known = null;
 function lookup(fn) {
   if (known) return fn();
-  known = { display: new Map(), visible: new Map() };
+  known = { display: new Map(), visible: new Map(), ids: new Map(), labels: new Map(), radios: new Map() };
   try { return fn(); } finally { known = null; }
+}
+
+// once reads all of root for an answer about each element in it, one time in a
+// lookup. Asking for each element by itself takes the square of the page.
+function once(what, root, read) {
+  let v = known[what].get(root);
+  if (v === undefined) known[what].set(root, (v = read(root)));
+  return v;
 }
 
 function displayOf(el) {
@@ -331,8 +339,9 @@ function selfHidden(el) {
 
 const closedPart = (el) => {
   const p = el.parentNode;
-  return p?.localName === "details" && !p.hasAttribute("open") && p.children.find((c) => c.localName === "summary") !== el;
+  return p?.localName === "details" && !p.hasAttribute("open") && summaryOf(p) !== el;
 };
+const summaryOf = (details) => { let n = details.firstChild; while (n && n.localName !== "summary") n = n.nextSibling; return n; };
 
 // isShown reports whether el and its ancestors leave it visible, as far as the
 // visibility property goes.
