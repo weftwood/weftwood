@@ -52,8 +52,14 @@ func TestPageWeights(t *testing.T) {
 		scripts []string
 		urls    map[string]string // for pages with parameters
 	}{
-		{"examples/notes", notesassets.Build, func(o route.Options) http.Handler { return notesapp.WithNotebook(notesapp.Routes(o)) }, nil,
-			map[string]string{"/notes/[id]": "/notes/welcome", "/docs/[...slug]": "/docs/a/b"}},
+		{"examples/notes", notesassets.Build, func(o route.Options) http.Handler {
+			notes := notesapp.WithNotebook(notesapp.Routes(o))
+			r := httptest.NewRequest("POST", "/invoices", strings.NewReader("customer=Ada&lines.0.name=Bolts&lines.0.qty=1"))
+			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			notes.ServeHTTP(httptest.NewRecorder(), r) // for the page of an invoice
+			return notes
+		}, nil,
+			map[string]string{"/notes/[id]": "/notes/welcome", "/invoices/[id]": "/invoices/invoice-1", "/docs/[...slug]": "/docs/a/b"}},
 		{"examples/stream", streamassets.Build, streamapp.Routes, nil, nil},
 		{"examples/ui-gallery", galleryassets.Build, galleryapp.Routes, []string{"gallery"}, nil},
 		{"site", siteassets.Build, siteapp.Routes, nil, map[string]string{"/docs/[topic]": "/docs/build"}},

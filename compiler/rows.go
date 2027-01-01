@@ -411,9 +411,14 @@ func (g *generator) rowsLoop(c control) {
 	if index != "_" {
 		g.emit("%[2]s := %[1]sRender.RowNumber(%[1]sBlank, %[1]sIndex)\n", g.prefix, g.mapped(r.index))
 	}
+	g.hideFields(r.row.text, c.body)
 	g.nodes(c.body)
 	g.flush()
-	g.emit("}\nif %sBlank {\n", g.prefix)
+	g.emit("}\n")
+	if c.choices != nil {
+		g.checked("%[1]sRender.CheckRows(%[1]sRows)", g.prefix)
+	}
+	g.emit("if %sBlank {\n", g.prefix)
 	g.static.WriteString("</template>")
 	g.flush()
 	g.emit("break\n}\nvar %[1]sFound bool\n", g.prefix)

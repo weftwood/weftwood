@@ -50,6 +50,19 @@ func (f FormField) ID() string {
 	return f.spec.ID
 }
 
+// Name returns the name that the field has in the form, also in a row. It is for
+// controls without weft:field, such as several hidden ones for a []string.
+func (f FormField) Name() string {
+	if f.cell != nil {
+		f.cell.row.sent = true // perhaps, and only the app knows
+		return f.cell.name
+	}
+	if f.spec == nil {
+		return ""
+	}
+	return f.spec.Name
+}
+
 // ErrorID identifies the error message referenced by aria-describedby.
 func (f FormField) ErrorID() string { return f.ID() + "-error" }
 
@@ -87,11 +100,7 @@ func FormControl(w io.Writer, tag string, field FormField) error {
 			attrs = append(attrs, formAttribute{name, value})
 		}
 	}
-	name := s.Name
-	if field.cell != nil {
-		name = field.cell.name
-	}
-	add("name", name)
+	add("name", field.name())
 	add("id", field.ID())
 	if tag == "input" {
 		add("type", s.Type)
@@ -116,6 +125,46 @@ func FormControl(w io.Writer, tag string, field FormField) error {
 		add("aria-invalid", "true")
 		add("aria-describedby", field.ErrorID())
 	}
+	if err := writeFormAttributes(w, attrs); err != nil {
+		return err
+	}
+	focus := false
+	if c := field.cell; c != nil {
+		focus = c.takesFocus()
+		// Browsers send nothing for an empty checkbox or a list without a choice.
+		if s.Type != "checkbox" && s.Type != "file" && !(tag == "select" && s.Multiple) {
+			c.row.sent = true
+		}
+	}
+	for _, attr := range []struct {
+		active bool
+		name   string
+	}{
+		{s.Required, " required"},
+		{tag == "input" && s.Type == "checkbox" && (len(field.values) != 0 || field.initial != ""), " checked"},
+		{(tag == "select" || (tag == "input" && s.Type == "file")) && s.Multiple, " multiple"},
+		{focus, " autofocus"},
+	} {
+		if attr.active {
+			if _, err := io.WriteString(w, attr.name); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// name is Name for the controls of this package.
+func (f FormField) name() string {
+	if f.cell != nil {
+		return f.cell.name
+	}
+	return f.spec.Name
+}
+
+type formAttribute struct{ name, value string }
+
+func writeFormAttributes(w io.Writer, attrs []formAttribute) error {
 	for _, attr := range attrs {
 		if _, err := io.WriteString(w, " "+attr.name+"=\""); err != nil {
 			return err
@@ -127,26 +176,8 @@ func FormControl(w io.Writer, tag string, field FormField) error {
 			return err
 		}
 	}
-
-	for _, attr := range []struct {
-		active bool
-		name   string
-	}{
-		{s.Required, " required"},
-		{tag == "input" && s.Type == "checkbox" && (len(field.values) != 0 || field.initial != ""), " checked"},
-		{(tag == "select" || (tag == "input" && s.Type == "file")) && s.Multiple, " multiple"},
-		{field.cell != nil && field.cell.focus, " autofocus"},
-	} {
-		if attr.active {
-			if _, err := io.WriteString(w, attr.name); err != nil {
-				return err
-			}
-		}
-	}
 	return nil
 }
-
-type formAttribute struct{ name, value string }
 
 // FormTextarea finishes a textarea opening tag and writes its escaped value.
 // HTML consumes the first newline after the opening tag.

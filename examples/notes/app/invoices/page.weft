@@ -85,7 +85,7 @@ component Page(data Data, form FormState) {
 		<ul id="invoices-list">
 			for _, inv := range data.Invoices {
 				<li>
-					<strong>{inv.Customer}</strong>
+					<a href={Path.InvoicesByID(inv.ID)}><strong>{inv.Customer}</strong></a>
 					<ul>
 						for _, line := range inv.Lines {
 							<li>

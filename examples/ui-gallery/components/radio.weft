@@ -1,0 +1,12 @@
+package components
+
+import "github.com/weftwood/weftwood/render"
+
+// Radio is one choice of a field. Put those of a field in a <fieldset> with a
+// <legend>, and a FieldError after them.
+component Radio(Field render.FormField, Value string, Disabled bool) {
+	<label class="ui-choice">
+		<input class="ui-radio" type="radio" weft:field={Field} value={Value} disabled={Disabled}>
+		<span>{children}</span>
+	</label>
+}

@@ -37,6 +37,13 @@ not be sent.
   on an `<img>` or a `<source>` takes a `[]render.ImageSource` from Go, so that a phone can load
   a smaller file. Your app makes the files. In an island, put the picture in a server component
   and call it with `<server:Name .../>`.
+- [Radio buttons, groups of checkboxes and hidden fields](docs/routing.md#choices-and-hidden-fields)
+  take `weft:field`, also in rows: `<input type="radio" weft:field={form.Fields.Ticket} value="day">`,
+  `<input type="checkbox" weft:field={form.Fields.Days} value={day.ID}>` for a `[]string`, and
+  `<input type="hidden" weft:field={row.ID}>`. Visitors can change hidden values, so check in the
+  action that a record belongs to the user. `form.Fields.Days.Name()` is the name of a field, for
+  controls that you write yourself.
+- The UI kit has a [Radio](docs/ui.md#typed-form-fields) component: `weft add radio`.
 
 **Fixed**
 

@@ -70,6 +70,8 @@ component ThemePreview(ID, Title string) {
 				<Checkbox ID={ID + "-digest"} Name="digest" Checked>Weekly digest</Checkbox>
 				<Switch ID={ID + "-updates"} Name="updates" Checked>Product updates</Switch>
 			</div>
+			<PreviewPlans Legend="Plan" Field={previewField(ID, ID+"-plan", "team")} />
+			<PreviewPlans Legend="Next plan" Field={missingField(ID, ID+"-next-plan", "Choose a plan.")} />
 			<div class="gallery-actions">
 				<Button>Save</Button>
 				<Button Variant="secondary">Secondary</Button>
@@ -104,6 +106,18 @@ component ThemePreview(ID, Title string) {
 	</section>
 }
 
+component PreviewPlans(Legend string, Field render.FormField) {
+	<fieldset class="gallery-field">
+		<legend class="ui-label">{Legend}</legend>
+		<div class="gallery-choices">
+			<Radio Field={Field} Value="solo">Solo</Radio>
+			<Radio Field={Field} Value="team">Team</Radio>
+			<Radio Field={Field} Value="company" Disabled>Company</Radio>
+		</div>
+		<FieldError Field={Field} />
+	</fieldset>
+}
+
 var languages = []SelectOption{{"en", "English"}, {"fr", "Français"}, {"ja", "日本語"}}
 
 // KnownLanguage reports whether the form offers a language.
@@ -115,6 +129,10 @@ var galleryAssignees = []string{"Ava", "Mateo", "Maya", "美咲"}
 
 func previewField(id, name, value string) render.FormField {
 	return render.InitialFormField(&render.FormFieldSpec{ID: id + "-" + name, Name: name}, value)
+}
+
+func missingField(id, name, message string) render.FormField {
+	return render.NewFormField(&render.FormFieldSpec{ID: id + "-" + name, Name: name, Required: true}, nil, message)
 }
 
 func preferenceState(checked bool) string {

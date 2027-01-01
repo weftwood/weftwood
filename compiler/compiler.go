@@ -84,6 +84,10 @@ func compile(filename string, src []byte, siblings packageReader) (Output, []Dia
 	if p.failed() {
 		return Output{}, p.diagnostics
 	}
+	p.planChoices(program, forms)
+	if p.failed() {
+		return Output{}, p.diagnostics
+	}
 	calc := p.planCalc(&program, siblings, forms, "")
 	if p.failed() {
 		return Output{}, p.diagnostics
@@ -232,6 +236,7 @@ type control struct {
 	key     *fragment
 	prelude *islandDecl
 	rows    *rowsLoop // set by planRows
+	choices *rowsLoop // set by planChoices, for a loop whose rows need a check
 }
 
 // awaitNode is an await block, or a live block, which has only a body.

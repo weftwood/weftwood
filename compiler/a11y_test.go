@@ -47,6 +47,9 @@ var accessibilityWarnings = []accessibilityCase{
 	{"server", `<Card><form><«input» name="q"></form></Card>`, nameWarning, ""},
 	{"server", "<table><tbody>\nfor _, item := range items {\n<tr><td>{item}</td><td><«input» type=\"checkbox\" name=\"pick\" value={item}></td></tr>\n}\n</tbody></table>", nameWarning, ""},
 	{"page", `<div><«input» name="q"></div>`, nameWarning, ""},
+	{"server", `<form><«input» type="radio" weft:field={field} value="a"></form>`, nameWarning, "<input> has no label"},
+	{"server", `<form><«input» type="checkbox" weft:field={field} value="a"></form>`, nameWarning, "<input> has no label"},
+	{"page", `<div><label for="«a»">A</label><label>B <input type="radio" weft:field={field} value="b"></label></div>`, idWarning, "labels nothing"},
 	{"page", `<div><label for="a">A</label><input id="a"><«input» id="b"></div>`, nameWarning, ""},
 	{"page", "<div>\nif ok {\n<«input» id=\"b\">\n}\n</div>", nameWarning, ""},
 	{"island", `<form><«input» value={text} on:input={edit}></form>`, nameWarning, ""},
@@ -155,6 +158,8 @@ var accessibilitySilent = []accessibilityCase{
 	{kind: "server", markup: `<form><input name="website" class="trap" tabindex="-1"><input type="file" class="picker" name="f"></form>`},
 	{kind: "server", markup: `<form><div class="hidden"><input name="website"></div><input hidden><input style="display:none"></form>`},
 	{kind: "server", markup: `<form><my-field><input name="q"></my-field></form>`},
+	{kind: "server", markup: `<form><input type="hidden" weft:field={field}><label><input type="radio" weft:field={field} value="a"> A</label><input type="checkbox" weft:field={field} value="b" aria-label="B"></form>`},
+	{kind: "server", markup: `<form><label for={name}>A</label><input type="radio" weft:field={field} value="a" id={name}></form>`},
 	{kind: "page", markup: "package p\nimport \"github.com/weftwood/weftwood/render\"\ncomponent Page(field render.FormField) {\n<form><label for={field.ID()}>A</label><input weft:field={field}><label for=\"b\">B</label><input id=\"b\"></form>\n}"},
 	{kind: "island", markup: `<div><input value={text} on:input={edit}></div>`},
 	{kind: "server", markup: `<iframe src="/map" title="Map"></iframe><iframe src="/map" title={name}></iframe><iframe src="/a" aria-hidden="true" tabindex="-1"></iframe><iframe src="/a" hidden></iframe>`},
@@ -226,7 +231,7 @@ const remove = (row: string) => rows.update(all => all.filter(r => r !== row))
 </script>
 ` + c.markup + "\n}\n"
 	}
-	return "package p\ncomponent Page(ok bool, name string, items []string, later route.Later[string]) {\n" + c.markup + "\n}\n"
+	return "package p\ncomponent Page(ok bool, name string, field render.FormField, items []string, later route.Later[string]) {\n" + c.markup + "\n}\n"
 }
 
 // check compiles src and returns the diagnostics.

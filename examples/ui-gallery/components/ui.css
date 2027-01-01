@@ -353,6 +353,30 @@
   .ui-checkbox:is(:checked, :indeterminate)::before { opacity: 1; }
   .ui-checkbox:indeterminate::before { clip-path: inset(40% 5%); }
 
+  .ui-radio {
+    display: inline-grid;
+    place-content: center;
+    inline-size: 1rem;
+    block-size: 1rem;
+    border: 1px solid var(--ui-input);
+    border-radius: 50%;
+    background: var(--ui-card);
+  }
+
+  .ui-radio::before {
+    content: "";
+    inline-size: .375rem;
+    block-size: .375rem;
+    border-radius: 50%;
+    background: var(--ui-primary-foreground);
+    opacity: 0;
+  }
+
+  .ui-choice:hover .ui-radio:enabled:not(:checked) { border-color: var(--ui-muted-foreground); }
+  .ui-radio:checked { border-color: var(--ui-primary); background: var(--ui-primary); }
+  .ui-radio:checked::before { opacity: 1; }
+  .ui-choice .ui-radio[aria-invalid="true"]:not(:checked) { border-color: var(--ui-destructive); }
+
   .ui-switch {
     display: inline-flex;
     align-items: center;

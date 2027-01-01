@@ -69,6 +69,7 @@ var builtin = registry{version, ui.Source, map[string]component{
 	"card":         {files: []string{"card.weft"}, deps: []string{"theme"}},
 	"badge":        {files: []string{"badge.weft"}, deps: []string{"theme"}},
 	"checkbox":     {files: []string{"checkbox.weft"}, deps: []string{"theme"}},
+	"radio":        {files: []string{"radio.weft"}, deps: []string{"field-error"}},
 	"switch":       {files: []string{"switch.weft"}, deps: []string{"theme"}},
 	"dialog":       {files: []string{"dialog.weft"}, deps: []string{"theme"}},
 	"menu":         {files: []string{"menu.weft"}, deps: []string{"theme"}},

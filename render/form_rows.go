@@ -1,7 +1,9 @@
 package render
 
 import (
+	"fmt"
 	"io"
+	"reflect"
 	"strconv"
 )
 
@@ -51,26 +53,102 @@ func (l FormRows) ErrorID() string {
 // names and IDs that they have in that row. The first one can get the focus.
 func (l FormRows) Row(index int, fields ...*FormField) FormRow {
 	number := strconv.Itoa(index)
+	state := &rowState{cells: make([]formCell, len(fields)), focus: -1}
+	if index == l.focus {
+		state.focus = 0
+	}
 	for i, f := range fields {
-		f.cell = &formCell{
+		f.cell = &state.cells[i]
+		*f.cell = formCell{
 			name:  l.spec.Name + "." + number + "." + f.spec.Name,
 			id:    f.spec.ID + "-" + number,
-			focus: i == 0 && index == l.focus,
+			row:   state,
+			index: i,
 		}
 	}
-	return FormRow{l, index}
+	return FormRow{l, index, state}
 }
 
 // FormRow is one row of a form, for weft:remove={...}.
 type FormRow struct {
 	list  FormRows
 	index int
+	state *rowState
+}
+
+// rowState is what the controls of a row say about it while they are written.
+type rowState struct {
+	cells  []formCell
+	focus  int  // the cell that gets the focus, or -1
+	choice bool // it has a radio button, or a checkbox with a value
+	sent   bool // it has a control that browsers always send
 }
 
 type formCell struct {
 	name, id string
-	focus    bool
+	row      *rowState
+	index    int
+	hidden   bool
+	written  bool
+	first    *string // the value of the first radio button or checkbox
 }
+
+// takesFocus reports whether a control that is written now gets the focus.
+func (c *formCell) takesFocus() bool {
+	c.written = true
+	return c.row.focus == c.index
+}
+
+// hide leaves the focus to the next field, as a hidden one cannot have it.
+func (c *formCell) hide() {
+	c.hidden = true
+	if c.row.focus != c.index {
+		return
+	}
+	c.row.focus = -1
+	for i, next := range c.row.cells {
+		if !next.hidden && !next.written {
+			c.row.focus = i
+			return
+		}
+	}
+}
+
+// HideRowFields says which fields of a row are hidden before the row is written, so
+// that one before them can get the focus. It is for generated code only.
+func HideRowFields(fields ...any) {
+	for _, field := range fields {
+		if f, ok := field.(FormField); ok && f.cell != nil {
+			f.cell.hide()
+		}
+	}
+}
+
+var rowType = reflect.TypeFor[row]()
+
+// CheckRows returns an error if browsers send nothing for one of the rows when nothing
+// is chosen in it, because the server would then lose the row. It is for generated code
+// only, which calls it after the rows are written.
+func CheckRows(rows any) error {
+	v := reflect.ValueOf(rows)
+	if v.Kind() != reflect.Slice || !v.Type().Elem().Implements(rowType) {
+		return nil // not the rows of a form
+	}
+	for i := range v.Len() {
+		r, ok := v.Index(i).Addr().Interface().(row)
+		if !ok {
+			return nil
+		}
+		if f := r.formRow(); f.state != nil && f.state.choice && !f.state.sent {
+			return fmt.Errorf("render: a row of %q has only radio buttons and checkboxes; %s", f.list.spec.Name, LostRow)
+		}
+	}
+	return nil
+}
+
+// LostRow says what is wrong with a row that has only choices.
+const LostRow = "browsers send nothing for those without a choice, and the row would be lost; " +
+	"add a field that is always sent, such as <input type=\"hidden\" weft:field={row.ID}>"
 
 func (l FormRows) formRows() FormRows { return l }
 func (r FormRow) formRow() FormRow    { return r }

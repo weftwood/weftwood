@@ -538,7 +538,8 @@ when you build the page.
 | `route.File` and `[]route.File` | `accept:"image/png,image/jpeg"` (MIME types or wildcards such as `image/*`), `maxsize:"5MB"` (`B`, `KB`, `MB`, `GB`, `KiB`, `MiB`, `GiB`) |
 
 A checkbox uses `bool`. Absence means false. A `[]string` accepts repeated
-keys, and a generated select for it sets `multiple`. Repeated scalar values
+keys, from a select, which then gets `multiple`, or from
+[a group of checkboxes](#choices-and-hidden-fields). Repeated scalar values
 are field errors and unknown fields are ignored. Empty optional numeric
 pointers stay nil. Custom text types implement `encoding.TextUnmarshaler`.
 Implement `encoding.TextMarshaler` to format their initial control values.
@@ -701,6 +702,86 @@ multipart retains at most 256 KiB of text field names and values. Limits return
 413 without reading the rest of the body into memory, malformed bodies return
 400, and unsupported content types return 415.
 
+### Choices and hidden fields
+
+Radio buttons, groups of checkboxes and hidden fields take `weft:field` beside a `type`:
+
+```go
+type Form struct {
+    Ticket string   `required:"true" pattern:"day|week"`
+    Days   []string
+    Event  string   `required:"true"`
+}
+
+component Page(data Data, form FormState) {
+    <Booking days={data.Days} form={form.WithInitial(Form{Event: data.EventID})} />
+}
+
+component Booking(days []Day, form FormState) {
+    <form method="post" action={form.URL}>
+        if form.Error != "" {
+            <p role="alert">{form.Error}</p>
+        }
+        <input type="hidden" weft:field={form.Fields.Event}>
+        if form.Fields.Event.Error() != "" {
+            <p id={form.Fields.Event.ErrorID()} role="alert">{form.Fields.Event.Error()}</p>
+        }
+        <fieldset>
+            <legend>Ticket</legend>
+            <label><input type="radio" weft:field={form.Fields.Ticket} value="day"> One day</label>
+            <label><input type="radio" weft:field={form.Fields.Ticket} value="week"> The week</label>
+            if form.Fields.Ticket.Error() != "" {
+                <p id={form.Fields.Ticket.ErrorID()} role="alert">{form.Fields.Ticket.Error()}</p>
+            }
+        </fieldset>
+        <fieldset>
+            <legend>Days</legend>
+            for _, day := range days {
+                <label><input type="checkbox" weft:field={form.Fields.Days} value={day.ID}> {day.Name}</label>
+            }
+            if form.Fields.Days.Error() != "" {
+                <p id={form.Fields.Days.ErrorID()} role="alert">{form.Fields.Days.Error()}</p>
+            }
+        </fieldset>
+        <button type="submit">Book</button>
+    </form>
+}
+```
+
+- Put each group in a `<fieldset>`. Its `<legend>` is the question, which screen readers say
+  with each choice. Each choice needs a `<label>` around it.
+- Show the error once, in the `<fieldset>` after the choices. Every radio button and checkbox
+  of the group points to it.
+- A **radio button** needs a `value`. It is checked if the field has this value, and one with
+  `value=""` is checked if the field is empty. The field can be text, a number or a time, but
+  not a `bool` or a `[]string`.
+- A **checkbox with a `value`** is for a `[]string`. A checkbox for a `bool` needs no `type`
+  and no `value`: `<input weft:field={form.Fields.News}>`.
+- Radio buttons and checkboxes with a `value` get no `id`, as several would have the same one.
+  Write your own if you need it.
+- A **hidden field** gets its value from the form, so set it with `form.WithInitial`, as above. People
+  cannot see or correct it: show its error where it is, and write a message that says
+  what to do. A field that is a password or `secret:"true"` cannot be hidden, as its value would
+  be in the page.
+- `form.Fields.Days.Name()` is the name of a field, for controls that you write yourself. For
+  example, a hidden input for each value of a `[]string`:
+  `<input type="hidden" name={form.Fields.Days.Name()} value={day.ID}>`.
+
+**Visitors can change every value, also hidden ones and the values of choices.** Check in the
+action that the value is one that you offered, and that a record with a hidden ID belongs to the
+user. A `pattern` such as `day|week` checks a fixed list of choices.
+
+Rows can have them too. Each [row](#forms-with-many-rows) is a group of its own, and a hidden ID
+says which record a row is:
+
+```go
+<input type="hidden" weft:field={row.ID}>
+```
+
+A new row has an empty ID. The action must check that each other ID belongs to what the user
+edits, and that none comes twice. The page that
+[edits an invoice](../examples/notes/app/invoices/[id]/page.weft) in the notes example does this.
+
 ### Forms with many rows
 
 An invoice has lines, and a survey has questions. Give the form a slice of a struct,
@@ -796,8 +877,9 @@ page, without gaps.
 
 Declare the struct of a row in the same file as the form. Its fields take the same types and
 tags as those of a form, but no files and no further rows. It needs one field that is not a
-checkbox or a `[]string`, because browsers send nothing for those when they are empty. Give
-each button its own text, such as "Remove line 2", so that a screen reader can tell them
+checkbox or a `[]string`, because browsers send nothing for those when they are empty. The same
+goes for radio buttons without a choice. If a row has only such fields, add a hidden one, such
+as the ID of the row. Give each button its own text, such as "Remove line 2", so that a screen reader can tell them
 apart. The [notes example](../examples/notes/app/invoices/page.weft) has a complete page.
 
 ### Totals while people type
