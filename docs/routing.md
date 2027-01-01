@@ -133,7 +133,11 @@ The generator gives the required component, its generated props, `Params`,
 `Data`, `load`, and `metadata` a file-specific Go name. The required component
 is `Page`, `Layout`, `NotFound`, or `Error` according to the filename. Other
 top-level declarations, including helper components and island DTOs, share
-the routes package namespace. Avoid name collisions across route files.
+the routes package namespace. If two or more route files declare the same name, each
+of them has its own, so two pages can each have a helper `levelLabel`. No other file can
+then use that name: to share a helper, declare it once, in one route file or in a `.go`
+file. A name that a route file and a `.go` file both declare is still an error, and so is
+a type that a struct embeds and another route file also declares.
 
 ## Values in the address
 

@@ -34,7 +34,8 @@ func (f *parsedRoute) scoped(src *routeSource) []string {
 	if src.kind == handlerRoute {
 		return append([]string{"Params", "Data"}, src.methods...)
 	}
-	names := []string{"Params", "Data", "load", "metadata", f.component.name.text, f.component.name.text + "Props"}
+	component := src.kind.component()
+	names := []string{"Params", "Data", "load", "metadata", component, component + "Props"}
 	if src.query {
 		names = append(names, "Query")
 	}
@@ -64,7 +65,7 @@ func parseRoute(src *routeSource, pkg string, input []byte) *parsedRoute {
 	p.fileID = sourceFileID(src.path, src.rel)
 	p.islandPrefix = src.prefix() + "_"
 	program := p.parse()
-	route := &parsedRoute{parser: p}
+	route := &parsedRoute{parser: p, program: program}
 	if p.failed() {
 		return route
 	}
@@ -96,7 +97,6 @@ func parseRoute(src *routeSource, pkg string, input []byte) *parsedRoute {
 
 	if src.kind == handlerRoute {
 		parseHandlers(p, src, file, pos, program)
-		route.program = program
 		return route
 	}
 
@@ -170,15 +170,20 @@ func parseRoute(src *routeSource, pkg string, input []byte) *parsedRoute {
 		p.span(prop.name, routeComponentError,
 			"invalid route prop %q; use params Params, data Data with a loader, query Query in a page, head render.Children in the root layout, or a declared action's form state", prop.name.text)
 	}
-	route.program, route.component, route.load, route.meta = program, c, load, meta
+	route.component, route.load, route.meta = c, load, meta
 	return route
 }
 
 // compileRoute compiles a route file. Without forms, it does not check that the shared
 // forms of the page exist.
 func compileRoute(src *routeSource, root, pkg string, input []byte, forms *formPackages) (Output, []Diagnostic) {
-	route := parseRoute(src, pkg, input)
+	return parseRoute(src, pkg, input).compile(src, root, forms)
+}
+
+func (route *parsedRoute) compile(src *routeSource, root string, forms *formPackages) (Output, []Diagnostic) {
 	p, program := route.parser, route.program
+	p.private = src.private
+	route.checkPrivate(src)
 	if !p.failed() && forms != nil {
 		p.read = forms.read // an editor has files that are not saved
 		forms.check(route, src.actions)
@@ -216,7 +221,7 @@ func compileRoute(src *routeSource, root, pkg string, input []byte, forms *formP
 	goImports, adapter := route.adapter(src)
 	output, literals, prefix, err := generateWith(*p, program, goImports, adapter)
 	if err == nil {
-		output, err = scopeRoute(output, src.prefix(), route.scoped(src))
+		output, err = scopeRoute(output, src.scopes(route), p.literalTypes(src, root))
 	}
 	if err != nil {
 		p.error(0, goSyntaxError, "cannot generate route Go: %v", err)
@@ -400,33 +405,51 @@ func writeRouteParams(b *strings.Builder, src *routeSource, prefix string) {
 	b.WriteString("}\n")
 }
 
-func scopeRoute(src []byte, prefix string, names []string) ([]byte, error) {
-	at, err := scopedNames(src, names)
+func scopeRoute(src []byte, prefixes map[string]string, literals literalTypes) ([]byte, error) {
+	names, err := scopedNames(src, prefixes, literals)
 	if err != nil {
 		return nil, err
 	}
 	var out bytes.Buffer
 	from := 0
-	for _, at := range at {
-		out.Write(src[from:at])
-		out.WriteString(prefix)
-		from = at
+	for _, name := range names {
+		out.Write(src[from:name.at])
+		out.WriteString(name.text)
+		from = name.at
 	}
 	out.Write(src[from:])
-	return format.Source(out.Bytes())
+	code, err := format.Source(out.Bytes())
+	// gofmt puts the body of a function on lines of its own if a name makes the line too
+	// long. Errors in the function would then have other lines than in the .weft file.
+	private := slices.ContainsFunc(names, func(name fragment) bool { return strings.HasSuffix(name.text, "_") })
+	if err == nil && private && bytes.Count(code, []byte("\n")) != bytes.Count(out.Bytes(), []byte("\n")) {
+		return out.Bytes(), nil
+	}
+	return code, err
 }
 
-// scopedNames returns where a Go file refers to its own declarations of names.
-func scopedNames(src []byte, names []string) ([]int, error) {
+// literalTypes returns the files and packages that the types of literals can come from.
+type literalTypes func(*token.FileSet) ([]*ast.File, types.Importer)
+
+// scopedNames returns the prefixes for the places where a Go file refers to its own
+// declarations of names, in order.
+func scopedNames(src []byte, prefixes map[string]string, literalTypes literalTypes) ([]fragment, error) {
 	fs := token.NewFileSet()
 	f, err := goparser.ParseFile(fs, "", src, goparser.ParseComments)
 	if err != nil {
 		return nil, err
 	}
-	objects := make(map[*ast.Object]bool)
-	for _, name := range names {
+	objects := make(map[*ast.Object]string)
+	for name, prefix := range prefixes {
 		if obj := f.Scope.Lookup(name); obj != nil {
-			objects[obj] = true
+			objects[obj] = prefix
+		}
+	}
+	// A second declaration in the same file has an object of its own. It must have the
+	// same name as the first, so that Go reports it.
+	for _, id := range topLevel(f) {
+		if prefix := prefixes[id.Name]; strings.HasSuffix(prefix, "_") && id.Obj != nil {
+			objects[id.Obj] = prefix
 		}
 	}
 
@@ -438,7 +461,7 @@ func scopedNames(src []byte, names []string) ([]int, error) {
 		if lit, ok := n.(*ast.CompositeLit); ok {
 			for _, item := range lit.Elts {
 				if kv, ok := item.(*ast.KeyValueExpr); ok {
-					if id, ok := kv.Key.(*ast.Ident); ok && objects[id.Obj] {
+					if id, ok := kv.Key.(*ast.Ident); ok && objects[id.Obj] != "" {
 						literals[id] = lit
 					}
 				}
@@ -450,11 +473,16 @@ func scopedNames(src []byte, names []string) ([]int, error) {
 	if len(literals) != 0 {
 		info.Types = make(map[ast.Expr]types.TypeAndValue)
 		cfg := types.Config{Error: func(error) {}}
-		_, _ = cfg.Check(f.Name.Name, fs, []*ast.File{f}, &info)
+		files := []*ast.File{f}
+		if literalTypes != nil {
+			others, imp := literalTypes(fs)
+			files, cfg.Importer = append(files, others...), imp
+		}
+		_, _ = cfg.Check(f.Name.Name, fs, files, &info)
 	}
-	var found []int
+	var found []fragment
 	ast.Inspect(f, func(n ast.Node) bool {
-		if id, ok := n.(*ast.Ident); ok && objects[id.Obj] {
+		if id, ok := n.(*ast.Ident); ok && objects[id.Obj] != "" {
 			if lit, ok := literals[id]; ok {
 				if typ := info.TypeOf(lit); typ == nil || typ == types.Typ[types.Invalid] { // of another package
 					switch lit.Type.(type) {
@@ -462,15 +490,20 @@ func scopedNames(src []byte, names []string) ([]int, error) {
 					default:
 						return true
 					}
-				} else if _, field := typ.Underlying().(*types.Struct); field {
-					return true
+				} else {
+					if pointer, ok := typ.Underlying().(*types.Pointer); ok { // {...} in []*T{{...}}
+						typ = pointer.Elem()
+					}
+					if _, field := typ.Underlying().(*types.Struct); field {
+						return true
+					}
 				}
 			}
-			found = append(found, fs.PositionFor(id.Pos(), false).Offset)
+			found = append(found, fragment{objects[id.Obj], fs.PositionFor(id.Pos(), false).Offset})
 		}
 		return true
 	})
-	slices.Sort(found)
+	slices.SortFunc(found, func(a, b fragment) int { return a.at - b.at })
 	return found, nil
 }
 

@@ -102,12 +102,22 @@ func componentProps(obj types.Object) *types.Struct {
 	if !ok || sig.Params().Len() < 3 {
 		return nil
 	}
-	named := obj.Pkg().Scope().Lookup(obj.Name() + "Props")
+	named := propsOf(obj)
 	if named == nil || !types.Identical(named.Type(), sig.Params().At(1).Type()) {
 		return nil
 	}
 	props, _ := named.Type().Underlying().(*types.Struct)
 	return props
+}
+
+// propsOf returns the type with the name of a component's props, or nil.
+func propsOf(obj types.Object) types.Object {
+	scope := obj.Pkg().Scope()
+	if named := scope.Lookup(obj.Name() + "Props"); named != nil {
+		return named
+	}
+	// An island can be private to its file while the type is for all files.
+	return scope.Lookup(compiler.SourceNames(obj.Name()) + "Props")
 }
 
 var goroot = sync.OnceValue(func() string {
@@ -359,7 +369,9 @@ func (c *checked) tagCompletions(path string, tag tagContext, offset int, replac
 		if !qualified {
 			obj := c.types.Scope().Lookup(qualifier)
 			if f := c.file(path); obj == nil && f != nil {
-				obj = c.types.Scope().Lookup(f.Scope + qualifier)
+				if obj = c.types.Scope().Lookup(f.Scope + qualifier); obj == nil {
+					obj = c.types.Scope().Lookup(f.Scope + "_" + qualifier)
+				}
 			}
 			return obj
 		}
@@ -388,12 +400,18 @@ func (c *checked) tagCompletions(path string, tag tagContext, offset int, replac
 		}
 		return items
 	}
+	private := "" // prefix of the components that only this file has
+	if f := c.file(path); f.Scope != "" {
+		private = f.Scope + "_"
+	}
 	add := func(s *types.Scope, prefix string) {
 		for _, n := range s.Names() {
 			obj := s.Lookup(n)
-			if props := componentProps(obj); props != nil && obj.Exported() {
-				items = append(items, completionItem{Label: prefix + n, Kind: completeClass,
-					Detail: c.signature(obj, props), Edit: &textEdit{replace, prefix + n}})
+			private := private != "" && strings.HasPrefix(n, private)
+			if props := componentProps(obj); props != nil && (obj.Exported() || private) {
+				label := prefix + c.sourceName(path, n)
+				items = append(items, completionItem{Label: label, Kind: completeClass,
+					Detail: c.signature(obj, props), Edit: &textEdit{replace, label}})
 			}
 		}
 	}
@@ -531,14 +549,13 @@ func (c *checked) names(path string, at int) []completionItem {
 	if id == nil {
 		return nil
 	}
-	own := c.file(path).Scope
 	var items []completionItem
 	seen := make(map[string]bool)
 	for scope := c.types.Scope().Innermost(id.Pos()); scope != nil; scope = scope.Parent() {
 		for _, name := range scope.Names() {
 			obj := scope.Lookup(name)
 			local := scope != c.types.Scope() && scope != types.Universe && scope.Parent() != c.types.Scope()
-			label := strings.TrimPrefix(name, own)
+			label := c.sourceName(path, name)
 			if seen[label] || strings.HasPrefix(label, "__weft") || strings.HasPrefix(label, "weftRoute") ||
 				name == "weftPaths" || name == "weftActions" || name == placeholder || local && obj.Pos() > id.Pos() {
 				continue

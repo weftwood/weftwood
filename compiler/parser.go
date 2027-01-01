@@ -24,7 +24,8 @@ type parser struct {
 	inLive       bool
 	styles       []string // CSS variables of style:--name={...}
 	forms        []string // parameters of the component with the state of a form
-	masked       []byte
+	masked       []byte   // the Go code, with spaces for the components
+	draft        []byte   // the same, also if it has syntax errors
 	packageName  string
 	lineName     string
 	fileID       string
@@ -32,7 +33,8 @@ type parser struct {
 	diagnostics  []Diagnostic
 	read         func(path string) ([]byte, error) // other files of the module; nil reads the disk
 	refs         *references
-	emptyLists   []fragment // types of the states of islands that start as []T{}
+	private      map[string]bool // see routeSource
+	emptyLists   []fragment      // types of the states of islands that start as []T{}
 }
 
 func (p *parser) position(at int) token.Position {
@@ -114,6 +116,7 @@ func (p *parser) parse() program {
 		}
 		maskRegion(masked[begin:p.i])
 	}
+	p.draft = masked
 	fs := token.NewFileSet()
 	f, err := goparser.ParseFile(fs, "", masked, goparser.AllErrors|goparser.SkipObjectResolution)
 	if err != nil {

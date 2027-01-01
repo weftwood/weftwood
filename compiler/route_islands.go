@@ -114,7 +114,13 @@ func newIslandGraph(root string, compiled compileCache) (*islandGraph, error) {
 }
 
 func (g *islandGraph) addRoute(src *routeSource, out Output) error {
-	file := &islandFile{path: src.path, hasAwait: out.hasAwait, hasLive: out.hasLive, hasRows: out.hasRows, calc: out.calc, hasCurrent: out.hasCurrent, styles: out.styles, pause: out.pause, calls: out.calls, islands: out.islands, prefix: src.prefix() + "_"}
+	file := &islandFile{path: src.path, hasAwait: out.hasAwait, hasLive: out.hasLive, hasRows: out.hasRows, calc: out.calc, hasCurrent: out.hasCurrent, styles: out.styles, pause: out.pause, prefix: src.privatePrefix(), calls: make(map[string][]serverCall)}
+	for _, name := range out.islands {
+		file.islands = append(file.islands, src.goName(name))
+	}
+	for name, calls := range out.calls {
+		file.calls[src.goName(name)] = calls
+	}
 	if out.Client != nil {
 		client, err := filepath.Abs(src.clientFile())
 		if err != nil {
@@ -628,7 +634,7 @@ func importIslands(src *routeSource, client []byte, modules islandModules) ([]by
 		}
 		fmt.Fprintf(&imports, "__weftLazy(() => import(%q)", rel)
 		for _, name := range file.islands {
-			fmt.Fprintf(&imports, ", %q", file.prefix+name)
+			fmt.Fprintf(&imports, ", %q", file.prefix+strings.TrimPrefix(name, file.prefix))
 		}
 		imports.WriteString(");\n")
 	}

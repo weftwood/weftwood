@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/weftwood/weftwood/compiler"
 )
 
 const eventHistory = 64
@@ -32,7 +34,7 @@ type failure struct {
 var sourceLocation = regexp.MustCompile(`^(.+?):([0-9]+)(?::([0-9]+))?: (.*)$`)
 
 func buildFailure(stage string, err error, log string) failure {
-	log = strings.TrimSpace(log + "\n" + err.Error())
+	log = compiler.SourceNames(strings.TrimSpace(log + "\n" + err.Error()))
 	result := failure{Log: log}
 	for line := range strings.SplitSeq(log, "\n") {
 		match := sourceLocation.FindStringSubmatch(line)
@@ -48,7 +50,7 @@ func buildFailure(stage string, err error, log string) failure {
 		result.Diagnostics = append(result.Diagnostics, diagnostic{code, match[1], row, col, message})
 	}
 	if len(result.Diagnostics) == 0 {
-		result.Diagnostics = []diagnostic{{Code: stage, Message: err.Error()}}
+		result.Diagnostics = []diagnostic{{Code: stage, Message: compiler.SourceNames(err.Error())}}
 	}
 	return result
 }

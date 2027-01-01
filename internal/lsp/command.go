@@ -207,7 +207,7 @@ func goOutput(out, dir string, over overlay, packages map[string]string) []compi
 			}
 			continue
 		}
-		d := compiler.Diagnostic{File: m[1], Code: goError, Severity: "error", Message: explain(m[4])}
+		d := compiler.Diagnostic{File: m[1], Code: goError, Severity: "error", Message: explain(compiler.SourceNames(m[4]))}
 		d.Line, _ = strconv.Atoi(m[2])
 		d.Column, _ = strconv.Atoi(m[3])
 		if !filepath.IsAbs(d.File) {

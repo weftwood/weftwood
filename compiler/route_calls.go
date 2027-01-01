@@ -83,9 +83,10 @@ func reachableCalls(start *islandFile, prefix string, files map[*islandFile]bool
 			queue = append(queue, at)
 		}
 	}
-	// Other route files cannot use these names, so the rest is for them.
+	// Other route files cannot use these names, so the rest is for them. A private
+	// helper counts only if one of these uses it.
 	for name := range start.read() {
-		if strings.HasPrefix(name, prefix) {
+		if strings.HasPrefix(name, prefix) && !strings.HasPrefix(name, start.prefix) {
 			add(declPlace{start, name})
 		}
 	}

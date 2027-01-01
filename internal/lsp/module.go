@@ -532,8 +532,8 @@ func (f *goFile) lines() *text {
 
 // short is the name that the file itself uses.
 func (f *goFile) short(name string) string {
-	if f.names != nil && f.names.Scope != "" {
-		return strings.TrimPrefix(name, f.names.Scope)
+	if f.names != nil {
+		return ownName(name, f.names.Scope)
 	}
 	return name
 }

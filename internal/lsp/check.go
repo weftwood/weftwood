@@ -8,9 +8,11 @@ import (
 	"go/build"
 	"go/importer"
 	"go/parser"
+	"go/scanner"
 	"go/token"
 	"go/types"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -89,6 +91,7 @@ func check(pkg *compiler.Package, read func(string) ([]byte, error), good map[st
 		}
 		if code := good[f.Path]; code != nil {
 			sources[f.GoPath] = code
+			complete = complete && (f.Go != nil || samePrivate(code, &f))
 		} else {
 			complete = false
 		}
@@ -262,10 +265,40 @@ func (c *checked) generated(n ast.Node) bool {
 func abs(n int) int { return max(n, -n) }
 
 func (c *checked) sourceName(path, name string) string {
-	if f := c.file(path); f != nil && f.Scope != "" {
-		return strings.TrimPrefix(name, f.Scope)
+	if f := c.file(path); f != nil {
+		return ownName(name, f.Scope)
 	}
 	return name
+}
+
+// ownName is what a route file calls a name that it keeps to itself.
+func ownName(name, scope string) string {
+	if rest, ok := strings.CutPrefix(name, scope); ok && scope != "" {
+		return strings.TrimPrefix(rest, "_")
+	}
+	return name
+}
+
+// samePrivate reports whether the Go of a route file has the private names that the
+// file has now. With others, it does not fit the Go of the other files.
+func samePrivate(code []byte, f *compiler.File) bool {
+	if f.Scope == "" {
+		return true
+	}
+	found := make(map[string]bool)
+	var s scanner.Scanner
+	fset := token.NewFileSet()
+	s.Init(fset.AddFile("", -1, len(code)), code, nil, 0)
+	for {
+		_, tok, name := s.Scan()
+		if tok == token.EOF {
+			break
+		}
+		if name, ok := strings.CutPrefix(name, f.Scope+"_"); ok && tok == token.IDENT {
+			found[name] = true
+		}
+	}
+	return slices.Equal(slices.Sorted(maps.Keys(found)), f.Private)
 }
 
 // place finds pos in a .weft file. It is exact for names, and for other text that
@@ -330,7 +363,10 @@ func (c *checked) diagnostics() map[string][]diagnostic {
 		}
 	}
 	for _, d := range c.Diagnostics {
-		convert(d)
+		// A Go file is not in the next list, so its errors would stay forever.
+		if !strings.HasSuffix(d.File, ".go") {
+			convert(d)
+		}
 	}
 	for _, d := range c.goErrors() {
 		convert(d)
@@ -440,14 +476,7 @@ func explain(msg string) string {
 }
 
 // clean removes the names that only generated code uses.
-func (c *checked) clean(s string) string {
-	for _, f := range c.Files {
-		if f.Scope != "" {
-			s = strings.ReplaceAll(s, f.Scope, "")
-		}
-	}
-	return s
-}
+func (c *checked) clean(s string) string { return compiler.SourceNames(s) }
 
 func (c *checked) describe(obj types.Object) string {
 	s := types.ObjectString(obj, func(p *types.Package) string {

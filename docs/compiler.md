@@ -577,6 +577,7 @@ diagnostic on stderr. Filesystem and staleness messages still use plain text.
 | WEFT0035 | Warning | The app has live blocks, but no control to pause them |
 | WEFT0036 | Error | Invalid field, tag or default in the `Query` of a page |
 | WEFT0037 | Error | `weft:calc` with something other than a call of a shared function, or a value that the function cannot take |
+| WEFT0038 | Error | Use of a name that is [private to other route files](routing.md#pages-layouts-and-metadata), because two or more of them declare it, or such a name for an embedded type |
 
 Island diagnostics and accessibility warnings can include `endLine` and `endColumn` in JSON. These fields
 mark the exclusive end of the offending source span. Syntax errors from esbuild

@@ -3,8 +3,10 @@ package compiler
 import (
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -27,7 +29,8 @@ type File struct {
 	Go          []byte
 	Client      []byte // the TypeScript of its islands, if it has any
 	ClientPath  string
-	Scope       string // prefix of the names that a route file keeps to itself
+	Scope       string   // prefix of the names that a route file keeps to itself
+	Private     []string // those of them that the router does not know, which have _ after the prefix
 	Diagnostics []Diagnostic
 	Components  []Component
 
@@ -134,6 +137,7 @@ func analyzeRoutes(root string, read func(string) ([]byte, error)) (*Package, er
 		return nil, err
 	}
 	forms := newFormPackages(root, read)
+	parsed := make(map[*routeSource]*parsedRoute)
 	for _, src := range tree.sources {
 		data, err := read(src.path)
 		if errors.Is(err, fs.ErrNotExist) {
@@ -142,10 +146,17 @@ func analyzeRoutes(root string, read func(string) ([]byte, error)) (*Package, er
 		if err != nil {
 			return nil, err
 		}
-		out, diags := compileRoute(src, root, pkg, data, forms)
+		parsed[src] = parseRoute(src, pkg, data)
+	}
+	result.Diagnostics = append(result.Diagnostics, planPrivateNames(root, pkg, tree, parsed, read)...)
+	for _, src := range tree.sources {
+		if parsed[src] == nil {
+			continue
+		}
+		out, diags := parsed[src].compile(src, root, forms)
 		result.Files = append(result.Files, File{
 			Path: src.path, GoPath: src.goFile(root), Go: out.Go, Scope: src.prefix(),
-			Diagnostics: diags, Components: Components(src.path, data),
+			Diagnostics: diags, Components: Components(src.path, parsed[src].bytes), Private: slices.Sorted(maps.Keys(src.private)),
 			Client: out.Client, ClientPath: src.clientFile(), mapped: out.mapped,
 		})
 	}

@@ -282,7 +282,7 @@ func (p *pipeline) apply(ctx context.Context, pending *changes) bool {
 	fail := func(stage string, err error, output ...byte) bool {
 		if ctx.Err() == nil {
 			p.pool.events.setFailure(buildFailure(stage, err, string(log)+string(output)))
-			p.log.Print(strings.TrimSpace(string(log) + "\n" + err.Error()))
+			p.log.Print(compiler.SourceNames(strings.TrimSpace(string(log) + "\n" + err.Error())))
 		}
 		return false
 	}

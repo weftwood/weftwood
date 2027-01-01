@@ -26,7 +26,9 @@ Put the cursor on a name in a `.weft` file and rename it. This changes:
 - `state`, `computed` and `server` names and the item of a row in the markup, the handlers,
   the TypeScript and the shader of an island. A variable of the script with the same name
   stays
-- types, functions, fields, parameters and variables of your Go code
+- types, functions, fields, parameters and variables of your Go code. If two pages each
+  have a [helper with the same name](routing.md#pages-layouts-and-metadata), the other
+  page keeps its own
 
 Text, comments, strings, CSS classes and HTML attributes stay as they are. So do names in
 struct tags. Look for a selector such as `[data-island="Search"]` yourself.
