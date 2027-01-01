@@ -3,20 +3,20 @@
   "entries": {
     "gallery": "/assets/gallery-2MVVG5QG.js",
     "style": "/assets/style-fa6348f54be18195.css",
-    "weft-route-ed57407ef0415afb": "/assets/weft-route-ed57407ef0415afb-D74OUZPT.js",
-    "weft-route-nav": "/assets/weft-route-nav-352SYU3Y.js",
-    "weft-route-start": "/assets/weft-route-start-SDMGAVUS.js"
+    "weft-route-ed57407ef0415afb": "/assets/weft-route-ed57407ef0415afb-QN6K6N2L.js",
+    "weft-route-nav": "/assets/weft-route-nav-5OZUMEXO.js",
+    "weft-route-start": "/assets/weft-route-start-TDHRK6UH.js"
   },
   "preloads": {
     "gallery": [],
     "weft-route-ed57407ef0415afb": [
-      "/assets/chunks/chunk-6B6HZHDQ.js"
+      "/assets/chunks/chunk-ROU72V6Q.js"
     ],
     "weft-route-nav": [
-      "/assets/chunks/chunk-6B6HZHDQ.js"
+      "/assets/chunks/chunk-ROU72V6Q.js"
     ],
     "weft-route-start": [
-      "/assets/chunks/chunk-6B6HZHDQ.js"
+      "/assets/chunks/chunk-ROU72V6Q.js"
     ]
   }
 }

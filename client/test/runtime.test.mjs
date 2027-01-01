@@ -304,6 +304,52 @@ test("lazy text fields keep native events and setup sees the live value and focu
   assert.equal(el.dataset.focused, "true");
 });
 
+test("a lazy island gets one input and one change of the fields that a person changed", async () => {
+  let release, log = [], fail = 1;
+  const gate = new Promise((resolve) => (release = resolve));
+  rt.lazy(() => gate.then(() => {
+    if (fail--) throw new Error("offline");
+    rt.island("Edited", (el) => {
+      el.querySelector("[name=row]")?.remove(); // the setup can remove a field
+      for (const t of ["input", "change", "click"]) el.addEventListener(t, (e) => log.push(t + " " + e.target.name));
+    });
+  }), "Edited");
+  document.body.innerHTML = '<div data-island="Edited" data-on="interaction"><input name="a"><input name="row"><input name="gone">' +
+    '<input type="radio" name="r" id="r1"><input type="radio" name="r" id="r2"><button type="button" name="go">Go</button></div>';
+  const el = document.body.firstElementChild, $ = (s) => el.querySelector(s);
+  const person = (field, ...types) => {
+    for (const type of types) {
+      const ev = new Event(type, { bubbles: true });
+      Object.defineProperty(ev, "isTrusted", { value: true });
+      field.dispatchEvent(ev);
+    }
+  };
+  rt.start();
+  $("button").click();
+  await tick();
+  person($("[name=gone]"), "input", "change");
+  person($("[name=row]"), "input", "change");
+  for (const id of ["#r1", "#r2"]) {
+    $(id).checked = true;
+    person($(id), "input", "change");
+  }
+  person($("[name=a]"), "input", "input", "change", "input", "change");
+  $("[name=a]").dispatchEvent(new Event("keydown", { bubbles: true }));
+  $("[name=gone]").remove();
+  const errors = [];
+  el.addEventListener("weftwood:island-error", (e) => errors.push(e.detail.message));
+  release();
+  await eventually(() => errors.length);
+  assert.deepEqual([errors, log], [["offline"], []]);
+  $("button").click(); // tries again; the first click is lost, as before
+  await eventually(() => rt.isActive(el));
+  assert.deepEqual(log, ["input r", "change r", "input a", "change a", "click go"]);
+  rt.deactivate(el);
+  rt.activate(el);
+  await eventually(() => rt.isActive(el));
+  assert.equal(log.length, 5, "not again");
+});
+
 test("a lazy island imports its code when it activates, and replays the click that did it", async () => {
   let release, loads = 0;
   const gate = new Promise((resolve) => (release = resolve));
@@ -578,12 +624,12 @@ test("start attaches capture listeners once per root; activateTree only schedule
   root.innerHTML = '<div data-island="Once"></div>';
   rt.start(root);
   rt.start(root);
-  assert.equal(listeners, 6);
+  assert.equal(listeners, 7);
   assert.equal(setups, 1);
   root.insertAdjacentHTML("beforeend", '<div data-island="Once"></div>');
   rt.activateTree(root);
   assert.equal(setups, 2);
-  assert.equal(listeners, 6);
+  assert.equal(listeners, 7);
 });
 
 test("deactivate cancels pending idle and visible activation; removed lazy islands never mount", async (t) => {

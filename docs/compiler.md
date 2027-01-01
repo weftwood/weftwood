@@ -995,6 +995,13 @@ the page if another use of it there has no `weft:load`.
 - Someone can use an island before it has started. That starts it, whatever the value, and a
   click on a `<button type="button">` runs when the code is there. A form is sent as if
   there was no script, so it needs an `action` that works.
+- Fields that someone changed meanwhile keep their new value. Once the code is there, each
+  one gets one `input` event, and one `change` event if it had one, before the clicks run.
+  So handlers save it as usual. They do not see each key, and not the focus. If someone is
+  still typing, `change` comes when they leave the field. These events also reach listeners
+  further up the page a second time.
+- This begins with the first script of the page. If someone changes a field and leaves it
+  before that, the handlers of an island do not hear of it.
 - The code of a file loads as a whole. Put an island that loads later in its own file,
   not beside one that the same page needs at once.
 - `weft:load` belongs on the island itself. On another component, Go reports too many

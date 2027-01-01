@@ -1,13 +1,13 @@
 {
   "generator": "weft build",
   "entries": {
-    "counter": "/assets/counter-6X54MPMP.js",
-    "entry": "/assets/entry-TSZCH7CW.js",
+    "counter": "/assets/counter-KOU7T5BS.js",
+    "entry": "/assets/entry-EVJY653F.js",
     "style": "/assets/style-9af3fc1bc5243b91.css"
   },
   "preloads": {
     "entry": [
-      "/assets/chunks/chunk-NKUB26U7.js"
+      "/assets/chunks/chunk-LC6RN2NQ.js"
     ]
   }
 }

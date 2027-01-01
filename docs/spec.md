@@ -11,13 +11,13 @@
   Unversioned markup is accepted as v0. A different version prevents activation
   and event interception for that element and emits one bubbling
   `weftwood:island-error` with an `Error` in `detail`.
-  [Render test](../render/render_test.go#L17), [ABI test](../client/test/runtime.test.mjs#L364).
+  [Render test](../render/render_test.go#L17), [ABI test](../client/test/runtime.test.mjs#L410).
 - `data-on` selects scheduling. `data-module` is optional and contains a trusted,
   same-origin HTTP(S) module URL from the manifest, resolved against the document
   URL. The module registers the island as a side effect. `data-k` is a keyed
   row's string identity among its parent's children.
   [Marker test](../render/render_test.go#L41), [module test](../client/test/runtime.test.mjs#L211),
-  [origin test](../client/test/runtime.test.mjs#L382), [list test](../client/test/runtime.test.mjs#L59).
+  [origin test](../client/test/runtime.test.mjs#L428), [list test](../client/test/runtime.test.mjs#L59).
 - Use dedicated public wire types for state and JSON responses. IDs cross the
   boundary as strings. Database models and private fields are forbidden. Server
   text and quoted attributes use HTML escaping, and JSON in an attribute also
@@ -110,9 +110,9 @@ SSR and client-created branches and rows keep the same compiler markers.
   half a screen of the viewport or
   activates immediately without `IntersectionObserver`, and `interaction`
   waits for a captured trigger. A trigger can bring forward any scheduled mode.
-  [Activation test](../client/test/runtime.test.mjs#L32), [scheduler test](../client/test/runtime.test.mjs#L395).
+  [Activation test](../client/test/runtime.test.mjs#L32), [scheduler test](../client/test/runtime.test.mjs#L441).
 - From listener installation onward, `click`, `submit`, `focusin`,
-  `keydown` and `input` trigger activation of the nearest inactive island
+  `keydown`, `input` and `change` trigger activation of the nearest inactive island
   in a microtask. `pointerdown` also triggers islands with `data-module`
   and islands whose code `lazy(load, ...names)` imports; the rules for a module
   marker below apply to both until the code is there.
@@ -123,6 +123,14 @@ SSR and client-created branches and rows keep the same compiler markers.
   event in arrival order to its original target if still inside the island.
   [Eager replay test](../client/test/runtime.test.mjs#L32),
   [lazy replay test](../client/test/runtime.test.mjs#L211), [Chrome sort test](../examples/workbench/e2e_test.go#L167).
+- While a module is loading, the runtime also notes the fields of its island that had a
+  trusted `input` or `change` event. After setup and before the clicks, each field that is
+  still in the island gets a copy of its last `input` event and of its last `change` event,
+  in the order in which the fields were first changed. Left out are an event that is still
+  being dispatched, the `change` of a focused field with a later `input`, and radio buttons
+  that are no longer chosen. A failed import keeps the list for the next try.
+  [Edited fields test](../client/test/runtime.test.mjs#L307),
+  [Chrome test](../examples/notes/edits_e2e_test.go).
 - Focus, pointer and editing events pass through. Keyboard input, IME events
   and native editing retain browser handling throughout loading. A loading
   island's field clicks and form submission also keep their native defaults.
@@ -151,7 +159,7 @@ SSR and client-created branches and rows keep the same compiler markers.
   creation. Changes queue effects once per flush, normally in a microtask.
   `flush()` runs the current queue synchronously. Work queued while flushing
   runs in a subsequent flush.
-  [Signals test](../client/test/runtime.test.mjs#L15), [batching test](../client/test/runtime.test.mjs#L431).
+  [Signals test](../client/test/runtime.test.mjs#L15), [batching test](../client/test/runtime.test.mjs#L477).
 - Island setup and `root` run untracked in an owner scope. Effects and
   computeds own nested scopes. On rerun or disposal, clear dependencies and
   dispose children before running the owner's `onCleanup` callbacks in
@@ -160,8 +168,8 @@ SSR and client-created branches and rows keep the same compiler markers.
   and propagates to the caller for synchronous setup. A module-backed activation
   reports an asynchronous setup error with `weftwood:island-error`.
   [Ownership test](../client/test/runtime.test.mjs#L102),
-  [synchronous setup error](../client/test/runtime.test.mjs#L523),
-  [lazy setup error](../client/test/runtime.test.mjs#L550).
+  [synchronous setup error](../client/test/runtime.test.mjs#L569),
+  [lazy setup error](../client/test/runtime.test.mjs#L596).
 - Convert list keys to strings. Duplicate input keys after conversion and
   duplicate server `data-k` values throw. The row factory receives an item signal
   and the matching server element or `null`. Return the server element when
@@ -170,7 +178,7 @@ SSR and client-created branches and rows keep the same compiler markers.
   for connected nodes where supported, otherwise `insertBefore`. A removed row
   is disposed before its node is removed.
   [List model test](../client/test/runtime.test.mjs#L59),
-  [duplicate key test](../client/test/runtime.test.mjs#L539),
+  [duplicate key test](../client/test/runtime.test.mjs#L585),
   [removal test](../client/test/runtime.test.mjs#L131),
   [Chrome focus and selection test](../examples/workbench/e2e_test.go#L167).
 - In compiled markup, keyed rows can declare writable `state` and derived
