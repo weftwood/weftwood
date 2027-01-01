@@ -379,6 +379,29 @@ var german = components.DateLocale{
 `Weekdays` starts with Sunday. `FirstDay: 7` starts the weeks on Sunday, and
 `WeekdaysShort` replaces the first two letters above the days.
 
+### Words in other languages
+
+Some components say a few words of their own. Props replace them, and an empty prop keeps the
+English word:
+
+| Component | Props and their defaults |
+| --- | --- |
+| Dialog, Sheet | `Close` ("Close") |
+| Toast | `Label` ("Notification"), `Dismiss` ("Dismiss") |
+| Pagination | `Previous` ("Previous"), `Next` ("Next") |
+| ThemeToggle | `Label` ("Color theme"), `Light` ("Light"), `Dark` ("Dark"), `System` ("System") |
+| Combobox | `NoSuggestions` ("No suggestions."), `Suggestion` ("{n} suggestion available."), `Suggestions` ("{n} suggestions available."), `Selected` ("{value} selected.") |
+
+```weft
+<Pagination Page={data.Page} Pages={data.Pages} Query={data.Query} Label="Seiten" Previous="Zurück" Next="Weiter" />
+```
+
+Screen readers say those of the Combobox. Its script puts the number of suggestions in place of
+`{n}`, and the chosen one in place of `{value}`. The DatePicker has its [`Locale`](#dates).
+
+To get the props in an app with older copies, run `weft update`. For a whole app in two
+languages, see [languages](languages.md).
+
 ### Typed form fields
 
 Pass the generated field as a regular typed prop and keep `weft:field` on

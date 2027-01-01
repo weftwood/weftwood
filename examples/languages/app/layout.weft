@@ -1,0 +1,53 @@
+package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/render"
+	"github.com/weftwood/weftwood/route"
+)
+
+type Data struct {
+	Lang Lang
+	T    *Texts
+}
+
+func load(r *http.Request, _ Params) (Data, error) {
+	lang := langOf(r)
+	return Data{Lang: lang, T: lang.T()}, nil
+}
+
+func metadata(_ Params, data Data) route.Metadata {
+	return route.Metadata{
+		Title:    data.T.App,
+		Meta:     map[string]string{"description": data.T.About},
+		Property: map[string]string{"og:site_name": data.T.App},
+	}
+}
+
+component Layout(data Data, head render.Children) {
+	<!doctype html>
+	<html lang={string(data.Lang)} data-weft-failed-text={data.T.NotSent}>
+		<head>
+			<meta charset="utf-8">
+			<meta name="viewport" content="width=device-width, initial-scale=1">
+			<link rel="icon" href="/icon.svg" type="image/svg+xml">
+			{head}
+		</head>
+		<body class="min-h-screen bg-ui-background font-sans text-ui-foreground antialiased">
+			<header class="border-b border-ui-border">
+				<div class="mx-auto flex h-14 max-w-2xl items-center justify-between gap-6 px-6 text-sm">
+					<a class="font-semibold tracking-tight" href={Path.ByLang(string(data.Lang))}>{data.T.App}</a>
+					<form method="post" action={Path.Language()}>
+						for _, lang := range Languages {
+							if lang != data.Lang {
+								<button class="ui-button -me-3.5" data-variant="ghost" name="lang" value={string(lang)} lang={string(lang)}>{lang.T().Language}</button>
+							}
+						}
+					</form>
+				</div>
+			</header>
+			<main class="mx-auto grid max-w-2xl gap-8 px-6 py-12 sm:py-16">{children}</main>
+		</body>
+	</html>
+}

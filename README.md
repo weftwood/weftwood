@@ -129,6 +129,7 @@ go run ./cmd/weft bundle -minify -o app.js path/to/entry.js
 | `ui/` | The UI kit and recipes that `weft add` copies. |
 | `cmd/weft/` | The `weft` CLI. |
 | `examples/reading-list/` | The app of the [tutorial](docs/tutorial.md), with SQLite. |
+| `examples/languages/` | A small app in [English and German](docs/languages.md). |
 | `examples/todos/` | First end-to-end example. |
 | `examples/workbench/` | Team tasks with native form fallback and Chrome coverage. |
 | `examples/ui-gallery/` | Copy-in UI kit components in light and dark. |

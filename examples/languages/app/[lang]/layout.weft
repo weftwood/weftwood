@@ -1,0 +1,29 @@
+package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+type Data struct{ Path string }
+
+func load(r *http.Request, p Params) (Data, error) {
+	if _, ok := ParseLang(p.Lang); !ok {
+		return Data{}, route.NotFound()
+	}
+	return Data{Path: r.URL.EscapedPath()}, nil
+}
+
+// Every page below names itself in all languages.
+func metadata(_ Params, data Data) route.Metadata {
+	var all []route.Alternate
+	for _, lang := range Languages {
+		all = append(all, route.Alternate{URL: lang.In(data.Path), Lang: string(lang)})
+	}
+	return route.Metadata{Alternates: all}
+}
+
+component Layout() {
+	{children}
+}

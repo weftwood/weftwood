@@ -594,7 +594,7 @@ app.Routes(route.Options{
 `maxlength`, `pattern`, `type`, `min`, `max`, `step`, `maxsize`, `accept`, `minrows` or
 `maxrows`. `Limit` is the value of the tag, and `Type` the type of the input, such as
 `email` or `date`. The rule is `single` when a field came several times but the form has one
-value.
+value. [An app in several languages](languages.md) has the rest: addresses, texts and a switch.
 
 Messages that you set with `errs.SetField` stay as they are. To word those in the same
 place, report a rule of your own in `Validate` or an action:

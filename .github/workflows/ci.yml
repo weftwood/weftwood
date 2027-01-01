@@ -13,7 +13,7 @@ jobs:
         with:
           go-version: "1.26"
       - name: Check embedded builds are current
-        run: go run ./cmd/weft build -check ./examples/todos ./examples/workbench ./examples/counter-weft ./examples/notes ./examples/ui-gallery ./examples/auth ./examples/shader ./examples/stream ./examples/live ./examples/reading-list ./site
+        run: go run ./cmd/weft build -check ./examples/todos ./examples/workbench ./examples/counter-weft ./examples/notes ./examples/ui-gallery ./examples/auth ./examples/shader ./examples/stream ./examples/live ./examples/languages ./examples/reading-list ./site
       - name: Check formatting
         run: |
           test -z "$(gofmt -l . | tee /dev/stderr)"
@@ -34,7 +34,7 @@ jobs:
       - run: go build ./...
       - name: Check production example dependencies
         run: |
-          for app in ./mail ./serve ./jobs ./ratelimit ./rollout ./migrate ./query ./site ./examples/{workbench,counter-weft,todos,hello-weft,notes,ui-gallery,auth,shader,stream,live}; do
+          for app in ./mail ./serve ./jobs ./ratelimit ./rollout ./migrate ./query ./site ./examples/{workbench,counter-weft,todos,hello-weft,notes,ui-gallery,auth,shader,stream,live,languages}; do
             deps=$(go list -deps -f '{{if .Standard}}stdlib{{else}}{{.ImportPath}}{{end}}' "$app")
             awk -v app="$app" '
               $0 == "stdlib" { standard++; next }
@@ -251,6 +251,7 @@ jobs:
       - run: go test ./examples/shader/ -run E2E -v
       - run: go test ./examples/stream/ -run E2E -v
       - run: go test ./examples/live/ -run E2E -v
+      - run: go test ./examples/languages/ -run E2E -v
       - run: go test ./site/ -run E2E -v
       - name: Create, build and test a new app
         run: go test ./internal/scaffold -v

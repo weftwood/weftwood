@@ -1,0 +1,87 @@
+package app
+
+import (
+	"net/http"
+	"time"
+
+	"github.com/weftwood/weftwood/route"
+
+	ui "github.com/weftwood/weftwood/examples/languages/components"
+)
+
+type Data struct {
+	Lang    Lang
+	T       *Texts
+	Event   Event
+	Message route.FlashMessage
+}
+
+func load(r *http.Request, p Params) (Data, error) {
+	event, ok := findEvent(p.ID)
+	if !ok {
+		return Data{}, route.NotFound()
+	}
+	lang := Lang(p.Lang)
+	return Data{Lang: lang, T: lang.T(), Event: event, Message: route.Flashed(r)}, nil
+}
+
+func metadata(_ Params, data Data) route.Metadata {
+	return route.Metadata{Title: data.Event.Name[data.Lang] + " – " + data.T.App}
+}
+
+type Form struct {
+	Name   string     `required:"true" maxlength:"60"`
+	Seats  int        `required:"true" min:"1" max:"8"`
+	Remind *time.Time `type:"date"`
+}
+
+func action(r *http.Request, p Params, form Form, errs *route.FormErrors) error {
+	event, ok := findEvent(p.ID)
+	if !ok {
+		return route.NotFound()
+	}
+	t := Lang(p.Lang).T()
+	if form.Seats > event.Free {
+		errs.SetField(FormFieldNames().Seats, t.Free(event.Free))
+		return nil
+	}
+	// A real app stores the booking here.
+	route.Flash(r, "success", t.Booked(form.Name, form.Seats))
+	return nil // back to this page
+}
+
+component Page(data Data, form FormState) {
+	<div class="grid gap-2">
+		<p class="text-sm"><a class="text-ui-muted-foreground hover:text-ui-foreground" href={Path.ByLang(string(data.Lang))}>← {data.T.Back}</a></p>
+		<h1 class="text-3xl font-semibold tracking-tight text-balance">{data.Event.Name[data.Lang]}</h1>
+		<p class="text-ui-muted-foreground">{data.T.Date(data.Event.Day)} · {data.T.Price(data.Event.Cents)} · {data.T.Free(data.Event.Free)}</p>
+	</div>
+	if data.Message.Text != "" {
+		<ui.Alert Kind={data.Message.Kind}>{data.Message.Text}</ui.Alert>
+	}
+	<ui.Card>
+		<h2 class="mb-4 font-medium">{data.T.Booking}</h2>
+		<form class="grid gap-4" method="post" action={form.URL}>
+			<div class="grid gap-1.5">
+				<ui.Label For={form.Fields.Name.ID()}>{data.T.Name}</ui.Label>
+				<ui.Input Field={form.Fields.Name} Autocomplete="name" />
+			</div>
+			<div class="grid gap-4 sm:grid-cols-2">
+				<div class="grid content-start gap-1.5">
+					<ui.Label For={form.Fields.Seats.ID()}>{data.T.Seats}</ui.Label>
+					<ui.Input Field={form.Fields.Seats} />
+				</div>
+				<div class="grid content-start gap-1.5">
+					<ui.Label For={form.Fields.Remind.ID()}>{data.T.Remind}</ui.Label>
+					<ui.DatePicker Field={form.Fields.Remind} Locale={calendars[data.Lang]} />
+				</div>
+			</div>
+			<div><ui.Button Type="submit">{data.T.Book}</ui.Button></div>
+		</form>
+	</ui.Card>
+	<div>
+		<ui.Dialog ID="terms" Title={data.T.Terms} Trigger={data.T.Terms} Close={data.T.Close}>
+			<p>{data.T.TermsText}</p>
+		</ui.Dialog>
+	</div>
+}

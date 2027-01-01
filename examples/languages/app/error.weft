@@ -1,0 +1,27 @@
+package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+type Data struct {
+	Lang Lang
+	T    *Texts
+}
+
+func load(r *http.Request, _ Params) (Data, error) {
+	lang := langOf(r)
+	return Data{Lang: lang, T: lang.T()}, nil
+}
+
+func metadata(_ Params, data Data) route.Metadata { return route.Metadata{Title: data.T.Broken} }
+
+component Error(data Data) {
+	<div class="grid justify-items-start gap-2">
+		<h1 class="text-3xl font-semibold tracking-tight text-balance">{data.T.Broken}</h1>
+		<p class="text-ui-muted-foreground">{data.T.BrokenText}</p>
+		<a class="ui-button mt-4" data-variant="outline" href={Path.ByLang(string(data.Lang))}>{data.T.Home}</a>
+	</div>
+}
