@@ -23,6 +23,9 @@ no changes.
   without `load` and `Data`: `type Query` and `component Page(query Query)` are enough.
 - Your own `data-` attributes need no value: `<span data-picked>` is the same as
   `<span data-picked="">`.
+- Components with Tailwind can [let their caller change a class](docs/build.md#classes-that-a-caller-can-change):
+  with `base:w-full` in the component, `w-40` from the caller always wins. New apps have this;
+  others add one line to their stylesheet.
 
 ## v0.12.0
 

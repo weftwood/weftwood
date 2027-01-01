@@ -35,6 +35,14 @@ handler = route.SecureHeaders(handler, route.SecureHeadersOptions{
 non-empty **and** `route.IsHTTPS(r)` is `true`, so plain-HTTP local
 development servers never send HSTS.
 
+`form-action` also counts for where a form leads in the end. If an action returns a
+redirect to another site, such as a payment page or a sign-in provider, Chrome blocks it
+and the visitor stays on the form. Add the site:
+`form-action 'self' https://checkout.example.com`. With
+[enhanced navigation](navigation.md#cross-origin-redirects-from-actions) the redirect works
+without it, so you only see the problem when a form is sent without JavaScript. A link to
+the other site needs nothing.
+
 Because `SecureHeaders` wraps `http.ResponseWriter` (and implements `Unwrap()`
 for `http.ResponseController`), a route loader can override a header per page
 with `route.Header(r).Set(...)` without `SecureHeaders` clobbering it.
