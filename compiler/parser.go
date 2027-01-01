@@ -459,7 +459,7 @@ func (p *parser) parseAwait(kind fragment) awaitNode {
 		p.inLive = outer
 		if len(p.forms) > 0 {
 			state := regexp.MustCompile(`\b(?:` + strings.Join(p.forms, "|") + `)\.(?:Fields|Values|Error|Submitted)\b`)
-			if at := state.FindStringIndex(p.src[start:p.i]); at != nil {
+			if at := state.FindStringIndex(withoutCalc(p.src[start:p.i], start, a.body)); at != nil {
 				p.span(fragment{p.src[start+at[0] : start+at[1]], start + at[0]}, awaitError, "what people have sent is not there when a live block updates, so errors would disappear at once; put the fields and errors of the form outside the live block")
 			}
 		}

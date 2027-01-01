@@ -184,3 +184,18 @@ test("other buttons and templates do nothing", () => {
   assert.equal(names(), "lines.0.name=a");
   assert.equal(document.dispatchEvent(new MouseEvent("click", { cancelable: true })), true);
 });
+
+test("the results of weft:calc may differ, and only their row gets a number", () => {
+  const more = (i, text) => `<output data-weft-calc="x" data-weft-row="lines.${i}" data-weft-args="[2000000012]" title="No. ${i}">${text}</output>`;
+  const html = (texts) => rows("lines", ["a", "b", "c"]).replace(/<button name="_weft_row" value="remove:lines:(\d+)/g, (all, i) => more(i, +i === BLANK ? texts[3] : texts[i]) + all);
+  const outputs = () => [...document.querySelectorAll("output")].map((o) => [o.dataset.weftRow, o.dataset.weftArgs, o.title, o.textContent].join());
+  for (const texts of [["5", "6", "7", ""], ["", "", "", "0"], ["x", "", "y", "2000000010"]]) {
+    show(html(texts) + add("lines"));
+    assert.equal(click("remove:lines:0"), false);
+    assert.equal(click("add:lines"), false);
+    assert.deepEqual(outputs(), [texts[1], texts[2], texts[3]].map((t, i) => `lines.${i},[2000000012],No. ${i},${t}`));
+  }
+  // Any other output is as in the blank row.
+  show(html(["5", "6", "7", ""]).replaceAll("data-weft-calc", "data-calc") + add("lines"));
+  left("remove:lines:0");
+});

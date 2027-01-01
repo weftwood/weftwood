@@ -203,7 +203,7 @@ func TestCalcErrors(t *testing.T) {
 		{"variable with the name of a function", "for _, Total := range form.Fields.Lines.Rows {\n" + out("«Total(form.Values.Lines)") + "\n}", calcError, "Total is not a function"},
 		{"variable with the name of a package", "if pricing := form.Error; pricing != \"\" {\n" + out("«pricing.Total(sharedForm.Values.Rows)") + "\n}", calcError, "is not a function"},
 		{"variable with the name of the form", "for _, form := range form.Fields.Lines.Rows {\n" + out("Total(«form.Values.Lines)") + "\n}", calcError, "cannot be used here"},
-		{"in a row", "for _, row := range form.Fields.Lines.Rows {\n<p><output «weft:calc={Total(form.Values.Lines)}></output><button weft:remove={row}>x</button></p>\n}", calcError, "cannot be in a row with weft:remove"},
+		{"in a row", "for _, row := range form.Fields.Lines.Rows {\n<p>" + out("Total(form.Values.Lines)") + "<button weft:remove={row}>x</button></p>\n}", "", ""},
 
 		{"PART shared form", out("pricing.Total(Shared.Values.Rows)"), "", ""},
 		{"PART text", out("Total(«Name.Values.Lines)"), calcError, "Name is not the state of a form"},

@@ -84,7 +84,7 @@ func compile(filename string, src []byte, siblings packageReader) (Output, []Dia
 	if p.failed() {
 		return Output{}, p.diagnostics
 	}
-	calc := p.planCalc(&program, siblings, forms)
+	calc := p.planCalc(&program, siblings, forms, "")
 	if p.failed() {
 		return Output{}, p.diagnostics
 	}
@@ -204,7 +204,7 @@ type element struct {
 	svg, selfClosing bool
 	call             bool
 	server           bool
-	calc             string   // the id of an output with weft:calc
+	calc             calcOutput
 	load             fragment // when the code of an island loads: a key of loadModes
 }
 

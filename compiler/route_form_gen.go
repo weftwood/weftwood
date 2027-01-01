@@ -308,6 +308,10 @@ func writeFormRows(b *strings.Builder, n formNames, a routeAction, f formField, 
 	for _, cell := range f.cells {
 		fmt.Fprintf(b, "%s %sRender.FormField\n", cell.name, prefix)
 	}
+	values := f.hasRowValues()
+	if values {
+		fmt.Fprintf(b, "Values %s\n", f.row)
+	}
 	fmt.Fprintf(b, `}
 func %[1]sState(list %[2]sRender.FormRows, count int, fill func(i int, row *%[4]s)) %[3]s {
 	s := %[3]s{list, make([]%[4]s, count)}
@@ -330,6 +334,19 @@ func %[1]sInitial(%[8]srows []%[6]s) %[3]s {
 	for _, cell := range f.cells {
 		writeInitialFormField(b, row, "row", cell, prefix)
 	}
+	if values {
+		b.WriteString("row.Values = *values\n")
+		declared := false
+		for _, cell := range f.cells {
+			if cell.secret {
+				if !declared {
+					fmt.Fprintf(b, "var redacted %s\n", f.row)
+					declared = true
+				}
+				fmt.Fprintf(b, "row.Values.%s = redacted.%[1]s\n", cell.name)
+			}
+		}
+	}
 	b.WriteString("})\n}\n")
 	if !n.blank {
 		return
@@ -339,6 +356,12 @@ func %[1]sInitial(%[8]srows []%[6]s) %[3]s {
 		fmt.Fprintf(b, "row.%s = %sRender.NewFormField(&%s, nil, \"\")\n", cell.name, prefix, row.spec(cell))
 	}
 	fmt.Fprintf(b, "row.FormRow = list.Row(%sRender.RowIndex, %s)\nreturn rows\n}\n", prefix, strings.Join(cells, ", "))
+}
+
+// hasRowValues reports whether the state of a row has the row as the struct of the
+// list, which a field with that name leaves no place for.
+func (f formField) hasRowValues() bool {
+	return !slices.ContainsFunc(f.cells, func(c formField) bool { return c.name == "Values" })
 }
 
 // writeFormRowsParser uses the code for the fields of a form, with the names it
@@ -364,6 +387,9 @@ func writeSubmittedFormRows(b *strings.Builder, n formNames, a routeAction, f fo
 `, f.name, row.base, prefix, rows, a.rowType(f), n.spec(f))
 	for _, cell := range f.cells {
 		fmt.Fprintf(b, "row.%s = %s\n", cell.name, submittedFormField(row, cell, prefix))
+	}
+	if f.hasRowValues() {
+		fmt.Fprintf(b, "row.Values = values.%s[i]\n", f.name)
 	}
 	b.WriteString("}),\n")
 }

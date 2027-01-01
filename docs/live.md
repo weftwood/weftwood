@@ -60,7 +60,9 @@ cannot hold another live block, an `await` block or `{children}` (`WEFT0027`).
 
 An update shows what loading the page again would show. So a message for one time does not
 belong in a block: put the fields and errors of a [form](routing.md#forms-and-actions) and a `Flashed`
-message outside it. For the state of a form, the compiler tells you (`WEFT0027`).
+message outside it. For the state of a form, the compiler tells you (`WEFT0027`). A
+[total](routing.md#totals-while-people-type) can be in a block: after an update, the browser
+computes it from the new data and what people have typed.
 
 ## The key says who may see it
 

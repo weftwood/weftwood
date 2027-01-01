@@ -77,6 +77,21 @@ test("a NUL character is as in the text of the server", () => {
   assert.equal(document.querySelector("form").textContent, "a\uFFFDb\uFFFD");
 });
 
+test("a row has its own values, and data of the page is read each time", () => {
+  calcs.r = (f, row, data) => `${calc.text(row, "a")}/${calc.rows(f, "l", 9, (r) => calc.text(r, "a"))}/${data.join("+")}`;
+  const out = (row, args) => `<output data-weft-calc="r" data-weft-row="${row}"${args ? ` data-weft-args="${args}"` : ""}>old</output>`;
+  document.body.innerHTML = `<form><input name="l.0.a" value="x"><input name="l.1.a" value="y"><input name="l.10.a" value="z"><input name="__proto__.a">
+    ${out("l.1", "[1,&quot;q&quot;]")}${out("l.0")}${out("l.10")}${out("l.2")}${out("")}</form>`;
+  const change = () => document.querySelector("form").dispatchEvent(new Event("change", { bubbles: true }));
+  const texts = () => [...document.querySelectorAll("output")].map((o) => o.textContent);
+  change();
+  assert.deepEqual(texts(), ["y/x,y/1+q", "x/x,y/", "z/x,y/", "", ""]);
+  document.querySelector("output").dataset.weftArgs = "[2]";
+  change();
+  assert.equal(texts()[0], "y/x,y/2");
+  assert.deepEqual(reported, []);
+});
+
 test("computes after each kind of change", async () => {
   let runs = 0;
   calcs.n = () => ++runs;

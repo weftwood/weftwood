@@ -182,7 +182,11 @@ func compileRoute(src *routeSource, root, pkg string, input []byte, forms *formP
 	if p.failed() {
 		return Output{}, p.diagnostics
 	}
-	calc := p.planCalc(&program, siblings, src.actions)
+	generated := ""
+	if src.kind != handlerRoute {
+		generated = routeParamsType(src)
+	}
+	calc := p.planCalc(&program, siblings, src.actions, generated)
 	if p.failed() {
 		return Output{}, p.diagnostics
 	}
@@ -349,17 +353,23 @@ func routeAdapter(p *parser, src *routeSource, c component, load, meta bool) (im
 }
 
 func writeRouteParamsType(b *strings.Builder, src *routeSource) {
-	fmt.Fprintf(b, "\n//line route_%s_weft.go:1\ntype Params struct {\n", src.id)
+	fmt.Fprintf(b, "\n//line route_%s_weft.go:1\n%s", src.id, routeParamsType(src))
+}
+
+func routeParamsType(src *routeSource) string {
+	var b strings.Builder
+	b.WriteString("type Params struct {\n")
 	for _, segment := range src.node.segments {
 		if segment.param != "" {
 			typ := "string"
 			if segment.multi {
 				typ = "[]string"
 			}
-			fmt.Fprintf(b, "%s %s\n", segment.field, typ)
+			fmt.Fprintf(&b, "%s %s\n", segment.field, typ)
 		}
 	}
 	b.WriteString("}\n")
+	return b.String()
 }
 
 func writeRouteParams(b *strings.Builder, src *routeSource, prefix string) {

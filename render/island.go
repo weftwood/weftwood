@@ -89,6 +89,29 @@ func CalcValue[T ~string | ~bool | ~int | ~int64 | ~float64](w io.Writer, value 
 	return nil
 }
 
+// CalcArgs writes the values of the page that the function of weft:calc gets. Like the
+// props of an island, they must be what browsers can have.
+func CalcArgs(w io.Writer, args ...any) error {
+	b := wireJSON("[")
+	for i, arg := range args {
+		if i > 0 {
+			b = append(b, ',')
+		}
+		var err error
+		if b, err = appendWire(b, reflect.ValueOf(arg)); err != nil {
+			return fmt.Errorf("weft:calc: %w", err)
+		}
+	}
+	if _, err := io.WriteString(w, ` data-weft-args="`); err != nil {
+		return err
+	}
+	if err := Text(w, string(append(b, ']'))); err != nil {
+		return err
+	}
+	_, err := io.WriteString(w, `"`)
+	return err
+}
+
 // formatJSFloat formats a finite f as JavaScript's String(f) does.
 func formatJSFloat(f float64) string {
 	if f == 0 {

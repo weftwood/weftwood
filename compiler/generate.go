@@ -315,7 +315,17 @@ func (g *generator) element(el element) {
 			continue
 		}
 		if a.name.text == calcAttr && !el.svg {
-			g.static.WriteString(` data-weft-calc="` + el.calc + `"`)
+			g.static.WriteString(` data-weft-calc="` + el.calc.id + `"`)
+			if el.calc.row != nil {
+				g.value("CalcRow", *el.calc.row)
+			}
+			if len(el.calc.args) > 0 {
+				args := ""
+				for _, arg := range el.calc.args {
+					args += ", (" + g.mapped(arg) + ")"
+				}
+				g.checked("%[1]sRender.CalcArgs(%[1]sW%[2]s)", g.prefix, args)
+			}
 			continue
 		}
 		if row != nil && a.name.text == row.name.text {

@@ -3,13 +3,26 @@
 import { startCalc } from "@weftwood/runtime/calc";
 import * as __weftDOM from "@weftwood/runtime/dom";
 import * as __weftCalc from "@weftwood/runtime/calc";
-const calcs: Record<string, (form: Map<string, string[]>) => unknown> = {};
+const calcs: Record<string, (form: Map<string, string[]>, row: Map<string, string[]>, data: any[]) => unknown> = {};
 {
 // examples/notes/app/invoices/page.weft
-calcs["9283ad68e04d-1"] = (form) => __weftDOM.safeInteger(__weftShared0_Quantity(__weftCalc.rows(form, "lines", 50, (row) => ({ "Name": __weftCalc.text(row, "name"), "Qty": __weftDOM.safeInteger(__weftCalc.int(row, "qty")), "Paid": __weftCalc.bool(row, "paid") }))));
+calcs["9283ad68e04d-1"] = (form, row, data) => __weftShared0_Packs({ "Name": __weftCalc.text(row, "name"), "Qty": __weftDOM.safeInteger(__weftCalc.int(row, "qty")), "Paid": __weftCalc.bool(row, "paid") }, data[0]);
+calcs["9283ad68e04d-2"] = (form) => __weftDOM.safeInteger(__weftShared1_Quantity(__weftCalc.rows(form, "lines", 50, (row) => ({ "Name": __weftCalc.text(row, "name"), "Qty": __weftDOM.safeInteger(__weftCalc.int(row, "qty")), "Paid": __weftCalc.bool(row, "paid") }))));
+
+// Packs of examples/notes/app/invoices/page.weft
+function __weftShared0_Packs(line: { readonly "Name": string; readonly "Paid": boolean; readonly "Qty": number }, size: number): string {
+  if ((line["Qty"] < 1)) {
+    return "";
+  }
+  let n: number = __weftDOM.integerOp("/", __weftDOM.safeInteger(__weftDOM.safeInteger(line["Qty"] + size) - 1), size);
+  if ((n === 1)) {
+    return "1 pack";
+  }
+  return (String(n) + " packs");
+}
 
 // Quantity of examples/notes/app/invoices/page.weft
-function __weftShared0_Quantity(lines: readonly ({ readonly "Name": string; readonly "Paid": boolean; readonly "Qty": number })[]): number {
+function __weftShared1_Quantity(lines: readonly ({ readonly "Name": string; readonly "Paid": boolean; readonly "Qty": number })[]): number {
   let sum: number = 0;
   for (let line of lines) {
     sum = __weftDOM.safeInteger(sum + line["Qty"]);

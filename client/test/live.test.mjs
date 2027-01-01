@@ -76,6 +76,21 @@ test("asks for the page with what it has, and shows the state", async () => {
   assert.equal(document.querySelectorAll("p").length, 1);
 });
 
+test("a template whose content changes is new", async () => {
+  const form = (n) => `<form><div><template data-x="1"><p title="${n}"></p></template></div><input></form>`;
+  await show(`<main>${block("a", form(1))}</main>`);
+  const input = document.querySelector("input"), old = document.querySelector("template");
+  input.value = "typed";
+  last().send("a", "h1", form(1).replace("<input>", "<input class=x>"));
+  await tick();
+  assert.equal(document.querySelector("template"), old);
+  last().send("a", "h2", form(2));
+  await tick();
+  assert.equal(document.querySelector("template").content.firstChild.title, "2");
+  assert.equal(document.querySelector("input"), input);
+  assert.equal(input.value, "typed");
+});
+
 test("no blocks, no connection", async () => {
   await show("<p>plain</p><!-- w:v:a -->");
   assert.equal(asked.length, 0);

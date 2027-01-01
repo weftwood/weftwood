@@ -205,13 +205,13 @@ jobs:
           npx --yes esbuild@0.28.2 src/rows.js --bundle --minify --format=esm --target=es2020 --outfile=/tmp/rows.js
           rows_bytes=$(gzip -9c < /tmp/rows.js | wc -c)
           echo "rows: $(wc -c < /tmp/rows.js) B min, $rows_bytes B min+gzip"
-          test "$rows_bytes" -le 1000
+          test "$rows_bytes" -le 1020
       - name: Check calc module size
         run: |
           npx --yes esbuild@0.28.2 src/calc.js --bundle --minify --format=esm --target=es2020 --outfile=/tmp/calc.js
           calc_bytes=$(gzip -9c < /tmp/calc.js | wc -c)
           echo "calc: $(wc -c < /tmp/calc.js) B min, $calc_bytes B min+gzip"
-          test "$calc_bytes" -le 810
+          test "$calc_bytes" -le 900
       - name: Check style module size
         run: |
           npx --yes esbuild@0.28.2 src/style.js --bundle --minify --format=esm --target=es2020 --outfile=/tmp/style.js

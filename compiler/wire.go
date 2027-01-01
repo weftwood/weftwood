@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/weftwood/weftwood/render"
 )
@@ -82,6 +83,7 @@ func readPackageDir(p *parser, pkg, dir string, weft bool) []goSource {
 func (p *parser) wirePackage(siblings packageReader) (*types.Package, *wireImporter) {
 	sources := []goSource{{p.file.Name(), p.masked}}
 	imp := &wireImporter{p: p, fs: token.NewFileSet(), packages: make(map[string]*types.Package), funcs: make(map[*types.Func]*ast.FuncDecl), servers: make(map[*types.Func]serverSource)}
+	imp.calc = strings.Contains(p.src, calcAttr)
 	if siblings != nil {
 		sources = append(sources, siblings(p, p.packageName)...)
 		if dir, err := filepath.Abs(filepath.Dir(p.file.Name())); err == nil {
@@ -99,6 +101,7 @@ type wireImporter struct {
 	p            *parser
 	fs           *token.FileSet
 	root, module string // "" without a module
+	calc         bool   // the file has weft:calc, which needs more types
 	specs        []*ast.ImportSpec
 	packages     map[string]*types.Package     // nil while loading, or if it failed
 	funcs        map[*types.Func]*ast.FuncDecl // shared ones
@@ -115,6 +118,9 @@ func (imp *wireImporter) Import(path string) (*types.Package, error) {
 		return pkg, nil
 	}
 	dir, ok := imp.dir(path)
+	if !ok && imp.calc && path == routeImport {
+		return settledTypes(), nil
+	}
 	if !ok {
 		return nil, fmt.Errorf("%s is not in this module", path)
 	}
@@ -132,6 +138,19 @@ func (imp *wireImporter) Import(path string) (*types.Package, error) {
 	}
 	return pkg, nil
 }
+
+// settledTypes declares the types of the route package that await and live blocks
+// take, for an app in another module.
+var settledTypes = sync.OnceValue(func() *types.Package {
+	fs := token.NewFileSet()
+	f, err := goparser.ParseFile(fs, "", "package route; type Later[T any] struct{ value T }; type Live[T any] struct{ value T }; func (l Live[T]) Value() T", 0)
+	if err != nil {
+		panic(err)
+	}
+	cfg := types.Config{IgnoreFuncBodies: true, Error: func(error) {}}
+	pkg, _ := cfg.Check(routeImport, fs, []*ast.File{f}, nil)
+	return pkg
+})
 
 // check type-checks a package. An empty name takes that of the first file, and
 // skips what cannot affect a type.
@@ -187,6 +206,18 @@ func (imp *wireImporter) check(path, name string, sources []goSource) *types.Pac
 				})
 			case own:
 				decls = append(decls, d)
+				if imp.calc && fn != nil {
+					usedInFunc(&ast.FuncDecl{Recv: fn.Recv, Name: fn.Name, Type: fn.Type}, used)
+				} else if imp.calc && ok {
+					ast.Inspect(d, func(n ast.Node) bool {
+						if sel, ok := n.(*ast.SelectorExpr); ok {
+							if id, ok := sel.X.(*ast.Ident); ok {
+								used[id.Name] = true
+							}
+						}
+						return true
+					})
+				}
 			}
 		}
 		// Loading a package takes time, so leave out those that no type needs.
@@ -271,7 +302,7 @@ func (imp *wireImporter) neededImports(specs []*ast.ImportSpec, used map[string]
 	var needed []*ast.ImportSpec
 	for i, spec := range specs {
 		_, ok := imp.dir(paths[i])
-		ok = ok || sharedStd()[paths[i]] != nil
+		ok = ok || sharedStd()[paths[i]] != nil || imp.calc && paths[i] == routeImport
 		switch {
 		case !ok:
 		case spec.Name == nil && (used[path.Base(paths[i])] || len(unknown) > 0),

@@ -5,7 +5,7 @@
 // plus 0 to 9.
 const BLANK = 2000000010;
 const fill = (s, i) => s.replace(/200000001(\d)/g, (_, n) => i + +n);
-const holds = (s) => /200000001(\d)/.test(s);
+const holds = (s) => /200000001\d/.test(s);
 const query = (e, s) => [...e.querySelectorAll(s)];
 
 // Reports whether a node or attribute n, which t is the template of, is not as in the
@@ -17,9 +17,9 @@ const differs = (n, t, was, i) => {
     return old !== fill(v, was);
   }
   return n.nodeName !== t.nodeName ||
-    [...t.attributes || []].some((a) => holds(a.value) && differs(n.getAttributeNode(a.name), a, was, i)) ||
-    // What people typed in a textarea is not in its nodes.
-    t.nodeName !== "TEXTAREA" && (n.childNodes.length !== t.childNodes.length ||
+    [...t.attributes || []].some((a) => a.name !== "data-weft-args" && holds(a.value) && differs(n.getAttributeNode(a.name), a, was, i)) ||
+    // What people typed in a textarea is not in its nodes, and calc.js writes results.
+    !t.matches?.("textarea,[data-weft-calc]") && (n.childNodes.length !== t.childNodes.length ||
       [...t.childNodes].some((c, k) => differs(n.childNodes[k], c, was, i)));
 };
 

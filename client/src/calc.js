@@ -35,23 +35,30 @@ export const rows = (form, name, max, read) => {
   return found.flatMap(read); // leaves out the numbers without a row
 };
 
+// The values of a form, and those of its rows by the name of the row, such as lines.3.
 const values = (form) => {
-  const all = new Map();
-  for (const [name, value] of new FormData(form))
-    if (value.replace) all.set(name, [...list(all, name), value.replace(/\r\n?|\n/g, "\r\n")]); // not a file
-  return all;
+  const all = new Map(), rows = new Map();
+  for (const [name, value] of new FormData(form)) if (value.replace) { // not a file
+    const [, row, cell] = /^(.*)\.(.*)$/.exec(name) || [], found = [...list(all, name), value.replace(/\r\n?|\n/g, "\r\n")];
+    all.set(name, found);
+    rows.has(row) || rows.set(row, new Map());
+    rows.get(row).set(cell, found);
+  }
+  return [all, rows];
 };
 
 let calcs;
 const run = () => {
   const forms = new Map();
   for (const out of document.querySelectorAll("[data-weft-calc]")) {
-    const { form } = out, calc = calcs[out.dataset.weftCalc];
+    const { form } = out, { weftCalc, weftRow, weftArgs } = out.dataset, calc = calcs[weftCalc];
     if (!form || !calc) continue;
     let result = "";
     try {
       forms.has(form) || forms.set(form, values(form));
-      result = `${calc(forms.get(form))}`.replace(/\0/g, "\uFFFD");
+      const [all, rows] = forms.get(form), row = rows.get(weftRow);
+      // A row that the form does not have has no result.
+      if (row || weftRow == null) result = `${calc(all, row, JSON.parse(weftArgs || "[]"))}`.replace(/\0/g, "\uFFFD");
     } catch (e) {
       reportError(e); // and nothing is better than an old total
     }
