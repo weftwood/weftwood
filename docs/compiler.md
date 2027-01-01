@@ -549,7 +549,9 @@ and of the standard library cannot be used.
 
 The generated function accepts the writer, the explicit DTO, the usual
 children argument, and an optional `render.IslandOptions`. Pass `nil` for
-children. There are no island slots. When the DTO has another name, the
+children. There are no island slots. The attribute `data-state` is taken: the browser code
+reads the state of an island from it, so give yours another name, such as `data-status`, in
+the markup and in CSS. When the DTO has another name, the
 compiler emits an alias for the usual `CounterProps` name used by component
 calls. The registration name is the component name and must be unique across
 the app's modules.
@@ -924,7 +926,8 @@ island component Search(props SearchProps) {
 
 There is no URL to choose, no JSON to write and no type to repeat. The function can be in
 a `.go` or `.weft` file of the island's package, or in another package of your Go module,
-such as `server find = notes.Find`. Arguments and results can be anything that can be
+such as `server find = notes.Find`. For an island in a route file, it can be in that same
+file or in a `.go` file of the routes directory, but not in another route file. Arguments and results can be anything that can be
 [wire data](#wire-data), and [`weft check`](#type-checking) knows their types.
 
 **Anyone can send a request to a server function, with any arguments.** Arguments of the
