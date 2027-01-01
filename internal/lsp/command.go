@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -103,10 +102,27 @@ func checkApp(dir string, stderr io.Writer) ([]compiler.Diagnostic, error) {
 	if err != nil || failed {
 		return result, err // Go errors would only repeat these
 	}
+	var causes []compiler.Diagnostic  // of imports that do not compile
+	reported := make(map[string]bool) // directories of packages with errors of their own
 	for _, pkg := range packages {
 		// Without imports this only parses, which finds out what they are.
 		imports := check(pkg, readDisk, make(map[string][]byte), nil).imports()
-		add(check(pkg, readDisk, make(map[string][]byte), loadExports(pkg.Dir, imports, nil, done)).goErrors())
+		exports := loadExports(pkg.Dir, imports, nil, done)
+		for _, d := range check(pkg, readDisk, make(map[string][]byte), exports).goErrors() {
+			if list := exports.causesOf(d); len(list) != 0 {
+				causes = append(causes, list...)
+				continue
+			}
+			add([]compiler.Diagnostic{d})
+			reported[pkg.Dir] = true
+		}
+	}
+	seen := make(map[compiler.Diagnostic]bool)
+	for _, d := range causes {
+		if !seen[d] && !reported[generatedFrom(d.File)] {
+			add([]compiler.Diagnostic{d})
+		}
+		seen[d] = true
 	}
 	list, err := checkScripts(packages, stderr)
 	if err != nil {
@@ -114,16 +130,27 @@ func checkApp(dir string, stderr io.Writer) ([]compiler.Diagnostic, error) {
 	}
 	add(list)
 	if failed {
-		// The errors of the imported package are in the list too.
-		isImport := func(d compiler.Diagnostic) bool { return strings.HasSuffix(d.Message, ": "+brokenImport) }
-		if causes := slices.DeleteFunc(slices.Clone(result), isImport); len(causes) != 0 {
-			result = causes
-		}
 		return result, nil
 	}
 	list, err = vet(root, done)
 	add(list)
 	return result, err
+}
+
+// generatedFrom returns the directory of the package that a .weft file or its Go
+// belongs to, or "" for other files.
+func generatedFrom(path string) string {
+	dir := filepath.Dir(path)
+	if strings.HasSuffix(path, "_weft.go") {
+		return dir
+	}
+	if !strings.HasSuffix(path, ".weft") {
+		return ""
+	}
+	if owner, err := compiler.PackageDir(dir); err == nil {
+		return owner
+	}
+	return dir
 }
 
 var vetLine = regexp.MustCompile(`^(?:vet(?:\.exe)?: )?(.+?\.(?:go|weft)):(\d+):(\d+): (.+)$`)
@@ -136,12 +163,12 @@ func vet(root string, done analyses) ([]compiler.Diagnostic, error) {
 	}
 	defer os.RemoveAll(temp)
 	args := []string{"vet"}
-	overlay, err := writeOverlay(root, temp, "", readDisk, done)
+	over, err := writeOverlay(root, temp, "", readDisk, done)
 	if err != nil {
 		return nil, err
 	}
-	if overlay != "" {
-		args = append(args, "-overlay", overlay)
+	if over.file != "" {
+		args = append(args, "-overlay", over.file)
 	}
 	cmd := goCommand(root, append(args, "./...")...)
 	var out bytes.Buffer
@@ -150,22 +177,48 @@ func vet(root string, done analyses) ([]compiler.Diagnostic, error) {
 	if runErr == nil {
 		return nil, nil
 	}
-	var result []compiler.Diagnostic
-	for line := range strings.Lines(out.String()) {
-		m := vetLine.FindStringSubmatch(strings.TrimSpace(line))
-		if m == nil {
-			continue
-		}
-		d := compiler.Diagnostic{File: m[1], Code: goError, Severity: "error", Message: m[4]}
-		d.Line, _ = strconv.Atoi(m[2])
-		d.Column, _ = strconv.Atoi(m[3])
-		if !filepath.IsAbs(d.File) {
-			d.File = filepath.Join(root, d.File)
-		}
-		result = append(result, d)
-	}
+	result := goOutput(out.String(), root, over, nil)
 	if len(result) == 0 {
 		return nil, fmt.Errorf("go vet: %w\n%s", runErr, strings.TrimSpace(out.String()))
 	}
 	return result, nil
+}
+
+// generatedPlace is what the Go compiler adds to a place in a .weft file.
+var generatedPlace = regexp.MustCompile(`\[[^\[\]]*\.go:\d+:\d+\]`)
+
+// goOutput reads the errors that the go command printed when it ran in dir. The
+// compiler names .weft files from the directory of their package, which follows
+// from the line "# import/path" above its errors and from packages.
+func goOutput(out, dir string, over overlay, packages map[string]string) []compiler.Diagnostic {
+	var result []compiler.Diagnostic
+	from := ""
+	follows := false // an indented line is then part of the last error
+	for line := range strings.Lines(generatedPlace.ReplaceAllString(out, "")) {
+		if follows && strings.HasPrefix(line, "\t") {
+			result[len(result)-1].Message += "\n" + strings.TrimRight(line, "\r\n")
+			continue
+		}
+		m := vetLine.FindStringSubmatch(strings.TrimSpace(line))
+		if follows = m != nil; !follows {
+			if header, ok := strings.CutPrefix(line, "# "); ok {
+				name, _, _ := strings.Cut(strings.TrimSpace(header), " ")
+				from = packages[name]
+			}
+			continue
+		}
+		d := compiler.Diagnostic{File: m[1], Code: goError, Severity: "error", Message: explain(m[4])}
+		d.Line, _ = strconv.Atoi(m[2])
+		d.Column, _ = strconv.Atoi(m[3])
+		if !filepath.IsAbs(d.File) {
+			base := dir
+			if from != "" && strings.HasSuffix(d.File, ".weft") {
+				base = from
+			}
+			d.File = filepath.Join(base, d.File)
+		}
+		d.File = over.original(d.File)
+		result = append(result, d)
+	}
+	return result
 }

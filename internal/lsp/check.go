@@ -48,11 +48,12 @@ type genLine struct {
 
 // exports finds the compiled form of imported packages.
 type exports struct {
-	files  map[string]string // import path → export data
-	failed map[string]string // import path → why there is none
-	dirs   map[string]string // import path → directory
-	local  []string          // directories of modules that people can edit
-	state  string            // see module.importState
+	files  map[string]string                // import path → export data
+	failed map[string]string                // import path → why there is none
+	causes map[string][]compiler.Diagnostic // import path → errors in its files and those it imports
+	dirs   map[string]string                // import path → directory
+	local  []string                         // directories of modules that people can edit
+	state  string                           // see module.importState
 }
 
 func (e *exports) open(path string) (io.ReadCloser, error) {
@@ -360,6 +361,14 @@ func (c *checked) goErrors() []compiler.Diagnostic {
 		t := c.texts[path]
 		start, end := t.name(start)
 		d := compiler.Diagnostic{File: path, Code: goError, Severity: "error", Message: explain(c.clean(e.Msg))}
+		if causes := c.exports.causesOf(d); len(causes) != 0 {
+			cause := causes[0]
+			if rel, err := filepath.Rel(moduleRoot(c.Dir), cause.File); err == nil {
+				cause.File = rel
+			}
+			cause.Message, _, _ = strings.Cut(cause.Message, "\n")
+			d.Message += fmt.Sprintf(": %s:%d:%d: %s", cause.File, cause.Line, cause.Column, cause.Message)
+		}
 		d.Line, d.Column = t.lineColumn(start)
 		d.EndLine, d.EndColumn = t.lineColumn(end)
 		if !slices.Contains(result, d) {
@@ -399,6 +408,16 @@ func (c *checked) rendered(pos token.Pos) token.Pos {
 }
 
 const brokenImport = "it has errors"
+
+var brokenPath = regexp.MustCompile(`^could not import (\S+): ` + brokenImport)
+
+// causesOf returns the errors behind d, if it is about an import that has some.
+func (e *exports) causesOf(d compiler.Diagnostic) []compiler.Diagnostic {
+	if m := brokenPath.FindStringSubmatch(d.Message); m != nil {
+		return e.causes[m[1]]
+	}
+	return nil
+}
 
 var (
 	importError = regexp.MustCompile(`(?s)^could not import (\S+) \((?:# |the package has errors).*$`)
