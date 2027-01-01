@@ -284,8 +284,10 @@ a Safari bug with `form-action`. `form.submit()` and forms inside a shadow root 
 not fire that event there. They still work, but links to other subdomains or ports
 of your site then fail until the page is reloaded; use `form.requestSubmit()`.
 
-A form ignores further submits while its request is in flight, so double
-clicks reach the server once.
+While a `POST` form waits for its answer, it ignores further submits, also those of its other
+buttons. So a double click reaches the server once. The second `submit` event still happens,
+with `event.defaultPrevented` set. A button with `formmethod="dialog"` still closes its dialog.
+A `GET` form, such as a search while typing, sends each submit, and the last one wins.
 
 ## Animated page changes
 
@@ -414,7 +416,7 @@ The Chrome end-to-end tests in `examples/notes` and `examples/auth` check:
 - **Forms:** what Back keeps and leaves out, also with two quick steps back, a navigation that
   is stopped, late sections and animations; files after an error; the text about a form that
   failed; the `Referer` of links, forms and Back.
-- **Failures:** double submits, dropped requests, superseded navigations, deploy
+- **Failures:** double clicks and double Enter, dropped requests, superseded navigations, deploy
   skew, `Weft-Redirect` (including refusing `javascript:`), and comment-marker
   injection in user content.
 

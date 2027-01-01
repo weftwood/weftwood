@@ -146,7 +146,6 @@ const onSubmit = (e) => {
   const m = at("method"), post = /^post$/i.test(m), a = at("action"), u = a ? U(a, document.baseURI) : U("");
   if (e.defaultPrevented || lock || (reload && !post) || /^dialog$/i.test(m) || skip(el, u, at("target"))) return;
   e.preventDefault();
-  if (busy.has(f)) return;
   const fd = new FormData(f, e.submitter);
   if (!post) u.search = new URLSearchParams([...fd].map(([k, v]) => [k, v.name ?? v]));
   sent = { el, fd: post && fd };
@@ -394,6 +393,9 @@ export function startNav() {
   addEventListener("pageshow", (e) => e.persisted && (clear(), drop()));
   for (const t of ["pointerover", "pointerdown", "pointercancel"]) d.addEventListener(t, onPointer);
   navigation.addEventListener("navigate", onNavigate);
+  // A navigation would abort the request before onNavigate runs, and send the form again.
+  // A button that closes a dialog sends nothing.
+  addEventListener("submit", (e) => busy.has(e.target) && e.submitter?.formMethod !== "dialog" && e.preventDefault(), true);
   addEventListener("weft:change", look);
   look();
   if (/^Apple/.test(navigator.vendor) && origin === location.origin) addEventListener("submit", onSubmit);
