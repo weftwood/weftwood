@@ -1,178 +1,178 @@
 {
-  "registryVersion": "0.12.0",
+  "registryVersion": "0.13.0",
   "files": {
     "components/LICENSE": {
       "component": "theme",
       "sha256": "4507dd8ca1a35dcf4f6b7e3e94ba9bf63e54645f0a65e3542324b9cc7aaf6e1b",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/LICENSE",
       "license": "MIT"
     },
     "components/alert.weft": {
       "component": "alert",
       "sha256": "465311ae45b630d321a1d0b896ecf52ba2e6fa850b660f9cfd609f2fac0167cb",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/alert.weft.tmpl",
       "license": "MIT"
     },
     "components/badge.weft": {
       "component": "badge",
       "sha256": "584617f8978f28919fc2fab8b5a6bde8520af1aafeb6a117d1a00aaa97a163eb",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/badge.weft.tmpl",
       "license": "MIT"
     },
     "components/button.weft": {
       "component": "button",
       "sha256": "9ab31a07ab6f61ffd00a2d6a7c2a8ccade22a0af4ada8e31fa1e31658d931a81",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/button.weft.tmpl",
       "license": "MIT"
     },
     "components/card.weft": {
       "component": "card",
       "sha256": "0768dcc958f9662f11289e155be14b98803ac7d50b72973b23913ce50df22622",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/card.weft.tmpl",
       "license": "MIT"
     },
     "components/checkbox.weft": {
       "component": "checkbox",
       "sha256": "b18059e49693a561e37d195c3b820ad0d96de0c54b420d5a2d5d148c3b2a4029",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/checkbox.weft.tmpl",
       "license": "MIT"
     },
     "components/combobox.ts": {
       "component": "combobox",
       "sha256": "9abff961d0d17c5aece2110a7db0e07af6fd7fb8a94ea1f02683dd7c80196a91",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/combobox.ts",
       "license": "MIT"
     },
     "components/combobox.weft": {
       "component": "combobox",
       "sha256": "09a03cc62bfb20042c7beba567a983854ac80761153faf1907ba0a8d8a9e4c2a",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/combobox.weft.tmpl",
       "license": "MIT"
     },
     "components/date-picker.weft": {
       "component": "date-picker",
       "sha256": "bd026c09e30407e21f3381c18a9bc9537b5eba27f67ea2cfddd78c7abec0b2bf",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/date-picker.weft.tmpl",
       "license": "MIT"
     },
     "components/dialog.weft": {
       "component": "dialog",
       "sha256": "befabe2b38eb4972d701faa4f02c1e4a2683d33d887f7786ba99099150746bb2",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/dialog.weft.tmpl",
       "license": "MIT"
     },
     "components/field-error.weft": {
       "component": "field-error",
       "sha256": "6e6566f6e1a31a7e01338611fb45ecaf7a9cd14cdd41cac710e43c099fd769b9",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/field-error.weft.tmpl",
       "license": "MIT"
     },
     "components/input.weft": {
       "component": "input",
       "sha256": "be07c6d70efefbd9caaaee3070fc6cc020dc8fa46ad6da49bf33606d0100e58d",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/input.weft.tmpl",
       "license": "MIT"
     },
     "components/label.weft": {
       "component": "label",
       "sha256": "383b95faa2629b0c7db19765238deab705d87b32e330e1d3e6483d86977f03e0",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/label.weft.tmpl",
       "license": "MIT"
     },
     "components/menu.weft": {
       "component": "menu",
       "sha256": "788bde720f0e410ae9d4f8fc181e713b5df04bf8e2b411649d60afc2550e14db",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/menu.weft.tmpl",
       "license": "MIT"
     },
     "components/radio.weft": {
       "component": "radio",
       "sha256": "e3851e0be2b9e6dc7a4e93f6e64cb585263508011336f14425f79123082b4b9e",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/radio.weft.tmpl",
       "license": "MIT"
     },
     "components/select.weft": {
       "component": "select",
       "sha256": "06b19f9f938d37f523bcc8f7b3b169f65f983ef84abe328a1b9415acaab13bcf",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/select.weft.tmpl",
       "license": "MIT"
     },
     "components/sheet.weft": {
       "component": "sheet",
       "sha256": "83a5a663a546682cecc722486c7e4a0a57bf30836ce81fa91e8edbb6abe58d07",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/sheet.weft.tmpl",
       "license": "MIT"
     },
     "components/switch.weft": {
       "component": "switch",
       "sha256": "e61459f908a5d21b107a17caa879a597549448ff3ed1587cac4ea3465b8b7561",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/switch.weft.tmpl",
       "license": "MIT"
     },
     "components/table.weft": {
       "component": "table",
       "sha256": "cf531918546dd5c88e9c23560a4d9887b5e2d329f9620cc5115f3eb506be23f7",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/table.weft.tmpl",
       "license": "MIT"
     },
     "components/tabs.weft": {
       "component": "tabs",
       "sha256": "d865c5c12aed2e318493826dee7b2d800f0aac6cc39c79dffcfda4db9705689f",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/tabs.weft.tmpl",
       "license": "MIT"
     },
     "components/textarea.weft": {
       "component": "textarea",
       "sha256": "57f4673ac91ac10db537c8b318c7ad82242361bc515329a2c149d511af4a1d91",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/textarea.weft.tmpl",
       "license": "MIT"
     },
     "components/theme-toggle.weft": {
       "component": "theme-toggle",
       "sha256": "5625d11884161d5e4c7996d4fa7ae0648abdadf05729dcc36280197df8fcbd4e",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/theme-toggle.weft.tmpl",
       "license": "MIT"
     },
     "components/toast.weft": {
       "component": "toast",
       "sha256": "3437d5b824c62c9ad825c8cbfb575126d9a07250c344a9aadeb6b8ebc67b2b4e",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/toast.weft.tmpl",
       "license": "MIT"
     },
     "components/tooltip.weft": {
       "component": "tooltip",
       "sha256": "dabd05be9f1d342f1388851e9a842ff1c3b1ca9ce64e5df0896ce0ed0a987464",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/tooltip.weft.tmpl",
       "license": "MIT"
     },
     "components/ui.css": {
       "component": "theme",
       "sha256": "699d7374b41a8bea053b53790a507eb2ecda491e032875dcba45202ca5b03e6c",
-      "registryVersion": "0.12.0",
+      "registryVersion": "0.13.0",
       "source": "github.com/weftwood/weftwood/ui/registry/ui.css",
       "license": "MIT"
     }
