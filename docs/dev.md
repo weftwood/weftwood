@@ -43,6 +43,12 @@ not safe in production only then.
 The app gets the address it is reached at in `WEFT_BASE_URL`, for links in
 emails, unless the variable is already set.
 
+It also gets a key for [sessions](auth.md#key-management-and-rotation) in
+`WEFT_SESSION_KEYS`, unless that is set. The key stays the same while `weft dev` runs, so
+an app that reads it keeps you signed in when a Go edit starts it again. The next
+`weft dev` makes another key. To stay signed in then too, set your own. Users that the app
+keeps only in memory, as [examples/auth](../examples/auth) does, are gone at each start.
+
 ## Edits and rebuilds
 
 The source watcher scans the app directory every 35 ms and groups changes with
