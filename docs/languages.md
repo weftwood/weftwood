@@ -169,7 +169,7 @@ var texts = map[Lang]*Texts{
 		Broken:      "Something went wrong",
 		BrokenText:  "Please try again.",
 		Home:        "Go to the events",
-		NotSent:     "This was not sent. Please try again.",
+		NotSent:     "This may not have been sent. Please try again.",
 
 		Problem: func(p route.FormProblem) string { return p.Message },
 		Date:    func(day time.Time) string { return day.Format("Monday, January 2, 2006") },
@@ -214,7 +214,7 @@ Then the German ones:
 		Broken:      "Etwas ist schiefgegangen",
 		BrokenText:  "Bitte versuche es noch einmal.",
 		Home:        "Zu den Veranstaltungen",
-		NotSent:     "Das wurde nicht gesendet. Bitte versuche es noch einmal.",
+		NotSent:     "Das wurde vielleicht nicht gesendet. Bitte versuche es noch einmal.",
 
 		Problem: germanProblem,
 		Date:    germanDate,

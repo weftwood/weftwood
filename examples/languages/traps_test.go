@@ -144,7 +144,7 @@ func TestFailedForm(t *testing.T) {
 
 func TestKitSpeaksGerman(t *testing.T) {
 	body := send("GET", "/de"+event, nil).Body.String()
-	for _, want := range []string{">Schließen<", `aria-label="Datum wählen"`, `aria-label="Voriger Monat"`, `data-weft-failed-text="Das wurde nicht gesendet.`} {
+	for _, want := range []string{">Schließen<", `aria-label="Datum wählen"`, `aria-label="Voriger Monat"`, `data-weft-failed-text="Das wurde vielleicht nicht gesendet.`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no %s in\n%s", want, body)
 		}
