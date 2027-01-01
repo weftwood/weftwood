@@ -124,6 +124,7 @@ go run ./cmd/weft bundle -minify -o app.js path/to/entry.js
 | `query/` | Typed SQL queries, and one test that checks them all. |
 | `migrate/` | Database migrations for PostgreSQL and SQLite. |
 | `ratelimit/` | Limits on logins, emails and the like, in memory or shared through the database. |
+| `rollout/` | Servers share their built files through the database during a rolling deploy. |
 | `webtest/` | Tests of pages, forms and islands without a browser. |
 | `ui/` | The UI kit and recipes that `weft add` copies. |
 | `cmd/weft/` | The `weft` CLI. |

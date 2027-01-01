@@ -228,3 +228,5 @@ one.
 
 `jobs` and `ratelimit` create their own tables with their `Migrate` methods.
 You can call those after `Up`, or copy the SQL from `jobs.Schema()` into a file.
+[`rollout.Share`](deploy.md#rolling-deploys) creates its tables too, unless you copied
+`rollout.Schema()`.

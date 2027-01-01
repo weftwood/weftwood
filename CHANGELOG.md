@@ -3,6 +3,18 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
+## Unreleased
+
+To upgrade: run `weft update` and `weft build`, and deploy your app again. Your code needs
+no changes.
+
+**New**
+
+- With several servers, a deploy no longer breaks pages for a moment: with the package
+  `rollout`, old and new servers [share their built files](docs/deploy.md#rolling-deploys)
+  through the app's PostgreSQL or SQLite database. Call `rollout.Share` at start. Pages that
+  were open before the deploy keep working too, without `weft retain`.
+
 ## v0.11.0
 
 To upgrade: run `go get github.com/weftwood/weftwood@v0.11.0`, `weft update` and
