@@ -202,7 +202,7 @@ func (c *sharedCompiler) function(fn *types.Func, decl *ast.FuncDecl) {
 	lit := &ast.FuncLit{Type: decl.Type, Body: decl.Body}
 	if err := types.CheckExpr(c.refs.imp.fs, fn.Pkg(), decl.Pos(), lit, c.info); err != nil {
 		if typeErr, ok := errors.AsType[types.Error](err); ok {
-			panic(sharedError{c.errorAt(typeErr.Pos, "%s; a shared function can use types, constants and other shared functions of its module, and some of strings, strconv and math", typeErr.Msg)})
+			panic(sharedError{c.errorAt(typeErr.Pos, "%s; a shared function can use types, constants and other shared functions of its module, and some of Go: %s", typeErr.Msg, stdNames())})
 		}
 		c.fail(decl.Name, "%v", err)
 	}

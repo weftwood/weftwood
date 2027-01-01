@@ -30,6 +30,18 @@ no changes.
   when another service answers 401 to a `route.Go` function, people get to the login page,
   also when the page has begun to appear, and without JavaScript. Until now the `failed` block
   appeared and a 500 was logged. This also counts for a layout around a 404 or error page.
+- Two pages can have [helpers with the same name](docs/routing.md#pages-layouts-and-metadata).
+  If two or more route files declare a function, type, variable, constant or component with the
+  same name, each has its own. Until now this was the error `redeclared in this block`. If a
+  third file uses such a name, the new error WEFT0038 names the files.
+- Expressions in islands and `weft:calc` can call `min`, `max` and [functions of
+  Go](docs/compiler.md#go-functions-in-islands) such as `strings.ToLower` and `strconv.Itoa`
+  directly, without a `//weft:shared` function around them.
+- `utf8.RuneCountInString` works in islands and shared functions, for example for
+  `{200 - utf8.RuneCountInString(text)} characters left`.
+- Go errors in `weft dev` and `weft check` show your own names, without the prefix of the
+  generated code. The error for an `action` whose form is not called `Form` says which name
+  goes with which.
 
 ## v0.12.0
 

@@ -867,7 +867,7 @@ func Good(l []Line, tax float64) string {
 		{"calc.Bytes(s)", "cannot loop over a string"},
 		{"calc.Index(s)", "can only index slices"},
 		{"calc.Sort(names)", "undefined: sort"},
-		{"calc.Fields(s)", "undefined: strings.Fields"},
+		{"calc.Fields(s)", "undefined: strings.Fields; a shared function can use types, constants and other shared functions of its module, and some of Go: min, max, math.Abs"},
 		{"calc.Two(n)", "returns one value"},
 		{"calc.Named(n)", "returns one value, without a name"},
 		{"calc.Generic(n)", "cannot be generic"},
