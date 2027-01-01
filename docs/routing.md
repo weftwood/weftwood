@@ -178,21 +178,6 @@ People edit addresses and keep old ones, so a wrong value is not an error. It be
 default, or the zero value without one: `?status=lost&page=-3` gives an empty `Status` and
 page 1. `load` never sees a value that the tags don't allow.
 
-A page that has nothing to load needs no `load` and no `Data`. `type Query` and the prop are
-enough, and the rest of this section is the same:
-
-```weft
-package app
-
-type Query struct {
-    Plan string `oneof:"free team" default:"free"`
-}
-
-component Page(query Query) {
-    <p>You chose the {query.Plan} plan.</p>
-}
-```
-
 | Type | In the address | Tags |
 | --- | --- | --- |
 | `string` | the text | `name`, `default`, `oneof` |
@@ -214,6 +199,21 @@ component Page(query Query) {
 - Other code can read the same address. An export in a [`route.weft`](#files-json-and-webhooks)
   file starts with `q := route.ReadQuery[InvoicesQuery](r)`.
 - `weft gen` reports wrong fields, tags and defaults as WEFT0036.
+
+A page that has nothing to load needs no `load` and no `Data`. `type Query` and the prop are
+enough:
+
+```weft
+package app
+
+type Query struct {
+    Plan string `oneof:"free team" default:"free"`
+}
+
+component Page(query Query) {
+    <p>You chose the {query.Plan} plan.</p>
+}
+```
 
 [Lists](database.md#lists-with-filters-sorting-and-pages) put such values into a query, and
 [tables](ui.md#tables) have the links for sorting and pages.
