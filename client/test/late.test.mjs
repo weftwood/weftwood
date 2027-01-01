@@ -247,6 +247,58 @@ test("late island activates when its definition registers after placement", asyn
   assert.equal(rt.isActive(el), true);
 });
 
+const leaving = (id) => `<noscript for="${id}" title="/login?a=1&amp;b=%22"><meta http-equiv="refresh" content="0;url=/login?a=1&amp;b=%22"></noscript><weft-late for="${id}"></weft-late>`;
+const went = async (run) => {
+  const to = [], { replace } = location;
+  location.replace = (url) => { to.push(url); };
+  try { await run(to); } finally { location.replace = replace; }
+  return to;
+};
+
+test("late work that redirects: the browser leaves once, before the response ends, and nothing failed", async () => {
+  const to = await went(async (to) => {
+    let ctrl;
+    const res = new Response(new ReadableStream({ start(c) { ctrl = c; } }));
+    const send = (s) => ctrl.enqueue(new TextEncoder().encode(s));
+    send('<html><head></head><body><div><!--?start name="w:r-1-"-->pending<!--?end name="w:r-1-"--></div><weft-late shell></weft-late>');
+    const [doc, pump] = await late.readShell(res);
+    document.body.replaceChildren(...doc.body.childNodes);
+    const done = pump(new AbortController().signal);
+    const chunk = leaving("w:r-1-");
+    send(chunk.slice(0, 60));
+    await tick();
+    assert.deepEqual(to, []);
+    send(chunk.slice(60));
+    await done; // the response is still open
+  });
+  assert.deepEqual(to, ["/login?a=1&b=%22"]);
+  assert.equal(document.querySelector("div").textContent, "pending");
+  assert.equal(document.documentElement.hasAttribute("data-weft-late"), false);
+});
+
+test("a redirect of a page that was left, or whose navigation was stopped, is not followed", async () => {
+  const to = await went(async () => {
+    late.startLate();
+    document.body.innerHTML = '<p>another page <!--?start name="w:other-1-"-->pending<!--?end name="w:other-1-"--></p>';
+    // Node by node, as from the parser: the noscript stands before the marker.
+    const n = document.createElement("noscript");
+    n.setAttribute("for", "w:r-1-");
+    n.title = "/login";
+    document.body.append(n);
+    mark("w:r-1-");
+
+    let ctrl;
+    const res = new Response(new ReadableStream({ start(c) { ctrl = c; } }));
+    ctrl.enqueue(new TextEncoder().encode("<html><body>" + "<weft-late shell></weft-late>"));
+    const [, pump] = await late.readShell(res);
+    const ac = new AbortController(), done = pump(ac.signal);
+    ctrl.enqueue(new TextEncoder().encode(leaving("w:other-1-")));
+    ac.abort();
+    await done;
+  });
+  assert.deepEqual(to, []);
+});
+
 const mark = (id) => {
   const el = document.createElement("weft-late");
   el.setAttribute("for", id);

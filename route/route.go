@@ -352,7 +352,9 @@ func (rt *router) serve(w http.ResponseWriter, r *http.Request, endpoint *Endpoi
 		}
 	}
 	if status != http.StatusOK {
-		status = rt.renderStatus(&req, endpoint, status)
+		if status = rt.renderStatus(&req, w, endpoint, status); status == 0 {
+			return
+		}
 	}
 	rt.writeOrStream(&req, w, endpoint, status)
 }
@@ -383,7 +385,9 @@ func (rt *router) handleError(req *request, w http.ResponseWriter, err error) in
 	return http.StatusInternalServerError
 }
 
-func (rt *router) renderStatus(req *request, endpoint *Endpoint, status int) int {
+// renderStatus renders the page for status and returns its status, or 0 if late
+// work of that page redirected.
+func (rt *router) renderStatus(req *request, w http.ResponseWriter, endpoint *Endpoint, status int) int {
 	buf := req.buf
 	buf.Reset()
 	req.noStream = true
@@ -408,6 +412,9 @@ func (rt *router) renderStatus(req *request, endpoint *Endpoint, status int) int
 		}
 		boundaryMark := req.state.beginStage()
 		if err := req.attempt(endpoint.Layouts[:n], boundary.Stage); err != nil {
+			if req.state.lateRedirect() != nil {
+				return rt.handleError(req, w, err)
+			}
 			req.state.rollbackTo(boundaryMark)
 			req.state.restartLive()
 			rt.reportError(req.r, http.StatusInternalServerError, err)
@@ -618,7 +625,7 @@ func (req *request) attempt(layouts []Stage, leaf Stage) error {
 		c.rt = req.rt
 		c.r = req.r
 		c.activeBuf = req.buf
-		c.pending = nil
+		c.pending, c.within = nil, nil
 		c.collecting = !req.noStream
 		c.blocking = req.noStream
 	}
@@ -635,7 +642,11 @@ func (req *request) attempt(layouts []Stage, leaf Stage) error {
 			req.rt.opts.Logger.Warn("route: link previews will not show the picture without Options.BaseURL", "image", image)
 		})
 	}
-	if err := req.renderRoot(req.layouts[:len(layouts)], view); err != nil {
+	err = req.renderRoot(req.layouts[:len(layouts)], view)
+	if late := req.state.lateRedirect(); late != nil {
+		err = late
+	}
+	if err != nil {
 		if !isControlError(err) {
 			if req.failedLayout >= 0 {
 				req.state.rollbackTo(req.layouts[req.failedLayout].stage)

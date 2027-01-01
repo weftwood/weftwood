@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"runtime/debug"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -48,6 +49,7 @@ type lateNode struct {
 	stageCtx  context.Context
 	err       error
 	reported  bool
+	settled   int // its place in the order in which late work settled
 }
 
 func (n *lateNode) isDone() bool {
@@ -65,6 +67,8 @@ type pendingSlot struct {
 	body       func(io.Writer) error
 	failed     func(io.Writer) error
 	start, end int
+	// The awaits whose pending markup this one is in.
+	within []*lateNode
 }
 
 type lateCollector struct {
@@ -77,6 +81,7 @@ type lateCollector struct {
 	cancels map[int]context.CancelFunc
 	ctxs    map[int]context.Context
 	layout  []*lateNode
+	settled int
 
 	// Request-goroutine-only state during rendering, splicing, and streaming.
 	rt         *router
@@ -87,6 +92,9 @@ type lateCollector struct {
 	prefix     string
 	seq        int
 	pending    []pendingSlot
+	within     []*lateNode // the awaits whose pending markup is being rendered
+	leaving    *lateNode   // the awaited redirect that settled first
+	place      string      // the ID of its section, if that is pending on the page
 }
 
 func newLateCollector(origCtx context.Context) *lateCollector {
@@ -182,6 +190,45 @@ func (c *lateCollector) wait(timer <-chan time.Time) bool {
 	return true
 }
 
+// asRedirect returns the redirect in err, unless err is a panic.
+func asRedirect(err error) (target redirect, ok bool) {
+	var pe *PanicError
+	ok = errors.As(err, &target) && !errors.As(err, &pe)
+	return target, ok
+}
+
+// follow notes that n, which has settled and which the page awaits, redirects.
+// It reports whether the page will not be shown. The rest of it is still looked
+// at, without waiting, because a redirect further down may have settled earlier.
+//
+// A redirect counts only while its place is on the page: not in the pending
+// markup of an await that has settled itself.
+func (c *lateCollector) follow(n *lateNode, within []*lateNode, id string) bool {
+	if _, ok := asRedirect(n.err); ok && !slices.ContainsFunc(within, (*lateNode).isDone) &&
+		(c.leaving == nil || n.settled < c.leaving.settled) {
+		c.leaving, c.place = n, id
+	}
+	return c.leaving != nil
+}
+
+// followPending does that for the awaits that still show their pending markup.
+func (c *lateCollector) followPending() bool {
+	for _, slot := range c.pending {
+		if slot.node.isDone() {
+			c.follow(slot.node, slot.within, slot.id)
+		}
+	}
+	return c.leaving != nil
+}
+
+// lateRedirect returns the error of the late work that redirects, or nil.
+func (s *reqState) lateRedirect() error {
+	if c := s.getLate(); c != nil && c.leaving != nil {
+		return c.leaving.err
+	}
+	return nil
+}
+
 func (c *lateCollector) nextID() string {
 	if c.prefix == "" {
 		var b [4]byte
@@ -198,6 +245,10 @@ func (c *lateCollector) reportFailure(n *lateNode) {
 	}
 	n.reported = true
 	if c.rt == nil || c.r == nil {
+		return
+	}
+	// A redirect that is not followed, as in an answer to a live request.
+	if _, ok := asRedirect(n.err); ok {
 		return
 	}
 	// A client that left or a stage the router cancelled is not a server error.
@@ -257,6 +308,12 @@ func runLate[T any](box *lateBox[T], ctx context.Context, fn func(context.Contex
 			box.node.err = &PanicError{where: "late", Value: value, Stack: debug.Stack()}
 		}
 		rec.Add("late", at, started)
+		if c != nil {
+			c.mu.Lock()
+			c.settled++
+			box.node.settled = c.settled
+			c.mu.Unlock()
+		}
 		close(box.node.done)
 		if c != nil {
 			select {
@@ -301,18 +358,19 @@ func Await[T any](w io.Writer, l Later[T], body, pending, failed func(io.Writer)
 	live := c.r.Context().Value(reqStateKey{}).(*reqState).live()
 	name := live.next()
 	body, pending, failed = live.in(name, body), live.in(name+"p", pending), live.in(name, failed)
-	if n.isDone() {
-		if n.err != nil {
-			c.reportFailure(n)
-			if failed != nil {
-				return failed(w)
-			}
+	done := n.isDone()
+	if !done && c.leaving != nil {
+		return nil
+	}
+	if !done && (c.blocking || !c.collecting || w != c.activeBuf) {
+		<-n.done
+		done = true
+	}
+	if done {
+		// A live request only updates blocks. The page stays where it is.
+		if live.wake == nil && c.follow(n, c.within, "") {
 			return nil
 		}
-		return body(w)
-	}
-	if c.blocking || !c.collecting || w != c.activeBuf {
-		<-n.done
 		if n.err != nil {
 			c.reportFailure(n)
 			if failed != nil {
@@ -332,12 +390,17 @@ func Await[T any](w io.Writer, l Later[T], body, pending, failed func(io.Writer)
 		body:   body,
 		failed: failed,
 		start:  c.activeBuf.Len(),
+		within: c.within,
 	})
 	if _, err := io.WriteString(w, "<?start name=\""+id+"\">"); err != nil {
 		return err
 	}
 	if pending != nil {
-		if err := pending(w); err != nil {
+		outer := c.within
+		c.within = append(slices.Clip(outer), n)
+		err := pending(w)
+		c.within = outer
+		if err != nil {
 			return err
 		}
 	}
@@ -435,12 +498,17 @@ func (rt *router) writeOrStream(req *request, w http.ResponseWriter, endpoint *E
 		return
 	}
 	if !req.canStream(w, c, status) {
+		for !c.followPending() && c.awaitsMore() {
+			<-c.wake
+		}
 		if err := req.spliceSlots(c, false); err != nil {
 			status = rt.handleError(req, w, err)
 			if status == 0 {
 				return
 			}
-			status = rt.renderStatus(req, endpoint, status)
+			if status = rt.renderStatus(req, w, endpoint, status); status == 0 {
+				return
+			}
 		}
 		req.write(w, status)
 		return
@@ -450,13 +518,15 @@ func (rt *router) writeOrStream(req *request, w http.ResponseWriter, endpoint *E
 	// normal buffered response with ETag, 304, and Content-Length.
 	deadline := time.Now().Add(lateGrace)
 	for len(c.pending) > 0 {
-		if allSlotsSettled(c.pending) {
+		if c.followPending() || allSlotsSettled(c.pending) {
 			if err := req.spliceSlots(c, true); err != nil {
 				status = rt.handleError(req, w, err)
 				if status == 0 {
 					return
 				}
-				status = rt.renderStatus(req, endpoint, status)
+				if status = rt.renderStatus(req, w, endpoint, status); status == 0 {
+					return
+				}
 				req.write(w, status)
 				return
 			}
@@ -478,7 +548,9 @@ func (rt *router) writeOrStream(req *request, w http.ResponseWriter, endpoint *E
 			if status == 0 {
 				return
 			}
-			status = rt.renderStatus(req, endpoint, status)
+			if status = rt.renderStatus(req, w, endpoint, status); status == 0 {
+				return
+			}
 			req.write(w, status)
 			return
 		}
@@ -508,6 +580,14 @@ func allSlotsSettled(slots []pendingSlot) bool {
 	return true
 }
 
+// awaitsMore reports whether a slot is unsettled that is not in the pending markup
+// of a settled one, which nobody will see.
+func (c *lateCollector) awaitsMore() bool {
+	return slices.ContainsFunc(c.pending, func(slot pendingSlot) bool {
+		return !slot.node.isDone() && !slices.ContainsFunc(slot.within, (*lateNode).isDone)
+	})
+}
+
 func anySlotSettled(slots []pendingSlot) bool {
 	for i := range slots {
 		if slots[i].node.isDone() {
@@ -518,6 +598,9 @@ func anySlotSettled(slots []pendingSlot) bool {
 }
 
 func (req *request) spliceSlots(c *lateCollector, onlySettled bool) error {
+	if c.followPending() {
+		return c.leaving.err
+	}
 	slots := c.pending
 	c.pending = nil
 
@@ -548,7 +631,11 @@ func (req *request) spliceSlots(c *lateCollector, onlySettled bool) error {
 		c.activeBuf = &out
 		c.collecting = onlySettled
 		c.blocking = !onlySettled
-		if err := renderSlotSafe(c, slot, &out); err != nil {
+		err := renderSlotSafe(c, slot, &out)
+		if c.leaving != nil {
+			return c.leaving.err
+		}
+		if err != nil {
 			return err
 		}
 		if len(c.pending) > 0 {
@@ -573,6 +660,10 @@ func renderSlotSafe(c *lateCollector, slot pendingSlot, w io.Writer) (err error)
 			err = &PanicError{where: "component", Value: value, Stack: debug.Stack()}
 		}
 	}()
+	c.within = slot.within
+	if c.follow(slot.node, slot.within, slot.id) {
+		return nil
+	}
 	if slot.node.err != nil {
 		c.reportFailure(slot.node)
 		if slot.failed != nil {
@@ -703,7 +794,7 @@ func (req *request) stream(w http.ResponseWriter, c *lateCollector) {
 	c.collecting = true
 	c.blocking = false
 
-	for len(c.pending) > 0 {
+	for len(c.pending) > 0 && !c.followPending() {
 		idx := -1
 		for i := range c.pending {
 			if c.pending[i].node.isDone() {
@@ -725,7 +816,7 @@ func (req *request) stream(w http.ResponseWriter, c *lateCollector) {
 		chunk.WriteString(mark + `<template for="` + slot.id + `">`)
 		contentStart := chunk.Len()
 		prevPending := len(c.pending)
-		if err := renderSlotSafe(c, slot, &chunk); err != nil {
+		if err := renderSlotSafe(c, slot, &chunk); err != nil && c.leaving == nil {
 			if c.rt != nil && c.r != nil && c.origCtx.Err() == nil {
 				c.rt.reportError(c.r, http.StatusInternalServerError, err)
 			}
@@ -741,6 +832,12 @@ func (req *request) stream(w http.ResponseWriter, c *lateCollector) {
 				}
 			}
 		}
+		if c.leaving != nil {
+			if c.place == "" { // what redirects is inside this section
+				c.place = slot.id
+			}
+			break
+		}
 		chunk.WriteString(`</template>` + mark)
 		if req.hasCurrent {
 			req.markCurrent(&chunk)
@@ -748,6 +845,17 @@ func (req *request) stream(w http.ResponseWriter, c *lateCollector) {
 
 		if err := writeAndFlush(func() error {
 			_, err := out.Write(chunk.Bytes())
+			return err
+		}); err != nil {
+			return
+		}
+	}
+
+	if c.leaving != nil {
+		// The response ends when the other functions have returned, so send this now.
+		c.cancelAll()
+		if err := writeAndFlush(func() error {
+			_, err := io.WriteString(out, leaveMarkup(req.r, c.leaving.err, c.place))
 			return err
 		}); err != nil {
 			return
@@ -768,6 +876,26 @@ func (req *request) stream(w http.ResponseWriter, c *lateCollector) {
 	_ = rc.Flush()
 	_ = rc.SetWriteDeadline(time.Time{})
 }
+
+// leaveMarkup makes the browser go to the address of a redirect once the status
+// has been sent. The late module does it while the section with this ID is on the
+// page. Someone may have gone on to another page, and a <meta> that is not in
+// <noscript> would take them away from there.
+func leaveMarkup(r *http.Request, err error, id string) string {
+	target, _ := asRedirect(err)
+	// Redirect has checked the address. This gives it the form it has in a header.
+	h := headerOnly{}
+	http.Redirect(h, r, target.location, target.status)
+	to := html.EscapeString(http.Header(h).Get("Location"))
+	return `<noscript for="` + id + `" title="` + to + `"><meta http-equiv="refresh" content="0;url=` + to +
+		`"></noscript><weft-late for="` + id + `"></weft-late>`
+}
+
+type headerOnly http.Header
+
+func (h headerOnly) Header() http.Header         { return http.Header(h) }
+func (h headerOnly) Write(b []byte) (int, error) { return len(b), nil }
+func (h headerOnly) WriteHeader(int)             {}
 
 func renderFailedSafe(fn func(io.Writer) error, w io.Writer) (err error) {
 	defer func() {

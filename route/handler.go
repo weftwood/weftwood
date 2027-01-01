@@ -220,7 +220,9 @@ func (w *response) fail(endpoint *Endpoint, err error) {
 	rb := buffers.Get().(*renderBuf)
 	defer releaseBuffer(rb)
 	req.use(rb)
-	status = rt.renderStatus(req, endpoint, status)
+	if status = rt.renderStatus(req, w.ResponseWriter, endpoint, status); status == 0 {
+		return
+	}
 	req.write(w.ResponseWriter, status)
 }
 
