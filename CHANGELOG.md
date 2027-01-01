@@ -3,6 +3,27 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
+## Unreleased
+
+To upgrade: run `weft update` and `weft build`, and deploy your app again. Your code needs
+no changes.
+
+**New**
+
+- [Charts from Go](docs/compiler.md#charts): in an inline `<svg>` of a server component, text can
+  have values, and `if` and `for` can stand between the elements. Attributes for position, shape
+  and text, such as `points`, `d`, `cx`, `viewBox` and `transform`, take strings, integers and
+  floats, in islands too. Colors, links and IDs stay fixed: for a color from data, use `class` or
+  `style:--name`. In an island, the children of an SVG stay fixed, so draw the chart in a server
+  component there.
+- A state of an island can [start as an empty list](docs/compiler.md#state-expressions-and-events):
+  `state rows = []Row{}`. It no longer needs a prop that is always empty. Other values still
+  come in as props.
+- A page with nothing to load can [read its address](docs/routing.md#values-in-the-address)
+  without `load` and `Data`: `type Query` and `component Page(query Query)` are enough.
+- Your own `data-` attributes need no value: `<span data-picked>` is the same as
+  `<span data-picked="">`.
+
 ## v0.12.0
 
 To upgrade: run `go get github.com/weftwood/weftwood@v0.12.0`, `weft update` and

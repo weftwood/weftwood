@@ -121,7 +121,9 @@ the results differ. It also leaves files with errors alone.
   follow Go syntax. Attribute names are static. Recognized HTML boolean
   attributes support a bare name or a Go boolean expression. A false expression
   omits the attribute. Quoted values on HTML boolean attributes still express
-  presence, so `disabled="false"` disables the control. On a server-rendered
+  presence, so `disabled="false"` disables the control. Your own `data-`
+  attributes need no value either: `<span data-picked>` is the same as
+  `<span data-picked="">`. On a server-rendered
   `<a>` with `href`, `weft:current` or `weft:current="section"` sets
   `aria-current` from the request URL without changing the hash of an enclosing
   layout; see [enhanced navigation](navigation.md#marking-the-current-link).
@@ -256,22 +258,105 @@ component Icon(label string, size int) {
 }
 ```
 
-The static subtree can contain shapes, paths, groups, text, definitions,
-symbols, local references, gradients, patterns, masks and markers. Use
-literal child markup and text. The dynamic attributes are `class`, `width`,
-`height`, `stroke-width`, `opacity`, and lowercase `aria-*`. They use the
-usual escaped output and attribute bindings. In an island, put the SVG
-inside an HTML root. A branch or row can recreate the entire SVG in the
-browser.
+An SVG can contain shapes, paths, groups, text, definitions, symbols, local references,
+gradients, patterns, masks and markers.
 
-The compiler rejects unsupported tags and attributes with `WEFT0016`,
-including `script`, `foreignObject`, `style`, inline events and `on:event`.
-`href` and `xlink:href`, including on `use`, accept only literal same-document
-references such as `#shape`. Fragment names use ASCII letters, digits, dots,
-underscores, colons and hyphens. Paint accepts static color literals and
-local `url(#id)` references. Dynamic or external references and dynamic SVG
-children also use `WEFT0016`. Mismatched closing tags use `WEFT0003`.
-MathML stays unsupported (`WEFT0008`).
+Values from Go can be in these places:
+
+- **Attributes.** `class`, lowercase `aria-*`, CSS variables with `style:--name`, and:
+  - position and size: `x`, `x1`, `x2`, `y`, `y1`, `y2`, `cx`, `cy`, `r`, `rx`, `ry`, `width`,
+    `height`, `viewBox`, `transform`, `offset`
+  - shapes: `d`, `points`, `pathLength`
+  - lines and opacity: `stroke-width`, `stroke-dasharray`, `stroke-dashoffset`, `opacity`,
+    `fill-opacity`, `stroke-opacity`, `stop-opacity`
+  - text: `dx`, `dy`, `rotate`, `textLength`, `startOffset`, `font-size`, `text-anchor`
+- **Text**, in server components: `{expression}` in `text`, `tspan`, `textPath`, `title` and
+  `desc`. It is escaped as in HTML.
+- **`if`, `else` and `for`** between the elements, in server components.
+
+These attributes take strings, integers and floats. Text in a server component takes strings
+and integers, as in HTML: format a `float64` in Go, for example with `strconv.FormatFloat`.
+
+All other attributes have a fixed value, such as `id`, `href`, `fill` and `stroke`. For a
+color from data, choose between classes, or set a CSS variable with `style:--color={day.Color}`
+and read it in your CSS with `fill: var(--color)`.
+
+In an island, put the SVG inside an HTML root. Its attributes can change in the browser, but
+its children are fixed: no `{expression}`, `if` or `for`. This is also true for a component
+that the island calls. Put values that change in attributes, such as the `points` of a line,
+or draw the SVG in a server component and call it with `<server:Name .../>`. A branch or row
+of the island can contain a whole SVG.
+
+The compiler rejects everything else with `WEFT0016`, including component calls,
+`{children}`, `await` and `live` inside an SVG, `script`, `foreignObject`, `style`, inline
+events and `on:event`. `href` and `xlink:href`, including on `use`, accept only literal
+same-document references such as `#shape`. Fragment names use ASCII letters, digits, dots,
+underscores, colons and hyphens. Paint accepts static color literals and local `url(#id)`
+references. Mismatched closing tags use `WEFT0003`. MathML stays unsupported (`WEFT0008`).
+
+### Charts
+
+Draw a chart in a server component. This one is a line with a point for each day, and the
+number next to the days with a low stock:
+
+```go
+component Stock(chart Chart) {
+    <svg viewBox="0 0 400 120" role="img" aria-label={chart.Label}>
+        <polyline points={chart.Points} fill="none" stroke="currentColor" stroke-width="2" />
+        for _, day := range chart.Days {
+            <circle cx={day.X} cy={day.Y} r="3"><title>{day.Name}: {day.Count}</title></circle>
+            if day.Low {
+                <text x={day.X} y={day.Y} dy="-8" text-anchor="middle">{day.Count}</text>
+            }
+        }
+    </svg>
+}
+```
+
+Go computes where the points are:
+
+```go
+type Chart struct {
+    Label, Points string
+    Days          []Day
+}
+
+type Day struct {
+    Name        string
+    Count, X, Y int
+    Low         bool
+}
+
+// newChart places the counts from left to right in a drawing of 400 by 120, with a
+// margin of 20. There is a name for each count.
+func newChart(label string, names []string, counts []int) Chart {
+    chart := Chart{Label: label}
+    if len(counts) == 0 {
+        return chart
+    }
+    low, high := slices.Min(counts), slices.Max(counts)
+    var points []string
+    for i, n := range counts {
+        x, y := 200, 60 // the middle, for one value or equal ones
+        if len(counts) > 1 {
+            x = 20 + i*360/(len(counts)-1)
+        }
+        if high > low {
+            y = 100 - (n-low)*80/(high-low)
+        }
+        points = append(points, fmt.Sprintf("%d,%d", x, y))
+        chart.Days = append(chart.Days, Day{Name: names[i], Count: n, X: x, Y: y, Low: n < 5})
+    }
+    chart.Points = strings.Join(points, " ")
+    return chart
+}
+```
+
+With `role="img"`, a screen reader says only the `aria-label`, so write there what the chart
+shows, such as "Lamps in stock: 4 on Friday, down from 12 on Monday", or put the numbers in a
+table next to it.
+
+In a [live block](live.md), the chart changes when its data does.
 
 ### Whitespace and entities
 
@@ -468,7 +553,7 @@ diagnostic on stderr. Filesystem and staleness messages still use plain text.
 | WEFT0013 | Error | Expression or type outside the Go and browser subset, including invalid `sortBy` arguments |
 | WEFT0014 | Error | Unsupported island structure, control flow, or binding, including misplaced declarations and ambiguous server calls |
 | WEFT0015 | Error | Invalid TypeScript fence, syntax, or event binding in an island or row |
-| WEFT0016 | Error | Unsupported SVG tag, attribute, or dynamic content |
+| WEFT0016 | Error | Unsupported SVG tag or attribute, or a value, `if` or `for` where an SVG takes none |
 | WEFT0017 | Error | Invalid route segment or nonterminal catch-all |
 | WEFT0018 | Error | Duplicate or conflicting route pattern |
 | WEFT0019 | Error | Missing route component or handler function, invalid route prop, or incorrect package |
@@ -597,6 +682,11 @@ writing signals so the runtime can detect the change. Client writes must
 preserve the initializer's wire shape. `$root` is the island's root
 element and `$onCleanup(fn)` registers a disposer for the current setup
 scope.
+
+A list that the browser fills can start empty: `state rows = []Row{}`. `Row` is any type
+that a prop can have, also of another package, and `[]string{}` or a named list type work
+too. This is only for the whole initializer of a `state`, and only for an empty list. Pass
+other values as props.
 
 The fenced TypeScript runs inside setup. It can define handlers, closures,
 and helpers. esbuild checks syntax and removes types. Import declarations go at

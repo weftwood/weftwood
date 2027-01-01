@@ -4,6 +4,7 @@ import "./fields_weft.client.ts";
 import { toLower, trimSpace } from "@weftwood/runtime/dom";
 import "./parts_weft.client.ts";
 import "./shared_weft.client.ts";
+import "./lists_weft.client.ts";
 
 const options = (...ids) => ids.map((id) => ({ id, label: "Option " + id }));
 const base = {
@@ -302,10 +303,35 @@ async function checkShared() {
   same("only space", trimSpace(space.join("")), "");
 }
 
+// States that start as an empty list.
+async function checkLists() {
+  const root = await render({ groups: ["a", "b"] }, "lists");
+  const seen = () => [root.querySelector("p").textContent, !!root.querySelector('em[data-empty=""]'), [...root.querySelectorAll('ul > li[data-added=""]')].map((el) => el.textContent)];
+  const send = (name, detail) => {
+    root.dispatchEvent(new CustomEvent(name, { detail }));
+    flush();
+  };
+  same("empty list from the server", seen(), ["0", true, []]);
+  activate(root);
+  same("empty list", seen(), ["0", true, []]);
+  send("weft-add", { id: "1", label: "one" });
+  send("weft-add", { id: "2", label: "two" });
+  same("two rows", seen(), ["2", false, ["one", "two"]]);
+  send("weft-clear");
+  same("empty again", seen(), ["0", true, []]);
+  const buttons = [...root.querySelectorAll("button")];
+  buttons[1].click();
+  buttons[1].click();
+  flush();
+  same("lists of rows", buttons.map((el) => el.textContent), ["a: 0", "b: 2"]);
+  deactivate(root);
+  root.parentNode.remove();
+}
+
 // For fields_test.go to type in.
 globalThis.open = async () => activate(await render(base));
 
-checkAll().then(checkGroups).then(checkParts).then(checkShared).catch((error) => failures.push(String(error.stack))).then(() => {
+checkAll().then(checkGroups).then(checkParts).then(checkShared).then(checkLists).catch((error) => failures.push(String(error.stack))).then(() => {
   const answer = document.createElement("pre");
   answer.id = "answers";
   answer.textContent = failures.length ? failures.join("\n") : "all passed";

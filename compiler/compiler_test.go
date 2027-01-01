@@ -59,6 +59,13 @@ func TestDiagnostics(t *testing.T) {
 		line, col                           int
 	}{
 		{"bad_attribute", `<div {key}="value"></div>`, "WEFT0001", "error", "static attribute name", 3, 6},
+		{"bare_attribute", `<p class>a</p>`, "WEFT0001", "error", `attribute "class" needs a quoted or dynamic value`, 3, 4},
+		{"bare_runtime_attribute", `<a data-weft-prefetch href="/">a</a>`, "WEFT0001", "error", `attribute "data-weft-prefetch" needs`, 3, 4},
+		{"bare_runtime_marker", `<p data-weft>a</p>`, "WEFT0001", "error", `attribute "data-weft" needs`, 3, 4},
+		{"bare_data_name", `<p data->a</p>`, "WEFT0001", "error", `attribute "data-" needs`, 3, 4},
+		{"bare_data_twice", `<p data-a data-A>a</p>`, "WEFT0006", "error", `duplicate attribute "data-a"`, 3, 11},
+		{"bare_data_component", `<Card data-a/>`, "WEFT0001", "error", "invalid attribute name", 3, 7},
+		{"bare_data_svg", `<svg data-a/>`, "WEFT0016", "error", "unsupported SVG attribute", 3, 6},
 		{"jsx_condition", `<p>{ok && <b>yes</b>}</p>`, "WEFT0002", "error", "if ok {", 3, 5},
 		{"jsx_map", `<ul>{items.map(t => <li>{t.Name}</li>)}</ul>`, "WEFT0002", "error", "for _, item := range items {", 3, 6},
 		{"ternary", `<p>{ok ? "a" : "b"}</p>`, "WEFT0002", "error", "no ?: operator", 3, 5},
@@ -123,7 +130,7 @@ func TestDiagnostics(t *testing.T) {
 		{"svg_dynamic_url", `<svg><use href={link}/></svg>`, "WEFT0016", "error", "static literal", 3, 11},
 		{"svg_paint_url", `<svg fill="url(https://example.com/#i)"/>`, "WEFT0016", "error", "without an external URL", 3, 12},
 		{"svg_dynamic_paint", `<svg stroke={paint}/>`, "WEFT0016", "error", "static literal", 3, 6},
-		{"svg_dynamic_text", `<svg><title>{name}</title></svg>`, "WEFT0016", "error", "text must be static", 3, 13},
+		{"svg_dynamic_text", `<svg><g>{name}</g></svg>`, "WEFT0016", "error", "<g> shows no text", 3, 9},
 		{"svg_attr_case", `<svg viewbox="0 0 1 1"/>`, "WEFT0016", "error", "case-sensitive", 3, 6},
 		{"svg_tag_case", `<svg><lineargradient/></svg>`, "WEFT0016", "error", "case-sensitive", 3, 7},
 		{"svg_close_case", `<svg><linearGradient></lineargradient></svg>`, "WEFT0003", "error", "expected </linearGradient>", 3, 24},
@@ -155,6 +162,27 @@ func TestValidMarkup(t *testing.T) {
 	} {
 		if _, diags := Compile("file.weft", []byte("package p\ncomponent Page(name string) {\n"+body+"\n}\n")); len(diags) != 0 {
 			t.Errorf("%s: %v", body, diags)
+		}
+	}
+}
+
+func TestBareDataAttributes(t *testing.T) {
+	const body = "<p data-a>a</p>\n<input data-b/>\n<input data-c>\n<input data-d />\n<p data-e\n>a</p>\n<p Data-F class=\"x\" data-g data-h=\"\">a</p>"
+	for name, src := range map[string]string{
+		"server": "package p\ncomponent Page() {\n<div>" + body + "</div>\n}\n",
+		"island": "package p\ntype P struct{}\nisland component C(p P) {\n<div>" + body + "</div>\n}\n",
+	} {
+		out, diags := CompileAssets("file.weft", []byte(src))
+		for _, d := range diags {
+			if d.Severity == "error" {
+				t.Errorf("%s: %v", name, d)
+			}
+		}
+		html := strings.Join(out.Literals, "")
+		for _, want := range []string{"<p data-a>", "<input data-b>", "<input data-c>", "<input data-d>", "<p data-e>", `<p data-f class="x" data-g data-h="">`} {
+			if !strings.Contains(html, want) {
+				t.Errorf("%s: no %s in %s", name, want, html)
+			}
 		}
 	}
 }

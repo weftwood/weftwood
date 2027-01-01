@@ -98,3 +98,17 @@ func after() {}
   assert.doesNotMatch(scopeOf(tokens, "Count if you like:"), /keyword|embedded/);
   assert.doesNotMatch(scopeOf(tokens, "func after() {}"), /html/);
 });
+
+test("a data attribute without a value looks like one with a value", () => {
+  const { tokens } = tokenize(`package app
+
+component Page() {
+    <span data-picked>a</span>
+    <input data-last/>
+    <p data-full="x">b</p>
+}`);
+  const full = scopeOf(tokens, "data-full");
+  assert.match(full, /entity\.other\.attribute-name\.html/);
+  assert.equal(scopeOf(tokens, "data-picked"), full);
+  assert.equal(scopeOf(tokens, "data-last"), full);
+});

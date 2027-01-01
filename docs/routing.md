@@ -53,7 +53,8 @@ segment's value.
 ## Pages, layouts, and metadata
 
 Put the component and its optional loader in the same file. A page may use
-`params Params`, `data Data` when it has a loader, both, or neither.
+`params Params`, `data Data` when it has a loader, both, or neither. A page can
+also take [`query Query`](#values-in-the-address).
 Declare the loader's result as `type Data` in the file. It can use any Go
 type suitable for those props, including an alias such as
 `type Data = SharedNote`. The loader signature is
@@ -198,6 +199,21 @@ page 1. `load` never sees a value that the tags don't allow.
 - Other code can read the same address. An export in a [`route.weft`](#files-json-and-webhooks)
   file starts with `q := route.ReadQuery[InvoicesQuery](r)`.
 - `weft gen` reports wrong fields, tags and defaults as WEFT0036.
+
+A page that has nothing to load needs no `load` and no `Data`. `type Query` and the prop are
+enough:
+
+```weft
+package app
+
+type Query struct {
+    Plan string `oneof:"free team" default:"free"`
+}
+
+component Page(query Query) {
+    <p>You chose the {query.Plan} plan.</p>
+}
+```
 
 [Lists](database.md#lists-with-filters-sorting-and-pages) put such values into a query, and
 [tables](ui.md#tables) have the links for sorting and pages.

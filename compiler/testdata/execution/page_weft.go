@@ -175,7 +175,7 @@ func Icon(__weftW __weftIO.Writer, __weftProps IconProps, __weftChildren __weftR
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 21, "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 24 24\" preserveAspectRatio=\"xMidYMid meet\" width=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line page.weft:46:147*/ (__weftW, ( /*line page.weft:46:147*/ size)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line page.weft:46:147*/ (__weftW, ( /*line page.weft:46:147*/ size)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 22, "\" aria-label=\""); __weftErr != __weftOK {

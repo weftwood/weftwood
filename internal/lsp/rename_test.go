@@ -181,6 +181,27 @@ func (p *project) at(m mark) string {
 	return p.show(uriOf(m.path), newText(p.files[m.path]).span(m.start, m.end))
 }
 
+func TestRenameTypeOfEmptyList(t *testing.T) {
+	p := newProject(t, `
+-- store/store.go --
+package store
+
+type «Item» struct{ Name string }
+-- parts/rows.weft --
+package parts
+
+import "example.com/app/store"
+
+type RowsProps struct{}
+
+island component Rows(props RowsProps) {
+	state rows = []store.«Item»{}
+	<p>{len(rows)}</p>
+}
+`)
+	p.check("Entry")
+}
+
 func TestRename(t *testing.T) {
 	for _, test := range renames {
 		t.Run(test.name, func(t *testing.T) {

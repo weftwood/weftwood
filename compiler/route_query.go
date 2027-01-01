@@ -12,25 +12,40 @@ import (
 
 const querySchemaError = "WEFT0036"
 
-// takesQuery reports whether load has a third argument. Without it, a type with the
-// name Query means nothing to the router.
-func takesQuery(file *ast.File) bool {
+// takesQuery reports whether load has a third argument or, in a page without load,
+// whether Page has the prop query Query. Otherwise, a type with the name Query means
+// nothing to the router.
+func takesQuery(file *ast.File, page *component) bool {
 	if obj := file.Scope.Lookup("load"); obj != nil {
-		if f, ok := obj.Decl.(*ast.FuncDecl); ok {
-			return f.Type.Params.NumFields() == 3
+		f, ok := obj.Decl.(*ast.FuncDecl)
+		return ok && f.Type.Params.NumFields() == 3
+	}
+	return page != nil && page.queryProp() != nil
+}
+
+// queryProp returns the prop query Query.
+func (c *component) queryProp() *parameter {
+	for i, prop := range c.params {
+		if prop.name.text == "query" && prop.typ.text == "Query" {
+			return &c.params[i]
 		}
 	}
-	return false
+	return nil
 }
 
 // checkRouteQuery reports mistakes in the type Query of a page.
-func checkRouteQuery(p *parser, file *ast.File, pos func(ast.Node) int, imports map[string]string) {
+func checkRouteQuery(p *parser, file *ast.File, page *component, pos func(ast.Node) int, imports map[string]string) {
 	var spec *ast.TypeSpec
 	if obj := file.Scope.Lookup("Query"); obj != nil {
 		spec, _ = obj.Decl.(*ast.TypeSpec)
 	}
 	if spec == nil {
-		p.error(pos(file.Scope.Lookup("load").Decl.(ast.Node)), querySchemaError, "declare type Query struct in this page file")
+		const missing = "declare type Query struct in this page file"
+		if load := file.Scope.Lookup("load"); load != nil {
+			p.error(pos(load.Decl.(ast.Node)), querySchemaError, missing)
+		} else {
+			p.span(page.queryProp().typ, querySchemaError, missing)
+		}
 		return
 	}
 	structure, ok := spec.Type.(*ast.StructType)

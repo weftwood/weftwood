@@ -115,6 +115,7 @@ func (p *parser) planIslands(program *program, siblings packageReader) {
 	if !slices.ContainsFunc(program.components, func(c component) bool { return c.island != nil }) {
 		return
 	}
+	p.emptyLists = emptyLists(program)
 	pkg, imp := p.wirePackage(siblings)
 	prefix := compilerPrefix(p.src)
 	components := &islandComponents{p, imp, make(map[string][]*weftFile)}
@@ -205,7 +206,10 @@ func (ctx *islandPlanner) states(decls []stateDecl, prefix string) []islandState
 			ctx.parser.span(decl.name, islandError, "state name %q conflicts with a shared name; choose another identifier", name)
 			continue
 		}
-		init := ctx.parse(decl.init)
+		init, ok := ctx.emptyList(decl)
+		if !ok {
+			init = ctx.parse(decl.init)
+		}
 		if init == nil {
 			continue
 		}
@@ -689,7 +693,9 @@ func (ctx *islandPlanner) checkElement(n element, parent string, root bool) {
 	if n.svg && root {
 		ctx.parser.span(n.name, svgError, "put SVG inside an HTML island root")
 	}
-	if !n.svg && unsupportedIslandTags[tag] {
+	if n.svg {
+		ctx.checkSVGChildren(n)
+	} else if unsupportedIslandTags[tag] {
 		ctx.parser.span(n.name, islandError, "use a supported HTML element for island markup instead of <%s>", tag)
 	}
 	if allowed := restrictedChildren[parent]; allowed != nil && !allowed[tag] {

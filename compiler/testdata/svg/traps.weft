@@ -1,0 +1,141 @@
+package svg
+
+import "github.com/weftwood/weftwood/route"
+
+// NewChart is for the tests outside this package.
+func NewChart(label string, names []string, counts []int) Chart {
+	return newChart(label, names, counts)
+}
+
+component Text(V string) {
+	<svg><title>a {V} b</title><desc>{V}</desc><text>c {V} d<tspan>{V}</tspan><textPath href="#p">{V}</textPath></text></svg>
+}
+
+component Lines(V string) {
+	<svg>
+		<title>
+			One {V}
+			two
+		</title>
+		<text>
+			One {V}
+			two
+		</text>
+	</svg>
+}
+
+// Attributes has every attribute of geometry and text that takes a value.
+component Attributes(V string) {
+	<svg>
+		<g x={V} x1={V} x2={V} y={V} y1={V} y2={V} cx={V} cy={V} r={V} rx={V} ry={V} d={V} points={V} viewBox={V} transform={V} pathLength={V} offset={V} dx={V} dy={V} rotate={V} textLength={V} startOffset={V} stroke-dasharray={V} stroke-dashoffset={V} fill-opacity={V} stroke-opacity={V} stop-opacity={V} font-size={V} text-anchor={V} />
+	</svg>
+}
+
+type Percent float32
+
+component Floats(X float64, Share Percent) {
+	<svg width={X}><circle cx={X} fill-opacity={Share} /></svg>
+}
+
+component Nested(On bool, Groups [][]int) {
+	<svg>
+		<defs>
+			<linearGradient id="fade">
+				for _, group := range Groups {
+					for _, n := range group {
+						<stop offset={n} stop-color="red" />
+					}
+				}
+			</linearGradient>
+			<symbol id="dot" viewBox="0 0 2 2">
+				if On {
+					<circle r="1" />
+				}
+			</symbol>
+		</defs>
+		if On {
+			<g>
+				for _, group := range Groups {
+					<!-- group -->
+					{/* not in the page */}
+					<g>
+						for _, n := range group {
+							<rect id="same" x={n} />
+						}
+					</g>
+				}
+			</g>
+		} else if len(Groups) == 1 {
+			<path d="M0 0" />
+		} else {
+			<line x1={len(Groups)} />
+		}
+	</svg>
+}
+
+component Fixed() {
+	<svg viewBox="0 0 24 24"><title> A
+	B </title><text>1 &lt; 2 &#123;x&#125;</text><path d="M5 12h14" /></svg>
+}
+
+component Live(chart route.Live[Chart]) {
+	live now := chart {
+		<Stock chart={now} />
+		<svg>
+			for _, day := range now.Days {
+				<text>{day.Name}</text>
+			}
+		</svg>
+	}
+}
+
+type GaugeProps struct {
+	X     float64 `json:"x"`
+	Spots []Spot  `json:"spots"`
+	Chart string  `json:"chart"`
+}
+
+type Spot struct {
+	ID string  `json:"id"`
+	X  float64 `json:"x"`
+}
+
+island component Gauge(props GaugeProps) {
+	state x = props.X
+	state points = "0,0 1,1"
+	state n = 1
+	state open = false
+	state spots = props.Spots
+	<script lang="ts">
+		const change = () => {
+			x.set(7.5)
+			n.set(2)
+			points.set("0,0 1,1 2,2")
+			open.set(true)
+			spots.update((all) => [...all.map((s) => ({ ...s, x: s.x + 1 })), { id: "new", x: 9 }])
+		}
+	</script>
+	<div>
+		<button type="button" on:click={change}>Change</button>
+		<button type="button" on:click={() => x.set(8.5)}>Again</button>
+		<svg id="top"><polyline points={points} /><circle cx={x} r="1" /></svg>
+		if open {
+			<svg id="branch"><polyline points={points} /><circle cx={x} r="1" /></svg>
+		}
+		<ul>
+			for _, spot := range spots key={spot.ID} {
+				<li><svg><polyline points={points} /><circle cx={spot.X} r={x} /></svg><Dot X={n} /></li>
+			}
+		</ul>
+		<server:Stock chart={NewChart(props.Chart, []string{"Mon"}, []int{3})} />
+	</div>
+}
+
+component Dot(X int) {
+	<svg class="dot"><circle cx={X} r="1" /></svg>
+}
+
+// Draw shows the chart of chart.weft to tests outside this package.
+component Draw(Of Chart) {
+	<Stock chart={Of} />
+}

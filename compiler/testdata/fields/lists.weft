@@ -1,0 +1,30 @@
+package fields
+
+type ListsProps struct {
+	Groups []string `json:"groups"`
+}
+
+// Its lists start empty, also those of each row.
+island component Lists(props ListsProps) {
+	state added = []Option{}
+	state groups = props.Groups
+	<section on:weft-add={(event) => added.update((all) => [...all, event.detail])} on:weft-clear={() => added.set([])}>
+		<p>{len(added)}</p>
+		if len(added) == 0 {
+			<em data-empty>Nothing yet</em>
+		}
+		<ul>
+			for _, row := range added key={row.ID} {
+				<li data-added>{row.Label}</li>
+			}
+		</ul>
+		<ol>
+			for _, group := range groups key={group} {
+				state picked = []string{}
+				<li>
+					<button type="button" on:click={() => picked.update((all) => [...all, group()])}>{group}: {len(picked)}</button>
+				</li>
+			}
+		</ol>
+	</section>
+}

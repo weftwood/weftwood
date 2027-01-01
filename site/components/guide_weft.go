@@ -477,13 +477,13 @@ func Mark(__weftW __weftIO.Writer, __weftProps MarkProps, __weftChildren __weftR
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 57, "<svg class=\"mark\" viewBox=\"0 0 16 16\" width=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line guide.weft:144:46*/ (__weftW, ( /*line guide.weft:144:46*/ Size)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line guide.weft:144:46*/ (__weftW, ( /*line guide.weft:144:46*/ Size)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 58, "\" height=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line guide.weft:144:60*/ (__weftW, ( /*line guide.weft:144:60*/ Size)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line guide.weft:144:60*/ (__weftW, ( /*line guide.weft:144:60*/ Size)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "site/components/guide.weft", 59, "\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M0 0h8v4H0zM4 4h8v4H4zM8 8h8v4H8zM12 12h4v4h-4zM0 12h4v4H0zM12 0h4v4h-4z\"/></svg>"); __weftErr != __weftOK {
