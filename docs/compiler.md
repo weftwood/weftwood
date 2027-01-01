@@ -221,7 +221,9 @@ component PhotoCard(Photo Photo) {
 ```
 
 - Your app makes the files, for example when somebody uploads a photo. Weftwood does not
-  resize pictures.
+  resize pictures. Photos from phones often lie on their side and carry a note (EXIF) that
+  turns them. Browsers follow the note, but Go's `image/jpeg` ignores it and does not keep
+  it, so turn the picture when you resize it.
 - `Width` is the width of the file in pixels. For a picture that always has the same size
   on the page, such as an avatar, set `Density` instead: 1 for the normal file, 2 for the
   one with twice the pixels. Do not mix the two in one list.

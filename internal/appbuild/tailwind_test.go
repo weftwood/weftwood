@@ -148,3 +148,39 @@ func TestEnsureExecutableLeavesExecutableAlone(t *testing.T) {
 		t.Fatalf("mode = %v, want an untouched %v", info.Mode(), want.Mode())
 	}
 }
+
+// A class of a component with base: must lose to any class of its caller, which
+// needs a selector without specificity.
+func TestBaseVariantHasNoSpecificity(t *testing.T) {
+	if testing.Short() {
+		t.Skip("needs the Tailwind CLI")
+	}
+	template, err := os.ReadFile("../scaffold/template/app.css.tmpl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var variant string
+	for line := range strings.Lines(string(template)) {
+		if strings.HasPrefix(line, "@custom-variant base ") {
+			variant = line
+		}
+	}
+	dir := t.TempDir()
+	for name, text := range map[string]string{
+		"app.css":   "@import \"tailwindcss\" source(none);\n@source \"./page.weft\";\n" + variant,
+		"page.weft": `<p class="base:w-full w-40 base:sm:text-lg"></p>`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	css, err := compileTailwind(t.Context(), dir, "app.css", io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`:where(.base\:w-full){width:100%}`, `:where(.base\:sm\:text-lg)`, `.w-40{`} {
+		if !strings.Contains(string(css), want) {
+			t.Errorf("no %s in\n%s", want, css)
+		}
+	}
+}

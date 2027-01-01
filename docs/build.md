@@ -191,6 +191,33 @@ required for Tailwind. For reproducible scanning, use explicit sources with
 [counter stylesheet](../examples/counter-weft/app.css). The workbench uses
 plain CSS.
 
+### Classes that a caller can change
+
+In `class="w-full w-40"`, the order of the two classes means nothing. The one that comes
+later in the stylesheet wins, and that is not always the one you want. This happens when a
+component has classes of its own and takes more from its caller. Mark its own ones with
+`base:`, and a class from the caller wins:
+
+```weft
+component Bar(Class string) {
+    <div class={"base:h-2 base:w-full " + Class}>{children}</div>
+}
+```
+
+`<Bar />` is as wide as its parent, and `<Bar Class="w-40" />` is not. New apps have the
+variant. For others, it is one line in the stylesheet, after the imports:
+
+```css
+@custom-variant base (:where(&));
+```
+
+It is plain CSS that takes [no part in the order](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Selectors/:where),
+so nothing runs in the browser or on the server. `base:` goes first, as in `base:sm:text-lg`
+and `base:hover:underline`. A state such as `hover:` still counts, so
+`base:hover:underline` wins over `no-underline`, but not over `hover:no-underline`. Only
+Tailwind's classes are in question here: styles outside its layers, such as those of the UI
+kit, win over all of them.
+
 ## Building the examples from a fresh clone
 
 The repository commits the examples' generated Go, TypeScript and asset
