@@ -187,13 +187,13 @@ jobs:
           npx --yes esbuild@0.28.2 src/nav.js --bundle --minify --format=esm --target=es2020 --external:./index.js --external:./late.js --external:./fields.js --outfile=/tmp/nav.js
           nav_bytes=$(gzip -9c < /tmp/nav.js | wc -c)
           echo "navigation: $(wc -c < /tmp/nav.js) B min, $nav_bytes B min+gzip"
-          test "$nav_bytes" -le 4830
+          test "$nav_bytes" -le 4840
       - name: Check fields module size
         run: |
           npx --yes esbuild@0.28.2 src/fields.js --bundle --minify --format=esm --target=es2020 --outfile=/tmp/fields.js
           fields_bytes=$(gzip -9c < /tmp/fields.js | wc -c)
           echo "fields: $(wc -c < /tmp/fields.js) B min, $fields_bytes B min+gzip"
-          test "$fields_bytes" -le 1080
+          test "$fields_bytes" -le 1220
       - name: Check late module size
         run: |
           npx --yes esbuild@0.28.2 src/late.js --bundle --minify --format=esm --target=es2020 --external:./index.js --outfile=/tmp/late.js

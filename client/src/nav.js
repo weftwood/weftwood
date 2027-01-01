@@ -294,7 +294,7 @@ function onNavigate(ev) {
           const copies = () => qa(d, me?.localName).filter((e) => like(e) === like(me));
           const nth = copies().indexOf(me), [left, top] = saved || (me ? [scrollX, scrollY] : [0, 0]);
           fields?.keep(shown[0], fd && go && form);
-          fields?.turn(nt === "traverse" && navigation.currentEntry.key, res.status === 422 && form);
+          fields?.turn(nt === "traverse" && navigation.currentEntry.key, again && form, res.ok);
           shown = 0;
           const mg = (e) => !(lazy(e) || /^(viewport|weft-build|weft-dev-|\/__weft\/)/.test(e.name || ga(e, "src")));
           qa(H0, M).filter(mg).forEach((e) => e.remove());

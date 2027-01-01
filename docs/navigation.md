@@ -240,8 +240,9 @@ Never kept:
   (`autocomplete="current-password"` or `"new-password"`)
 - fields without a `name`, and fields in islands
 - the form that was sent, if the answer was a redirect. Other forms on that page are kept.
-- what the server sent back in a form with errors, until people change it. After a link and
-  Back, such a form is as on a first visit.
+
+If the server sends a form back with errors, people can follow a link and come back, too. The
+text is there again, without the errors.
 
 A field is found again by its form (the `id`, or else the `method` and `action`), its name,
 its type and its place among the fields with that name. Where the place can have changed,

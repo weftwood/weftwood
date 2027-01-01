@@ -437,6 +437,70 @@ func TestE2EChromeNavBackLayout(t *testing.T) {
 	s.want("emptied", `field.value`, "")
 }
 
+// A form that came back with errors, or with one more row, is still half-filled. Once it
+// was sent, its text is in no entry, as people could send it twice.
+func TestE2EChromeNavBackAfterErrors(t *testing.T) {
+	s := newFakeSite(t, func(w http.ResponseWriter, r *http.Request) (int, string) {
+		status, text, box, rows := 200, "server", "", `<input name="l.0.n" value="a"><input name="l.1.n" value="b">`
+		if r.Method == "POST" {
+			text = r.FormValue("text")
+			if text == "right" {
+				http.Redirect(w, r, "/t/done", http.StatusSeeOther)
+				return 0, ""
+			}
+			if r.FormValue("box") != "" {
+				box = " checked"
+			}
+			if text != "add" {
+				status = 422
+			}
+			rows = `<input name="l.0.n" value="` + r.FormValue("l.0.n") + `"><input name="l.1.n" value="` + r.FormValue("l.1.n") + `">`
+		}
+		return status, `<h1>` + r.Method + `</h1><a id="b" href="/t/b">b</a><form id="f" method="post" action="/t/form?do=save">
+			<input name="text" value="` + text + `"><input type="checkbox" name="box"` + box + `>` + rows + `<button>Save</button></form><form id="g"><input name="other"></form>`
+	})
+	const state = `$("h1").textContent + " " + [...document.querySelectorAll("main input")].map((e) => e.type === "checkbox" ? e.checked : e.value)`
+	for _, text := range []string{"wrong", "add"} {
+		s.open("/t/form")
+		s.js(`$("[name=text]").value = "` + text + `"; $("[name=box]").checked = true; $("[name='l.1.n']").value = "typed"; $("[name=other]").value = "other"`)
+		s.click("#f button")
+		s.want(text, state, "POST "+text+",true,a,typed,")
+		s.click("#f button") // twice, so the values from before are not those of the last answer
+		s.click("#b")
+		s.move(-1)
+		s.want(text+", a link and Back", state, "GET "+text+",true,a,typed,")
+		s.move(-1)
+		s.want(text+", Back to the first answer", state, "GET "+text+",true,a,typed,")
+		s.move(-1)
+		s.want(text+", Back to before the form was sent", state, "GET "+text+",true,a,typed,other")
+		s.move(1)
+		s.want(text+", Forward", state, "GET "+text+",true,a,typed,")
+
+		// A field that people set back to its first value is not kept.
+		s.open("/t/form")
+		s.js(`$("[name=text]").value = "` + text + `"; $("[name=box]").checked = true; $("[name=other]").value = "other"`)
+		s.click("#f button")
+		s.js(`$("[name=box]").checked = false`)
+		s.click("#b")
+		s.move(-1)
+		s.want(text+", set back", state, "GET "+text+",false,a,b,")
+		s.click("#b")
+		s.move(-1)
+
+		s.open("/t/form")
+		s.js(`$("[name=text]").value = "` + text + `"; $("[name=other]").value = "other"`)
+		s.click("#f button")
+		s.js(`$("[name=text]").value = "right"`)
+		s.click("#f button")
+		s.want("sent", `location.pathname`, "/t/done")
+		s.move(-1)
+		s.want(text+", Back after sending", state, "GET server,false,a,b,")
+		s.move(-1)
+		s.want(text+", Back twice after sending", state, "GET server,false,a,b,other")
+	}
+	noProblems2(t, s.Browser)
+}
+
 // Only the last 20 entries are kept.
 func TestE2EChromeNavBackLimit(t *testing.T) {
 	s := newFakeSite(t, func(w http.ResponseWriter, r *http.Request) (int, string) {
@@ -469,7 +533,6 @@ func TestE2EChromeNavBackSameNames(t *testing.T) {
 		{"radio gone", `<input type="radio" name="n" value="a" checked><input type="radio" name="n" value="typed">`, `<input type="radio" name="n" value="a" checked>`, "true"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
 			var views int
 			s := newFakeSite(t, func(w http.ResponseWriter, r *http.Request) (int, string) {
 				if r.URL.Path != "/t/a" {

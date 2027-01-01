@@ -9,6 +9,12 @@ const ga = (e, k) => e?.getAttribute(k);
 const typed = new Map();
 // What the page that is shown still waits for, and the fields that it had before.
 let rest = [], seen = new Map(), chosen = [];
+// A form that came back with errors, or with a row more or less, is the same form for
+// people. So it has the mark of the one that was sent, and its fields are compared with
+// the values that they had before people typed anything.
+const marks = new WeakMap();
+let first = new Map(), last;
+const mark = (form) => form && (marks.get(form) || (marks.set(form, {}), mark(form)));
 
 // The fields to keep, and the options of lists, in groups that only their place tells
 // apart. The rows of a form are such a group: once one is removed, its number belongs to
@@ -37,25 +43,33 @@ const read = (e) => {
 };
 const differ = (a, b) => a !== b && a + "" !== b + "";
 
-/** Keep what people changed under key, but not in the form that was sent. */
+const before = (e, k, i) => first.get(k + "\n" + i) ?? read(e)[1];
+
+/** Keep what people changed under key. Forget the form that was sent, also in older entries. */
 export function keep(key, sent) {
   seen = fields();
   // A section that did not arrive yet can still have its fields.
   const list = sent ? [] : rest.filter(({ k }) => !seen.has(k));
   for (const [k, g] of seen) g.forEach((e, i) => {
-    const [value, old] = read(e);
+    const [value] = read(e), old = before(e, k, i);
     // Of radio buttons, the chosen one is enough.
-    if (e.form !== (sent || 0) && differ(value, old) && (value || e.type !== "radio")) list.push({ k, i, n: g.length, value, old });
+    if (differ(value, old) && (value || e.type !== "radio")) list.push({ k, i, n: g.length, value, old, f: mark(e.form) });
   });
   typed.delete(key);
   typed.set(key, list);
+  if (sent) for (const [k, l] of typed) typed.set(k, l.filter(({ f }) => f !== mark(sent)));
   if (typed.size > 20) typed.delete(typed.keys().next().value);
 }
 
-/** The page changes now: to the entry key, if it was left before, or to form with its errors. */
-export function turn(key, form) {
+/** The page changes now: to the entry key, if it was left before, or to one with form again. */
+export function turn(key, form, ok) {
   rest = typed.get(key) || [];
-  chosen = form ? files(form) : [];
+  // An answer without errors can have other rows, and a file would land in the wrong one.
+  chosen = form && !ok ? files(form) : [];
+  const was = new Map();
+  if (form) for (const [k, g] of seen) g.forEach((e, i) => e.form === form && was.set(k + "\n" + i, before(e, k, i)));
+  first = was;
+  last = mark(form);
 }
 
 const files = (form) => qa("[type=file]").filter((e) => e.form === form);
@@ -63,6 +77,7 @@ const files = (form) => qa("[type=file]").filter((e) => e.form === form);
 /** Fill the new page, before its scripts and islands look at it. form is the copy of the one in turn(). */
 export function fill(form) {
   restore();
+  if (form && last) marks.set(form, last);
   for (const e of form ? files(form) : []) {
     const i = chosen.findIndex((x) => x.name === e.name);
     if (i < 0) continue;
