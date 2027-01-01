@@ -421,6 +421,7 @@ func (e *exports) causesOf(d compiler.Diagnostic) []compiler.Diagnostic {
 
 var (
 	importError = regexp.MustCompile(`(?s)^could not import (\S+) \((?:# |the package has errors).*$`)
+	sources     = regexp.MustCompile(`(?s)^(cannot use .+) as \S*ImageSource value in argument to \w+\.Srcset\b.*$`)
 	textValue   = regexp.MustCompile(`^(.+?) does not satisfy (?:\w+\.)?textValue\b.*$`)
 )
 
@@ -428,6 +429,9 @@ var (
 func explain(msg string) string {
 	if m := textValue.FindStringSubmatch(msg); m != nil {
 		return m[1] + " cannot be shown as text; convert it to a string or an integer, for example with strconv or fmt.Sprint"
+	}
+	if m := sources.FindStringSubmatch(msg); m != nil {
+		return m[1] + " in srcset={...}, which takes []render.ImageSource"
 	}
 	if m := importError.FindStringSubmatch(msg); m != nil {
 		return "could not import " + m[1] + ": " + brokenImport

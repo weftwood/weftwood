@@ -24,6 +24,10 @@ no changes.
   `weft dev`. A key of your own is kept. See [development](docs/dev.md).
 - The guides show [live data from a database](docs/live.md#load-from-a-database) and
   [a test in Chrome](docs/testing.md#a-test-in-chrome).
+- [Pictures in several sizes](docs/compiler.md#pictures-in-several-sizes): `srcset={photo.Sources}`
+  on an `<img>` or a `<source>` takes a `[]render.ImageSource` from Go, so that a phone can load
+  a smaller file. Your app makes the files. In an island, put the picture in a server component
+  and call it with `<server:Name .../>`.
 
 **Fixed**
 
