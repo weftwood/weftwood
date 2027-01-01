@@ -28,6 +28,12 @@ const NavImportPath = ImportPath + "/nav"
 //go:embed src/nav.js
 var NavSource string
 
+// FieldsSource keeps what people typed while nav.js changes the page
+// (client/src/fields.js). Only nav.js imports it.
+//
+//go:embed src/fields.js
+var FieldsSource string
+
 // ShaderImportPath is the module specifier for the WebGL2 shader runtime.
 const ShaderImportPath = ImportPath + "/shader"
 

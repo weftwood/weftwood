@@ -236,6 +236,8 @@
   .ui-label { display: block; font-size: .875rem; font-weight: 500; line-height: 1.25rem; }
   .ui-error { margin-block: .125rem 0; color: var(--ui-destructive); font-size: .8125rem; line-height: 1.125rem; }
   .ui-error:empty { margin: 0; }
+  /* Enhanced navigation writes this next to the button of a form that was not sent. */
+  [data-weft-failed] { margin-block: .125rem; color: var(--ui-destructive); font-size: .8125rem; line-height: 1.125rem; }
 
   .ui-card {
     border: 1px solid var(--ui-border);

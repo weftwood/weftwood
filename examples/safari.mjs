@@ -163,6 +163,11 @@ const tests = {
     await check("forward", `location.pathname === "/notes/welcome" && !!document.querySelector("article h1")`);
     await run("history.back()");
     await check("back again", `!!document.querySelector("#new-note")`);
+    await run(`document.querySelector("#new-note textarea").value = "Half a note"`);
+    await click(`a[href="/notes/welcome"]`);
+    await check("a link away from a half-filled form", `!!document.querySelector("article h1")`);
+    await run("history.back()");
+    await check("back keeps the text", `document.querySelector("#new-note textarea")?.value === "Half a note"`);
     await submit("#new-note", { "[name=title]": "Welcome", textarea: "Draft" });
     await check("a form error keeps the draft and moves focus",
       `!!document.querySelector("#new-note [role=alert]") && document.querySelector("#new-note textarea").value === "Draft"
@@ -174,6 +179,15 @@ const tests = {
       '<form id="find" action="/notes"><input name="q" value="a b"><button name="by" value="title" type="submit">Find</button></form>')`);
     await submit("#find", {});
     await check("a GET form", `globalThis.sameDocument && location.search === "?q=a+b&by=title" && !!document.querySelector("#new-note")`);
+    await open(origin + "/attachments");
+    await run(`const data = new DataTransfer();
+      data.items.add(new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], "a.png", { type: "image/png" }));
+      document.querySelector("#attach-image [type=file]").files = data.files;`);
+    // The module for fields loads after the page.
+    await check("the module for fields", `performance.getEntriesByType("resource").some((e) => e.name.includes("/chunks/fields-"))`);
+    await submit("#attach-image", { "[name=caption]": "x" });
+    await check("a file stays after a mistake in another field",
+      `!!document.querySelector("#attach-image [name=caption][aria-invalid=true]") && document.querySelector("#attach-image [type=file]").files[0]?.name === "a.png"`);
     // Same host, other port: the case in which Safari applied form-action to links.
     const other = (await start("ui-gallery")).origin + "/";
     await run(`const a = document.createElement("a"); a.href = "${other}"; document.querySelector("main").append(a); a.click()`);
