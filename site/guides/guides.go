@@ -197,6 +197,9 @@ func Search(query string, limit int) []Hit {
 				if n == 0 {
 					continue sections
 				}
+				if s.Level == 1 {
+					n += 2 // a guide starts with what it is about
+				}
 				score += n
 			}
 			if s.Level == 1 && strings.Contains(s.guide, strings.Join(words, " ")) {
