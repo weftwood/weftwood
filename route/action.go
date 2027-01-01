@@ -93,7 +93,9 @@ func (rt *router) servePost(w http.ResponseWriter, r *http.Request, endpoint *En
 		if status == 0 {
 			return
 		}
-		status = rt.renderStatus(&req, endpoint, status)
+		if status = rt.renderStatus(&req, w, endpoint, status); status == 0 {
+			return
+		}
 		req.write(w, status)
 		return
 	}

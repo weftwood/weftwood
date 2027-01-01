@@ -578,7 +578,7 @@ func (rt *router) serveLive(w http.ResponseWriter, r *http.Request, endpoint *En
 		}
 	}
 	if status >= 400 {
-		status = rt.renderStatus(&req, endpoint, status)
+		status = rt.renderStatus(&req, w, endpoint, status)
 	}
 	if status != http.StatusOK && status != http.StatusUnprocessableEntity {
 		req.hasCurrent = false

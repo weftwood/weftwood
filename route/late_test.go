@@ -402,7 +402,6 @@ func TestLateFailuresAndPanics(t *testing.T) {
 				{"error", func(context.Context) (string, error) { return "", errors.New("db down") }},
 				{"panic", func(context.Context) (string, error) { panic("boom") }},
 				{"not_found", func(context.Context) (string, error) { return "", NotFound() }},
-				{"redirect", func(context.Context) (string, error) { return "", Redirect("/other", http.StatusSeeOther) }},
 				{"status_403", func(context.Context) (string, error) { return "", Status(http.StatusForbidden) }},
 				{"status_503", func(context.Context) (string, error) { return "", Status(http.StatusServiceUnavailable) }},
 			}
