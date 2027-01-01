@@ -20,7 +20,7 @@ import (
 	"github.com/weftwood/weftwood/ui"
 )
 
-const version = "0.11.0"
+const version = "0.12.0"
 
 type targetKind uint8
 
