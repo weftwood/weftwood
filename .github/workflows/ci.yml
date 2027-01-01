@@ -193,7 +193,7 @@ jobs:
           npx --yes esbuild@0.28.2 src/fields.js --bundle --minify --format=esm --target=es2020 --outfile=/tmp/fields.js
           fields_bytes=$(gzip -9c < /tmp/fields.js | wc -c)
           echo "fields: $(wc -c < /tmp/fields.js) B min, $fields_bytes B min+gzip"
-          test "$fields_bytes" -le 1220
+          test "$fields_bytes" -le 1270
       - name: Check late module size
         run: |
           npx --yes esbuild@0.28.2 src/late.js --bundle --minify --format=esm --target=es2020 --external:./index.js --outfile=/tmp/late.js

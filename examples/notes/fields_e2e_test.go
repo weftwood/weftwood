@@ -553,6 +553,48 @@ func TestE2EChromeNavBackSameNames(t *testing.T) {
 	}
 }
 
+// Hidden IDs say which row is which, also when the server has other rows by now.
+func TestE2EChromeNavBackRows(t *testing.T) {
+	rows := func(ids ...string) string {
+		var b strings.Builder
+		for i, id := range ids {
+			fmt.Fprintf(&b, `<p><input type="hidden" name="l.%[1]d.id" value="%[2]s"><input name="l.%[1]d.qty" value="1">
+				<label><input type="radio" name="l.%[1]d.size" value="s" checked>s</label><label><input type="radio" name="l.%[1]d.size" value="m">m</label></p>`, i, id)
+		}
+		return b.String()
+	}
+	for _, tc := range []struct {
+		name          string
+		before, after []string
+		want          string
+	}{
+		{"as before", []string{"a", "b"}, []string{"a", "b"}, "a=1s,b=5m"},
+		{"other order", []string{"a", "b"}, []string{"b", "a"}, "b=5m,a=1s"},
+		{"one more before it", []string{"a", "b"}, []string{"c", "a", "b"}, "c=1s,a=1s,b=5m"},
+		{"another in its place", []string{"a", "b"}, []string{"a", "c"}, "a=1s,c=1s"},
+		{"removed", []string{"a", "b"}, []string{"a"}, "a=1s"},
+		{"new ones", []string{"", ""}, []string{"", ""}, "=1s,=5m"},
+		{"one new one less", []string{"", "", ""}, []string{"", ""}, "=1s,=1s"},
+		{"a second digit", strings.Split("a,c,d,e,f,g,h,i,j,k,b", ","), []string{"b"}, "b=5m"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ids := tc.before
+			s := newFakeSite(t, func(w http.ResponseWriter, r *http.Request) (int, string) {
+				if r.URL.Path != "/t/a" {
+					ids = tc.after
+					return 200, `<h1>b</h1>`
+				}
+				return 200, `<h1>a</h1><form id="f">` + rows(ids...) + `</form><a id="b" href="/t/b">b</a>`
+			})
+			s.open("/t/a")
+			s.js(`const p = [...document.querySelectorAll("#f p")].at(-1); p.querySelector("[name$=qty]").value = "5"; p.querySelector("[value=m]").checked = true`)
+			s.click("#b")
+			s.move(-1)
+			s.want("Back", `[...document.querySelectorAll("#f p")].map((p) => p.querySelector("[type=hidden]").value + "=" + p.querySelector("[name$=qty]").value + p.querySelector(":checked").value)`, tc.want)
+		})
+	}
+}
+
 // The totals of an invoice are right after Back, before anyone types.
 func TestE2EChromeNavBackTotals(t *testing.T) {
 	s := newFakeSite(t, nil)

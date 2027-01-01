@@ -248,7 +248,9 @@ A field is found again by its form (the `id`, or else the `method` and `action`)
 its type and its place among the fields with that name. Where the place can have changed,
 Weftwood leaves the field as the server sent it. So text in the
 [rows of a form](routing.md#forms-with-many-rows) comes back only if the page has as many rows
-as before. Rows that were added in the browser are not there after Back.
+as before. If each row has a [hidden ID](routing.md#choices-and-hidden-fields), the text comes
+back in the row with that ID, also when other rows were added, removed or moved. Rows that were
+added in the browser are not there after Back.
 
 Scripts get no `input` or `change` event for this. `weft:change` comes after the fields have
 their values, and [totals](routing.md#totals-while-people-type) are right. A form in a
