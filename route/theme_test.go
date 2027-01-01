@@ -162,6 +162,41 @@ func TestThemeHandlerReturnValidation(t *testing.T) {
 	}
 }
 
+// Without a "return" field, the form leads back to its page, but never to another site.
+func TestThemeHandlerReferer(t *testing.T) {
+	for _, tc := range []struct{ name, referer, body, want string }{
+		{"page", "https://example.test/notes", "", "/notes"},
+		{"query", "https://example.test/notes?page=2&q=a+b", "", "/notes?page=2&q=a+b"},
+		{"escapes", "https://example.test/a%20b%2Fc", "", "/a%20b%2Fc"},
+		{"fragment", "https://example.test/notes#top", "", "/notes"},
+		{"start page", "https://example.test/", "", "/"},
+		{"none", "", "", "/settings"},
+		{"no path", "https://example.test", "", "/settings"},
+		{"only a query", "https://example.test?a=b", "", "/settings"},
+		{"other host", "https://evil.example/notes", "", "/settings"},
+		{"other port", "https://example.test:8443/notes", "", "/settings"},
+		{"host as user", "https://example.test@evil.example/notes", "", "/settings"},
+		{"path with a host", "https://example.test//evil.example", "", "/settings"},
+		{"only a host", "//evil.example", "", "/settings"},
+		{"backslash", `https://example.test/\evil.example`, "", "/%5Cevil.example"},
+		{"no URL", "https://example.test/%zz", "", "/settings"},
+		{"a script", "javascript:alert(1)", "", "/settings"},
+		{"return wins", "https://example.test/notes", "&return=%2Fother", "/other"},
+		{"bad return", "https://example.test/notes", "&return=%2F%2Fevil.example", "/notes"},
+	} {
+		req := httptest.NewRequest("POST", "https://example.test/theme", strings.NewReader("theme=dark"+tc.body))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if tc.referer != "" {
+			req.Header.Set("Referer", tc.referer)
+		}
+		rec := httptest.NewRecorder()
+		ThemeHandler("/settings").ServeHTTP(rec, req)
+		if got := rec.Header().Get("Location"); rec.Code != http.StatusSeeOther || got != tc.want {
+			t.Errorf("%s: %d to %q, want %q", tc.name, rec.Code, got, tc.want)
+		}
+	}
+}
+
 func TestLocalPath(t *testing.T) {
 	valid := []string{
 		"/",

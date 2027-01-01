@@ -111,15 +111,21 @@ pass values as parameters.
 ## Theme handler and open-redirect protection
 
 `route.ThemeHandler(returnTo)` uses `route.IsHTTPS(r)` for its `weft-theme`
-cookie's `Secure` attribute. It also accepts an optional `return` POST form
-field so a theme switcher on any page can redirect back to the current URL.
+cookie's `Secure` attribute. It leads people back to the page that they were on:
+
+1. to the `return` field of the form, if there is one and it is valid
+2. without it, to the path and query of the `Referer` header, if its host is the host of the
+   request (`r.Host`) and `route.LocalPath` accepts them
+3. otherwise to `returnTo`
+
+So it never leads to another site. Behind a proxy that changes the `Host` header, or with the
+`Referrer-Policy` `no-referrer`, the second step does not apply.
 
 `return` is strictly validated via `route.LocalPath` before redirecting: it must
 be a single form value starting with a single `/`, with no `//`, no backslashes,
 no scheme or host, no spaces, and no control characters. Any invalid, missing,
-or duplicated `return` value falls back to the fixed `returnTo` path while still
-saving the theme cookie. Always mount `ThemeHandler` behind
-`http.NewCrossOriginProtection()`.
+or duplicated `return` value is ignored, and the theme cookie is still saved. Always mount
+`ThemeHandler` behind `http.NewCrossOriginProtection()`.
 
 Use `route.LocalPath(s)` for your own `?next=` login redirects as well. For
 encrypted cookie sessions, password hashing, and the `weft add auth` recipe, see
