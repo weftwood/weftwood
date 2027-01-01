@@ -523,9 +523,26 @@ func (p *parser) validateFormControl(el element) {
 		p.span(el.name, formControlError, "weft:field={...} is supported on server-rendered input, select, and textarea")
 		return
 	}
+	inputType := el.fieldType()
+	if inputType != "" && inputType != "hidden" && el.attr("value") == nil {
+		message := "a radio button with weft:field={...} needs a value, such as value=\"day\" or value={day.ID}"
+		if inputType == "checkbox" {
+			message = "a checkbox with type=\"checkbox\" and weft:field={...} is for a []string and needs a value, such as value=\"day\" or value={day.ID}; for a bool, write <input weft:field={...}>"
+		}
+		p.span(el.attr("type").name, formControlError, "%s", message)
+	}
 	for _, attr := range el.attrs {
 		if attr.name.text == formFieldAttr && !attr.dynamic {
 			p.span(attr.name, formControlError, "use weft:field={Go expression}")
+		}
+		switch choice := inputType == "radio" || inputType == "checkbox"; {
+		case attr.name.text == "type" && el.name.text == "input":
+			if inputType == "" {
+				p.span(attr.name, formControlError, "weft:field={...} supplies the type attribute; only type=\"radio\", type=\"checkbox\" and type=\"hidden\" can stand beside it, as fixed text")
+			}
+			continue
+		case choice && (attr.name.text == "value" || attr.name.text == "id"):
+			continue
 		}
 		if attr.name.text == "value" && el.name.text == "select" {
 			p.span(attr.name, formControlError, "with weft:field={...}, use selected={field.HasValue(option)} on each <option>")
@@ -533,6 +550,20 @@ func (p *parser) validateFormControl(el element) {
 			p.span(attr.name, formControlError, "weft:field={...} supplies the %s attribute", attr.name.text)
 		}
 	}
+}
+
+// fieldType returns the type that an <input weft:field={...}> has in the markup:
+// radio, checkbox or hidden, or "" if the field decides.
+func (el element) fieldType() string {
+	if el.call || el.svg || el.name.text != "input" || el.attr(formFieldAttr) == nil {
+		return ""
+	}
+	if a := el.attr("type"); a != nil && !a.dynamic {
+		if typ := strings.ToLower(a.value.text); typ == "radio" || typ == "checkbox" || typ == "hidden" {
+			return typ
+		}
+	}
+	return ""
 }
 
 func (p *parser) validateRowButton(el element) {

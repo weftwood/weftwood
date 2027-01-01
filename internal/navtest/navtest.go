@@ -80,7 +80,8 @@ func New(t *testing.T, timeout time.Duration) *Browser {
 	}
 	options := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
 	// CI has no GPU, and Chrome then needs this flag to offer WebGL.
-	options = append(options, chromedp.ExecPath(chrome), chromedp.Flag("enable-unsafe-swiftshader", true))
+	options = append(options, chromedp.ExecPath(chrome), chromedp.Flag("enable-unsafe-swiftshader", true),
+		chromedp.WSURLReadTimeout(time.Minute)) // the first start on a busy CI machine takes more than the usual 20 s
 	alloc, cancelAlloc := chromedp.NewExecAllocator(t.Context(), options...)
 	t.Cleanup(cancelAlloc)
 	ctx, closeBrowser := chromedp.NewContext(alloc)

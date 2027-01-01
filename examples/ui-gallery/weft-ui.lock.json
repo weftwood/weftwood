@@ -99,6 +99,13 @@
       "source": "github.com/weftwood/weftwood/ui/registry/menu.weft.tmpl",
       "license": "MIT"
     },
+    "components/radio.weft": {
+      "component": "radio",
+      "sha256": "e3851e0be2b9e6dc7a4e93f6e64cb585263508011336f14425f79123082b4b9e",
+      "registryVersion": "0.11.0",
+      "source": "github.com/weftwood/weftwood/ui/registry/radio.weft.tmpl",
+      "license": "MIT"
+    },
     "components/select.weft": {
       "component": "select",
       "sha256": "06b19f9f938d37f523bcc8f7b3b169f65f983ef84abe328a1b9415acaab13bcf",
@@ -164,7 +171,7 @@
     },
     "components/ui.css": {
       "component": "theme",
-      "sha256": "6344d57ef5f5449956052daa22f44f11beb3363c7c1797f37264724b4eeaba21",
+      "sha256": "699d7374b41a8bea053b53790a507eb2ecda491e032875dcba45202ca5b03e6c",
       "registryVersion": "0.11.0",
       "source": "github.com/weftwood/weftwood/ui/registry/ui.css",
       "license": "MIT"

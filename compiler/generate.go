@@ -3,7 +3,10 @@ package compiler
 import (
 	"cmp"
 	"fmt"
+	"go/ast"
 	"go/format"
+	goparser "go/parser"
+	"go/token"
 	"html"
 	"path/filepath"
 	"strconv"
@@ -98,6 +101,11 @@ func (g *generator) component(c component) {
 	g.emit("type %[1]sError = error\nvar %[1]sOK %[1]sError\n", g.prefix)
 	for _, param := range c.params {
 		g.emit("%s := %sProps.%s\n_ = %s\n", param.name.text, g.prefix, param.name.text, param.name.text)
+	}
+	for _, param := range c.params {
+		if !strings.HasPrefix(param.typ.text, "*") {
+			g.hideFields(param.name.text, c.body)
+		}
 	}
 	g.nodes(c.body)
 	g.flush()
@@ -215,10 +223,28 @@ func (g *generator) awaitBranch(body []node) {
 }
 
 func (g *generator) control(c control) {
-	g.emit("%s %s {\n", c.kind, g.mapped(c.header))
+	if c.choices != nil {
+		// The rows are evaluated once, so that Go reports their errors once.
+		r := c.choices
+		rows := g.prefix + "Rows"
+		g.emit("{\n%s := %s.%s\n", rows, g.mapped(r.list), g.mapped(r.rows))
+		g.emit("for %s, %s := range %s {\n", g.mapped(r.index), g.mapped(r.row), g.mapped(fragment{rows, r.list.at}))
+	} else {
+		g.emit("%s %s {\n", c.kind, g.mapped(c.header))
+	}
+	if loop, ok := parseHeader(c).(*ast.RangeStmt); ok {
+		if row, ok := loop.Value.(*ast.Ident); ok && loop.Tok == token.DEFINE {
+			g.hideFields(row.Name, c.body)
+		}
+	}
 	g.nodes(c.body)
 	g.flush()
 	g.emit("}")
+	if c.choices != nil {
+		g.emit("\n")
+		g.checked("%[1]sRender.CheckRows(%[1]sRows)", g.prefix)
+		g.emit("}")
+	}
 	if c.other != nil {
 		g.emit(" else ")
 		if c.other.kind == "else" {
@@ -287,6 +313,51 @@ func (g *generator) staticOption(value string) {
 	g.emit("}\n")
 }
 
+// fieldControl writes what weft:field does for an input whose type the markup names.
+func (g *generator) fieldControl(inputType, field string, value *attribute) {
+	if inputType == "hidden" {
+		g.checked("%[1]sRender.FormHidden(%[1]sW, (%[2]s))", g.prefix, field)
+		return
+	}
+	helper := map[string]string{"radio": "FormRadio", "checkbox": "FormCheckbox"}[inputType]
+	code := strconv.Quote(value.value.text)
+	if value.dynamic {
+		code = "(" + g.mapped(value.value) + ")"
+	}
+	// As in value, Go reports a type that does not fit at the parenthesis.
+	open := g.mapped(fragment{"(", value.value.at})
+	g.checked("%[1]sRender.%[2]s %[3]s%[1]sW, (%[4]s), %[5]s)", g.prefix, helper, open, field, code)
+}
+
+// hideFields says before a row is written which fields of the variable are always
+// hidden in it, because the focus goes to the first one that is not.
+func (g *generator) hideFields(variable string, body []node) {
+	var fields []string
+	var find func(nodes []node)
+	find = func(nodes []node) {
+		for _, n := range nodes {
+			el, ok := n.(element)
+			if !ok {
+				continue // what is in an if or a for may not be there
+			}
+			if el.fieldType() == "hidden" {
+				value := el.attr(formFieldAttr).value
+				expr, err := goparser.ParseExpr(value.text)
+				if sel, ok := expr.(*ast.SelectorExpr); err == nil && ok {
+					if id, ok := sel.X.(*ast.Ident); ok && id.Name == variable {
+						fields = append(fields, g.mapped(value))
+					}
+				}
+			}
+			find(el.body)
+		}
+	}
+	find(body)
+	if len(fields) > 0 {
+		g.emit("%sRender.HideRowFields(\n%s,\n)\n", g.prefix, strings.Join(fields, ",\n"))
+	}
+}
+
 func (g *generator) element(el element) {
 	tag := el.name.text
 	if choice := el.attr("value"); tag == "select" && choice != nil && choice.dynamic {
@@ -309,6 +380,7 @@ func (g *generator) element(el element) {
 			current, currentHref = cur, el.attr("href")
 		}
 	}
+	fieldType := el.fieldType()
 	for i, a := range el.attrs {
 		if a.name.text == formFieldAttr && !el.svg {
 			field = &el.attrs[i]
@@ -326,6 +398,9 @@ func (g *generator) element(el element) {
 				}
 				g.checked("%[1]sRender.CalcArgs(%[1]sW%[2]s)", g.prefix, args)
 			}
+			continue
+		}
+		if fieldType != "" && (a.name.text == "type" || a.name.text == "value") {
 			continue
 		}
 		if row != nil && a.name.text == row.name.text {
@@ -402,7 +477,11 @@ func (g *generator) element(el element) {
 			return
 		}
 		expr := g.mapped(field.value)
-		g.checked("%[1]sRender.FormControl(%[1]sW, %[2]q, (%[3]s))", g.prefix, tag, expr)
+		if fieldType != "" {
+			g.fieldControl(fieldType, expr, el.attr("value"))
+		} else {
+			g.checked("%[1]sRender.FormControl(%[1]sW, %[2]q, (%[3]s))", g.prefix, tag, expr)
+		}
 	}
 	if el.selfClosing {
 		g.static.WriteString("/>")

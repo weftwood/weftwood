@@ -14,7 +14,7 @@ go run ./examples/ui-gallery
 From your app directory, with the `weft` CLI installed:
 
 ```sh
-weft add button input label textarea select date-picker card badge alert checkbox switch dialog tabs tooltip menu sheet toast table combobox theme-toggle
+weft add button input label textarea select date-picker card badge alert checkbox radio switch dialog tabs tooltip menu sheet toast table combobox theme-toggle
 weft build
 weft diff
 weft diff combobox
@@ -28,7 +28,7 @@ another directory. For example, from the Weftwood repository root run
 
 - `add` copies the named components and their dependencies into
   `components/`. The directory is a Go package. Each component includes the
-  shared theme and its MIT license. Input, Textarea and Select also install FieldError.
+  shared theme and its MIT license. Input, Textarea, Select and Radio also install FieldError.
   Recipes such as `weft add auth` can also install route files into the app's
   routes directory (see [auth.md](auth.md)), and `weft add email` fills an
   `emails/` package (see [mail.md](mail.md)). A rerun preserves tracked files
@@ -141,6 +141,7 @@ and layout.
 | Badge | `Variant` and child content. Variants include `secondary` and `outline`. |
 | Alert | `Kind` (`success`, `warning`, `error` or `info`), `Title`, and child content. Its sign is hidden from screen readers. |
 | Checkbox | `ID`, `Name`, `Checked`, `Disabled`, and a child label. Submits `on` when checked. |
+| Radio | `Field render.FormField`, `Value`, `Disabled`, and a child label. One choice of a field. |
 | Switch | Same props and form behavior as Checkbox, with `role="switch"`. |
 | Dialog | `ID`, `Title`, `Trigger`, and child content. Uses declarative `commandfor` buttons and native modal focus handling. |
 | Tabs, Tab | `Tabs` takes a `Label` for the group. Each `Tab` in it takes `Group`, `Title`, `Open`, and its panel as child content. |
@@ -393,6 +394,17 @@ the native element inside the copied component.
 
 Here `countries` is a `[]SelectOption{{"fr", "France"}, {"jp", "Japan"}}`. Browsers can send
 any value, so check in the action that it is one of the options.
+
+Put the Radio buttons of a field in a `<fieldset>`, with the error after them:
+
+```go
+<fieldset>
+    <legend class="ui-label">Ticket</legend>
+    <Radio Field={form.Fields.Ticket} Value="day">One day</Radio>
+    <Radio Field={form.Fields.Ticket} Value="week">The week</Radio>
+    <FieldError Field={form.Fields.Ticket} />
+</fieldset>
+```
 
 The compiler gives the inner control its value, ID, name, applicable constraints,
 and error attributes. FieldError renders the message at the ID referenced by

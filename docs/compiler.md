@@ -398,7 +398,7 @@ components, islands, and emails.
 - **Names** (`WEFT0030`). A `<button>`, a link, or a heading with nothing that a screen
   reader can say: only space, `alt=""`, an `<svg>` without text, or `aria-hidden`
   content. An `<input>`, `<select>`, or `<textarea>` without a label, `aria-label`,
-  `title`, or placeholder. `<input type="image">` without `alt`, `<iframe>` without
+  `title`, or placeholder. Hidden inputs need none. `<input type="image">` without `alt`, `<iframe>` without
   `title`, and `<html>` without `lang`.
 - **IDs** (`WEFT0031`). A fixed `id` in a loop, the same `id` twice where both can be on
   the page at once, and a `<label for>` that matches nothing.

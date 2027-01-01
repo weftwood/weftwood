@@ -41,7 +41,7 @@ const rowsScript = `(async (steps, server) => {
 				[...(e.selectedOptions || [])].map((o) => o.value).join("+"), e.getAttribute("aria-label") || ""].join("|"));
 		}
 		for (const l of now().querySelectorAll("label")) out.push("label|" + l.htmlFor + "|" + squash(l.textContent) + "|" + names.indexOf(l.control));
-		for (const l of now().querySelectorAll("[data-row]")) out.push("row|" + l.dataset.row + "|" + l.querySelector("th").textContent);
+		for (const l of now().querySelectorAll("[data-row]")) out.push("row|" + l.dataset.row + "|" + l.querySelector("th,legend").textContent);
 		out.push("focus|" + names.indexOf(document.activeElement) + "|" + document.activeElement.name);
 		return out.join("\n");
 	};

@@ -279,7 +279,7 @@ func (a *a11y) aria(el element) {
 func (a *a11y) id(el element, at place) {
 	id := el.attr("id")
 	if id == nil {
-		a.dynamicID = a.dynamicID || el.attr(formFieldAttr) != nil
+		a.dynamicID = a.dynamicID || namedByField(el)
 		return
 	}
 	if id.dynamic {
@@ -387,10 +387,17 @@ func (a *a11y) control(el element, at place) {
 	}
 	// A field that the Tab key skips is often a trap for bots, hidden by CSS.
 	n, ok := tabindex(el)
-	if !ok || n < 0 || at.label != never || el.attr(formFieldAttr) != nil || has(el, "placeholder") {
+	if !ok || n < 0 || at.label != never || namedByField(el) || has(el, "placeholder") {
 		return
 	}
 	a.unnamed = append(a.unnamed, unnamed{el, "<" + tag + "> has no label; put it in a <label> with text, or add an aria-label", false})
+}
+
+// namedByField reports whether weft:field gives an element the id that a label can
+// name. Radio buttons and checkboxes with a value have none, as they share a field.
+func namedByField(el element) bool {
+	typ := el.fieldType()
+	return el.attr(formFieldAttr) != nil && typ != "radio" && typ != "checkbox"
 }
 
 // click remembers clicks that the keyboard cannot make.

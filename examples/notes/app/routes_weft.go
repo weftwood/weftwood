@@ -41,6 +41,20 @@ func Routes(opts weftRouting.Options) weftHTTP.Handler {
 			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare}, Layouts: 1},
 		},
 		{
+			Pattern: "/invoices/{id}", Page: weftRouting.Stage{Prepare: weftRoute1c0e231149a67daaPrepare, Rows: true},
+			Actions: map[string]weftRouting.Action{
+				"": weftRoute1c0e231149a67daaFormSubmit,
+			},
+			FormFields: map[string]int{
+				"": 456,
+			},
+			Layouts: []weftRouting.Stage{
+				weftRouting.Stage{Prepare: weftRoutee276ac0e29ff9ae6Prepare, ID: "e276ac0e29ff9ae6"},
+			},
+			NotFound: weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute1fd417b47571bc71Prepare}, Layouts: 1},
+			Error:    weftRouting.Boundary{Stage: weftRouting.Stage{Prepare: weftRoute005d89870ee6b110Prepare}, Layouts: 1},
+		},
+		{
 			Pattern: "/invoices", Page: weftRouting.Stage{Prepare: weftRoutec20a09ca5684bc70Prepare, Rows: true, Calc: true},
 			Actions: map[string]weftRouting.Action{
 				"": weftRoutec20a09ca5684bc70FormSubmit,
@@ -125,6 +139,12 @@ func (weftPaths) DocsBySlugParts(slug ...string) string {
 	}
 	return "/docs" + "/" + tail
 }
+func (weftPaths) InvoicesByID(id string) string {
+	if id == "" {
+		return ""
+	}
+	return "/invoices" + "/" + weftRouting.EscapeSegment(id)
+}
 func (weftPaths) Invoices() string {
 	return "/invoices"
 }
@@ -155,6 +175,13 @@ func (weftActions) Attachments() weftRoute119839b85dbb87f8Actions {
 	return weftRoute119839b85dbb87f8Actions{Path.Attachments()}
 }
 func (a weftRoute119839b85dbb87f8Actions) Default() string { return weftRouting.ActionURL(a.path, "") }
+
+type weftRoute1c0e231149a67daaActions struct{ path string }
+
+func (weftActions) InvoicesByID(id string) weftRoute1c0e231149a67daaActions {
+	return weftRoute1c0e231149a67daaActions{Path.InvoicesByID(id)}
+}
+func (a weftRoute1c0e231149a67daaActions) Default() string { return weftRouting.ActionURL(a.path, "") }
 
 type weftRoutec20a09ca5684bc70Actions struct{ path string }
 

@@ -14,7 +14,7 @@ import (
 	"github.com/weftwood/weftwood/render"
 )
 
-//line gallery.weft:107:1
+//line gallery.weft:121:1
 var languages = []SelectOption{{"en", "English"}, {"fr", "Français"}, {"ja", "日本語"}}
 
 // KnownLanguage reports whether the form offers a language.
@@ -26,6 +26,10 @@ var galleryAssignees = []string{"Ava", "Mateo", "Maya", "美咲"}
 
 func previewField(id, name, value string) render.FormField {
 	return render.InitialFormField(&render.FormFieldSpec{ID: id + "-" + name, Name: name}, value)
+}
+
+func missingField(id, name, message string) render.FormField {
+	return render.NewFormField(&render.FormFieldSpec{ID: id + "-" + name, Name: name, Required: true}, nil, message)
 }
 
 func preferenceState(checked bool) string {
@@ -380,31 +384,26 @@ func ThemePreview(__weftW __weftIO.Writer, __weftProps ThemePreviewProps, __weft
 	}); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 36, "</div><div class=\"gallery-actions\">"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 36, "</div>"); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line gallery.weft:74:5*/ Button(__weftW, ButtonProps{}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 37, "Save"); __weftErr != __weftOK {
-			return __weftErr
-		}
-		return __weftOK
-	}); __weftErr != __weftOK {
+	if __weftErr := /*line gallery.weft:73:4*/ PreviewPlans(__weftW, PreviewPlansProps{
+		/*line gallery.weft:73:17*/ Legend:/*line gallery.weft:73:25*/ "Plan",
+		/*line gallery.weft:73:31*/ Field:/*line gallery.weft:73:38*/ previewField(ID, ID+"-plan", "team"),
+	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line gallery.weft:75:5*/ Button(__weftW, ButtonProps{
-		/*line gallery.weft:75:12*/ Variant: /*line gallery.weft:75:21*/ "secondary",
-	}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 38, "Secondary"); __weftErr != __weftOK {
-			return __weftErr
-		}
-		return __weftOK
-	}); __weftErr != __weftOK {
+	if __weftErr := /*line gallery.weft:74:4*/ PreviewPlans(__weftW, PreviewPlansProps{
+		/*line gallery.weft:74:17*/ Legend:/*line gallery.weft:74:25*/ "Next plan",
+		/*line gallery.weft:74:36*/ Field:/*line gallery.weft:74:43*/ missingField(ID, ID+"-next-plan", "Choose a plan."),
+	}, __weftRender.NoChildren()); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line gallery.weft:76:5*/ Button(__weftW, ButtonProps{
-		/*line gallery.weft:76:12*/ Variant: /*line gallery.weft:76:21*/ "ghost",
-	}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 39, "Ghost"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 37, "<div class=\"gallery-actions\">"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := /*line gallery.weft:76:5*/ Button(__weftW, ButtonProps{}, func(__weftW __weftIO.Writer) __weftError {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 38, "Save"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		return __weftOK
@@ -412,9 +411,9 @@ func ThemePreview(__weftW __weftIO.Writer, __weftProps ThemePreviewProps, __weft
 		return __weftErr
 	}
 	if __weftErr := /*line gallery.weft:77:5*/ Button(__weftW, ButtonProps{
-		/*line gallery.weft:77:12*/ Variant: /*line gallery.weft:77:21*/ "destructive",
+		/*line gallery.weft:77:12*/ Variant: /*line gallery.weft:77:21*/ "secondary",
 	}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 40, "Delete"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 39, "Secondary"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		return __weftOK
@@ -422,116 +421,136 @@ func ThemePreview(__weftW __weftIO.Writer, __weftProps ThemePreviewProps, __weft
 		return __weftErr
 	}
 	if __weftErr := /*line gallery.weft:78:5*/ Button(__weftW, ButtonProps{
-		/*line gallery.weft:78:12*/ Disabled: true,
+		/*line gallery.weft:78:12*/ Variant: /*line gallery.weft:78:21*/ "ghost",
 	}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 41, "Disabled"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 40, "Ghost"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		return __weftOK
 	}); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line gallery.weft:79:5*/ Dialog(__weftW, DialogProps{
-		/*line gallery.weft:79:12*/ ID:/*line gallery.weft:79:16*/ ID + "-dialog",
-		/*line gallery.weft:79:32*/ Title:/*line gallery.weft:79:39*/ "Notification settings",
-		/*line gallery.weft:79:62*/ Trigger:/*line gallery.weft:79:71*/ "Preview dialog",
+	if __weftErr := /*line gallery.weft:79:5*/ Button(__weftW, ButtonProps{
+		/*line gallery.weft:79:12*/ Variant: /*line gallery.weft:79:21*/ "destructive",
 	}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 42, "<p>These controls update your weekly digest and product notifications.</p>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 41, "Delete"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		return __weftOK
 	}); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line gallery.weft:82:5*/ Tooltip(__weftW, TooltipProps{
-		/*line gallery.weft:82:13*/ ID:/*line gallery.weft:82:17*/ ID + "-help",
-		/*line gallery.weft:82:31*/ Label:/*line gallery.weft:82:38*/ "About saving",
+	if __weftErr := /*line gallery.weft:80:5*/ Button(__weftW, ButtonProps{
+		/*line gallery.weft:80:12*/ Disabled: true,
 	}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 43, "You can save after a change."); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 42, "Disabled"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		return __weftOK
 	}); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 44, "</div><div class=\"gallery-alerts\">"); __weftErr != __weftOK {
-		return __weftErr
-	}
-	if __weftErr := /*line gallery.weft:85:5*/ Alert(__weftW, AlertProps{
-		/*line gallery.weft:85:11*/ Kind: /*line gallery.weft:85:17*/ "info",
+	if __weftErr := /*line gallery.weft:81:5*/ Dialog(__weftW, DialogProps{
+		/*line gallery.weft:81:12*/ ID:/*line gallery.weft:81:16*/ ID + "-dialog",
+		/*line gallery.weft:81:32*/ Title:/*line gallery.weft:81:39*/ "Notification settings",
+		/*line gallery.weft:81:62*/ Trigger:/*line gallery.weft:81:71*/ "Preview dialog",
 	}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 45, "A new version is ready."); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 43, "<p>These controls update your weekly digest and product notifications.</p>"); __weftErr != __weftOK {
 			return __weftErr
 		}
 		return __weftOK
 	}); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line gallery.weft:86:5*/ Alert(__weftW, AlertProps{
-		/*line gallery.weft:86:11*/ Kind: /*line gallery.weft:86:17*/ "success",
+	if __weftErr := /*line gallery.weft:84:5*/ Tooltip(__weftW, TooltipProps{
+		/*line gallery.weft:84:13*/ ID:/*line gallery.weft:84:17*/ ID + "-help",
+		/*line gallery.weft:84:31*/ Label:/*line gallery.weft:84:38*/ "About saving",
 	}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 46, "Your changes are saved."); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 44, "You can save after a change."); __weftErr != __weftOK {
 			return __weftErr
 		}
 		return __weftOK
 	}); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 45, "</div><div class=\"gallery-alerts\">"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := /*line gallery.weft:87:5*/ Alert(__weftW, AlertProps{
-		/*line gallery.weft:87:11*/ Kind:/*line gallery.weft:87:17*/ "warning",
-		/*line gallery.weft:87:26*/ Title:/*line gallery.weft:87:33*/ "Your trial ends on Friday",
+		/*line gallery.weft:87:11*/ Kind: /*line gallery.weft:87:17*/ "info",
 	}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 47, "<p>Choose a plan to keep your projects.</p>"); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 46, "A new version is ready."); __weftErr != __weftOK {
 			return __weftErr
 		}
 		return __weftOK
 	}); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line gallery.weft:90:5*/ Alert(__weftW, AlertProps{
-		/*line gallery.weft:90:11*/ Kind: /*line gallery.weft:90:17*/ "error",
+	if __weftErr := /*line gallery.weft:88:5*/ Alert(__weftW, AlertProps{
+		/*line gallery.weft:88:11*/ Kind: /*line gallery.weft:88:17*/ "success",
 	}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 48, "The file is larger than 5 MB."); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 47, "Your changes are saved."); __weftErr != __weftOK {
 			return __weftErr
 		}
 		return __weftOK
 	}); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 49, "</div>"); __weftErr != __weftOK {
+	if __weftErr := /*line gallery.weft:89:5*/ Alert(__weftW, AlertProps{
+		/*line gallery.weft:89:11*/ Kind:/*line gallery.weft:89:17*/ "warning",
+		/*line gallery.weft:89:26*/ Title:/*line gallery.weft:89:33*/ "Your trial ends on Friday",
+	}, func(__weftW __weftIO.Writer) __weftError {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 48, "<p>Choose a plan to keep your projects.</p>"); __weftErr != __weftOK {
+			return __weftErr
+		}
+		return __weftOK
+	}); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := /*line gallery.weft:92:4*/ Tabs(__weftW, TabsProps{
-		/*line gallery.weft:92:9*/ Label: /*line gallery.weft:92:16*/ "Install",
+	if __weftErr := /*line gallery.weft:92:5*/ Alert(__weftW, AlertProps{
+		/*line gallery.weft:92:11*/ Kind: /*line gallery.weft:92:17*/ "error",
 	}, func(__weftW __weftIO.Writer) __weftError {
-		if __weftErr := /*line gallery.weft:93:5*/ Tab(__weftW, TabProps{
-			/*line gallery.weft:93:9*/ Group:/*line gallery.weft:93:16*/ ID + "-install",
-			/*line gallery.weft:93:33*/ Title:/*line gallery.weft:93:40*/ "Go",
-			/*line gallery.weft:93:44*/ Open: true,
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 49, "The file is larger than 5 MB."); __weftErr != __weftOK {
+			return __weftErr
+		}
+		return __weftOK
+	}); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 50, "</div>"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := /*line gallery.weft:94:4*/ Tabs(__weftW, TabsProps{
+		/*line gallery.weft:94:9*/ Label: /*line gallery.weft:94:16*/ "Install",
+	}, func(__weftW __weftIO.Writer) __weftError {
+		if __weftErr := /*line gallery.weft:95:5*/ Tab(__weftW, TabProps{
+			/*line gallery.weft:95:9*/ Group:/*line gallery.weft:95:16*/ ID + "-install",
+			/*line gallery.weft:95:33*/ Title:/*line gallery.weft:95:40*/ "Go",
+			/*line gallery.weft:95:44*/ Open: true,
 		}, func(__weftW __weftIO.Writer) __weftError {
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 50, "<p>Run <code>go install</code>.</p>"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 51, "<p>Run <code>go install</code>.</p>"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			return __weftOK
 		}); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := /*line gallery.weft:96:5*/ Tab(__weftW, TabProps{
-			/*line gallery.weft:96:9*/ Group:/*line gallery.weft:96:16*/ ID + "-install",
-			/*line gallery.weft:96:33*/ Title:/*line gallery.weft:96:40*/ "Homebrew",
+		if __weftErr := /*line gallery.weft:98:5*/ Tab(__weftW, TabProps{
+			/*line gallery.weft:98:9*/ Group:/*line gallery.weft:98:16*/ ID + "-install",
+			/*line gallery.weft:98:33*/ Title:/*line gallery.weft:98:40*/ "Homebrew",
 		}, func(__weftW __weftIO.Writer) __weftError {
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 51, "<p>Run <code>brew install</code>.</p>"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 52, "<p>Run <code>brew install</code>.</p>"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			return __weftOK
 		}); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := /*line gallery.weft:99:5*/ Tab(__weftW, TabProps{
-			/*line gallery.weft:99:9*/ Group:/*line gallery.weft:99:16*/ ID + "-install",
-			/*line gallery.weft:99:33*/ Title:/*line gallery.weft:99:40*/ "Docker",
+		if __weftErr := /*line gallery.weft:101:5*/ Tab(__weftW, TabProps{
+			/*line gallery.weft:101:9*/ Group:/*line gallery.weft:101:16*/ ID + "-install",
+			/*line gallery.weft:101:33*/ Title:/*line gallery.weft:101:40*/ "Docker",
 		}, func(__weftW __weftIO.Writer) __weftError {
-			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 52, "<p>Run <code>docker pull</code>.</p>"); __weftErr != __weftOK {
+			if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 53, "<p>Run <code>docker pull</code>.</p>"); __weftErr != __weftOK {
 				return __weftErr
 			}
 			return __weftOK
@@ -542,7 +561,78 @@ func ThemePreview(__weftW __weftIO.Writer, __weftProps ThemePreviewProps, __weft
 	}); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 53, "</div></section>"); __weftErr != __weftOK {
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 54, "</div></section>"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	return __weftOK
+}
+
+// PreviewPlansProps holds the props for PreviewPlans.
+type PreviewPlansProps struct {
+	/*line gallery.weft:109:23*/ Legend/*line gallery.weft:109:30*/ string
+	/*line gallery.weft:109:38*/ Field/*line gallery.weft:109:44*/ render.FormField
+}
+
+//line gallery.weft:109:6
+func PreviewPlans(__weftW __weftIO.Writer, __weftProps PreviewPlansProps, __weftChildren __weftRender.Children) error {
+	type __weftError = error
+	var __weftOK __weftError
+	Legend := __weftProps.Legend
+	_ = Legend
+	Field := __weftProps.Field
+	_ = Field
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 55, "<fieldset class=\"gallery-field\"><legend class=\"ui-label\">"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.Value /*line gallery.weft:111:28*/ (__weftW, ( /*line gallery.weft:111:28*/ Legend)); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 56, "</legend><div class=\"gallery-choices\">"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := /*line gallery.weft:113:4*/ Radio(__weftW, RadioProps{
+		/*line gallery.weft:113:10*/ Field:/*line gallery.weft:113:17*/ Field,
+		/*line gallery.weft:113:24*/ Value:/*line gallery.weft:113:31*/ "solo",
+	}, func(__weftW __weftIO.Writer) __weftError {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 57, "Solo"); __weftErr != __weftOK {
+			return __weftErr
+		}
+		return __weftOK
+	}); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := /*line gallery.weft:114:4*/ Radio(__weftW, RadioProps{
+		/*line gallery.weft:114:10*/ Field:/*line gallery.weft:114:17*/ Field,
+		/*line gallery.weft:114:24*/ Value:/*line gallery.weft:114:31*/ "team",
+	}, func(__weftW __weftIO.Writer) __weftError {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 58, "Team"); __weftErr != __weftOK {
+			return __weftErr
+		}
+		return __weftOK
+	}); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := /*line gallery.weft:115:4*/ Radio(__weftW, RadioProps{
+		/*line gallery.weft:115:10*/ Field:/*line gallery.weft:115:17*/ Field,
+		/*line gallery.weft:115:24*/ Value:/*line gallery.weft:115:31*/ "company",
+		/*line gallery.weft:115:40*/ Disabled: true,
+	}, func(__weftW __weftIO.Writer) __weftError {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 59, "Company"); __weftErr != __weftOK {
+			return __weftErr
+		}
+		return __weftOK
+	}); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 60, "</div>"); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := /*line gallery.weft:117:3*/ FieldError(__weftW, FieldErrorProps{
+		/*line gallery.weft:117:14*/ Field: /*line gallery.weft:117:21*/ Field,
+	}, __weftRender.NoChildren()); __weftErr != __weftOK {
+		return __weftErr
+	}
+	if __weftErr := __weftRender.WriteStatic(__weftW, "examples/ui-gallery/components/gallery.weft", 61, "</fieldset>"); __weftErr != __weftOK {
 		return __weftErr
 	}
 	return __weftOK

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -684,4 +685,97 @@ func TestE2EChromeData(t *testing.T) {
 		emulation.SetTouchEmulationEnabled(true),
 		chromedp.Navigate(server.URL),
 		wait(`!document.querySelector('`+trigger+`').checkVisibility()`))
+}
+
+// Radio buttons show what is chosen, wrong, unavailable and focused in both themes, and
+// the browser draws them if people choose their own colors.
+func TestE2EChromeRadio(t *testing.T) {
+	server := httptest.NewServer(newHandler())
+	defer server.Close()
+	ctx := chromeContext(t)
+	if err := chromedp.Run(ctx, chromedp.EmulateViewport(1280, 1000), chromedp.Navigate(server.URL)); err != nil {
+		t.Fatal(err)
+	}
+	type look struct{ Border, Back, Dot, Opacity string }
+	backs := map[string]string{}
+	for _, theme := range []string{"light", "dark"} {
+		var got struct {
+			Chosen, Other, Missing, Off look
+			Primary, Wrong              string
+			Labels                      []string
+			Names, Described            int
+			Invalid, IDs                int
+		}
+		err := chromedp.Run(ctx, chromedp.Evaluate(`(() => {
+			const theme = "`+theme+`", section = document.querySelector(".gallery-preview[data-theme=" + theme + "]");
+			const radio = (name, value) => section.querySelector('[name="' + theme + "-" + name + '"][value="' + value + '"]');
+			const look = e => { const s = getComputedStyle(e), dot = getComputedStyle(e, "::before");
+				return { Border: s.borderTopColor, Back: s.backgroundColor, Dot: dot.backgroundColor, Opacity: s.opacity + "/" + dot.opacity }; };
+			const color = name => { const e = section.appendChild(document.createElement("i")); e.style.color = "var(--ui-" + name + ")";
+				const c = getComputedStyle(e).color; e.remove(); return c; };
+			const group = [...section.querySelectorAll('[name="' + theme + '-next-plan"]')];
+			const error = document.getElementById(group[0].getAttribute("aria-describedby"));
+			return { Chosen: look(radio("plan", "team")), Other: look(radio("plan", "solo")), Missing: look(radio("next-plan", "solo")),
+				Off: look(radio("plan", "company")), Primary: color("primary"), Wrong: color("destructive"),
+				Labels: group.map(e => e.labels[0].textContent.trim()), Names: new Set(group.map(e => e.closest("fieldset"))).size,
+				Described: group.filter(e => e.getAttribute("aria-describedby") === error.id && error.textContent === "Choose a plan.").length,
+				Invalid: group.filter(e => e.getAttribute("aria-invalid") === "true").length, IDs: group.filter(e => e.id).length };
+		})()`, &got))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("%s: %+v", theme, got)
+		if got.Chosen.Back != got.Primary || got.Chosen.Border != got.Primary || got.Chosen.Dot == got.Primary || got.Chosen.Opacity != "1/1" {
+			t.Errorf("%s: chosen %+v, want %s", theme, got.Chosen, got.Primary)
+		}
+		if got.Other.Back == got.Primary || got.Other.Opacity != "1/0" || got.Other.Border == got.Wrong {
+			t.Errorf("%s: not chosen %+v", theme, got.Other)
+		}
+		if got.Missing.Border != got.Wrong {
+			t.Errorf("%s: wrong %+v, want the border %s", theme, got.Missing, got.Wrong)
+		}
+		if got.Off.Opacity == "1/0" {
+			t.Errorf("%s: unavailable %+v looks like the others", theme, got.Off)
+		}
+		if fmt.Sprint(got.Labels) != "[Solo Team Company]" || got.Names != 1 || got.Described != 3 || got.Invalid != 3 || got.IDs != 0 {
+			t.Errorf("%s: group %+v", theme, got)
+		}
+		backs[theme] = got.Other.Back
+	}
+	if backs["light"] == backs["dark"] {
+		t.Errorf("both themes have the background %s", backs["light"])
+	}
+
+	var state []string
+	where := `[document.activeElement.name + "=" + document.activeElement.value + " " + document.activeElement.checked,
+		getComputedStyle(document.activeElement).outlineStyle, parseFloat(getComputedStyle(document.activeElement).outlineWidth) > 0 ? "wide" : "none"]`
+	err := chromedp.Run(ctx, chromedp.Focus(`[name="light-plan"][value="team"]`, chromedp.ByQuery),
+		chromedp.KeyEvent(kb.ArrowUp), chromedp.Evaluate(where, &state))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(state) != "[light-plan=solo true solid wide]" {
+		t.Errorf("after the arrow key: %q", state)
+	}
+	err = chromedp.Run(ctx, chromedp.KeyEvent(kb.ArrowUp), chromedp.Evaluate(where, &state))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state[0] != "light-plan=team true" {
+		t.Errorf("the arrow key went to one that is unavailable: %q", state)
+	}
+
+	var forced string
+	err = chromedp.Run(ctx, emulation.SetEmulatedMedia().WithFeatures([]*emulation.MediaFeature{{Name: "forced-colors", Value: "active"}}),
+		chromedp.Evaluate(`[...document.querySelectorAll(".ui-radio")].map(e => getComputedStyle(e).appearance + " " + getComputedStyle(e, "::before").display).filter((v, i, all) => all.indexOf(v) === i).join()`, &forced))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var checkbox string
+	if err := chromedp.Run(ctx, chromedp.Evaluate(`getComputedStyle(document.querySelector(".ui-checkbox")).appearance + " " + getComputedStyle(document.querySelector(".ui-checkbox"), "::before").display`, &checkbox)); err != nil {
+		t.Fatal(err)
+	}
+	if forced != checkbox || !strings.HasPrefix(forced, "auto") {
+		t.Errorf("forced colors: %q, a checkbox has %q", forced, checkbox)
+	}
 }

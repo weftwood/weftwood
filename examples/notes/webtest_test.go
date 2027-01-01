@@ -1,6 +1,8 @@
 package main
 
 import (
+	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -97,6 +99,71 @@ func TestInvoices(t *testing.T) {
 	page.Within("#invoices-list").See("Bolts")
 	page.Within("#invoices-list").See("Washers")
 	page.Within("#invoices-list").See("paid")
+}
+
+// The ID of a line is in a hidden field, which a visitor can change.
+func TestEditInvoice(t *testing.T) {
+	page := webtest.Open(t, newHandler(), "/invoices")
+	page.Fill("Customer", "Acme")
+	page.Fill("Line 1 item", "Bolts")
+	page.Fill("Line 1 qty", "4")
+	page.Click("Add line")
+	page.Fill("Line 2 item", "Nuts")
+	page.Fill("Line 2 qty", "2")
+	page.Click("Save invoice")
+	page.Click("Acme")
+
+	page.SkipBrowserChecks()
+	page.Click("Save changes")
+	if text := page.Text(); strings.Count(text, "This field is required.") != 1 {
+		t.Fatalf("no delivery: %s", text)
+	}
+	page.Check("Pickup")
+	page.Click("Remove line 1")
+	page.Click("Add line")
+	page.Fill("Line 2 item", "Gears")
+	page.Fill("Line 2 qty", "1")
+	page.Click("Save changes")
+	page.See("Your changes are saved.")
+	if name, delivery := page.Value("lines.0.name"), page.Value("Pickup"); name != "Nuts" || delivery != "true" {
+		t.Errorf("name %q, delivery %q", name, delivery)
+	}
+	_, first, _ := strings.Cut(page.HTML(), `name="lines.0.id"`)
+	first, second, _ := strings.Cut(first, `name="lines.1.id"`)
+	if !strings.Contains(first, `type="hidden" value="line-2"`) || !strings.Contains(second, `type="hidden" value="line-3"`) {
+		t.Errorf("no line-2 and line-3 in %s", page.HTML())
+	}
+}
+
+func TestInvoiceLineOfAnother(t *testing.T) {
+	handler := newHandler()
+	send := func(method, path string, form url.Values) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, path, strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		return w
+	}
+	for _, name := range []string{"Ada", "Ben"} {
+		if w := send("POST", "/invoices", url.Values{"customer": {name}, "lines.0.name": {"Bolts"}, "lines.0.qty": {"1"}}); w.Code != 303 {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+	}
+	edit := url.Values{"customer": {"Ben"}, "delivery": {"post"},
+		"lines.0.id": {"line-2"}, "lines.0.name": {"Bolts"}, "lines.0.qty": {"1"},
+		"lines.1.id": {"line-1"}, "lines.1.name": {"Nuts"}, "lines.1.qty": {"1"}}
+	w := send("POST", "/invoices/invoice-2", edit)
+	if body := w.Body.String(); w.Code != 422 || strings.Count(body, "This line is not in the invoice any more.") != 1 {
+		t.Errorf("a line of another invoice: %d %s", w.Code, body)
+	}
+	edit.Set("lines.1.id", "line-2")
+	if w := send("POST", "/invoices/invoice-2", edit); w.Code != 422 {
+		t.Errorf("one line twice: %d", w.Code)
+	}
+	edit.Set("lines.1.id", "")
+	if w := send("POST", "/invoices/invoice-2", edit); w.Code != 303 {
+		t.Errorf("its own line and a new one: %d %s", w.Code, w.Body)
+	}
 }
 
 // The total follows what people type, before the page asks the server.

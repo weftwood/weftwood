@@ -367,9 +367,11 @@ func init() {
 }
 
 // The output shows what the Go function returns for the form that the browser sends.
-func TestE2EChromeCalcLikeServer(t *testing.T) {
+func TestE2EChromeCalcLikeServer(t *testing.T) { calcLikeServer(t, calcApp, 700) }
+
+func calcLikeServer(t *testing.T, app map[string]string, steps int) {
 	answers := make(chan string, 1)
-	srv, page, b := startFixture(t, calcApp, func(next http.Handler) http.Handler {
+	srv, page, b := startFixture(t, app, func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Method != http.MethodPost {
 				next.ServeHTTP(w, r)
@@ -411,7 +413,7 @@ func TestE2EChromeCalcLikeServer(t *testing.T) {
 			}
 			if (op === "tick") pick(controls("[type=checkbox],[type=radio]")).click();
 			if (op === "choose") { e = pick(controls("option")); e.selected = !e.selected || !e.parentNode.multiple; say(e.parentNode); }
-			if (op === "able") { e = pick(controls("[name=twice],[name=pair]")); e.disabled = !e.disabled; say(form); }
+			if (op === "able") { e = pick(controls("[name=twice],[name=pair],[name=on][type=hidden]")); e.disabled = !e.disabled; say(form); }
 			if (op === "add") controls("[value='add:items']")[0].click();
 			if (op === "remove") controls("[value^='remove:items']")[at % 4]?.click();
 			if (op === "reset") { form.reset(); await new Promise((r) => setTimeout(r)); }
@@ -420,7 +422,6 @@ func TestE2EChromeCalcLikeServer(t *testing.T) {
 	}`, nil)
 	rng := rand.New(rand.NewPCG(3, 5))
 	ops := []string{"type", "type", "type", "type", "type", "type", "type", "tick", "tick", "choose", "able", "add", "add", "remove"}
-	const steps = 700
 	empty, rows, kinds := 0, 0, map[string]int{}
 	for i := range steps {
 		step := rowsStep{ops[rng.IntN(len(ops))], rng.IntN(1000), texts[rng.IntN(len(texts))]}

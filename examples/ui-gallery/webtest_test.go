@@ -45,6 +45,17 @@ func TestGallery(t *testing.T) {
 	if got := light.Value("Weekly digest"); got != "true" {
 		t.Errorf("weekly digest = %q", got)
 	}
+	light.Choose("Plan", "Solo")
+	light.Choose("Next plan", "Team")
+	light.See("Choose a plan.")
+	for group, chosen := range map[string]string{"plan": "Solo", "next-plan": "Team"} {
+		if got := light.Within("fieldset:has([name=light-" + group + "])").Value(chosen); got != "true" {
+			t.Errorf("%s: %s = %q", group, chosen, got)
+		}
+	}
+	if got := page.Within("fieldset:has([name=dark-plan])").Value("Team"); got != "true" {
+		t.Errorf("the plan of the dark section = %q", got)
+	}
 	page.Within("body > header").Click("Dark")
 	if !strings.Contains(page.HTML(), `data-theme="dark"`) {
 		t.Error("the page is not dark")

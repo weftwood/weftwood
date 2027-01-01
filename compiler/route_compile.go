@@ -182,6 +182,10 @@ func compileRoute(src *routeSource, root, pkg string, input []byte, forms *formP
 	if p.failed() {
 		return Output{}, p.diagnostics
 	}
+	p.planChoices(program, src.actions)
+	if p.failed() {
+		return Output{}, p.diagnostics
+	}
 	generated := ""
 	if src.kind != handlerRoute {
 		generated = routeParamsType(src)

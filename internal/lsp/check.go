@@ -422,7 +422,7 @@ func (e *exports) causesOf(d compiler.Diagnostic) []compiler.Diagnostic {
 var (
 	importError = regexp.MustCompile(`(?s)^could not import (\S+) \((?:# |the package has errors).*$`)
 	sources     = regexp.MustCompile(`(?s)^(cannot use .+) as \S*ImageSource value in argument to \w+\.Srcset\b.*$`)
-	textValue   = regexp.MustCompile(`^(.+?) does not satisfy (?:\w+\.)?textValue\b.*$`)
+	textValue   = regexp.MustCompile(`^(.+?) does not satisfy (?:\w+\.)?(?:text|form)Value\b.*$`)
 )
 
 // explain rewrites errors that are about the generated code.

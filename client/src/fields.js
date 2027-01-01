@@ -18,16 +18,19 @@ const mark = (form) => form && (marks.get(form) || (marks.set(form, {}), mark(fo
 
 // The fields to keep, and the options of lists, in groups that only their place tells
 // apart. The rows of a form are such a group: once one is removed, its number belongs to
-// another row. A password has another type while it is visible.
+// another row. Hidden fields in a row, such as an ID, say which one it is wherever it is.
+// A password has another type while it is visible.
+const row = (name) => /^.*\.\d+\./.exec(name)?.[0];
 const fields = () => {
-  const all = new Map();
+  const all = new Map(), ids = {};
+  for (const { name, value } of qa("[type=hidden]")) if (row(name)) ids[row(name)] = [ids[row(name)], value];
   for (const e of qa("input,textarea,select")) {
     const { name, type, form } = e;
     if (
       !name || e.closest("[data-island]") ||
       /\boff\b|password|hidden|file/i.test(`${type} ${ga(e, "autocomplete")} ${ga(form, "autocomplete")}`)
     ) continue;
-    const k = [ga(form, "id") || ga(form, "method") + ga(form, "action"), name.replace(/\.\d+/g, "."), type, ticks(e) && e.value].join("\n");
+    const k = [ga(form, "id") || ga(form, "method") + ga(form, "action"), name.replace(/\.\d+/g, "."), ids[row(name)], type, ticks(e) && e.value].join("\n");
     all.get(k)?.push(e) || all.set(k, [e]);
   }
   return all;
