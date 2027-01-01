@@ -241,6 +241,8 @@ jobs:
         with:
           go-version: "1.26"
       - run: test -x "$CHROME_PATH"
+      - name: Start Chrome once, since its first start on a new machine can take a minute
+        run: timeout 180 "$CHROME_PATH" --headless --no-sandbox --dump-dom about:blank
       - name: Check that webtest behaves like Chrome
         run: go test ./webtest -run E2E -v
       - run: go test ./examples/workbench/ -run E2E -v
@@ -281,6 +283,8 @@ jobs:
         run: go run ./cmd/weft check ./examples/libraries
         working-directory: .
       - run: go vet ./...
+      - name: Start Chrome once, since its first start on a new machine can take a minute
+        run: timeout 180 "$CHROME_PATH" --headless --no-sandbox --dump-dom about:blank
       - name: Test charts, an editor and maps in Chrome
         run: go test -v ./...
       - name: Test page changes in Firefox
