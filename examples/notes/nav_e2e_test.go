@@ -565,9 +565,51 @@ func TestE2EChromeNavRedirects(t *testing.T) {
 	b.WaitURL(server.URL + app.Path.About())
 }
 
+// drafts says what nav.js and fields.js keep of the form for notes: which history
+// entries have text that was typed and not saved.
+type drafts struct {
+	form  int         // the form on the page, which is the same one after an error
+	typed bool        // it has text
+	kept  []keptDraft // of the last 20 entries that were left, the latest at the end
+	forms int
+}
+
+type keptDraft struct {
+	entry string
+	form  int // 0 without text
+}
+
+// leave is for a page that is replaced.
+func (d *drafts) leave(entry string) {
+	d.kept = slices.DeleteFunc(d.kept, func(k keptDraft) bool { return k.entry == entry })
+	k := keptDraft{entry: entry}
+	if d.typed {
+		k.form = d.form
+	}
+	d.kept = append(d.kept, k)
+	d.kept = d.kept[max(0, len(d.kept)-20):]
+}
+
+// arrive is for a page with a new form, which gets the text of the entry after Back.
+func (d *drafts) arrive(entry string, back bool) {
+	d.forms++
+	d.form = d.forms
+	d.typed = back && slices.ContainsFunc(d.kept, func(k keptDraft) bool { return k.entry == entry && k.form != 0 })
+}
+
+// saved forgets a form that was sent.
+func (d *drafts) saved() {
+	for i := range d.kept {
+		if d.kept[i].form == d.form {
+			d.kept[i].form = 0
+		}
+	}
+}
+
 // TestE2EChromeNavRandomWalk takes a seeded random walk over links, history,
-// forms, and islands. After every step the page must equal a fresh load,
-// island clicks must count exactly once, and nothing may be logged.
+// forms, and islands. After every step the page must equal a fresh load, with the text
+// that people typed before if they went back, island clicks must count exactly once, and
+// nothing may be logged.
 func TestE2EChromeNavRandomWalk(t *testing.T) {
 	seed := uint64(time.Now().UnixNano())
 	if s := os.Getenv("WEFT_NAV_SEED"); s != "" {
@@ -584,10 +626,25 @@ func TestE2EChromeNavRandomWalk(t *testing.T) {
 	if s := os.Getenv("WEFT_NAV_STEPS"); s != "" {
 		steps, _ = strconv.Atoi(s)
 	}
-	created := 0
+	created, restored := 0, 0
 	fresh.Load(server.URL + app.Path.Root())
 	want := fresh.Canon()
+	var draft drafts
+	draft.arrive("", false)
+	keeps := false // fields.js is there, which loads after the first page with a field
+	entry := func() (key string) {
+		b.Eval(`navigation.currentEntry.key`, &key)
+		return key
+	}
 	for i := range steps {
+		if !keeps {
+			b.Eval(`!!document.querySelector("input,textarea,select")`, &keeps)
+			if keeps {
+				b.WaitJS(`performance.getEntriesByType("resource").some((e) => e.name.includes("/chunks/fields-") && e.responseEnd)`)
+				time.Sleep(50 * time.Millisecond)
+			}
+		}
+		left := entry()
 		var links []string
 		b.Eval(`[...document.querySelectorAll("a[href]")].filter(a => a.closest("[data-weft-announcer]") === null && !a.hash).map(a => a.getAttribute("href"))`, &links)
 		var forms []string
@@ -677,6 +734,18 @@ func TestE2EChromeNavRandomWalk(t *testing.T) {
 			if got := fresh.Location(); got != loc {
 				t.Fatalf("step %d %s: enhanced at %s, native at %s", i, step, loc, got)
 			}
+			draft.typed = draft.typed || strings.HasPrefix(step, "create")
+			draft.leave(left)
+			if replay == nil {
+				if strings.HasPrefix(step, "create") {
+					draft.saved()
+				}
+				draft.arrive(entry(), step == "back" || step == "forward")
+				if draft.typed {
+					restored++
+					fresh.Eval(`document.querySelector("#new-note input[name=title]").value = "Welcome"; document.querySelector("#new-note textarea").value = "walk"; true`, nil)
+				}
+			}
 			want = fresh.Canon()
 		}
 		if d := navtest.Diff(b.Canon(), want); d != "" {
@@ -684,7 +753,7 @@ func TestE2EChromeNavRandomWalk(t *testing.T) {
 		}
 		noProblems(t, b, fmt.Sprintf("step %d %s", i, step))
 	}
-	t.Logf("%d steps, %d POSTs", steps, srv.Posts())
+	t.Logf("%d steps, %d POSTs, %d times with text after Back", steps, srv.Posts(), restored)
 }
 
 // TestE2EChromeNavTransitions checks when page changes are animated, that the
