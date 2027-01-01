@@ -752,7 +752,9 @@ func TestLateNeverStreamCases(t *testing.T) {
 	})
 
 	t.Run("prefetch", func(t *testing.T) {
-		h := New(Options{}, []Endpoint{{Pattern: "/{$}", Page: makePage(nil, slow), Layouts: []Stage{docLayout()}}}, Endpoint{})
+		// Far longer than the grace time, as a busy computer can sleep through both. The
+		// answer does not wait for it.
+		h := New(Options{}, []Endpoint{{Pattern: "/{$}", Page: makePage(nil, time.Second), Layouts: []Stage{docLayout()}}}, Endpoint{})
 		req := httptest.NewRequest(http.MethodGet, "/", nil)
 		req.Header.Set("Weft-Nav", "prefetch")
 		w := httptest.NewRecorder()

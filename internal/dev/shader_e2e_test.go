@@ -56,6 +56,22 @@ func TestE2EChromeDevShader(t *testing.T) {
 	}
 	const drawn = `document.querySelector("canvas")?.dataset.shader === "ready" && !document.querySelector("weft-dev-overlay")`
 
+	// This has timed out on a Windows machine without a sign of the cause. Not a Cleanup:
+	// Chrome is gone by then.
+	defer func() {
+		if t.Failed() {
+			var state string
+			b.Eval(`(() => {
+				const canvas = document.querySelector("canvas"), gl = canvas?.getContext("webgl2");
+				return JSON.stringify({
+					shader: canvas?.dataset.shader, context: !!gl, lost: gl?.isContextLost(), hidden: document.hidden,
+					overlay: document.querySelector("weft-dev-overlay")?.shadowRoot.textContent,
+					newContext: !!document.createElement("canvas").getContext("webgl2"),
+				});
+			})()`, &state)
+			t.Logf("the page: %s, problems: %q", state, b.Problems())
+		}
+	}()
 	b.Load("http://" + address + "/")
 	b.WaitJS(drawn)
 	builds := strings.Count(log.String(), "go build #")
