@@ -257,7 +257,7 @@ component Page() {
 	}
 
 	routeFile(t, dir, "app/b/page.weft", second)
-	if out := genIn(dir); !strings.HasPrefix(out, "app/page.weft:11:2: WEFT0038: level is embedded here, which gives the field its name, so it cannot be private to this file; app/b/page.weft also declares level: give one of them another name") {
+	if out := genIn(dir); !strings.HasPrefix(filepath.ToSlash(out), "app/page.weft:11:2: WEFT0038: level is embedded here, which gives the field its name, so it cannot be private to this file; app/b/page.weft also declares level: give one of them another name") {
 		t.Errorf("embedded: %s", out)
 	}
 }
@@ -330,7 +330,7 @@ func TestPrivateNameOfOthers(t *testing.T) {
 	} {
 		maps.Copy(test.files, pages)
 		_, out := privateApp(t, test.files)
-		if test.want == "" && out != "" || !strings.Contains(out, test.want) {
+		if test.want == "" && out != "" || !strings.Contains(filepath.ToSlash(out), test.want) {
 			t.Errorf("%s: %s", name, out)
 		}
 	}
