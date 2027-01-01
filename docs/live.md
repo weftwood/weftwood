@@ -64,6 +64,137 @@ message outside it. For the state of a form, the compiler tells you (`WEFT0027`)
 [total](routing.md#totals-while-people-type) can be in a block: after an update, the browser
 computes it from the new data and what people have typed.
 
+## Load from a database
+
+The function of a source does not see the request, so it cannot take the database from
+there, as the pages in the [tutorial](tutorial.md#2-add-the-database) do. Make the source
+where you have the database, and put both in the request. This example adds a page to the
+tutorial's app. `WithDB` runs once for each app, so the source is made once too:
+
+```go
+// app/db.go
+package app
+
+import (
+	"context"
+	"database/sql"
+	"net/http"
+
+	"github.com/weftwood/weftwood/query"
+	"github.com/weftwood/weftwood/route"
+)
+
+var allTitles = query.New[string](`SELECT title FROM books ORDER BY id`)
+
+// store is what the pages of one app share.
+type store struct {
+	db     *sql.DB
+	titles *route.LiveSource[struct{}, []string]
+}
+
+type storeKey struct{}
+
+// WithDB gives every request that next handles the database and its live data.
+func WithDB(db *sql.DB, next http.Handler) http.Handler {
+	s := &store{db: db}
+	s.titles = route.NewLive("titles", func(ctx context.Context, _ struct{}) ([]string, error) {
+		return allTitles.All(ctx, db)
+	})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), storeKey{}, s)))
+	})
+}
+
+func storeOf(r *http.Request) *store {
+	return r.Context().Value(storeKey{}).(*store)
+}
+
+func dbOf(r *http.Request) *sql.DB { return storeOf(r).db }
+```
+
+A page gets the source from the request, and calls `Changed` after it has written:
+
+```weft
+// app/titles/page.weft
+package app
+
+import (
+	"net/http"
+
+	"github.com/weftwood/weftwood/route"
+)
+
+type Data struct {
+	Titles route.Live[[]string]
+}
+
+func load(r *http.Request, _ Params) (Data, error) {
+	titles, err := storeOf(r).titles.Get(r, struct{}{})
+	return Data{Titles: titles}, err
+}
+
+type Form struct {
+	Title string `required:"true" maxlength:"120"`
+}
+
+func action(r *http.Request, _ Params, form Form, _ *route.FormErrors) error {
+	if _, err := addBook.Run(r.Context(), dbOf(r), form.Title, "Unknown", ""); err != nil {
+		return err
+	}
+	storeOf(r).titles.Changed(struct{}{})
+	return nil
+}
+
+component Page(data Data, form FormState) {
+	<h1>Titles</h1>
+	<button type="button" data-weft-pause="live">Pause updates</button>
+	live titles := data.Titles {
+		<ul>
+			for _, title := range titles {
+				<li>{title}</li>
+			}
+		</ul>
+	}
+	<form method="post" action={form.URL}>
+		<label for={form.Fields.Title.ID()}>Title</label>
+		<input weft:field={form.Fields.Title}>
+		<button type="submit">Add</button>
+	</form>
+}
+```
+
+Call `Changed` in the other actions that change the titles too. `main.go` stays as it is.
+
+In a test, each `newHandler` has its own source, which reads the database that you give it.
+`testDB` is the function from the [tutorial's tests](tutorial.md#6-test-it):
+
+```go
+// live_test.go
+package main
+
+import (
+	"testing"
+
+	"github.com/weftwood/weftwood/webtest"
+)
+
+func TestTitlesAreLive(t *testing.T) {
+	h, other := newHandler(testDB(t)), newHandler(testDB(t))
+	ada, alan := webtest.Open(t, h, "/titles"), webtest.Open(t, h, "/titles")
+	grace := webtest.Open(t, other, "/titles") // another app, with its own database
+
+	alan.Fill("Title", "Dune")
+	alan.Click("Add")
+	ada.See("Dune")
+
+	grace.Fill("Title", "Emma")
+	grace.Click("Add")
+	grace.See("Emma")
+	grace.DontSee("Dune")
+	ada.DontSee("Emma")
+}
+```
+
 ## The key says who may see it
 
 After a change, the source loads the value once for each key, however many pages show it.
