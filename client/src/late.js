@@ -30,11 +30,14 @@ const find = (id) => {
   }
 };
 
+// Without markers, the page is another one by now.
 const swap = (t) => {
-  if (!t) return;
   const [o, n] = find(t.getAttribute("for")) || [];
   t.remove();
   if (o) {
+    // Late work redirected to the address in the title of this <noscript>. The
+    // sections that are still missing are no failure.
+    if (t.title) return (navd = !location.replace(t.title));
     while (o.nextSibling !== n) o.nextSibling.remove();
     o.replaceWith(t.content);
     n.remove();
@@ -60,7 +63,7 @@ export function startLate() {
     }
   }));
   const check = () => {
-    !navd && find() && fail();
+    navd || find() && fail();
     go();
   };
   document.readyState > "i" ? addEventListener("DOMContentLoaded", check) : check();
@@ -85,7 +88,7 @@ export async function readShell(res) {
         buf += r.value || "";
         parts = buf.split("</weft-late>");
         buf = parts.pop();
-        for (const p of parts) swap(parse(p).querySelector("template[for^='w:']"));
+        for (let p of parts) if ((p = parse(p).querySelector("template,noscript")) && swap(p)) return;
         if (r.done) return find() && fail();
       }
     } catch { sig.aborted || fail(); }
