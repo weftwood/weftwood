@@ -98,6 +98,16 @@ requests. If multiple `X-Forwarded-Proto` values are present, `IsHTTPS`
 evaluates the rightmost value (added by the closest proxy) so a spoofed
 leftmost value cannot force HTTPS.
 
+## Shared files in the database
+
+With [`rollout.Share`](deploy.md#rolling-deploys), servers send scripts and styles
+from the table `weft_rollout_files` to visitors. Anyone who can write to this table
+can change the scripts of every page that gets its files there, and a
+`Content-Security-Policy` with `'self'` allows these scripts. Protect the table like
+the rest of your database: no write access for reporting tools, support tools or
+other apps. An SQL injection in your app can reach it too, so
+pass values as parameters.
+
 ## Theme handler and open-redirect protection
 
 `route.ThemeHandler(returnTo)` uses `route.IsHTTPS(r)` for its `weft-theme`

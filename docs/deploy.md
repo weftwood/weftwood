@@ -131,13 +131,75 @@ build by itself at the next link, because the build ID differs.
 ### Rolling deploys
 
 While old and new servers run side by side, a new page can ask an old server
-for a new file and get a 404. `weft retain` cannot help, because the old
-server has never seen that file. Use one of these:
+for a new file and get a 404. The page then has no styles, or its buttons do
+nothing. `weft retain` cannot help, because the old server has never seen that
+file. Use one of these:
 
+- let the servers share their files through the app's database, as below,
 - switch all traffic at once (blue-green), or
 - keep each visitor on one server during the rollout (sticky sessions).
 
 These 404s are sent with `no-store`, so a CDN does not keep them.
+
+If all servers use one PostgreSQL 14+ or SQLite 3.35+ database, call
+`rollout.Share` before the server listens:
+
+```go
+import "github.com/weftwood/weftwood/rollout"
+
+func main() {
+    db, err := sql.Open("pgx", os.Getenv("DATABASE_URL"))
+    if err != nil {
+        log.Fatal(err)
+    }
+    ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+    err = rollout.Share(ctx, db, rollout.Postgres, webassets.Build)
+    cancel()
+    if err != nil {
+        log.Print(err) // or stop here
+    }
+    if err := serve.Run(newHandler(db), serve.Options{Ready: db.PingContext}); err != nil {
+        log.Fatal(err)
+    }
+}
+```
+
+Each server stores the files of its build in the database. A server that gets a
+request for a file of another build reads it there. So old servers can answer
+for new pages, and new servers for pages that were open before the deploy.
+
+- **The first deploy with `Share` is not covered yet.** The servers that run
+  before it do not look in the database. Use one of the other two ways once.
+- **`weft retain` is not needed** once every server calls `Share`. The database
+  keeps the files of the 5 builds that started last. A rollback counts as a
+  start. A deploy that changes no file under `/assets/` is not another build.
+- If `Share` returns an error, it has stored nothing. The app still works, but
+  serves only its own files. You decide if it starts.
+- A server never asks the database for its own files. It keeps up to 16 MiB of
+  the files of other builds in memory.
+- A request for an unknown file waits up to about a second for its 404, because
+  the server first looks for new files. It does so at most once a second,
+  however many requests there are.
+- If the database does not answer within 3 seconds, the visitor gets a 503 that
+  nobody caches. The next request tries again.
+- A file can have up to 32 MiB. `Share` returns an error that names a larger one.
+- `Share` creates the tables `weft_rollout_files` and `weft_rollout_builds`. If
+  you use a migration tool, take the SQL from `rollout.Schema()`. `Share` then
+  creates nothing.
+- Open a SQLite database [as for background jobs](jobs.md#sqlite), or servers
+  that start at the same moment can fail.
+- Under `weft dev`, `Share` does nothing and does not use the database.
+- Who can write to these tables can change the scripts of your pages. See
+  [security.md](security.md#shared-files-in-the-database).
+
+`Share` covers only the files under `/assets/`. Files in `public/` keep their
+address, so each server answers with its own version. Server functions and forms
+that only the new build has do not work on an old server.
+
+With enhanced navigation, a page that comes from a server with another build is
+loaded in full. During the rollout this can happen at each link, when the
+answers come from old and new servers in turn. The links work, but islands in a
+layout lose their state, and the server renders such a page twice.
 
 ## Checklist
 
@@ -155,5 +217,5 @@ These 404s are sent with `no-store`, so a CDN does not keep them.
 - Build with the latest patch release of Go. Security fixes in the standard
   library reach your app only through a rebuild. `govulncheck` reports what
   applies to your binary.
-- Run `weft retain` after each deploy, so pages that are already open keep
-  working through the next one.
+- Call [`rollout.Share`](#rolling-deploys), or run `weft retain` after each
+  deploy, so pages that are already open keep working through the next one.

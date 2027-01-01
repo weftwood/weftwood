@@ -301,6 +301,10 @@ animation.
 | Redirect to another origin | Full load | See below |
 | A newer navigation starts | The older request is aborted and never painted | Same |
 
+During a [rolling deploy](deploy.md#rolling-deploys), old and new servers can answer in
+turn, so several links in a row can be full loads. This ends when all servers run the
+same build.
+
 A `POST` is never resubmitted automatically. To show a message when a
 submission fails, listen for `weft:error`:
 

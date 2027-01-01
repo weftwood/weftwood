@@ -3,9 +3,11 @@ package assets
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"io/fs"
 	"maps"
@@ -15,6 +17,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/weftwood/weftwood/internal/negotiate"
@@ -43,7 +46,18 @@ type Build struct {
 	manifest     Manifest
 	buildID      string
 	liveManifest func() (Manifest, string)
+	missing      atomic.Pointer[FindFunc]
 }
+
+// File is the content of one file under /assets/.
+type File struct {
+	Raw  []byte
+	Gzip []byte // nil if the build has no gzip version
+}
+
+// FindFunc finds a file under /assets/ by its name, such as main-ABC.js. It
+// returns nil if no build has the file. Requests call it at the same time.
+type FindFunc func(ctx context.Context, name string) (*File, error)
 
 // ManifestID returns the BuildID of a build with this manifest file.
 func ManifestID(data []byte) string {
@@ -181,6 +195,54 @@ func (b *Build) Mount(next http.Handler) http.Handler {
 	})
 }
 
+// OnMissing sets the function that finds the files that this build does not
+// have. Package rollout uses it to serve the files of other builds.
+func (b *Build) OnMissing(find FindFunc) { b.missing.Store(&find) }
+
+// Live reports whether this is the build of weft dev, whose files change while
+// the app runs.
+func (b *Build) Live() bool { return b.liveManifest != nil }
+
+// Files returns the sorted names of the files under /assets/, with those that
+// weft retain kept.
+func (b *Build) Files() ([]string, error) {
+	var names []string
+	for _, root := range []string{"raw", "retained/raw"} {
+		err := fs.WalkDir(b.files, root, func(name string, d fs.DirEntry, err error) error {
+			if name == root && errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
+			if err == nil && d.Type().IsRegular() {
+				names = append(names, strings.TrimPrefix(name, root+"/"))
+			}
+			return err
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	slices.Sort(names)
+	return slices.Compact(names), nil
+}
+
+// ReadFile returns the content of a file that Files lists.
+func (b *Build) ReadFile(name string) (File, error) {
+	root := ""
+	raw, err := fs.ReadFile(b.files, "raw/"+name)
+	if errors.Is(err, fs.ErrNotExist) {
+		root = "retained/"
+		raw, err = fs.ReadFile(b.files, root+"raw/"+name)
+	}
+	if err != nil {
+		return File{}, err
+	}
+	gz, err := fs.ReadFile(b.files, root+"gzip/"+name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return File{Raw: raw}, nil
+	}
+	return File{Raw: raw, Gzip: gz}, err
+}
+
 func (b *Build) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	name, ok := strings.CutPrefix(r.URL.Path, Prefix)
 	if !ok || !fs.ValidPath(name) || name == "." || r.URL.EscapedPath() != r.URL.Path {
@@ -194,26 +256,72 @@ func (b *Build) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if raw == nil {
 		root = "retained/"
 		if raw, info = b.open(root + "raw/" + name); raw == nil {
-			notFound(w, r)
+			b.serveMissing(w, r, name)
 			return
 		}
 	}
 	defer raw.Close()
-	h := w.Header()
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		h.Set("Allow", "GET, HEAD")
-		w.WriteHeader(http.StatusMethodNotAllowed)
+	if !readOnly(w, r) {
 		return
 	}
 	var body fs.File = raw
-	size := info.Size()
-	h.Add("Vary", "Accept-Encoding")
+	size, gzip := info.Size(), false
 	if negotiate.Gzip(r.Header.Values("Accept-Encoding")) {
 		if gz, compressed := b.open(root + "gzip/" + name); gz != nil {
 			defer gz.Close()
-			body, size = gz, compressed.Size()
-			h.Set("Content-Encoding", "gzip")
+			body, size, gzip = gz, compressed.Size(), true
 		}
+	}
+	serveAsset(w, r, name, body, size, gzip)
+}
+
+// maxMissingName is longer than any name that weft build makes, and short
+// enough for an index of a database.
+const maxMissingName = 1024
+
+func (b *Build) serveMissing(w http.ResponseWriter, r *http.Request, name string) {
+	find := b.missing.Load()
+	if find == nil || len(name) > maxMissingName {
+		notFound(w, r)
+		return
+	}
+	file, err := (*find)(r.Context(), name)
+	if err != nil {
+		// The file can exist, so nobody may keep this answer.
+		w.Header().Set("Cache-Control", "no-store")
+		http.Error(w, "The file is not available right now.", http.StatusServiceUnavailable)
+		return
+	}
+	if file == nil {
+		notFound(w, r)
+		return
+	}
+	if !readOnly(w, r) {
+		return
+	}
+	body, gzip := file.Raw, false
+	if file.Gzip != nil && negotiate.Gzip(r.Header.Values("Accept-Encoding")) {
+		body, gzip = file.Gzip, true
+	}
+	serveAsset(w, r, name, bytes.NewReader(body), int64(len(body)), gzip)
+}
+
+// readOnly answers other methods than GET and HEAD, and reports whether the
+// request had one of these.
+func readOnly(w http.ResponseWriter, r *http.Request) bool {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		return true
+	}
+	w.Header().Set("Allow", "GET, HEAD")
+	w.WriteHeader(http.StatusMethodNotAllowed)
+	return false
+}
+
+func serveAsset(w http.ResponseWriter, r *http.Request, name string, body io.Reader, size int64, gzip bool) {
+	h := w.Header()
+	h.Add("Vary", "Accept-Encoding")
+	if gzip {
+		h.Set("Content-Encoding", "gzip")
 	}
 	h.Set("Content-Length", strconv.FormatInt(size, 10))
 	h.Set("Content-Type", contentType(name))
