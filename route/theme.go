@@ -63,8 +63,10 @@ func ThemeFromRequest(r *http.Request) Theme {
 }
 
 // ThemeHandler accepts a native form POST containing one theme value and
-// redirects to the validated "return" form field if present, or to the
-// application-supplied returnTo URL otherwise. Mount it behind the same
+// redirects to the "return" form field if it is a [LocalPath]. Without it, it
+// leads back to the page that the form was on: the path and query of the
+// Referer header, if that page is on the same host and its path is a
+// LocalPath. Otherwise it redirects to returnTo. Mount it behind the same
 // cross-origin protection as the application's other form handlers.
 func ThemeHandler(returnTo string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -94,6 +96,15 @@ func ThemeHandler(returnTo string) http.Handler {
 			HttpOnly: true, Secure: IsHTTPS(r), SameSite: http.SameSiteLaxMode,
 		})
 		target := returnTo
+		if from, err := url.Parse(r.Referer()); err == nil && from.Host == r.Host {
+			path := from.EscapedPath()
+			if from.RawQuery != "" {
+				path += "?" + from.RawQuery
+			}
+			if safe, ok := LocalPath(path); ok {
+				target = safe
+			}
+		}
 		if ret := r.PostForm["return"]; len(ret) == 1 {
 			if safe, ok := LocalPath(ret[0]); ok {
 				target = safe

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/chromedp/cdproto/emulation"
+	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 
 	"github.com/weftwood/weftwood/examples/stream/app"
@@ -99,6 +100,11 @@ type editWriter struct {
 }
 
 func (w editWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func (w editWriter) WriteHeader(status int) {
+	w.Header().Del("Content-Length")
+	w.ResponseWriter.WriteHeader(status)
+}
 
 func (w editWriter) Write(b []byte) (int, error) {
 	if _, err := w.ResponseWriter.Write(w.edit(b)); err != nil {
@@ -652,4 +658,83 @@ func (w *dropAfterShellWriter) Flush() {
 			}
 		}()
 	})
+}
+
+// Text comes back in the shell at once, and in a late section when that arrives, also
+// after people left before that.
+func TestE2EChromeStreamBackKeepsFields(t *testing.T) {
+	for name, wrap := range map[string]func(http.Handler) http.Handler{
+		"patching": func(h http.Handler) http.Handler { return h }, "without patching": withoutPatching,
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := navtest.New(t, 60*time.Second)
+			closed := make(chan struct{})
+			close(closed)
+			var mu sync.Mutex
+			gate := closed
+			t.Cleanup(app.SetControls(app.Controls{
+				WaitSlow: func(ctx context.Context) error {
+					mu.Lock()
+					g := gate
+					mu.Unlock()
+					return waitGate(g)(ctx)
+				},
+				WaitFast: waitGate(closed), WaitRows: waitGate(closed), WaitBroken: waitGate(closed),
+			}))
+			hold := func() (release func()) {
+				g := make(chan struct{})
+				mu.Lock()
+				gate = g
+				mu.Unlock()
+				return sync.OnceFunc(func() { close(g) })
+			}
+			pages := newHandler(func(*http.Request, int, error) {})
+			srv := httptest.NewServer(wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/" {
+					pages.ServeHTTP(w, r)
+					return
+				}
+				r.Header.Del("Accept-Encoding")
+				pages.ServeHTTP(editWriter{w, func(p []byte) []byte {
+					p = []byte(strings.Replace(string(p), "</h1>", `</h1><form id="shell"><input name="a"></form>`, 1))
+					return []byte(strings.Replace(string(p), "Quarterly archive reconciled</p>", `Quarterly archive reconciled</p><form id="late"><input name="a"></form>`, 1))
+				}}, r)
+			})))
+			t.Cleanup(srv.Close)
+			// It is there before the module for fields, as calc.js can be.
+			b.Run(chromedp.ActionFunc(func(ctx context.Context) error {
+				_, err := page.AddScriptToEvaluateOnNewDocument(`addEventListener("weft:change", () => globalThis.last = document.querySelector("#late input")?.value)`).Do(ctx)
+				return err
+			}))
+			b.Load(srv.URL + "/")
+			b.Mark()
+			b.WaitJS(`!!document.querySelector("#late input") && performance.getEntriesByType("resource").some((e) => e.name.includes("/chunks/fields-") && e.responseEnd)`)
+			time.Sleep(50 * time.Millisecond)
+			b.Eval(`document.querySelector("#shell input").value = "shell"; document.querySelector("#late input").value = "late"; true`, nil)
+			step := func(code string) { b.Do(chromedp.Evaluate(code, nil)) }
+			const link, back = `document.querySelector("nav a[href='/about']").click()`, `history.back()`
+			step(link)
+
+			release := hold()
+			t.Cleanup(release)
+			step(back)
+			b.WaitJS(`document.querySelector("#shell input").value === "shell" && !document.querySelector("#late")`)
+			step(link) // before the section is there
+			release()
+			release = hold()
+			t.Cleanup(release)
+			step(back)
+			b.Eval(`document.querySelector("#shell input").value = "changed"; true`, nil)
+			release()
+			b.WaitJS(`!!document.querySelector("#late input")`)
+			var got string
+			b.Eval(`[...document.querySelectorAll("form input[name=a]")].map((e) => e.value) + "," + last`, &got)
+			if got != "changed,late,late" || !b.Marked() {
+				t.Errorf("the fields are %q, same document %v", got, b.Marked())
+			}
+			if p := b.Problems(); len(p) != 0 {
+				t.Error(p)
+			}
+		})
+	}
 }

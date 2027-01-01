@@ -118,7 +118,7 @@ Mount `route.ThemeHandler("/")` at `/theme` inside the app's
 `http.NewCrossOriginProtection()` wrapper and render
 `<ThemeToggle Action="/theme" Theme={data} />`. The form posts the selected
 value, sets a same-site, HTTP-only cookie, and follows a 303 redirect to
-the app-supplied URL. The server sets Secure on HTTPS requests.
+the page that people were on. The server sets Secure on HTTPS requests.
 [Gallery handler](../examples/ui-gallery/main.go).
 
 ## Components

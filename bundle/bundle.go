@@ -323,7 +323,7 @@ func styleRules(names []string) string {
 var runtimePlugin = api.Plugin{
 	Name: "weftwood-runtime",
 	Setup: func(b api.PluginBuild) {
-		b.OnResolve(api.OnResolveOptions{Filter: `^(@weftwood/runtime(/(dom|nav|shader|late|live|rows|calc|server|dev|style(\.css\?.*)?))?|\./(index|late)\.js)$`},
+		b.OnResolve(api.OnResolveOptions{Filter: `^(@weftwood/runtime(/(dom|nav|shader|late|live|rows|calc|server|dev|style(\.css\?.*)?))?|\./(index|late|fields)\.js)$`},
 			func(args api.OnResolveArgs) (api.OnResolveResult, error) {
 				switch {
 				case args.Path == client.DOMImportPath:
@@ -346,6 +346,8 @@ var runtimePlugin = api.Plugin{
 					return api.OnResolveResult{Path: strings.TrimPrefix(args.Path, client.ImportPath+"/"), Namespace: "weftwood"}, nil
 				case args.Path == client.LateImportPath || (args.Path == "./late.js" && args.Namespace == "weftwood"):
 					return api.OnResolveResult{Path: "late.js", Namespace: "weftwood"}, nil
+				case args.Path == "./fields.js" && args.Namespace == "weftwood":
+					return api.OnResolveResult{Path: "fields.js", Namespace: "weftwood"}, nil
 				case args.Path == client.ImportPath || (args.Path == "./index.js" && args.Namespace == "weftwood"):
 					return api.OnResolveResult{Path: "runtime.js", Namespace: "weftwood"}, nil
 				}
@@ -371,6 +373,8 @@ var runtimePlugin = api.Plugin{
 					src = client.ServerSource
 				case "late.js":
 					src = client.LateSource
+				case "fields.js":
+					src = client.FieldsSource
 				case "style":
 					src = client.StyleSource
 				case "live.js":

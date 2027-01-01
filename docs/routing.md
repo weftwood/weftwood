@@ -752,7 +752,8 @@ people typed stays, and the cursor moves to the new row. Nothing is checked or s
 
 Without JavaScript, the button sends the form and gets the page back with one row more or
 less. The answer is a `200`, as nothing is wrong. Layout loaders do run, so that their access
-checks hold. Passwords and chosen files are lost, as browsers do not fill them in again.
+checks hold. Passwords and chosen files are lost then, as browsers do not fill them in again.
+This is also so with JavaScript, in the cases where the button still sends the form.
 
 With JavaScript, the browser changes the rows without a request where it can be sure that the
 result is the same. Chosen files and passwords in other rows and in the rest of the form then
@@ -1104,7 +1105,9 @@ Set `enctype={form.Enctype}` on `<form>` — generated form state sets
 `"application/x-www-form-urlencoded"` otherwise. `<input weft:field={...}>`
 emits `type="file"`, `accept`, `required`, and `multiple` automatically and
 never echoes a file value on a 422 re-render (text fields still keep their
-submitted values).
+submitted values). With [enhanced navigation](navigation.md#chosen-files), chosen files stay
+after a mistake in another field. They are lost in the field that has the error itself,
+without JavaScript, and when `weft:add` or `weft:remove` sends the form.
 
 `route.File` exposes:
 

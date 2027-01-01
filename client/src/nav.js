@@ -1,7 +1,7 @@
 // Weftwood enhanced navigation ("weft-nav").
 import { start, activateTree, deactivate } from "./index.js";
 
-const P = "data-weft-pending", S = "data-weft-slow";
+const P = "data-weft-pending", S = "data-weft-slow", F = "data-weft-failed";
 const A = "link[rel=stylesheet],link[rel=modulepreload],script[type=module][src]";
 const M = "[name],[property],[rel=canonical],[rel=alternate],[type*=ld],link[rel=modulepreload],script[type=module][src]";
 const CSS = "[data-weft-announcer]{position:fixed;clip-path:inset(50%)}[tabindex='-1']:focus:not(:focus-visible){outline:none}::view-transition{pointer-events:none}";
@@ -13,6 +13,14 @@ let bid;
 let link, hover, pf;
 // The form that onSubmit is sending: { el, fd }.
 let sent;
+// The history entry and the address of the page that is shown, while the browser is
+// already at another entry. So both are right, too, after a navigation that was stopped.
+let shown;
+// The module that keeps what people typed, once a page has had a field.
+let fields;
+const look = () => fields || (q(document, "input,textarea,select") && import("./fields.js").then((m) => (fields = m), () => {}));
+// The text about a form that could not be sent.
+let note;
 const loaded = new Set(), busy = new Set(), warm = new Set();
 // URLs not to prefetch. The value is true for what is no page of this app, such as
 // a download, which the browser opens itself.
@@ -37,6 +45,7 @@ const skip = (el, u, target) =>
 // A full load must not be intercepted again (it would loop on the same failure).
 // If it saves a file, or the visitor stops it, this page goes on.
 const leave = (u) => { lock = 1; location.assign(u); lock = 0; };
+const say = (s) => { ann.textContent = ""; queueMicrotask(() => (ann.textContent = s)); };
 const closeMenus = () => qa(document, ":popover-open:not([popover=manual])").forEach((e) => e.hidePopover());
 
 const chain = (r) => {
@@ -171,11 +180,23 @@ function onNavigate(ev) {
   drop();
 
   const dir = nt === "traverse" && dst.index < navigation.currentEntry.index ? "back" : "forward";
-  const saved = nt === "traverse" ? dst.getState()?.s : 0, prev = location.href;
+  const saved = nt === "traverse" ? dst.getState()?.s : 0, prev = (shown ||= [navigation.currentEntry?.key, location.href])[1];
   const mp = (ga(form && el !== form ? el : 0, "formenctype") || form?.enctype) === "multipart/form-data";
   const setURL = (u) => { if (u !== location.href) { lock = 1; try { history.replaceState(history.state, "", u); } finally { lock = 0; } } };
   // GET: retry as a full load. POST: never resubmit; restore the URL and tell the form.
-  const fail = (u, go) => go ? leave(u) : (setURL(prev), form?.dispatchEvent(new Event("weft:error", { bubbles: true })));
+  const fail = (u, go) => {
+    if (go) return leave(u);
+    setURL(prev);
+    fields?.keep(shown[0]);
+    shown = 0;
+    if (!form?.dispatchEvent(new Event("weft:error", { bubbles: true, cancelable: true }))) return;
+    note = d.createElement("p");
+    note.setAttribute(F, "");
+    note.textContent = ga(form.closest(`[${F}-text]`), F + "-text") ||
+      "Something went wrong, and this may not be saved. Please try again." + (mp && [...fd.values()].some((v) => v.name) ? " A smaller file may help." : "");
+    el !== form && el.isConnected ? el.before(note) : form.append(note);
+    say(note.textContent);
+  };
 
   ev.intercept({
     scroll: "manual",
@@ -191,12 +212,13 @@ function onNavigate(ev) {
       H.toggleAttribute(P, true);
       H.toggleAttribute(S, false);
       st = setTimeout(() => id === nid && H.toggleAttribute(S, true), 120);
-      if (form) { busy.add(form); form.toggleAttribute(P, true); }
+      if (form) { note?.remove(); busy.add(form); form.toggleAttribute(P, true); }
       try {
         const got = hit && await hit.r;
         if (sig.aborted) return;
         const res = got ? got[0] : await fetch(dest.href, {
           method: fd ? "POST" : "GET",
+          referrer: prev, // the address is the new one already
           headers: { "Weft-Nav": "1" },
           signal: ac.signal,
           body: fd ? (mp ? fd : new URLSearchParams([...fd].filter(([, v]) => typeof v === "string"))) : undefined,
@@ -261,6 +283,7 @@ function onNavigate(ev) {
           // A new page has no open menu or dialog, not even one in a layout that stays.
           qa(d, "dialog:modal").forEach((e) => e.close());
           closeMenus();
+          note?.remove();
           d.title = doc.title;
           // Of the form that was sent, or of the link that was used on the same page with
           // data-weft-scroll=off, the new page has a copy: the one with the same place among
@@ -270,6 +293,9 @@ function onNavigate(ev) {
           // Without such an element, this looks for <undefined> and finds nothing.
           const copies = () => qa(d, me?.localName).filter((e) => like(e) === like(me));
           const nth = copies().indexOf(me), [left, top] = saved || (me ? [scrollX, scrollY] : [0, 0]);
+          fields?.keep(shown[0], fd && go && form);
+          fields?.turn(nt === "traverse" && navigation.currentEntry.key, again && form, res.ok);
+          shown = 0;
           const mg = (e) => !(lazy(e) || /^(viewport|weft-build|weft-dev-|\/__weft\/)/.test(e.name || ga(e, "src")));
           qa(H0, M).filter(mg).forEach((e) => e.remove());
           q(H0, "meta[name=weft-build]").before(...qa(H1, M).filter(mg));
@@ -304,11 +330,13 @@ function onNavigate(ev) {
           }
           H.removeAttribute("data-weft-late");
           H.removeAttribute("data-weft-hold"); // of a section that the old page was receiving
+          const copy = copies()[nth];
+          fields?.fill(copy);
           activateTree(k ? box : B);
           css.forEach((l) => l.remove());
           setURL(url);
 
-          let tgt, copy = copies()[nth];
+          let tgt;
           if (again) {
             const f = copy || box; // the box if the form has another address now
             tgt = q(f, "[aria-invalid=true]") || q(f, "[role=alert]") || q(f, "[autofocus]");
@@ -324,8 +352,7 @@ function onNavigate(ev) {
             }
             tgt.focus({ preventScroll: !again });
           }
-          ann.textContent = "";
-          queueMicrotask(() => (ann.textContent = d.title));
+          say(d.title);
         };
         // A swipe back may have been animated by the browser already.
         const vt = go && !ev.hasUAVisualTransition && rule(d.styleSheets);
@@ -367,5 +394,7 @@ export function startNav() {
   addEventListener("pageshow", (e) => e.persisted && (clear(), drop()));
   for (const t of ["pointerover", "pointerdown", "pointercancel"]) d.addEventListener(t, onPointer);
   navigation.addEventListener("navigate", onNavigate);
+  addEventListener("weft:change", look);
+  look();
   if (/^Apple/.test(navigator.vendor) && origin === location.origin) addEventListener("submit", onSubmit);
 }

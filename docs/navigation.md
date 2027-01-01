@@ -39,8 +39,9 @@ pages := app.Routes(route.Options{
 })
 ```
 
-Every page then loads the navigation module (about 4 KB min+gzip, on top of
-the 2.5 KB runtime). Apps that do not enable it ship nothing extra.
+Every page then loads the navigation module (about 5 KB min+gzip, on top of
+the 2.5 KB runtime). Pages with form fields load 1 KB more, which
+[keeps what people typed](#what-back-keeps). Apps that do not enable it ship nothing extra.
 
 ## What is enhanced
 
@@ -128,6 +129,9 @@ markers that carry the layout's id and a hash of that layout's own output:
   attribute change also counts.
 - Comments never change the HTML content model, so layouts can put
   `{children}` anywhere, including inside tables and lists.
+
+Requests carry the `Referer` that the browser would send: the address of the page that people
+are on.
 
 The client compares the marker chain of the current page with the new one. The
 first layout whose id or hash differs is the swap boundary: everything inside
@@ -222,6 +226,44 @@ If such a link or form leads to the same path, the page stays where it is, and t
 moves to the new copy of the link or button that was used: the one with the same text. On
 another path, and without JavaScript, the page starts at the top as usual.
 
+## What Back keeps
+
+People who leave a half-filled form and come back find it as they left it. After Back or
+Forward, Weftwood puts back what they changed in the fields of that page: text, dates,
+choices, checkboxes and radio buttons. Fields that they did not change show what the server
+sends now. A link to the same page shows an empty form.
+
+Never kept:
+
+- passwords, hidden fields and chosen files
+- fields with `autocomplete="off"`, on the field or its form, and fields for a password
+  (`autocomplete="current-password"` or `"new-password"`)
+- fields without a `name`, and fields in islands
+- the form that was sent, if the answer was a redirect. Other forms on that page are kept.
+
+If the server sends a form back with errors, people can follow a link and come back, too. The
+text is there again, without the errors.
+
+A field is found again by its form (the `id`, or else the `method` and `action`), its name,
+its type and its place among the fields with that name. Where the place can have changed,
+Weftwood leaves the field as the server sent it. So text in the
+[rows of a form](routing.md#forms-with-many-rows) comes back only if the page has as many rows
+as before. Rows that were added in the browser are not there after Back.
+
+Scripts get no `input` or `change` event for this. `weft:change` comes after the fields have
+their values, and [totals](routing.md#totals-while-people-type) are right. A form in a
+[late section](streaming.md) gets its text when the section arrives; for such a section, a
+second `weft:change` follows.
+
+The text is only in the memory of the tab, for the last 20 pages. It is never stored or sent,
+and a full page load ends it. This includes the first link after a deploy.
+
+## Chosen files
+
+When a form comes back with errors (`422`), chosen files stay chosen, except in a field that
+has an error itself (`aria-invalid="true"`). The new form is found as described
+[above](#focus-scroll-and-announcements). Without JavaScript, people choose their files again.
+
 ## Pending state
 
 While a navigation is in flight, `<html>` has `data-weft-pending`, and a
@@ -295,8 +337,9 @@ animation.
 
 | Situation | `GET` | `POST` |
 | --- | --- | --- |
-| Network error | Full load of the URL | No resubmit: URL restored, form kept, `weft:error` fired on the form |
-| Response is not Weftwood HTML (wrong content type, no `weft-build` meta) | Full load | `weft:error` (or full load of the redirect target if the POST redirected) |
+| Network error | Full load of the URL | No resubmit: URL restored, form kept, `weft:error` on the form, and a text at its button |
+| Response is not Weftwood HTML (wrong content type, no `weft-build` meta) | Full load | The same as for a network error (or full load of the redirect target if the POST redirected) |
+| An error page of the app, such as a `500` | Shown | Shown |
 | New deploy (the `weft-build` meta differs) | Full load | `303`: full load of the result (the mutation already happened). `422`, or a new or removed row: the form is shown, and the next navigation is a full load |
 | Redirect to another origin | Full load | See below |
 | A newer navigation starts | The older request is aborted and never painted | Same |
@@ -305,11 +348,32 @@ During a [rolling deploy](deploy.md#rolling-deploys), old and new servers can an
 turn, so several links in a row can be full loads. This ends when all servers run the
 same build.
 
-A `POST` is never resubmitted automatically. To show a message when a
-submission fails, listen for `weft:error`:
+A `POST` is never resubmitted automatically. If it fails, for example because the server is
+down or a file is too large, people see this text before the button that they pressed, or at
+the end of the form if there was none:
+
+> Something went wrong, and this may not be saved. Please try again.
+
+If a file was chosen, " A smaller file may help." follows. Screen readers announce the text.
+It goes away when a form is sent again, and with the next page. The form keeps its text and
+its files, and its button works again.
+
+For other words or another language, put them on the form or on an element around it, such as
+`<html>`. They replace the whole text and are never read as HTML:
+
+```html
+<html lang="de" data-weft-failed-text="Das hat nicht geklappt. Bitte noch einmal versuchen.">
+```
+
+The text is a `<p data-weft-failed>`. The [UI kit](ui.md) gives it the look of a field error;
+without the kit, style it in your CSS. To show something else, listen for `weft:error` and
+call `preventDefault()`, and there is no text:
 
 ```js
-form.addEventListener("weft:error", () => banner.hidden = false);
+form.addEventListener("weft:error", (event) => {
+  event.preventDefault();
+  banner.hidden = false;
+});
 ```
 
 ### Cross-origin redirects from actions
@@ -345,6 +409,9 @@ The Chrome end-to-end tests in `examples/notes` and `examples/auth` check:
 - **Prefetching:** one request for a hover and click, joining a running
   request, and dropping the page on leaving, scrolling, expiry, a form post, a
   failed request and a new deploy.
+- **Forms:** what Back keeps and leaves out, also with two quick steps back, a navigation that
+  is stopped, late sections and animations; files after an error; the text about a form that
+  failed; the `Referer` of links, forms and Back.
 - **Failures:** double submits, dropped requests, superseded navigations, deploy
   skew, `Weft-Redirect` (including refusing `javascript:`), and comment-marker
   injection in user content.

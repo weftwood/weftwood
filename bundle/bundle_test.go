@@ -253,10 +253,13 @@ func TestBuildResolvesLateAndNavSplitsDynamically(t *testing.T) {
 	if !strings.Contains(navCode, `import("/assets/chunks/late-`) {
 		t.Fatalf("nav entry did not dynamically import split late chunk:\n%s", navCode)
 	}
+	if strings.Contains(navCode, "autocomplete") || !strings.Contains(navCode, `import("/assets/chunks/fields-`) {
+		t.Fatalf("nav entry did not dynamically import the fields chunk:\n%s", navCode)
+	}
 	// late.js must NOT be statically preloaded by nav!
 	for _, imp := range app.StaticImports["nav"] {
-		if bytes.Contains(app.Files[imp], []byte("TextDecoderStream")) {
-			t.Fatalf("nav statically imports late chunk %s", imp)
+		if bytes.Contains(app.Files[imp], []byte("TextDecoderStream")) || bytes.Contains(app.Files[imp], []byte("autocomplete")) {
+			t.Fatalf("nav statically imports the late or fields chunk %s", imp)
 		}
 	}
 }

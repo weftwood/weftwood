@@ -6,7 +6,8 @@ change.
 ## Unreleased
 
 To upgrade: run `weft update` and `weft build`, and deploy your app again. Your code needs
-no changes.
+no changes, unless it shows a message at `weft:error`: see the item about forms that could
+not be sent.
 
 **New**
 
@@ -24,6 +25,14 @@ no changes.
   `weft dev`. A key of your own is kept. See [development](docs/dev.md).
 - The guides show [live data from a database](docs/live.md#load-from-a-database) and
   [a test in Chrome](docs/testing.md#a-test-in-chrome).
+- With enhanced navigation, [Back keeps what people typed](docs/navigation.md#what-back-keeps)
+  in a half-filled form, as browsers do, also after the form came back with errors.
+  Passwords, hidden fields, islands and fields with `autocomplete="off"` are left out. The
+  text stays in the memory of the tab. Pages with fields load about 1 KB more for this.
+- A form that could not be sent, because the server is down or a file is too large, now
+  [says so](docs/navigation.md#failures-and-fallbacks) next to the button. Change the words with
+  `data-weft-failed-text`, for example on `<html>`. If your app shows its own message at
+  `weft:error`, call `event.preventDefault()` there, or people see both.
 - [Pictures in several sizes](docs/compiler.md#pictures-in-several-sizes): `srcset={photo.Sources}`
   on an `<img>` or a `<source>` takes a `[]render.ImageSource` from Go, so that a phone can load
   a smaller file. Your app makes the files. In an island, put the picture in a server component
@@ -31,6 +40,13 @@ no changes.
 
 **Fixed**
 
+- With enhanced navigation, a chosen file was lost after a mistake in another field of the
+  form. It now stays chosen.
+- Requests of enhanced navigation named their own address as `Referer`. They now name the
+  page that people were on, so "do this and go back" works.
+- `route.ThemeHandler` led to its `returnTo` page if the form had no `return` field. It now
+  leads back to the page that people were on. `returnTo` is used if the `Referer` is missing
+  or from another host.
 - When a page imports a Go package that does not compile, `weft check` shows the errors in
   that package, with file and line, and not only "could not import". Editors show the first
   one at the import. For an import cycle, both name the packages in it.
