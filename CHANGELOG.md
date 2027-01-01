@@ -47,6 +47,8 @@ not be sent.
 
 **Fixed**
 
+- Under `weft dev`, the error of an island, such as a shader that does not compile, could
+  disappear at once on a slow computer. It now stays until the page loads again.
 - `webtest` stopped long scripts after 10 seconds also under `go test -race`, where they run more
   than ten times slower. The limit is a minute there.
 - With enhanced navigation, a chosen file was lost after a mistake in another field of the
