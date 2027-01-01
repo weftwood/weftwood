@@ -427,13 +427,15 @@ func (p *parser) textBody(tag string) []node {
 		case p.take("{/*"):
 			p.templateComment()
 		case p.take("{"):
+			start := p.i - 1
+			value := p.expression()
 			if p.svg {
-				p.error(p.i-1, svgError, "SVG text must be static")
+				p.svgValue(start, value)
 			}
-			nodes = append(nodes, interpolation{p.expression()})
+			nodes = append(nodes, interpolation{value})
 		case p.take("<"):
 			if p.svg {
-				p.error(p.i-1, svgError, "<%s> accepts static text only", tag)
+				p.error(p.i-1, svgError, "<%s> in an SVG accepts text only", tag)
 			} else {
 				p.error(p.i-1, nestingError, "<%s> accepts text and interpolation only", tag)
 			}

@@ -689,7 +689,9 @@ func (ctx *islandPlanner) checkElement(n element, parent string, root bool) {
 	if n.svg && root {
 		ctx.parser.span(n.name, svgError, "put SVG inside an HTML island root")
 	}
-	if !n.svg && unsupportedIslandTags[tag] {
+	if n.svg {
+		ctx.checkSVGChildren(n)
+	} else if unsupportedIslandTags[tag] {
 		ctx.parser.span(n.name, islandError, "use a supported HTML element for island markup instead of <%s>", tag)
 	}
 	if allowed := restrictedChildren[parent]; allowed != nil && !allowed[tag] {

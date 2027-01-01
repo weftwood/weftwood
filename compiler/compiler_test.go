@@ -123,7 +123,7 @@ func TestDiagnostics(t *testing.T) {
 		{"svg_dynamic_url", `<svg><use href={link}/></svg>`, "WEFT0016", "error", "static literal", 3, 11},
 		{"svg_paint_url", `<svg fill="url(https://example.com/#i)"/>`, "WEFT0016", "error", "without an external URL", 3, 12},
 		{"svg_dynamic_paint", `<svg stroke={paint}/>`, "WEFT0016", "error", "static literal", 3, 6},
-		{"svg_dynamic_text", `<svg><title>{name}</title></svg>`, "WEFT0016", "error", "text must be static", 3, 13},
+		{"svg_dynamic_text", `<svg><g>{name}</g></svg>`, "WEFT0016", "error", "<g> shows no text", 3, 9},
 		{"svg_attr_case", `<svg viewbox="0 0 1 1"/>`, "WEFT0016", "error", "case-sensitive", 3, 6},
 		{"svg_tag_case", `<svg><lineargradient/></svg>`, "WEFT0016", "error", "case-sensitive", 3, 7},
 		{"svg_close_case", `<svg><linearGradient></lineargradient></svg>`, "WEFT0003", "error", "expected </linearGradient>", 3, 24},

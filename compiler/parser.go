@@ -320,10 +320,10 @@ func (p *parser) sequence(inElement bool) []node {
 		case p.take("{/*"):
 			p.templateComment()
 		case p.take("{"):
-			if p.svg {
-				p.error(start, svgError, "SVG text must be static")
-			}
 			value := p.expression()
+			if p.svg {
+				p.svgValue(start, value)
+			}
 			if p.inLive && value.text == "children" {
 				p.span(value, awaitError, "{children} cannot be in a live block, whose content the server renders again")
 			}
@@ -331,7 +331,7 @@ func (p *parser) sequence(inElement bool) []node {
 		case p.controlAt(p.i):
 			kind := p.name()
 			if p.svg {
-				p.span(kind, svgError, "SVG children must be static")
+				p.svgControl(kind)
 			}
 			switch kind.text {
 			case "if", "for":
