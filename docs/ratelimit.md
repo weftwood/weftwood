@@ -24,6 +24,7 @@ arrive together cannot slip through. Counting afterwards would let them all in.
 `Reset` forgets a key, for example after a successful login.
 
 A key's window starts with its first event. Refused events do not extend it.
+Around the end of a window, almost twice the limit can get through in a short time.
 
 ## Several servers
 
