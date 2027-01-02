@@ -22,6 +22,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"golang.org/x/net/html"
 )
 
 const (
@@ -127,6 +129,10 @@ type mailMessage struct {
 	HTML, Text  string
 	Attachments []mailAttachment
 
+	// inline holds the parts that carry a Content-ID: the images the HTML shows
+	// with a cid: URL. They are not attachments and stay out of Attachments.
+	inline map[string]mailAttachment
+
 	recipients []string
 	raw        []byte
 }
@@ -166,7 +172,7 @@ func (b *inbox) open(id string, withBody bool) (*mailMessage, error) {
 	m.Date, _ = msg.Header.Date()
 	m.Bcc = strings.Join(hiddenRecipients(m.recipients, msg.Header), ", ")
 	if withBody {
-		err = m.read(msg.Header.Get("Content-Type"), msg.Header.Get("Content-Transfer-Encoding"), "", msg.Body)
+		err = m.read(msg.Header.Get("Content-Type"), msg.Header.Get("Content-Transfer-Encoding"), "", msg.Header.Get("Content-ID"), msg.Body)
 	}
 	return m, err
 }
@@ -182,7 +188,7 @@ func hiddenRecipients(recipients []string, header netmail.Header) []string {
 	return slices.DeleteFunc(slices.Clone(recipients), func(a string) bool { return visible[a] })
 }
 
-func (m *mailMessage) read(contentType, encoding, filename string, body io.Reader) error {
+func (m *mailMessage) read(contentType, encoding, filename, contentID string, body io.Reader) error {
 	media, params, err := mime.ParseMediaType(contentType)
 	if err != nil {
 		return err
@@ -197,11 +203,12 @@ func (m *mailMessage) read(contentType, encoding, filename string, body io.Reade
 			if err != nil {
 				return err
 			}
-			if err := m.read(part.Header.Get("Content-Type"), part.Header.Get("Content-Transfer-Encoding"), part.FileName(), part); err != nil {
+			if err := m.read(part.Header.Get("Content-Type"), part.Header.Get("Content-Transfer-Encoding"), part.FileName(), part.Header.Get("Content-ID"), part); err != nil {
 				return err
 			}
 		}
 	}
+	encoding = strings.ToLower(strings.TrimSpace(encoding))
 	switch encoding {
 	case "quoted-printable":
 		body = quotedprintable.NewReader(body)
@@ -212,7 +219,13 @@ func (m *mailMessage) read(contentType, encoding, filename string, body io.Reade
 	if err != nil {
 		return err
 	}
+	cid := parseContentID(contentID)
 	switch {
+	case cid != "":
+		if m.inline == nil {
+			m.inline = make(map[string]mailAttachment)
+		}
+		m.inline[cid] = mailAttachment{filename, media, data}
 	case filename != "":
 		m.Attachments = append(m.Attachments, mailAttachment{filename, contentType, data})
 	case media == "text/html":
@@ -221,6 +234,94 @@ func (m *mailMessage) read(contentType, encoding, filename string, body io.Reade
 		m.Text = string(data)
 	}
 	return nil
+}
+
+// parseContentID takes off the angle brackets a Content-ID header carries.
+func parseContentID(s string) string {
+	s = strings.TrimSpace(s)
+	if len(s) >= 2 && s[0] == '<' && s[len(s)-1] == '>' {
+		s = strings.TrimSpace(s[1 : len(s)-1])
+	}
+	return s
+}
+
+// cidFromURL reports the content ID of a cid: URL.
+func cidFromURL(raw string) (string, bool) {
+	s := strings.Trim(raw, " \t\r\n\f")
+	if len(s) < 4 || !strings.EqualFold(s[:4], "cid:") {
+		return "", false
+	}
+	return s[4:], true
+}
+
+// inlineImageType reports a media type safe to inline as a data: URL.
+func inlineImageType(att mailAttachment) (string, bool) {
+	media := att.Type
+	if media == "application/octet-stream" || media == "" {
+		media = http.DetectContentType(att.Data)
+	}
+	if !strings.HasPrefix(media, "image/") {
+		return "", false
+	}
+	return media, true
+}
+
+// inlineImages replaces the cid: URLs of an HTML part with data: URLs of the
+// inline attachments they name. Anything else stays byte for byte: text,
+// comments, styles and URLs the sandbox cannot load are left alone.
+func inlineImages(src string, inline map[string]mailAttachment) string {
+	if src == "" || len(inline) == 0 {
+		return src
+	}
+	z := html.NewTokenizer(strings.NewReader(src))
+	var out strings.Builder
+	for {
+		tt := z.Next()
+		if tt == html.ErrorToken {
+			if !errors.Is(z.Err(), io.EOF) {
+				out.Write(z.Raw())
+			}
+			break
+		}
+		if tt != html.StartTagToken && tt != html.SelfClosingTagToken {
+			out.Write(z.Raw())
+			continue
+		}
+		raw := slices.Clone(z.Raw())
+		tok := z.Token()
+		if tok.Data != "img" {
+			out.Write(raw)
+			continue
+		}
+		// Browsers and mail/html.go take the first src attribute only.
+		inlined := false
+		for i, a := range tok.Attr {
+			if !strings.EqualFold(a.Key, "src") {
+				continue
+			}
+			id, ok := cidFromURL(a.Val)
+			if !ok {
+				break
+			}
+			att, ok := inline[id]
+			if !ok {
+				break
+			}
+			media, safe := inlineImageType(att)
+			if !safe {
+				break
+			}
+			tok.Attr[i].Val = "data:" + media + ";base64," + base64.StdEncoding.EncodeToString(att.Data)
+			inlined = true
+			break
+		}
+		if inlined {
+			out.WriteString(tok.String())
+			continue
+		}
+		out.Write(raw)
+	}
+	return out.String()
 }
 
 func (b *inbox) list(w http.ResponseWriter, _ *http.Request) {
@@ -278,10 +379,11 @@ func (b *inbox) preview(w http.ResponseWriter, _ *http.Request, m *mailMessage) 
 	w.Header().Set("Content-Security-Policy", "sandbox allow-popups allow-popups-to-escape-sandbox; default-src 'none'; img-src http: https: data:; style-src 'unsafe-inline'; font-src https:; frame-ancestors 'self'")
 	// Links open in a new tab because most sites refuse to load in a frame.
 	const base = `<base target="_blank">`
-	if at := mailHead.FindStringIndex(m.HTML); at != nil {
-		io.WriteString(w, m.HTML[:at[1]]+base+m.HTML[at[1]:])
+	body := inlineImages(m.HTML, m.inline)
+	if at := mailHead.FindStringIndex(body); at != nil {
+		io.WriteString(w, body[:at[1]]+base+body[at[1]:])
 	} else {
-		io.WriteString(w, base+m.HTML)
+		io.WriteString(w, base+body)
 	}
 }
 

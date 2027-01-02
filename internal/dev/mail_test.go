@@ -3,6 +3,7 @@ package dev
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"fmt"
 	"io"
 	"log"
@@ -129,6 +130,161 @@ func TestMailInbox(t *testing.T) {
 			t.Errorf("rebound Host reached %s", path)
 		}
 	}
+}
+
+// inlineInbox serves one message with cid: images and a file attachment.
+func inlineInbox(t *testing.T, id, content string) devHandler {
+	t.Helper()
+	b, err := newInbox(filepath.Join(t.TempDir(), "mail"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(b.dir, id+".eml"), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return devHandler{inbox: b, port: "4321"}
+}
+
+func testMailGet(h devHandler, path string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest("GET", path, nil)
+	r.Host = "localhost:4321"
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w
+}
+
+// testPNG and testGIF are real signatures long enough for http.DetectContentType.
+func testPNG(size int) []byte {
+	data := make([]byte, size)
+	copy(data, "\x89PNG\r\n\x1a\nIHDR")
+	return data
+}
+
+func testGIF(size int) []byte {
+	data := make([]byte, size)
+	copy(data, "GIF89a")
+	return data
+}
+
+func TestMailInlineImages(t *testing.T) {
+	const id = "00001797709260305050-0a1b2c3d"
+	page := "/__weft/mail/" + id
+	png := testPNG(64)
+	gif := testGIF(32)
+	// Bigger than mailClip: the size of the message must still come from the
+	// small HTML part, not from the image data.
+	big := testPNG(mailClip + 1024)
+	src := `<html><head><title>x</title></head><body><img alt="Acme" width="120" src="cid:logo">` +
+		`<img SRC="CID:badge@example.com" alt="Badge"><img alt='a"b' src="cid:a&#64;b" />` +
+		`<img src="https://example.com/p.png">` +
+		`<pre>&lt;img src="cid:logo"&gt;</pre><!-- <img src="cid:logo"> --></body></html>`
+	m := &mail.Message{
+		From:    mail.Address{Address: "app@example.com"},
+		To:      []mail.Address{{Address: "ada@example.com"}},
+		Subject: "Inline images",
+		HTML:    src,
+		Attachments: []mail.Attachment{
+			{Name: "logo.png", ContentType: "image/png", Data: big, ContentID: "logo"},
+			{Name: "badge.png", Data: png, ContentID: "badge@example.com"}, // octet-stream, sniffed
+			{Name: "a.gif", ContentType: "image/gif", Data: gif, ContentID: "a@b"},
+			{Name: "report.pdf", ContentType: "application/pdf", Data: []byte("%PDF")},
+		},
+	}
+	data, err := m.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := inlineInbox(t, id, string(data))
+
+	show := testMailGet(h, page)
+	if body := show.Body.String(); show.Code != http.StatusOK || !strings.Contains(body, page+"/attachment/0") ||
+		!strings.Contains(body, "report.pdf") || strings.Contains(body, "logo.png") ||
+		strings.Contains(body, "badge.png") || strings.Contains(body, "a.gif") || strings.Contains(body, "Gmail clips") {
+		t.Errorf("message page: status %d, attachments or size wrong: %.400s", show.Code, body)
+	}
+	if w := testMailGet(h, page+"/attachment/0"); w.Code != http.StatusOK || !strings.HasPrefix(w.Body.String(), "%PDF") {
+		t.Errorf("attachment/0: status %d %q", w.Code, w.Body)
+	}
+	if w := testMailGet(h, page+"/attachment/1"); w.Code != http.StatusNotFound {
+		t.Errorf("inline image listed as attachment: status %d", w.Code)
+	}
+
+	w := testMailGet(h, page+"/html")
+	body := w.Body.String()
+	if w.Code != http.StatusOK {
+		t.Fatalf("preview: status %d", w.Code)
+	}
+	if csp := w.Header().Get("Content-Security-Policy"); csp !=
+		"sandbox allow-popups allow-popups-to-escape-sandbox; default-src 'none'; img-src http: https: data:; style-src 'unsafe-inline'; font-src https:; frame-ancestors 'self'" {
+		t.Errorf("preview CSP: %q", csp)
+	}
+	if !strings.Contains(body, `<html><head><base target="_blank"><title>`) {
+		t.Errorf("preview: no base tag: %.120s", body)
+	}
+	for _, want := range []struct {
+		name, media string
+		data        []byte
+	}{
+		{"logo.png", "image/png", big},
+		{"badge.png", "image/png", png},
+		{"a.gif", "image/gif", gif},
+	} {
+		url := "data:" + want.media + ";base64," + base64.StdEncoding.EncodeToString(want.data)
+		if !strings.Contains(body, url) {
+			t.Errorf("preview: %s not inlined", want.name)
+		}
+	}
+	if n := strings.Count(body, `src="data:`); n != 3 {
+		t.Errorf("preview: %d images inlined, want 3: %.400s", n, body)
+	}
+	if !strings.Contains(body, `src="https://example.com/p.png"`) ||
+		!strings.Contains(body, `alt="a&#34;b"`) ||
+		!strings.Contains(body, `<pre>&lt;img src="cid:logo"&gt;</pre>`) ||
+		!strings.Contains(body, `<!-- <img src="cid:logo"> -->`) {
+		t.Errorf("preview: changed what it should not: %.400s", body)
+	}
+
+	t.Run("edge cases", func(t *testing.T) {
+		const edgeID = "00001797709260305051-0a1b2c3d"
+		logo := base64.StdEncoding.EncodeToString(png)
+		raw := "Subject: edge\r\nMIME-Version: 1.0\r\n" +
+			"Content-Type: multipart/related; boundary=\"B\"\r\n\r\n" +
+			"--B\r\nContent-Type: text/html; charset=utf-8\r\n\r\n" +
+			`<html><head><title>e</title></head><body><img src="cid:unknown" alt="U">` +
+			`<img src="cid:logo" src="https://example.com/other.png" alt="D">` +
+			`<img src="https://example.com/first.png" src="cid:logo" alt="F">` +
+			`<img src="cid:page" alt="P"></body></html>` +
+			"\r\n--B\r\nContent-Type: text/html\r\nContent-ID: <page>\r\nContent-Transfer-Encoding: base64\r\n\r\n" +
+			base64.StdEncoding.EncodeToString([]byte("<script>alert(1)</script>")) + "\r\n" +
+			"--B\r\nContent-Type: image/png; name=\"x\\\" onclick=alert(1)\"\r\n" +
+			"Content-ID: <logo>\r\nContent-Transfer-Encoding: base64\r\n\r\n" + logo + "\r\n" +
+			"--B\r\nContent-Type: text/plain\r\nContent-ID: <text>\r\n\r\nplain\r\n" +
+			"--B--\r\n"
+		h := inlineInbox(t, edgeID, raw)
+		body := testMailGet(h, "/__weft/mail/"+edgeID+"/html").Body.String()
+		if !strings.Contains(body, "cid:unknown") || strings.Contains(body, "https://example.com/other.png") ||
+			!strings.Contains(body, `src="https://example.com/first.png"`) ||
+			strings.Count(body, "data:image/png;base64,"+base64.StdEncoding.EncodeToString(png)) != 1 {
+			t.Errorf("edge preview: %.600s", body)
+		}
+		if strings.Contains(body, "data:text/html") || !strings.Contains(body, `src="cid:page"`) {
+			t.Errorf("edge preview: non-image inlined: %.600s", body)
+		}
+		if strings.Contains(body, "onclick") {
+			t.Errorf("edge preview: parameter injected: %.600s", body)
+		}
+		// A part with a Content-ID is an image, never the plain text body.
+		m := &mailMessage{}
+		if err := m.read("text/plain", "", "", "<text>", strings.NewReader("plain")); err != nil {
+			t.Fatal(err)
+		}
+		if m.Text != "" {
+			t.Errorf("read: content ID part overwrote text: %q", m.Text)
+		}
+		if att, ok := m.inline["text"]; !ok || string(att.Data) != "plain" {
+			t.Errorf("read: content ID part not inline: %v", m.inline)
+		}
+	})
 }
 
 func TestMailWatchLogsOnceAndPrunes(t *testing.T) {
