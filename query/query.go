@@ -195,6 +195,7 @@ type declaration struct {
 	sql   string
 	at    string
 	bind  func(columns []string) error // nil for a command
+	parts []string                     // of sql, which Check covers alone as well
 }
 
 var (
@@ -202,7 +203,7 @@ var (
 	declared = make(map[uintptr]declaration) // by the place in the program
 )
 
-func declare(query string, bind func([]string) error) (at string) {
+func declare(query string, bind func([]string) error, parts ...string) (at string) {
 	// The compiler can inline a call in a package variable without a trace, so
 	// New and NewCommand are not inlined.
 	var pcs [1]uintptr
@@ -217,6 +218,6 @@ func declare(query string, bind func([]string) error) (at string) {
 	at = timing.Place(frame.File, frame.Line)
 	mu.Lock()
 	defer mu.Unlock()
-	declared[pcs[0]] = declaration{len(declared), query, at, bind}
+	declared[pcs[0]] = declaration{len(declared), query, at, bind, parts}
 	return at
 }

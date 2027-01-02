@@ -7,9 +7,12 @@ import (
 	"fmt"
 	"maps"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/weftwood/weftwood/internal/timing"
 )
 
 // ListSQL has the parts of the SQL of a List.
@@ -30,11 +33,13 @@ type ListSQL struct {
 // List is a query with optional filters, a choice of orders, and pages. Check
 // covers it with every filter and order.
 type List[T any] struct {
-	sql    string
-	and    string // starts the first filter
-	params int
-	orders map[string][2]string // up and down; "" is the Key alone
-	at     string
+	sql       string
+	and       string // starts the first filter
+	fromIdx   int    // byte offset of the top-level FROM in parts.Select, or -1
+	keyPrefix string // parts.Select[:fromIdx] + "\n, " + parts.Key + "\n AS _weft_key "
+	params    int
+	orders    map[string][2]string // up and down; "" is the Key alone
+	at        string
 }
 
 // NewList declares a list, usually in a package variable. The rows are values of T,
@@ -51,6 +56,17 @@ func NewList[T any](parts ListSQL) *List[T] {
 		l.sql, l.and = l.sql+l.and+parts.Where+"\n)", "\nAND ("
 	}
 	l.params = dollars(l.sql)
+	// A Key that is only comments or spaces is no Key.
+	keyBlank := strings.TrimSpace(skipped.ReplaceAllStringFunc(parts.Key, func(s string) string {
+		if s[0] == '\'' || s[0] == '"' {
+			return s
+		}
+		return " "
+	})) == ""
+	l.fromIdx = findSelectFrom(parts.Select)
+	if l.fromIdx >= 0 {
+		l.keyPrefix = parts.Select[:l.fromIdx] + "\n, " + parts.Key + "\n AS _weft_key "
+	}
 	all := ""
 	for _, name := range slices.Sorted(maps.Keys(parts.Order)) {
 		up, down := order(parts.Order[name] + "\n," + parts.Key)
@@ -65,7 +81,7 @@ func NewList[T any](parts ListSQL) *List[T] {
 		_, err := bind[T](columns)
 		return err
 	})
-	if strings.TrimSpace(parts.Key) == "" {
+	if keyBlank {
 		panic("query: the list at " + l.at + " needs a Key")
 	}
 	for word := range outside(parts.Select) {
@@ -113,6 +129,128 @@ func (f Filter[T]) after(n int) string {
 	}
 	b.WriteString(f.text[len(f.args)])
 	b.WriteString("\n)")
+	return b.String()
+}
+
+// fromToken finds the words, commas, parentheses, dots, strings, quoted names
+// and comments of SQL.
+var fromToken = regexp.MustCompile(skipped.String() + `|[(),.]|\w+`)
+
+// findSelectFrom returns the byte offset of the top-level FROM of a SELECT, or -1
+// if there is none. It skips strings, quoted names, comments and parentheses, and
+// does not take a FROM that is a column name after a dot, the FROM of IS
+// [NOT] DISTINCT FROM, or one that follows DISTINCT, where the FROM is part of
+// something else.
+func findSelectFrom(sql string) int {
+	depth := 0
+	prev := ""
+	for _, m := range fromToken.FindAllStringIndex(sql, -1) {
+		s := sql[m[0]:m[1]]
+		switch s[0] {
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth == 0 {
+				prev = ")"
+			}
+		case '\'', '"':
+			// A string or a quoted name is a value, not a keyword.
+			if depth == 0 {
+				prev = s
+			}
+		case '-', '/':
+			// A comment goes completely and leaves prev alone.
+		default:
+			if depth == 0 {
+				if strings.EqualFold(s, "FROM") && prev != "." && !strings.EqualFold(prev, "DISTINCT") {
+					return m[0]
+				}
+				prev = s
+			}
+		}
+	}
+	return -1
+}
+
+// ListAction is a statement (such as an UPDATE or DELETE) that acts on the
+// rows matched by a ListQuery. Check covers it.
+type ListAction[T any] struct {
+	list   *List[T]
+	parts  []string // literal SQL segments around placeholders
+	tokens []int    // > 0: argument number ($1..$M); rowsToken: $ROWS
+	params int
+	at     string
+}
+
+const rowsToken = -1
+
+// Action declares a statement, usually in a package variable, that acts on the
+// rows matched by a query of l. It has its own arguments $1, $2 and so on, which
+// follow those of the list and its filters. $ROWS stands for a query that
+// selects the Key of the rows of l from the list's own FROM clause, under the
+// name _weft_list._weft_key.
+//
+// It panics if the statement does not have $ROWS, or if the list has no FROM.
+//
+//go:noinline
+func (l *List[T]) Action(statement string) ListAction[T] {
+	var a ListAction[T]
+	hasRows := false
+	end := 0
+	for _, m := range actionToken.FindAllStringSubmatchIndex(statement, -1) {
+		switch {
+		case m[2] >= 0: // $1, $2 and so on
+			n, _ := strconv.Atoi(statement[m[2]:m[3]])
+			a.params = max(a.params, n)
+			a.parts, a.tokens = append(a.parts, statement[end:m[0]]), append(a.tokens, n)
+			end = m[1]
+		case m[4] >= 0: // $ROWS
+			hasRows = true
+			a.parts, a.tokens = append(a.parts, statement[end:m[0]]), append(a.tokens, rowsToken)
+			end = m[1]
+		}
+	}
+	a.parts = append(a.parts, statement[end:])
+	problem := ""
+	if !hasRows {
+		problem = "needs $ROWS"
+	} else if l.fromIdx < 0 {
+		problem = "requires a list with FROM"
+	}
+	if problem != "" {
+		var pcs [1]uintptr
+		runtime.Callers(2, pcs[:])
+		frame, _ := runtime.CallersFrames(pcs[:]).Next()
+		panic("query: the action at " + timing.Place(frame.File, frame.Line) + " " + problem)
+	}
+	a.list = l
+	a.at = declare(a.expand(l.sql, l.params), nil, a.rows(l.sql))
+	return a
+}
+
+// rows returns the query that selects the Key of the rows of the list from the
+// list's own FROM clause, under the alias _weft_list, so that a name of the
+// statement that acts on the rows cannot take the place of the Key.
+func (a ListAction[T]) rows(sql string) string {
+	return "SELECT _weft_list._weft_key FROM (\n" + a.list.keyPrefix + sql[a.list.fromIdx:] + "\n) AS _weft_list"
+}
+
+// expand returns the statement with $ROWS replaced by the rows of sql with n
+// arguments, and its own arguments after those.
+func (a ListAction[T]) expand(sql string, n int) string {
+	rows := a.rows(sql)
+	var b strings.Builder
+	for i, arg := range a.tokens {
+		b.WriteString(a.parts[i])
+		if arg == rowsToken {
+			b.WriteString(rows)
+		} else {
+			b.WriteByte('$')
+			b.WriteString(strconv.Itoa(n + arg))
+		}
+	}
+	b.WriteString(a.parts[len(a.tokens)])
 	return b.String()
 }
 
@@ -199,6 +337,29 @@ func (q *ListQuery[T]) Page(ctx context.Context, db DB, page, size int) (rows []
 	return rows, total, wrap(q.list.at, err)
 }
 
+// Run executes action against the rows matched by q and returns the number of
+// rows changed.
+func (q *ListQuery[T]) Run(ctx context.Context, db DB, action ListAction[T], args ...any) (int64, error) {
+	if q.err != nil {
+		return 0, wrap(q.list.at, q.err)
+	}
+	if action.list != q.list {
+		return 0, wrap(q.list.at, errors.New("an action of another list"))
+	}
+	if len(args) != action.params {
+		return 0, wrap(action.at, fmt.Errorf("an action takes %d arguments, not %d", action.params, len(args)))
+	}
+	rec := timing.FromContext(ctx)
+	defer rec.Add("query", action.at, rec.Now())
+	allArgs := append(slices.Clip(q.args), args...)
+	result, err := db.ExecContext(ctx, action.expand(q.sql, len(q.args)), allArgs...)
+	if err != nil {
+		return 0, wrap(action.at, err)
+	}
+	n, err := result.RowsAffected()
+	return n, wrap(action.at, err)
+}
+
 // expect keeps an error for a wrong number of arguments. With one too few, a filter
 // would take the place of a condition such as "user_id = $1".
 func (q *ListQuery[T]) expect(want, got int, of string) {
@@ -212,8 +373,9 @@ func count(sql string) string { return "SELECT count(*) FROM (\n" + sql + "\n) A
 func window(params int) string { return fmt.Sprintf("\nLIMIT $%d OFFSET $%d", params+1, params+2) }
 
 var (
-	argument = regexp.MustCompile(skipped.String() + `|\$([0-9]+)`)
-	token    = regexp.MustCompile(skipped.String() + `|[(),]|\w+`)
+	argument    = regexp.MustCompile(skipped.String() + `|\$([0-9]+)`)
+	actionToken = regexp.MustCompile(skipped.String() + `|\$(?:([0-9]+)|(ROWS)\b)`)
+	token       = regexp.MustCompile(skipped.String() + `|[(),]|\w+`)
 )
 
 // dollars returns the highest argument in SQL.
