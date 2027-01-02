@@ -108,6 +108,7 @@ func (k Kind[T]) Schedule(q *Queue, s Schedule, args T) {
 // Enqueuer adds jobs. It is a *Queue or the result of Queue.In.
 type Enqueuer interface {
 	enqueue(ctx context.Context, kind string, args []byte, o enqueueOptions) (string, error)
+	enqueueMany(ctx context.Context, kind string, items []preparedJob) ([]string, error)
 	cancelUnique(ctx context.Context, kind, key string) (bool, error)
 }
 
@@ -162,6 +163,61 @@ func (k Kind[T]) Enqueue(ctx context.Context, to Enqueuer, args T, options ...Op
 	return id, nil
 }
 
+// Item is one job passed to Kind.EnqueueMany.
+type Item[T any] struct {
+	Args    T
+	Options []Option
+}
+
+// EnqueueMany stores all items of this kind and returns their IDs in the same
+// order. An entry is empty if Unique skipped that job, including a duplicate
+// earlier in items. Pass q.In(tx) to store the batch together with the
+// transaction's data.
+func (k Kind[T]) EnqueueMany(ctx context.Context, to Enqueuer, items []Item[T]) ([]string, error) {
+	if len(items) == 0 {
+		return nil, nil
+	}
+	prepared := make([]preparedJob, len(items))
+	for i, item := range items {
+		data, err := json.Marshal(item.Args)
+		if err != nil {
+			return nil, fmt.Errorf("jobs: enqueue %s: %w", k.name, err)
+		}
+		var o enqueueOptions
+		for _, option := range item.Options {
+			option(&o)
+		}
+		prepared[i] = preparedJob{id: newID(), args: string(data), opts: o}
+	}
+	ids, err := to.enqueueMany(ctx, k.name, prepared)
+	if err != nil {
+		return nil, fmt.Errorf("jobs: enqueue %s: %w", k.name, err)
+	}
+	return ids, nil
+}
+
+// ReviveDead makes dead jobs of this kind run again now, with all their
+// attempts, and returns how many were revived. Dead jobs whose Unique key
+// matches a waiting or running job stay dead; when several dead jobs share a
+// Unique key, only the newest one is revived.
+func (k Kind[T]) ReviveDead(ctx context.Context, q *Queue) (int64, error) {
+	n, err := q.reviveDead(ctx, k.name)
+	if err != nil {
+		return 0, fmt.Errorf("jobs: revive dead %s: %w", k.name, err)
+	}
+	return n, nil
+}
+
+// DiscardDead deletes all dead jobs of this kind and returns how many were
+// deleted.
+func (k Kind[T]) DiscardDead(ctx context.Context, q *Queue) (int64, error) {
+	n, err := q.discardDead(ctx, k.name)
+	if err != nil {
+		return 0, fmt.Errorf("jobs: discard dead %s: %w", k.name, err)
+	}
+	return n, nil
+}
+
 type txEnqueuer struct {
 	q  *Queue
 	tx *sql.Tx
@@ -174,6 +230,10 @@ func (q *Queue) In(tx *sql.Tx) Enqueuer { return txEnqueuer{q, tx} }
 
 func (t txEnqueuer) enqueue(ctx context.Context, kind string, args []byte, o enqueueOptions) (string, error) {
 	return t.q.insert(ctx, t.tx, kind, args, o)
+}
+
+func (t txEnqueuer) enqueueMany(ctx context.Context, kind string, items []preparedJob) ([]string, error) {
+	return t.q.insertMany(ctx, t.tx, kind, items)
 }
 
 func (q *Queue) cancelUnique(ctx context.Context, kind, key string) (bool, error) {
@@ -190,6 +250,40 @@ func (q *Queue) enqueue(ctx context.Context, kind string, args []byte, o enqueue
 		q.Wake()
 	}
 	return id, err
+}
+
+func (q *Queue) enqueueMany(ctx context.Context, kind string, items []preparedJob) ([]string, error) {
+	if len(items) <= enqueueBatchSize {
+		ids, err := q.insertMany(ctx, q.db, kind, items)
+		if err != nil {
+			return nil, err
+		}
+		q.wakeDueNow(items, ids)
+		return ids, nil
+	}
+	tx, err := q.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	ids, err := q.insertMany(ctx, tx, kind, items)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	q.wakeDueNow(items, ids)
+	return ids, nil
+}
+
+func (q *Queue) wakeDueNow(items []preparedJob, ids []string) {
+	for i, item := range items {
+		if ids[i] != "" && item.opts.at.IsZero() && item.opts.delay <= 0 {
+			q.Wake()
+			return
+		}
+	}
 }
 
 // Job describes the job a handler is running.
