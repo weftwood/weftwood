@@ -18,6 +18,9 @@ no changes, unless `weft build` now reports one of the mistakes in the last item
   can fetch stylesheets and scripts while the loaders of a page still run.
 - [`weft routes`](docs/routing.md#list-the-routes) lists the pages and `route.weft` files of an
   app, with their methods, actions and layouts. `weft routes -json` is for other programs.
+- Jobs can run [every week or month](docs/jobs.md#schedules):
+  `jobs.Weekly(time.Monday, 8, 0, time.UTC)` and `jobs.Monthly(31, 8, 0, time.UTC)`, which takes
+  the last day of shorter months.
 
 **Fixed**
 
