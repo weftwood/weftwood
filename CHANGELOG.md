@@ -30,6 +30,9 @@ no changes, unless `weft build` now reports one of the mistakes in the last item
   exports do not hold up emails.
 - Emails can [carry their images](docs/mail.md#images-in-the-message): attach a file with a
   `ContentID`, and show it with `<img src="cid:logo">`. Sending fails if the attachment is missing.
+- `serve.Options` has an [access log](docs/deploy.md#access-logs-and-request-ids):
+  `AccessLog: true` logs each request with its status, duration and an ID, which
+  `serve.RequestID` gives to your own log messages.
 
 **Fixed**
 

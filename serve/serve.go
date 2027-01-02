@@ -74,6 +74,16 @@ type Options struct {
 	// Logger receives lifecycle messages and net/http errors. Nil uses
 	// slog.Default. Under weft dev, lifecycle messages have the debug level.
 	Logger *slog.Logger
+
+	// AccessLog writes a record to Logger for each request, except those to
+	// LivePath and ReadyPath. It has the path, but not the query string. The level
+	// is Error for status 5xx and panics, Warn for 4xx, and otherwise Info.
+	AccessLog bool
+
+	// TrustRequestID takes the ID of a request from its X-Request-Id header, if
+	// that has up to 128 ASCII letters, digits, '.', '_', ':' and '-'. Set it only
+	// behind a proxy that sets the header. Other requests get a random ID.
+	TrustRequestID bool
 }
 
 type drainingKey struct{}
@@ -138,7 +148,7 @@ func Serve(ctx context.Context, ln net.Listener, handler http.Handler, opts Opti
 		lifecycle = slog.LevelDebug
 	}
 	draining := make(chan struct{})
-	probes := &probes{next: handler, opts: opts, logger: logger}
+	probes := &probes{next: newRequestHandler(handler, opts, logger), opts: opts, logger: logger}
 	server := &http.Server{
 		Handler:           probes,
 		ReadHeaderTimeout: defaultReadHeaderTimeout,
