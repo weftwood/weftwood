@@ -377,8 +377,8 @@ func (p *Page) Forward() {
 	p.report()
 }
 
-// Reload loads the current page again from the app, keeping cookies and the
-// rest of the history.
+// Reload asks the app for the current address again, with GET even if a form
+// led to the page. Cookies and the rest of the history stay.
 func (p *Page) Reload() {
 	p.b.t.Helper()
 	p.b.settle()

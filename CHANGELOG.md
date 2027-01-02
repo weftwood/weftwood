@@ -7,10 +7,9 @@ change.
 
 **New**
 
-- `webtest` has `page.Reload()`, `page.Forward()` (which fails the test when there is no next
-  page), `page.Cookie(name)` (including `HttpOnly` cookies) and
-  `webtest.WithHeader(name, value)` for visitor headers such as `Accept-Language`
-  ([testing](docs/testing.md#visitors-and-links-from-emails)).
+- Tests of pages have [`page.Forward()` and `page.Reload()`](docs/testing.md#visitors-and-links-from-emails),
+  `page.Cookie(name)`, which sees `HttpOnly` cookies too, and `webtest.WithHeader(name, value)`,
+  such as for `Accept-Language`.
 
 ## v0.14.0
 
