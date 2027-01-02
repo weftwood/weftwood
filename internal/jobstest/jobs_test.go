@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -998,5 +999,275 @@ func TestCancelAndCancelUnique(t *testing.T) {
 		eventually(t, "running job finishes", 3*time.Second, func() bool {
 			return stats(t, q).Running == 0
 		})
+	})
+}
+
+func TestEnqueueMany(t *testing.T) {
+	each(t, func(t *testing.T, d database) {
+		ctx := t.Context()
+		q, db := d.queue(jobs.Options{Workers: 2})
+		kind := jobs.NewKind[int]("bulk", jobs.KindOptions{MaxAttempts: 1})
+
+		var mu sync.Mutex
+		ran := map[int]int{}
+		var failKey atomic.Int32
+		failKey.Store(-1)
+		kind.Handle(q, func(_ context.Context, n int) error {
+			if int32(n) == failKey.Load() {
+				return jobs.Permanent(errors.New("dead"))
+			}
+			mu.Lock()
+			ran[n]++
+			mu.Unlock()
+			return nil
+		})
+
+		enqueue := must(t)
+		// Existing live unique job blocks an incoming duplicate.
+		_ = enqueue(kind.Enqueue(ctx, q, -100, jobs.After(time.Hour), jobs.Unique("already-live")))
+		// Existing dead unique job must NOT block a new job.
+		failKey.Store(-200)
+		_ = enqueue(kind.Enqueue(ctx, q, -200, jobs.Unique("was-dead")))
+		_ = q.RunDue(ctx)
+		failKey.Store(-1)
+
+		// Build 1,200 items (3 chunks: 500 + 500 + 200) mixing immediate, delayed,
+		// intra-chunk duplicates, cross-chunk duplicates, live conflict, and dead-key reuse.
+		const total = 1200
+		items := make([]jobs.Item[int], total)
+		for i := range total {
+			items[i] = jobs.Item[int]{Args: i}
+		}
+		items[5].Options = []jobs.Option{jobs.Unique("dup-across")}
+		items[600].Options = []jobs.Option{jobs.Unique("dup-across")} // skipped (chunk 2)
+		items[10].Options = []jobs.Option{jobs.Unique("dup-in-chunk")}
+		items[20].Options = []jobs.Option{jobs.Unique("dup-in-chunk")} // skipped (same chunk)
+		items[30].Options = []jobs.Option{jobs.Unique("already-live")} // skipped (existing live)
+		items[40].Options = []jobs.Option{jobs.Unique("was-dead")}     // inserted (existing is dead)
+		items[50].Options = []jobs.Option{jobs.After(time.Hour)}       // delayed
+		items[51].Options = []jobs.Option{jobs.At(time.Now().Add(time.Hour))}
+
+		ids, err := kind.EnqueueMany(ctx, q, items)
+		if err != nil {
+			t.Fatalf("EnqueueMany: %v", err)
+		}
+		if len(ids) != total {
+			t.Fatalf("len(ids) = %d, want %d", len(ids), total)
+		}
+		skipped := map[int]bool{20: true, 30: true, 600: true}
+		for i, id := range ids {
+			if skipped[i] && id != "" {
+				t.Errorf("ids[%d] = %q, want empty (Unique duplicate)", i, id)
+			}
+			if !skipped[i] && id == "" {
+				t.Errorf("ids[%d] is empty, want inserted ID", i)
+			}
+		}
+
+		// Run all due jobs and check exact payload set.
+		if err := q.RunDue(ctx); err != nil {
+			t.Fatalf("RunDue: %v", err)
+		}
+		wantRan := total - len(skipped) - 2 // minus 3 skipped and 2 delayed
+		if len(ran) != wantRan {
+			t.Fatalf("ran %d distinct jobs, want %d", len(ran), wantRan)
+		}
+		for _, notDue := range []int{20, 30, 50, 51, 600} {
+			if ran[notDue] != 0 {
+				t.Errorf("job %d ran %d times, want 0", notDue, ran[notDue])
+			}
+		}
+		for _, mustRun := range []int{0, 5, 10, 40, 499, 500, 999, 1000, 1199} {
+			if ran[mustRun] != 1 {
+				t.Errorf("job %d ran %d times, want 1", mustRun, ran[mustRun])
+			}
+		}
+
+		// Transactional EnqueueMany: rollback leaves 0 rows, commit persists all rows.
+		tx, err := db.BeginTx(ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		txItems := []jobs.Item[int]{{Args: 5001}, {Args: 5002}}
+		if txIDs, err := kind.EnqueueMany(ctx, q.In(tx), txItems); err != nil || len(txIDs) != 2 || txIDs[0] == "" || txIDs[1] == "" {
+			tx.Rollback()
+			t.Fatalf("tx EnqueueMany rollback: %v, %v", txIDs, err)
+		}
+		if err := tx.Rollback(); err != nil {
+			t.Fatal(err)
+		}
+		if err := q.RunDue(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if ran[5001] != 0 || ran[5002] != 0 {
+			t.Fatalf("rolled-back batch ran: %d %d", ran[5001], ran[5002])
+		}
+
+		tx, err = db.BeginTx(ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := kind.EnqueueMany(ctx, q.In(tx), txItems); err != nil {
+			tx.Rollback()
+			t.Fatal(err)
+		}
+		if err := tx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+		if err := q.RunDue(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if ran[5001] != 1 || ran[5002] != 1 {
+			t.Fatalf("committed batch ran: %d %d", ran[5001], ran[5002])
+		}
+	})
+}
+
+func TestReviveDeadAndDiscardDead(t *testing.T) {
+	each(t, func(t *testing.T, d database) {
+		ctx := t.Context()
+		q, _ := d.queue(jobs.Options{Workers: 2})
+		kindA := jobs.NewKind[string]("alpha", jobs.KindOptions{MaxAttempts: 1})
+		kindB := jobs.NewKind[string]("beta", jobs.KindOptions{MaxAttempts: 1})
+
+		var failMode atomic.Bool
+		failMode.Store(true)
+		var mu sync.Mutex
+		var ranA []string
+		var attemptsA []int
+		enteredRun := make(chan struct{})
+		releaseRun := make(chan struct{})
+
+		kindA.Handle(q, func(ctx context.Context, msg string) error {
+			if msg == "running-live" {
+				close(enteredRun)
+				<-releaseRun
+				return nil
+			}
+			if failMode.Load() {
+				return jobs.Permanent(errors.New("fatal: " + msg))
+			}
+			job, _ := jobs.Current(ctx)
+			mu.Lock()
+			ranA = append(ranA, msg)
+			attemptsA = append(attemptsA, job.Attempt)
+			mu.Unlock()
+			return nil
+		})
+		kindB.Handle(q, func(_ context.Context, msg string) error {
+			if failMode.Load() {
+				return jobs.Permanent(errors.New("fatal b: " + msg))
+			}
+			return nil
+		})
+
+		enqueue := must(t)
+		killNow := func(k jobs.Kind[string], msg string, opts ...jobs.Option) {
+			t.Helper()
+			_ = enqueue(k.Enqueue(ctx, q, msg, opts...))
+			_ = q.RunDue(ctx)
+		}
+
+		// 3 dead kindA jobs without unique keys -> all 3 must revive.
+		killNow(kindA, "plain-1")
+		killNow(kindA, "plain-2")
+		killNow(kindA, "plain-3")
+
+		// 3 dead kindA jobs sharing Unique("dup") at increasing death times -> only "dup-newest" revives.
+		killNow(kindA, "dup-oldest", jobs.Unique("dup"))
+		time.Sleep(5 * time.Millisecond)
+		killNow(kindA, "dup-middle", jobs.Unique("dup"))
+		time.Sleep(5 * time.Millisecond)
+		killNow(kindA, "dup-newest", jobs.Unique("dup"))
+
+		// 2 dead kindA jobs sharing Unique("live-wait") + 1 waiting live job -> both dead stay dead.
+		killNow(kindA, "wait-dead-1", jobs.Unique("live-wait"))
+		killNow(kindA, "wait-dead-2", jobs.Unique("live-wait"))
+		_ = enqueue(kindA.Enqueue(ctx, q, "waiting-live", jobs.After(time.Hour), jobs.Unique("live-wait")))
+
+		// 1 dead kindA job with Unique("live-run") + 1 currently running job -> dead stays dead.
+		killNow(kindA, "run-dead-1", jobs.Unique("live-run"))
+
+		// 1 dead kindA job with Unique("cross-kind") + 1 waiting live kindB job -> kindA revives!
+		killNow(kindA, "cross-kind-ok", jobs.Unique("cross-kind"))
+		_ = enqueue(kindB.Enqueue(ctx, q, "b-live", jobs.After(time.Hour), jobs.Unique("cross-kind")))
+
+		// 2 dead kindB jobs -> untouched by kindA.ReviveDead and kindA.DiscardDead.
+		killNow(kindB, "b-dead-1")
+		killNow(kindB, "b-dead-2")
+
+		// Start the running kindA job with Unique("live-run").
+		_ = enqueue(kindA.Enqueue(ctx, q, "running-live", jobs.Unique("live-run")))
+		q.Start()
+		select {
+		case <-enteredRun:
+		case <-time.After(5 * time.Second):
+			t.Fatal("running-live did not start")
+		}
+
+		// Switch handler to succeed and revive dead kindA jobs while running-live holds "live-run".
+		failMode.Store(false)
+		revived, err := kindA.ReviveDead(ctx, q)
+		if err != nil {
+			close(releaseRun)
+			stop(t, q)
+			t.Fatalf("ReviveDead: %v", err)
+		}
+		// Expected revived: 3 plain + 1 dup-newest + 1 cross-kind-ok = 5.
+		if revived != 5 {
+			close(releaseRun)
+			stop(t, q)
+			t.Fatalf("revived = %d, want 5", revived)
+		}
+
+		// Wait for all 5 revived jobs to run, then let running-live finish.
+		eventually(t, "all 5 revived jobs run", 5*time.Second, func() bool {
+			mu.Lock()
+			defer mu.Unlock()
+			return len(ranA) == 5
+		})
+		close(releaseRun)
+		stop(t, q)
+
+		slices.Sort(ranA)
+		wantRan := []string{"cross-kind-ok", "dup-newest", "plain-1", "plain-2", "plain-3"}
+		if !slices.Equal(ranA, wantRan) {
+			t.Fatalf("ranA = %v, want %v", ranA, wantRan)
+		}
+		for i, a := range attemptsA {
+			if a != 1 {
+				t.Errorf("revived job %d ran with attempt %d, want 1", i, a)
+			}
+		}
+
+		// Remaining dead jobs: kindA has 2 older "dup" + 2 "live-wait" + 1 "live-run" = 5; kindB has 2.
+		// DiscardDead on kindA removes only kindA's 5 remaining dead jobs.
+		discarded, err := kindA.DiscardDead(ctx, q)
+		if err != nil {
+			t.Fatalf("DiscardDead: %v", err)
+		}
+		if discarded != 5 {
+			t.Fatalf("discarded = %d, want 5", discarded)
+		}
+		// Second DiscardDead / ReviveDead on kindA are zero-count no-ops.
+		if n, err := kindA.DiscardDead(ctx, q); err != nil || n != 0 {
+			t.Fatalf("second DiscardDead = %d, %v; want 0, nil", n, err)
+		}
+		if n, err := kindA.ReviveDead(ctx, q); err != nil || n != 0 {
+			t.Fatalf("second ReviveDead = %d, %v; want 0, nil", n, err)
+		}
+
+		// kindB's 2 dead jobs and both waiting live jobs (kindA live-wait + kindB cross-kind) remain intact.
+		s := stats(t, q)
+		if s.Dead != 2 {
+			t.Fatalf("remaining dead = %d, want 2 (kindB only)", s.Dead)
+		}
+		if s.Waiting != 2 {
+			t.Fatalf("remaining waiting = %d, want 2", s.Waiting)
+		}
+		dead, err := q.Dead(ctx, 10)
+		if err != nil || len(dead) != 2 || dead[0].Kind != "beta" || dead[1].Kind != "beta" {
+			t.Fatalf("remaining dead jobs = %+v, %v", dead, err)
+		}
 	})
 }

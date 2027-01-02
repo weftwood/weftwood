@@ -15,6 +15,8 @@ change.
 - [`query.Tx`](docs/database.md#transactions) runs a function in a transaction, and rolls back
   after an error or panic. `query.TxRetry` also runs it again after a deadlock or another conflict
   with a transaction that ran at the same time.
+- Background jobs: [`EnqueueMany`](docs/jobs.md#add-a-job) adds many jobs of one kind at once, and
+  [`ReviveDead` and `DiscardDead`](docs/jobs.md#failures) run or delete all dead jobs of a kind.
 
 ## v0.14.0
 

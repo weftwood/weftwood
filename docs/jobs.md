@@ -51,6 +51,19 @@ rolled back, and none forgotten when the process dies right after the commit.
 Arguments are stored as readable JSON until the job is done. Store IDs rather
 than large values, and never a password or a login token.
 
+To store many jobs of the same kind in fewer round trips, use `EnqueueMany`:
+
+```go
+ids, err := SendWelcome.EnqueueMany(ctx, queue, []jobs.Item[WelcomeEmail]{
+    {Args: WelcomeEmail{UserID: a.ID}, Options: []jobs.Option{jobs.Unique("welcome:" + a.ID)}},
+    {Args: WelcomeEmail{UserID: b.ID}, Options: []jobs.Option{jobs.Unique("welcome:" + b.ID)}},
+})
+```
+
+`ids` has one entry per item, empty where `jobs.Unique` skipped a duplicate (including an
+earlier item in the same batch). Large batches are split into chunks of 500 rows in one
+transaction; pass `queue.In(tx)` to use your own transaction.
+
 ### Cancel a job
 
 A job that still waits can be cancelled, such as a reminder for a meeting that was
@@ -89,8 +102,17 @@ if err := mailer.Send(ctx, msg); mail.IsPermanent(err) {
 
 After its last attempt a job is *dead*. It stays for 30 days (`KeepDead`) with
 its last error. `queue.Dead` lists dead jobs, `Revive` runs one again, and
-`Discard` deletes it. Each failed attempt is logged as a warning and each dead
-job as an error, without the arguments.
+`Discard` deletes it. To act on every dead job of one kind at once, call
+`SendWelcome.ReviveDead(ctx, queue)` or `SendWelcome.DiscardDead(ctx, queue)`:
+
+- `ReviveDead` skips dead jobs whose `Unique` key matches a waiting or running job.
+  When several dead jobs share a `Unique` key, only the newest one is revived.
+- On PostgreSQL, if another process adds a job with a conflicting `Unique` key at the
+  same moment, `ReviveDead` retries the update a few times to skip it; under continuous
+  concurrent inserts of conflicting keys it can still return a unique-conflict error.
+
+Each failed attempt is logged as a warning and each dead job as an error, without the
+arguments.
 
 ### A job can run twice
 
