@@ -151,6 +151,151 @@ func TestRoundTrip(t *testing.T) {
 	}
 }
 
+func TestInlineAttachments(t *testing.T) {
+	png := []byte{0x89, 'P', 'N', 'G', 1, 2, 255}
+	report := []byte("%PDF-1.4 secret")
+	for _, tc := range []struct {
+		name  string
+		text  string
+		mixed bool
+	}{
+		{"html inline", "", false},
+		{"text html inline", "Hi\n", false},
+		{"mixed", "Hi\n", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := sample()
+			m.Text = tc.text
+			m.Attachments = []Attachment{{Name: "logo.png", ContentType: "image/png", Data: png, ContentID: "logo@example.com"}}
+			if tc.mixed {
+				m.Attachments = append(m.Attachments, Attachment{Name: "report.pdf", ContentType: "application/pdf", Data: report})
+			}
+			before := m.clone()
+			msg := read(t, m)
+			if !reflect.DeepEqual(before, m) {
+				t.Error("Bytes modified the message")
+			}
+			media, _, err := mime.ParseMediaType(msg.Header.Get("Content-Type"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := "multipart/related"
+			if tc.text != "" {
+				want = "multipart/alternative"
+			}
+			if tc.mixed {
+				want = "multipart/mixed"
+			}
+			if media != want {
+				t.Fatalf("top level = %q, want %q", media, want)
+			}
+			top := parts(t, msg.Header.Get("Content-Type"), msg.Body)
+			var related []*multipart.Part
+			switch media {
+			case "multipart/related":
+				related = top
+			case "multipart/alternative":
+				if len(top) != 2 || !strings.HasPrefix(top[0].Header.Get("Content-Type"), "text/plain") {
+					t.Fatalf("alternative parts: %d", len(top))
+				}
+				if got := strings.ReplaceAll(top[0].Header.Get("X-Body"), "\r\n", "\n"); got != tc.text {
+					t.Errorf("text = %q", got)
+				}
+				related = parts(t, top[1].Header.Get("Content-Type"), strings.NewReader(top[1].Header.Get("X-Body")))
+			case "multipart/mixed":
+				if len(top) != 2 {
+					t.Fatalf("mixed parts: %d", len(top))
+				}
+				if got := top[1].FileName(); got != "report.pdf" {
+					t.Errorf("regular name %q", got)
+				}
+				if d := top[1].Header.Get("Content-Disposition"); !strings.HasPrefix(d, "attachment;") {
+					t.Errorf("regular disposition %q", d)
+				}
+				if got := top[1].Header.Get("Content-ID"); got != "" {
+					t.Errorf("regular content ID %q", got)
+				}
+				if got, err := decodeBase64(t, top[1]); err != nil || !bytes.Equal(got, report) {
+					t.Errorf("regular data %q, %v", got, err)
+				}
+				alt := parts(t, top[0].Header.Get("Content-Type"), strings.NewReader(top[0].Header.Get("X-Body")))
+				if len(alt) != 2 || !strings.HasPrefix(alt[0].Header.Get("Content-Type"), "text/plain") {
+					t.Fatalf("alternative parts: %d", len(alt))
+				}
+				if got := strings.ReplaceAll(alt[0].Header.Get("X-Body"), "\r\n", "\n"); got != tc.text {
+					t.Errorf("text = %q", got)
+				}
+				related = parts(t, alt[1].Header.Get("Content-Type"), strings.NewReader(alt[1].Header.Get("X-Body")))
+			}
+			if len(related) != 2 {
+				t.Fatalf("related parts: %d", len(related))
+			}
+			if ct := related[0].Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+				t.Errorf("html type %q", ct)
+			}
+			if got := strings.ReplaceAll(related[0].Header.Get("X-Body"), "\r\n", "\n"); !strings.Contains(got, m.HTML) {
+				t.Errorf("html = %.80q", got)
+			}
+			img := related[1]
+			if got := img.FileName(); got != "logo.png" {
+				t.Errorf("name %q", got)
+			}
+			if ct := img.Header.Get("Content-Type"); !strings.HasPrefix(ct, "image/png") {
+				t.Errorf("image type %q", ct)
+			}
+			if d := img.Header.Get("Content-Disposition"); !strings.HasPrefix(d, "inline;") {
+				t.Errorf("disposition %q", d)
+			}
+			if got := img.Header.Get("Content-ID"); got != "<logo@example.com>" {
+				t.Errorf("content ID %q", got)
+			}
+			data, err := decodeBase64(t, img)
+			if err != nil || !bytes.Equal(data, png) {
+				t.Errorf("image data %q, %v", data, err)
+			}
+		})
+	}
+}
+
+func TestImageWithoutAttachment(t *testing.T) {
+	for html, ok := range map[string]bool{
+		`<img src="cid:logo@a.test">`:                            true,
+		`<IMG alt='a > b' SRC = 'CID:logo@a.test'/>`:             true,
+		`<img src=cid:logo&#64;a.test>`:                          true,
+		"<img\nalt=\"\"\nsrc=\" cid:logo@a.test \">":             true,
+		`<img src="https://a.test/cid:SECRET" alt="cid:SECRET">`: true,
+		`<img data-src="cid:SECRET" src="cid:logo@a.test">`:      true,
+		`<img alt='src="cid:SECRET"' src="cid:logo@a.test">`:     true,
+		`<!-- <img src="cid:SECRET"> --><p>cid:SECRET</p>`:       true,
+		`<img src="cid:SECRET">`:                                 false,
+		`<img src='cid:SECRET'>`:                                 false,
+		`<img alt="" src=cid:SECRET>`:                            false,
+		`<p>a<br/><img class="b" src="&#99;id:SECRET" /></p>`:    false,
+		`<img src="cid:logo@a.test"><img src="cid:SECRET">`:      false,
+		`<img src="cid:LOGO@a.test">`:                            false,
+		`<img src="cid:logo%40a.test">`:                          false,
+		`<img src="cid:">`:                                       false,
+	} {
+		m := sample()
+		m.HTML = html
+		m.Attachments = []Attachment{{Name: "logo.png", ContentType: "image/png", ContentID: "logo@a.test"}}
+		err := new(Recorder).Send(t.Context(), m)
+		if (err == nil) != ok || err != nil && (!IsPermanent(err) || strings.Contains(err.Error(), "SECRET")) {
+			t.Errorf("%s: %v", html, err)
+		}
+	}
+	m := sample()
+	m.HTML = `<img src="cid:logo">`
+	if _, err := m.Bytes(); !IsPermanent(err) {
+		t.Errorf("no attachments: %v", err)
+	}
+}
+
+func decodeBase64(t *testing.T, p *multipart.Part) ([]byte, error) {
+	t.Helper()
+	return base64.StdEncoding.DecodeString(strings.ReplaceAll(p.Header.Get("X-Body"), "\r\n", ""))
+}
+
 func TestSingleBody(t *testing.T) {
 	m := sample()
 	m.HTML = ""
@@ -216,6 +361,34 @@ func TestInvalidMessages(t *testing.T) {
 		"attachment type":   func(m *Message) { m.Attachments = []Attachment{{Name: "a", ContentType: "text/plain\r\nSECRET: b"}} },
 		"attachment multi":  func(m *Message) { m.Attachments = []Attachment{{Name: "a", ContentType: "multipart/mixed"}} },
 		"attachment long":   func(m *Message) { m.Attachments = []Attachment{{Name: strings.Repeat("SECRET", 200)}} },
+		"inline no HTML": func(m *Message) {
+			m.HTML = ""
+			m.Attachments = []Attachment{{Name: "logo.png", ContentType: "image/png", ContentID: "SECRET"}}
+		},
+		"inline ID CRLF": func(m *Message) {
+			m.Attachments = []Attachment{{Name: "a.png", ContentType: "image/png", ContentID: "a\r\nBcc: SECRET"}}
+		},
+		"inline ID percent": func(m *Message) {
+			m.Attachments = []Attachment{{Name: "a.png", ContentType: "image/png", ContentID: "SECRET%40a"}}
+		},
+		"inline ID spaces": func(m *Message) {
+			m.Attachments = []Attachment{{Name: "a.png", ContentType: "image/png", ContentID: "bad SECRET"}}
+		},
+		"inline ID brackets": func(m *Message) {
+			m.Attachments = []Attachment{{Name: "a.png", ContentType: "image/png", ContentID: "<SECRET>"}}
+		},
+		"inline ID non-ASCII": func(m *Message) {
+			m.Attachments = []Attachment{{Name: "a.png", ContentType: "image/png", ContentID: "éSECRET"}}
+		},
+		"inline ID too long": func(m *Message) {
+			m.Attachments = []Attachment{{Name: "a.png", ContentType: "image/png", ContentID: strings.Repeat("SECRET", 50)}}
+		},
+		"inline ID duplicate": func(m *Message) {
+			m.Attachments = []Attachment{
+				{Name: "a.png", ContentType: "image/png", ContentID: "logo"},
+				{Name: "b.png", ContentType: "image/png", ContentID: "LOGO"},
+			}
+		},
 	} {
 		m := sample()
 		change(m)
@@ -242,14 +415,18 @@ func TestRecorder(t *testing.T) {
 	var r Recorder
 	m := sample()
 	m.From = Address{}
-	m.Attachments = []Attachment{{Name: "a", Data: []byte("x")}}
+	m.Attachments = []Attachment{
+		{Name: "a", Data: []byte("x")},
+		{Name: "logo.png", ContentType: "image/png", Data: []byte("y"), ContentID: "logo@example.com"},
+	}
 	if err := r.Send(t.Context(), m); err != nil {
 		t.Fatal(err)
 	}
-	m.To[0].Name, m.Attachments[0].Data[0] = "changed", 'y'
+	m.To[0].Name, m.Attachments[0].Data[0] = "changed", 'z'
 	r.Messages()[0].To[0].Name = "changed"
 	got := r.Messages()
-	if len(got) != 1 || got[0].To[0].Name != "Ada Lovelace" || string(got[0].Attachments[0].Data) != "x" {
+	if len(got) != 1 || got[0].To[0].Name != "Ada Lovelace" || string(got[0].Attachments[0].Data) != "x" ||
+		got[0].Attachments[1].ContentID != "logo@example.com" || string(got[0].Attachments[1].Data) != "y" {
 		t.Fatalf("recorded message changed: %+v", got[0])
 	}
 	if err := r.Send(t.Context(), &Message{}); !IsPermanent(err) {

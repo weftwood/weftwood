@@ -19,7 +19,7 @@ type title string
 
 func upper(t title) title { return title(strings.ToUpper(string(t))) }
 
-//line page.weft:43:1
+//line page.weft:44:1
 type moreGo int
 
 // PageProps holds the props for Page.
@@ -48,31 +48,31 @@ func Page(__weftW __weftIO.Writer, __weftProps PageProps, __weftChildren __weftR
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 1, "<img src=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.URL /*line page.weft:18:12*/ (__weftW, ( /*line page.weft:18:12*/ url)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.ImageURL /*line page.weft:18:12*/ (__weftW, ( /*line page.weft:18:12*/ url)); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 2, "\" alt=\"a &#34;quote&#34; &amp; a ♥\"><a href=\"#ZgotmplZ\" data-title=\""); __weftErr != __weftOK {
+		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 2, "\" alt=\"a &#34;quote&#34; &amp; a ♥\"><img src=\"cid:logo\" alt=\"\"><a href=\"#ZgotmplZ\" data-title=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line page.weft:19:48*/ (__weftW, ( /*line page.weft:19:48*/ title)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line page.weft:20:48*/ (__weftW, ( /*line page.weft:20:48*/ title)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 3, "\">Go &amp; see</a><a href=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.URL /*line page.weft:20:11*/ (__weftW, ( /*line page.weft:20:11*/ url)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.URL /*line page.weft:21:11*/ (__weftW, ( /*line page.weft:21:11*/ url)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 4, "\" title=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line page.weft:20:23*/ (__weftW, ( /*line page.weft:20:23*/ title)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line page.weft:21:23*/ (__weftW, ( /*line page.weft:21:23*/ title)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 5, "\">link</a><button"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if /*line page.weft:21:20*/ count == 0 {
+		if /*line page.weft:22:20*/ count == 0 {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 6, " disabled"); __weftErr != __weftOK {
 				return __weftErr
 			}
@@ -80,35 +80,35 @@ func Page(__weftW __weftIO.Writer, __weftProps PageProps, __weftChildren __weftR
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 7, " hidden>OK</button><input type=\"text\" value=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line page.weft:22:28*/ (__weftW, ( /*line page.weft:22:28*/ title)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line page.weft:23:28*/ (__weftW, ( /*line page.weft:23:28*/ title)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 8, "\">"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := /*line page.weft:23:3*/ Optional(__weftW, OptionalProps{
-			/*line page.weft:23:12*/ label: /*line page.weft:23:19*/ "self closing",
+		if __weftErr := /*line page.weft:24:3*/ Optional(__weftW, OptionalProps{
+			/*line page.weft:24:12*/ label: /*line page.weft:24:19*/ "self closing",
 		}, __weftRender.NoChildren()); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 9, "<style>p { color: red; }</style><textarea>\n"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line page.weft:25:13*/ (__weftW, ( /*line page.weft:25:13*/ title)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line page.weft:26:13*/ (__weftW, ( /*line page.weft:26:13*/ title)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 10, "</textarea>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if /*line page.weft:26:5*/ count == 0 {
+		if /*line page.weft:27:5*/ count == 0 {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 11, "<p>Empty</p>"); __weftErr != __weftOK {
 				return __weftErr
 			}
-		} else if /*line page.weft:28:12*/ label := fmt.Sprintf("%d", count); count == 1 {
+		} else if /*line page.weft:29:12*/ label := fmt.Sprintf("%d", count); count == 1 {
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 12, "<p>One ("); __weftErr != __weftOK {
 				return __weftErr
 			}
-			if __weftErr := __weftRender.Value /*line page.weft:29:12*/ (__weftW, ( /*line page.weft:29:12*/ label)); __weftErr != __weftOK {
+			if __weftErr := __weftRender.Value /*line page.weft:30:12*/ (__weftW, ( /*line page.weft:30:12*/ label)); __weftErr != __weftOK {
 				return __weftErr
 			}
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 13, ")</p>"); __weftErr != __weftOK {
@@ -118,20 +118,20 @@ func Page(__weftW __weftIO.Writer, __weftProps PageProps, __weftChildren __weftR
 			if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 14, "<ul>"); __weftErr != __weftOK {
 				return __weftErr
 			}
-			for /*line page.weft:32:8*/ i, n := range []int{count, count + 1} {
+			for /*line page.weft:33:8*/ i, n := range []int{count, count + 1} {
 				if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 15, "<li data-k=\""); __weftErr != __weftOK {
 					return __weftErr
 				}
-				if __weftErr := __weftRender.Value /*line page.weft:33:17*/ (__weftW, ( /*line page.weft:33:17*/ i)); __weftErr != __weftOK {
+				if __weftErr := __weftRender.Value /*line page.weft:34:17*/ (__weftW, ( /*line page.weft:34:17*/ i)); __weftErr != __weftOK {
 					return __weftErr
 				}
 				if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 16, "\">"); __weftErr != __weftOK {
 					return __weftErr
 				}
-				if __weftErr := __weftRender.Value /*line page.weft:33:21*/ (__weftW, ( /*line page.weft:33:21*/ n)); __weftErr != __weftOK {
+				if __weftErr := __weftRender.Value /*line page.weft:34:21*/ (__weftW, ( /*line page.weft:34:21*/ n)); __weftErr != __weftOK {
 					return __weftErr
 				}
-				if __weftErr := __weftRender.Value /*line page.weft:33:24*/ (__weftW, ( /*line page.weft:33:24*/ suffix)); __weftErr != __weftOK {
+				if __weftErr := __weftRender.Value /*line page.weft:34:24*/ (__weftW, ( /*line page.weft:34:24*/ suffix)); __weftErr != __weftOK {
 					return __weftErr
 				}
 				if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 17, "</li>"); __weftErr != __weftOK {
@@ -145,7 +145,7 @@ func Page(__weftW __weftIO.Writer, __weftProps PageProps, __weftChildren __weftR
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 19, "<p>Hello <em>world</em> © next line</p><p>"); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.Value /*line page.weft:39:6*/ (__weftW, ( /*line page.weft:39:6*/ fmt.Sprintf("%s", `{inside Go}`))); __weftErr != __weftOK {
+		if __weftErr := __weftRender.Value /*line page.weft:40:6*/ (__weftW, ( /*line page.weft:40:6*/ fmt.Sprintf("%s", `{inside Go}`))); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 20, "</p>"); __weftErr != __weftOK {
@@ -160,11 +160,11 @@ func Page(__weftW __weftIO.Writer, __weftProps PageProps, __weftChildren __weftR
 
 // IconProps holds the props for Icon.
 type IconProps struct {
-	/*line page.weft:45:15*/ label/*line page.weft:45:21*/ string
-	/*line page.weft:45:29*/ size/*line page.weft:45:34*/ int
+	/*line page.weft:46:15*/ label/*line page.weft:46:21*/ string
+	/*line page.weft:46:29*/ size/*line page.weft:46:34*/ int
 }
 
-//line page.weft:45:6
+//line page.weft:46:6
 func Icon(__weftW __weftIO.Writer, __weftProps IconProps, __weftChildren __weftRender.Children) error {
 	type __weftError = error
 	var __weftOK __weftError
@@ -175,13 +175,13 @@ func Icon(__weftW __weftIO.Writer, __weftProps IconProps, __weftChildren __weftR
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 21, "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 24 24\" preserveAspectRatio=\"xMidYMid meet\" width=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.StyleValue /*line page.weft:46:147*/ (__weftW, ( /*line page.weft:46:147*/ size)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.StyleValue /*line page.weft:47:147*/ (__weftW, ( /*line page.weft:47:147*/ size)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 22, "\" aria-label=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.Value /*line page.weft:46:165*/ (__weftW, ( /*line page.weft:46:165*/ label)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.Value /*line page.weft:47:165*/ (__weftW, ( /*line page.weft:47:165*/ label)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/execution/page.weft", 23, "\"><title>A &amp; B</title><defs><linearGradient id=\"tone\" gradientUnits=\"userSpaceOnUse\"><stop offset=\"0\" stop-color=\"#444\"/></linearGradient><path id=\"shape\" d=\"M5 12h14\"/></defs><use xlink:href=\"#shape\" fill=\"url(#tone)\" stroke-linecap=\"round\"/></svg>"); __weftErr != __weftOK {

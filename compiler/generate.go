@@ -434,12 +434,16 @@ func (g *generator) element(el element) {
 		default:
 			g.static.WriteString(" " + name + "=\"")
 			switch {
+			case a.dynamic && tag == "img" && name == "src":
+				g.value("ImageURL", a.value)
 			case a.dynamic && urlAttrs[name]:
 				g.value("URL", a.value)
 			case a.dynamic && (strings.HasPrefix(name, styleAttr) || el.svg && svgDynamicAttrs[name] && name != "class"):
 				g.value("StyleValue", a.value)
 			case a.dynamic:
 				g.value("Value", a.value)
+			case tag == "img" && name == "src":
+				g.static.WriteString(html.EscapeString(render.SafeImageURL(a.value.text)))
 			case urlAttrs[name]:
 				g.static.WriteString(html.EscapeString(render.SafeURL(a.value.text)))
 			default:

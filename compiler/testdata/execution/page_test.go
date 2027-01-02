@@ -13,12 +13,13 @@ func TestPage(t *testing.T) {
 	const heading = "&lt;IMG SRC=X ONERROR=&#34;OOPS&#34;&gt; &amp; &#39;X&#39;"
 	const suffix = `<p>Hello <em>world</em> © next line</p><p>{inside Go}</p></section>`
 	for _, tt := range []struct {
-		name, url, safe, disabled, middle string
-		count                             int
+		name, url, image, link, disabled, middle string
+		count                                    int
 	}{
-		{"empty", "JaVaScRiPt:blocked", "#ZgotmplZ", " disabled", "<p>Empty</p>", 0},
-		{"one", "/q?a=1&b=\"hi\"", "/q?a=1&amp;b=&#34;hi&#34;", "", "<p>One (1)</p>", 1},
-		{"many", "data:image/png;base64,example", "#ZgotmplZ", "", `<ul><li data-k="0">2 &amp; done</li><li data-k="1">3 &amp; done</li></ul>`, 2},
+		{"empty", "JaVaScRiPt:blocked", "#ZgotmplZ", "#ZgotmplZ", " disabled", "<p>Empty</p>", 0},
+		{"one", "/q?a=1&b=\"hi\"", "/q?a=1&amp;b=&#34;hi&#34;", "/q?a=1&amp;b=&#34;hi&#34;", "", "<p>One (1)</p>", 1},
+		{"attached", "cid:a@b.test", "cid:a@b.test", "#ZgotmplZ", "", "<p>One (1)</p>", 1},
+		{"many", "data:image/png;base64,example", "#ZgotmplZ", "#ZgotmplZ", "", `<ul><li data-k="0">2 &amp; done</li><li data-k="1">3 &amp; done</li></ul>`, 2},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var b strings.Builder
@@ -26,9 +27,9 @@ func TestPage(t *testing.T) {
 				t.Fatal(err)
 			}
 			want := `<!-- retained --><section title="` + heading + `"><h1>` + heading + `</h1>` +
-				`<img src="` + tt.safe + `" alt="a &#34;quote&#34; &amp; a ♥">` +
+				`<img src="` + tt.image + `" alt="a &#34;quote&#34; &amp; a ♥"><img src="cid:logo" alt="">` +
 				`<a href="#ZgotmplZ" data-title="` + escaped + `">Go &amp; see</a>` +
-				`<a href="` + tt.safe + `" title="` + escaped + `">link</a>` +
+				`<a href="` + tt.link + `" title="` + escaped + `">link</a>` +
 				`<button` + tt.disabled + ` hidden>OK</button><input type="text" value="` + escaped + `">` +
 				`<span data-label="self closing"></span><style>p { color: red; }</style><textarea>` + "\n" + escaped + `</textarea>` +
 				tt.middle + suffix

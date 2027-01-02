@@ -64,5 +64,10 @@ func URL[T ~string](w io.Writer, value T) error {
 	return Text(w, SafeURL(string(value)))
 }
 
+// ImageURL is URL for the src of an <img>. See SafeImageURL.
+func ImageURL[T ~string](w io.Writer, value T) error {
+	return Text(w, SafeImageURL(string(value)))
+}
+
 // NoChildren returns an empty child callback.
 func NoChildren() Children { return nil }

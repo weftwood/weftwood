@@ -28,6 +28,8 @@ no changes, unless `weft build` now reports one of the mistakes in the last item
 - Background jobs: [cancel a job that still waits](docs/jobs.md#cancel-a-job), and
   [limit how many jobs of one kind run at once](docs/jobs.md#limit-one-kind-of-job), so that slow
   exports do not hold up emails.
+- Emails can [carry their images](docs/mail.md#images-in-the-message): attach a file with a
+  `ContentID`, and show it with `<img src="cid:logo">`. Sending fails if the attachment is missing.
 
 **Fixed**
 
