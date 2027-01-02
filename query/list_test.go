@@ -2,7 +2,12 @@ package query
 
 import (
 	"context"
+	"database/sql"
+	"database/sql/driver"
+	"errors"
 	"fmt"
+	"io"
+	"slices"
 	"strings"
 	"testing"
 
@@ -71,7 +76,8 @@ func TestListMistakes(t *testing.T) {
 	} {
 		_, err := q.All(t.Context(), nil)
 		_, _, err2 := q.Page(t.Context(), nil, 1, 10)
-		for _, err := range []error{err, err2} {
+		_, err3 := q.Count(t.Context(), nil)
+		for _, err := range []error{err, err2, err3} {
 			if err == nil || !strings.Contains(err.Error(), want) || !strings.HasPrefix(err.Error(), "query at query/list_test.go:") {
 				t.Errorf("got %v, want %s", err, want)
 			}
@@ -120,7 +126,8 @@ func TestListTiming(t *testing.T) {
 	ctx := context.WithValue(t.Context(), timing.ContextKey{}, rec)
 	invoices.Query("secret").Page(ctx, brokenDB{}, 1, 10)
 	invoices.Query("secret").All(ctx, brokenDB{})
-	if _, _, spans := rec.Finish(); len(spans) != 1 || spans[0].Count != 2 || !strings.HasPrefix(spans[0].Detail, "query/list_test.go:") {
+	invoices.Query("secret").Count(ctx, brokenDB{})
+	if _, _, spans := rec.Finish(); len(spans) != 1 || spans[0].Count != 3 || !strings.HasPrefix(spans[0].Detail, "query/list_test.go:") {
 		t.Errorf("spans %+v", spans)
 	}
 }
@@ -143,5 +150,112 @@ func BenchmarkListByHand(b *testing.B) {
 		from := "FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE " + strings.Join(where, " AND ")
 		_ = "SELECT count(*) " + from
 		_ = fmt.Sprintf("SELECT i.id, c.name AS customer %s ORDER BY i.due_date DESC, i.id DESC LIMIT %s OFFSET %s", from, arg(10), arg(0))
+	}
+}
+
+// A driver that answers every query with a single count row, so that a ListQuery
+// can get real *sql.Rows.
+type stubDriver struct{}
+
+func (stubDriver) Open(string) (driver.Conn, error) { return stubConn{}, nil }
+
+type stubConn struct {
+	count int64
+}
+
+func (stubConn) Prepare(string) (driver.Stmt, error) { return nil, errors.New("no prepare") }
+func (stubConn) Close() error                        { return nil }
+func (stubConn) Begin() (driver.Tx, error)           { return nil, errors.New("no transaction") }
+
+// QueryContext answers a query without preparing it.
+func (c stubConn) QueryContext(_ context.Context, _ string, _ []driver.NamedValue) (driver.Rows, error) {
+	return &stubRows{count: c.count}, nil
+}
+
+type stubRows struct {
+	count int64
+	done  bool
+}
+
+func (r *stubRows) Columns() []string { return []string{"count"} }
+func (r *stubRows) Close() error      { return nil }
+func (r *stubRows) Next(dest []driver.Value) error {
+	if r.done {
+		return io.EOF
+	}
+	r.done = true
+	dest[0] = r.count
+	return nil
+}
+
+// countDB records the queries and arguments it is given.
+type countDB struct {
+	raw     *sql.DB
+	queries []string
+	args    [][]any
+	err     error
+}
+
+func newCountDB(t *testing.T, n int64) *countDB {
+	t.Helper()
+	raw := sql.OpenDB(stubConnector{count: n})
+	t.Cleanup(func() { _ = raw.Close() })
+	return &countDB{raw: raw}
+}
+
+func (c *countDB) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	c.queries = append(c.queries, query)
+	c.args = append(c.args, args)
+	if c.err != nil {
+		return nil, c.err
+	}
+	return c.raw.QueryContext(ctx, query)
+}
+
+func (c *countDB) ExecContext(context.Context, string, ...any) (sql.Result, error) {
+	return nil, errors.New("not a command")
+}
+
+// stubConnector gives the stub driver as a connector.
+type stubConnector struct {
+	count int64
+}
+
+func (c stubConnector) Connect(context.Context) (driver.Conn, error) {
+	return stubConn{count: c.count}, nil
+}
+func (stubConnector) Driver() driver.Driver { return stubDriver{} }
+
+func TestListCount(t *testing.T) {
+	plain := NewList[int](ListSQL{Select: "SELECT id FROM invoices", Key: "id"})
+	for _, tc := range []struct {
+		q    *ListQuery[int]
+		want int
+	}{
+		{plain.Query(), 0},
+		{plain.Query().Order("id", true), 42},
+		{plain.Query().Where(plain.Filter("paid")).Where(plain.Filter("id > $1"), 3), 42},
+	} {
+		sqlBefore, argsBefore := tc.q.sql, fmt.Sprint(tc.q.args)
+		db := newCountDB(t, int64(tc.want))
+		n, err := tc.q.Count(t.Context(), db)
+		if err != nil || n != tc.want {
+			t.Fatalf("got %d, %v, want %d", n, err, tc.want)
+		}
+		if len(db.queries) != 1 || db.queries[0] != count(tc.q.sql) {
+			t.Errorf("got %q, want %q", db.queries, count(tc.q.sql))
+		}
+		if len(db.args) != 1 || !slices.Equal(db.args[0], tc.q.args) {
+			t.Errorf("arguments %v, want %v", db.args, tc.q.args)
+		}
+		if sqlAfter, argsAfter := tc.q.sql, fmt.Sprint(tc.q.args); sqlAfter != sqlBefore || argsAfter != argsBefore {
+			t.Errorf("the query changed: %q %s, was %q %s", sqlAfter, argsAfter, sqlBefore, argsBefore)
+		}
+	}
+
+	broken := &countDB{err: errors.New("broken")}
+	if _, err := plain.Query().Count(t.Context(), broken); err == nil ||
+		!strings.HasPrefix(err.Error(), "query at query/list_test.go:") || !strings.Contains(err.Error(), "broken") {
+		t.Errorf("got %v", err)
 	}
 }

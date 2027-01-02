@@ -171,6 +171,15 @@ func (q *ListQuery[T]) All(ctx context.Context, db DB) ([]T, error) {
 	return rows, wrap(q.list.at, err)
 }
 
+// Count returns how many rows match the query.
+func (q *ListQuery[T]) Count(ctx context.Context, db DB) (int, error) {
+	if q.err != nil {
+		return 0, wrap(q.list.at, q.err)
+	}
+	n, err := one[int](ctx, db, count(q.sql), q.list.at, q.args)
+	return n, wrap(q.list.at, err)
+}
+
 // Page returns the rows of one page, and how many rows there are on all pages. The
 // first page is 1. A number after the last page gives the last page.
 func (q *ListQuery[T]) Page(ctx context.Context, db DB, page, size int) (rows []T, total int, err error) {
@@ -180,9 +189,9 @@ func (q *ListQuery[T]) Page(ctx context.Context, db DB, page, size int) (rows []
 	if q.err != nil {
 		return nil, 0, wrap(q.list.at, q.err)
 	}
-	total, err = one[int](ctx, db, count(q.sql), q.list.at, q.args)
+	total, err = q.Count(ctx, db)
 	if err != nil || total == 0 {
-		return []T{}, 0, wrap(q.list.at, err)
+		return []T{}, 0, err
 	}
 	page = max(1, min(page, (total-1)/size+1))
 	args := append(slices.Clip(q.args), size, (page-1)*size)
