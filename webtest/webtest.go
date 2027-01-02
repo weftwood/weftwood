@@ -346,3 +346,61 @@ func (p *Page) where() string {
 	}
 	return fmt.Sprintf("\n\nThe page at %s (status %d) shows:\n    %s", p.URL(), p.b.page.status, strings.ReplaceAll(text, "\n", "\n    "))
 }
+
+// WithHeader sets a request header sent on every request that this visitor
+// makes, overriding defaults such as Accept-Language or User-Agent. Call it
+// more than once for several headers; a second call with the same name
+// replaces the first. It panics if name is empty.
+func WithHeader(name, value string) Option {
+	if strings.TrimSpace(name) == "" {
+		panic("webtest: WithHeader requires a header name")
+	}
+	return func(b *browser) {
+		if b.extra == nil {
+			b.extra = http.Header{}
+		}
+		b.extra.Set(name, value)
+	}
+}
+
+// Forward goes forward, as the browser's button does. It fails the test if
+// there is no next page in the history.
+func (p *Page) Forward() {
+	p.b.t.Helper()
+	p.b.settle()
+	if p.b.at+1 >= len(p.b.entries) {
+		p.report()
+		p.b.t.Fatalf("Forward(): there is no next page%s", p.where())
+	}
+	p.b.next = &navigation{traverse: 1}
+	p.b.settle()
+	p.report()
+}
+
+// Reload loads the current page again from the app, keeping cookies and the
+// rest of the history.
+func (p *Page) Reload() {
+	p.b.t.Helper()
+	p.b.settle()
+	if p.b.page == nil {
+		p.report()
+		p.b.t.Fatalf("Reload(): there is no page")
+	}
+	p.b.next = &navigation{url: p.b.url.String(), method: http.MethodGet, replace: true, reload: true}
+	p.b.settle()
+	p.report()
+}
+
+// Cookie returns the value of the cookie named name that the browser holds
+// for the current page, including HttpOnly cookies, or "" if there is none.
+func (p *Page) Cookie(name string) string {
+	p.b.t.Helper()
+	p.b.settle()
+	p.report()
+	for _, c := range p.b.jar.Cookies(p.b.url) {
+		if c.Name == name {
+			return c.Value
+		}
+	}
+	return ""
+}

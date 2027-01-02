@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -304,6 +305,9 @@ func (b *browser) headers(dest, mode, site, accept string) http.Header {
 		u := *b.url
 		u.Fragment, u.RawFragment = "", ""
 		h.Set("Referer", u.String())
+	}
+	for name, values := range b.extra {
+		h[name] = slices.Clone(values)
 	}
 	return h
 }
