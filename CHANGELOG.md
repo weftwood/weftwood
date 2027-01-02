@@ -14,6 +14,8 @@ no changes, unless `weft build` now reports one of the mistakes in the last item
   without loading them: `q.Count(ctx, db)`.
 - `migrate.Status` tells which [migrations](docs/database.md#migrations) a database has had, when,
   and which files changed since. It only reads.
+- [Early Hints](docs/deploy.md#early-hints): with `EarlyHints: true` in `route.Options`, browsers
+  can fetch stylesheets and scripts while the loaders of a page still run.
 
 **Fixed**
 

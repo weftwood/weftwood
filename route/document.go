@@ -143,6 +143,11 @@ func (d *Document) add(meta Metadata, stage Stage) {
 	if meta.JSONLD != nil {
 		d.jsonLD = append(d.jsonLD, meta.JSONLD)
 	}
+	d.addStage(stage)
+}
+
+// addStage records the modules and features one stage selects for the render.
+func (d *Document) addStage(stage Stage) {
 	if stage.Entry != "" {
 		d.entries = append(d.entries, stage.Entry)
 	}
@@ -264,34 +269,7 @@ func (d *Document) Head(w io.Writer) error {
 				}
 			}
 		}
-		entries := d.opts.Scripts
-		hasNav := d.opts.Navigation && d.opts.Assets.URL(NavEntry) != ""
-		hasLive := d.live && d.opts.Assets.URL(LiveEntry) != ""
-		hasRows := d.rows && d.opts.Assets.URL(RowsEntry) != ""
-		hasCalc := d.calc && d.opts.Assets.URL(CalcEntry) != ""
-		hasStyle := d.style && d.opts.Assets.URL(StyleEntry) != ""
-		if len(d.entries) != 0 || hasNav || hasLive || hasRows || hasCalc || hasStyle {
-			entries = slices.Clone(entries)
-			if hasLive { // which looks at the page before the islands start
-				entries = append(entries, LiveEntry)
-			}
-			if hasRows {
-				entries = append(entries, RowsEntry)
-			}
-			if hasCalc {
-				entries = append(entries, CalcEntry)
-			}
-			if hasStyle {
-				entries = append(entries, StyleEntry)
-			}
-			entries = append(entries, d.entries...)
-			if hasNav {
-				entries = append(entries, NavEntry)
-			} else if len(d.entries) != 0 {
-				entries = append(entries, StartEntry)
-			}
-		}
-		styles, preloads, scripts := d.opts.Assets.Resolve(d.opts.Styles, entries)
+		styles, preloads, scripts := d.resolveAssets()
 		for _, url := range styles {
 			if err := tag(w, `<link rel="stylesheet" href="`, url, `">`); err != nil {
 				return err
@@ -312,6 +290,42 @@ func (d *Document) Head(w io.Writer) error {
 		d.headEnd = d.buf.Len()
 	}
 	return nil
+}
+
+// resolveAssets returns the stylesheet, preload, and script URLs the page
+// selects, from the route's assets and the modules its stages added.
+func (d *Document) resolveAssets() (styles, preloads, scripts []string) {
+	if d.opts == nil || d.opts.Assets == nil {
+		return nil, nil, nil
+	}
+	entries := d.opts.Scripts
+	hasNav := d.opts.Navigation && d.opts.Assets.URL(NavEntry) != ""
+	hasLive := d.live && d.opts.Assets.URL(LiveEntry) != ""
+	hasRows := d.rows && d.opts.Assets.URL(RowsEntry) != ""
+	hasCalc := d.calc && d.opts.Assets.URL(CalcEntry) != ""
+	hasStyle := d.style && d.opts.Assets.URL(StyleEntry) != ""
+	if len(d.entries) != 0 || hasNav || hasLive || hasRows || hasCalc || hasStyle {
+		entries = slices.Clone(entries)
+		if hasLive { // which looks at the page before the islands start
+			entries = append(entries, LiveEntry)
+		}
+		if hasRows {
+			entries = append(entries, RowsEntry)
+		}
+		if hasCalc {
+			entries = append(entries, CalcEntry)
+		}
+		if hasStyle {
+			entries = append(entries, StyleEntry)
+		}
+		entries = append(entries, d.entries...)
+		if hasNav {
+			entries = append(entries, NavEntry)
+		} else if len(d.entries) != 0 {
+			entries = append(entries, StartEntry)
+		}
+	}
+	return d.opts.Assets.Resolve(d.opts.Styles, entries)
 }
 
 func metaTags(w io.Writer, before string, tags map[string]string) error {

@@ -10,6 +10,7 @@ import (
 	"hash"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"runtime/debug"
@@ -69,6 +70,13 @@ type Options struct {
 	// proxy in front of the app compresses with a better coding, such as
 	// Brotli. A single page can opt out with a no-transform Cache-Control.
 	DisableCompression bool
+
+	// EarlyHints sends an HTTP 103 Early Hints response with Link headers for
+	// the route's stylesheets and eager scripts before page loaders run, so
+	// browsers behind HTTP/2 or HTTP/3 proxies can start fetching assets early.
+	// Middleware that wraps the ResponseWriter must expect a status before the
+	// final one, which http.TimeoutHandler does not.
+	EarlyHints bool
 }
 
 // View is a component ready to render with its loaded props.
@@ -345,10 +353,13 @@ func (rt *router) serve(w http.ResponseWriter, r *http.Request, endpoint *Endpoi
 	status := http.StatusOK
 	if unmatched {
 		status = http.StatusNotFound
-	} else if err := req.attempt(endpoint.Layouts, endpoint.Page); err != nil {
-		status = rt.handleError(&req, w, err)
-		if status == 0 {
-			return
+	} else {
+		rt.sendEarlyHints(w, r, endpoint)
+		if err := req.attempt(endpoint.Layouts, endpoint.Page); err != nil {
+			status = rt.handleError(&req, w, err)
+			if status == 0 {
+				return
+			}
 		}
 	}
 	if status != http.StatusOK {
@@ -357,6 +368,45 @@ func (rt *router) serve(w http.ResponseWriter, r *http.Request, endpoint *Endpoi
 		}
 	}
 	rt.writeOrStream(&req, w, endpoint, status)
+}
+
+func (rt *router) sendEarlyHints(w http.ResponseWriter, r *http.Request, endpoint *Endpoint) {
+	if !rt.opts.EarlyHints || rt.opts.Assets == nil ||
+		r.Method != http.MethodGet ||
+		r.Header.Get("Weft-Nav") != "" ||
+		r.Header.Get("If-None-Match") != "" ||
+		r.ProtoMajor < 1 || (r.ProtoMajor == 1 && r.ProtoMinor < 1) {
+		return
+	}
+	doc := Document{opts: &rt.opts}
+	for _, layout := range endpoint.Layouts {
+		doc.addStage(layout)
+	}
+	doc.addStage(endpoint.Page)
+	styles, preloads, scripts := doc.resolveAssets()
+	links := make([]string, 0, len(styles)+len(preloads)+len(scripts))
+	for _, u := range styles {
+		links = append(links, "<"+u+">; rel=preload; as=style")
+	}
+	for _, u := range preloads {
+		links = append(links, "<"+u+">; rel=modulepreload")
+	}
+	for _, u := range scripts {
+		links = append(links, "<"+u+">; rel=modulepreload")
+	}
+	if len(links) == 0 {
+		return
+	}
+	// Go's net/http sends every header in w.Header() inside the 103 block, so
+	// clear the header map first and keep only the preload Link values; the
+	// headers outer middleware set must not leak into the 103 response.
+	h := w.Header()
+	saved := maps.Clone(h)
+	clear(h)
+	h["Link"] = links
+	w.WriteHeader(http.StatusEarlyHints)
+	clear(h)
+	maps.Copy(h, saved)
 }
 
 func (rt *router) handleError(req *request, w http.ResponseWriter, err error) int {
