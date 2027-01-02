@@ -1,31 +1,31 @@
 {
-  "registryVersion": "0.13.0",
+  "registryVersion": "0.14.0",
   "files": {
     "components/LICENSE": {
       "component": "theme",
       "sha256": "4507dd8ca1a35dcf4f6b7e3e94ba9bf63e54645f0a65e3542324b9cc7aaf6e1b",
-      "registryVersion": "0.13.0",
+      "registryVersion": "0.14.0",
       "source": "github.com/weftwood/weftwood/ui/registry/LICENSE",
       "license": "MIT"
     },
     "components/combobox.ts": {
       "component": "combobox",
       "sha256": "9abff961d0d17c5aece2110a7db0e07af6fd7fb8a94ea1f02683dd7c80196a91",
-      "registryVersion": "0.13.0",
+      "registryVersion": "0.14.0",
       "source": "github.com/weftwood/weftwood/ui/registry/combobox.ts",
       "license": "MIT"
     },
     "components/combobox.weft": {
       "component": "combobox",
       "sha256": "09a03cc62bfb20042c7beba567a983854ac80761153faf1907ba0a8d8a9e4c2a",
-      "registryVersion": "0.13.0",
+      "registryVersion": "0.14.0",
       "source": "github.com/weftwood/weftwood/ui/registry/combobox.weft.tmpl",
       "license": "MIT"
     },
     "components/ui.css": {
       "component": "theme",
       "sha256": "699d7374b41a8bea053b53790a507eb2ecda491e032875dcba45202ca5b03e6c",
-      "registryVersion": "0.13.0",
+      "registryVersion": "0.14.0",
       "source": "github.com/weftwood/weftwood/ui/registry/ui.css",
       "license": "MIT"
     }
