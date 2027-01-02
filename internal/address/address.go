@@ -45,9 +45,12 @@ func NewField(name, kind string, tag reflect.StructTag) (Field, error) {
 			value = text
 		case key == "oneof" && strings.HasSuffix(kind, "string"):
 			f.oneOf = strings.Fields(text)
+			if len(f.oneOf) == 0 {
+				return f, fmt.Errorf("oneof must list at least one value")
+			}
 		case (key == "min" || key == "max") && number:
 			n, err := strconv.ParseFloat(text, 64)
-			if err != nil {
+			if err != nil || math.IsNaN(n) || math.IsInf(n, 0) {
 				return f, fmt.Errorf("%s must be a number", key)
 			}
 			if key == "min" {
@@ -58,6 +61,9 @@ func NewField(name, kind string, tag reflect.StructTag) (Field, error) {
 		default:
 			return f, fmt.Errorf("the tag %s:%q does not work for the type %s; there are name, default (strings and numbers), oneof (strings), and min and max (numbers)", key, text, kind)
 		}
+	}
+	if f.min > f.max {
+		return f, fmt.Errorf("min must not be greater than max")
 	}
 	if f.Default = f.Clean(value); f.Default != value {
 		return f, fmt.Errorf("the default %q is not a value that the field can have", value)
