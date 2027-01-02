@@ -65,13 +65,21 @@ func personApp() http.Handler {
 	return mux
 }
 
-// steady puts toggle events last: whether they come before the key is up again
-// depends on how long it is held.
+// steady puts the close events of dialogs and then the toggle events last. Chrome
+// queues both, so whether they come before the key is up again depends on how long
+// it is held.
 func steady(events []string) string {
+	queued := func(event string) int {
+		switch {
+		case strings.HasPrefix(event, "toggle "):
+			return 2
+		case strings.HasPrefix(event, "close "):
+			return 1
+		}
+		return 0
+	}
 	events = slices.Clone(events)
-	slices.SortStableFunc(events, func(a, b string) int {
-		return cmp.Compare(strings.Count(a, "toggle"), strings.Count(b, "toggle"))
-	})
+	slices.SortStableFunc(events, func(a, b string) int { return cmp.Compare(queued(a), queued(b)) })
 	return strings.Join(events, "\n    ")
 }
 
