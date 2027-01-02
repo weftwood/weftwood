@@ -1467,3 +1467,21 @@ TypeScript and asset output. `weft gen` prunes orphaned route files and
 or delete route directories and files, `weft dev` rebuilds the route table
 and refreshes the browser. Running generation from an individual route
 directory still generates the complete owning routes package.
+
+## List the routes
+
+`weft routes` lists the pages and `route.weft` files of an app, and writes nothing:
+
+```text
+PATH         METHODS        ACTIONS         LAYOUTS                                  FILE
+/            GET,HEAD       -               layout.weft                              page.weft
+/notes/[id]  GET,HEAD,POST  default,delete  layout.weft -> (auth)/layout.weft(load)  (auth)/notes/[id]/page.weft
+```
+
+The layouts go from the outside in. `(load)` marks one with a `load`, which runs before the
+page, its actions and its files, and can [send people to sign in](auth.md). Whether it does is
+in its code, which the list does not read. It also leaves out the
+[server functions](compiler.md#calling-the-server) of islands.
+
+`weft routes -json` has the same and more for other programs. Both take the folder of an app as
+an argument.
