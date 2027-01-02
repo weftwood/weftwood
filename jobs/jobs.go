@@ -170,8 +170,8 @@ type Item[T any] struct {
 }
 
 // EnqueueMany stores all items of this kind and returns their IDs in the same
-// order. An entry is empty if Unique skipped that job, including a duplicate
-// earlier in items. Pass q.In(tx) to store the batch together with the
+// order. An entry is empty if Unique skipped that job, because of a job in the
+// queue or an earlier one in items. The jobs can run in any order. Pass q.In(tx) to store the batch together with the
 // transaction's data.
 func (k Kind[T]) EnqueueMany(ctx context.Context, to Enqueuer, items []Item[T]) ([]string, error) {
 	if len(items) == 0 {

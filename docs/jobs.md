@@ -62,7 +62,8 @@ ids, err := SendWelcome.EnqueueMany(ctx, queue, []jobs.Item[WelcomeEmail]{
 
 `ids` has one entry per item, empty where `jobs.Unique` skipped a duplicate (including an
 earlier item in the same batch). Large batches are split into chunks of 500 rows in one
-transaction; pass `queue.In(tx)` to use your own transaction.
+transaction; pass `queue.In(tx)` to use your own transaction. The jobs of a batch can run in
+any order.
 
 ### Cancel a job
 

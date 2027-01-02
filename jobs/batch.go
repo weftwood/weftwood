@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 )
 
@@ -28,9 +29,15 @@ type querier interface {
 // statement for one chunk; the caller decides about the transaction.
 func (q *Queue) insertMany(ctx context.Context, db querier, kind string, items []preparedJob) ([]string, error) {
 	inserted := make(map[string]bool, len(items))
-	for start := 0; start < len(items); start += enqueueBatchSize {
-		end := min(start+enqueueBatchSize, len(items))
-		query, args := buildInsertManySQL(q.opts.Dialect, kind, items[start:end])
+	ordered := items
+	if q.opts.Dialect == Postgres {
+		// An insert waits for another transaction that adds the same key. If every batch
+		// adds its keys in the same order, no two of them can wait for each other.
+		ordered = slices.Clone(items)
+		slices.SortStableFunc(ordered, func(a, b preparedJob) int { return strings.Compare(a.opts.unique, b.opts.unique) })
+	}
+	for chunk := range slices.Chunk(ordered, enqueueBatchSize) {
+		query, args := buildInsertManySQL(q.opts.Dialect, kind, chunk)
 		rows, err := db.QueryContext(ctx, query, args...)
 		if err != nil {
 			return nil, err
