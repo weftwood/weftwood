@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -528,5 +529,240 @@ func TestTemplateIsNotThere(t *testing.T) {
 	})
 	if failures == "" {
 		t.Error("Fill found a field in a template")
+	}
+}
+
+func TestForwardAndReload(t *testing.T) {
+	mux := app(map[string]string{
+		"/a": `<h1>A</h1><a href="/b">To B</a><a href="/c">To C</a>`,
+		"/b": `<h1>B</h1><a href="/a">To A</a>`,
+		"/c": `<h1>C</h1>`,
+	})
+	page := webtest.Open(t, mux, "/a")
+	page.Click("To B")
+	page.At("/b")
+	page.Back()
+	page.At("/a")
+	page.Forward()
+	page.At("/b")
+	page.See("B")
+
+	// With no next page, Forward fails; so it does after a new visit that
+	// cuts the history that was there ahead, or after reaching the end again.
+	for _, c := range []struct {
+		name string
+		do   func(*webtest.Page)
+	}{
+		{"fresh", func(p *webtest.Page) { p.Forward() }},
+		{"cut", func(p *webtest.Page) { p.Click("To C"); p.Forward() }},
+		{"end", func(p *webtest.Page) { p.Forward(); p.At("/b"); p.Forward() }},
+	} {
+		got, _ := record(func(tb testing.TB) {
+			p := webtest.Open(tb, mux, "/a")
+			if c.name == "cut" || c.name == "end" {
+				p.Click("To B")
+				p.Back()
+				p.At("/a")
+			}
+			c.do(p)
+		})
+		if !strings.Contains(got, "Forward(): there is no next page") {
+			t.Errorf("%s: got\n%s", c.name, got)
+		}
+	}
+
+	t.Run("same document", func(t *testing.T) {
+		p := webtest.Open(t, app(map[string]string{
+			"/d": `<button type="button">Push</button><a href="#hash">Hash</a><p id="o"></p><script type="module" src="/s.js"></script>`,
+			"/s.js": `js:addEventListener("popstate", e => { document.querySelector("#o").textContent = "pop " + JSON.stringify(e.state); });
+				history.pushState({ step: 1 }, "", "?first");
+				document.querySelector("button").onclick = () => history.pushState({ step: 2 }, "", "?second");`,
+		}), "/d")
+		p.At("/d?first")
+		p.Click("Push")
+		p.At("/d?second")
+		p.Click("Hash")
+		p.Back()
+		p.See(`pop {"step":2}`)
+		p.Forward()
+		p.See(`pop null`)
+	})
+}
+
+// Reload asks the app for the page again, and keeps the history and cookies.
+func TestReload(t *testing.T) {
+	var gets int32
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /a", func(w http.ResponseWriter, r *http.Request) {
+		n := atomic.AddInt32(&gets, 1)
+		http.SetCookie(w, &http.Cookie{Name: "seen", Value: fmt.Sprint(n), Path: "/"})
+		fmt.Fprintf(w, `<!doctype html><title>T</title><h1>A %d</h1><a href="/b">To B</a>`, n)
+	})
+	mux.HandleFunc("GET /b", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `<!doctype html><title>T</title><h1>B</h1>`)
+	})
+	page := webtest.Open(t, mux, "/a")
+	page.See("A 1")
+	if got := page.Cookie("seen"); got != "1" {
+		t.Errorf("cookie = %q", got)
+	}
+	page.Reload()
+	page.See("A 2")
+	if got := page.Cookie("seen"); got != "2" {
+		t.Errorf("cookie after reload = %q", got)
+	}
+	page.Click("To B")
+	page.At("/b")
+	page.Back()
+	page.At("/a")
+	before := atomic.LoadInt32(&gets)
+	page.Reload()
+	if got := atomic.LoadInt32(&gets); got != before+1 {
+		t.Errorf("Reload asked the app %d times", got-before)
+	}
+	page.Forward()
+	page.At("/b")
+
+	// A fragment in the address does not spare the app a request.
+	page.Open("/a#part")
+	page.At("/a#part")
+	before = atomic.LoadInt32(&gets)
+	page.Reload()
+	if got := atomic.LoadInt32(&gets); got == before {
+		t.Errorf("Reload of /a#part asked the app %d times", got-before)
+	}
+	page.At("/a#part")
+}
+
+func TestCookie(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /set", func(w http.ResponseWriter, _ *http.Request) {
+		for _, c := range []*http.Cookie{
+			{Name: "id", Value: "abc", Path: "/"},
+			{Name: "sess", Value: "xyz", Path: "/", HttpOnly: true},
+			{Name: "__Host-x", Value: "1", Path: "/", Secure: true},
+			{Name: "scoped", Value: "root", Path: "/"},
+			{Name: "scoped", Value: "admin", Path: "/admin"},
+			{Name: "onlyadmin", Value: "yes", Path: "/admin"},
+		} {
+			http.SetCookie(w, c)
+		}
+		_, _ = io.WriteString(w, `<!doctype html><title>Set</title><script>document.cookie = "js=fromscript; path=/";</script>set`)
+	})
+	mux.HandleFunc("GET /drop", func(w http.ResponseWriter, _ *http.Request) {
+		http.SetCookie(w, &http.Cookie{Name: "id", Value: "abc", Path: "/", MaxAge: -1})
+		_, _ = io.WriteString(w, "dropped")
+	})
+	for _, path := range []string{"/", "/admin"} {
+		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
+			fmt.Fprintf(w, `<!doctype html><title>T</title><p>%s</p>`, r.URL.Path)
+		})
+	}
+	page := webtest.Open(t, mux, "/set")
+	for name, want := range map[string]string{"id": "abc", "sess": "xyz", "__Host-x": "1", "js": "fromscript", "scoped": "root"} {
+		if got := page.Cookie(name); got != want {
+			t.Errorf("Cookie(%q) = %q, want %q", name, got, want)
+		}
+	}
+	if got := page.Cookie("nope"); got != "" {
+		t.Errorf("Cookie of an unknown cookie = %q", got)
+	}
+	// The cookie of /admin is not for /set.
+	if got := page.Cookie("onlyadmin"); got != "" {
+		t.Errorf("Cookie(\"onlyadmin\") on /set = %q", got)
+	}
+	page.Open("/admin")
+	if got := page.Cookie("onlyadmin"); got != "yes" {
+		t.Errorf("Cookie(\"onlyadmin\") on /admin = %q", got)
+	}
+	// More specific /admin path wins over /.
+	if got := page.Cookie("scoped"); got != "admin" {
+		t.Errorf("Cookie(\"scoped\") on /admin = %q", got)
+	}
+	if got := page.Cookie("id"); got != "abc" {
+		t.Errorf("Cookie(\"id\") on /admin = %q", got)
+	}
+	page.Open("/")
+	if got := page.Cookie("onlyadmin"); got != "" {
+		t.Errorf("Cookie(\"onlyadmin\") on / = %q", got)
+	}
+	if got := page.Cookie("scoped"); got != "root" {
+		t.Errorf("Cookie(\"scoped\") on / = %q", got)
+	}
+	page.Open("/drop")
+	if got := page.Cookie("id"); got != "" {
+		t.Errorf("Cookie(\"id\") after it was deleted = %q", got)
+	}
+	if got := page.Cookie("sess"); got != "xyz" {
+		t.Errorf("Cookie(\"sess\") after another was deleted = %q", got)
+	}
+}
+
+func TestWithHeader(t *testing.T) {
+	echo := func(kind string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			fmt.Fprintf(w, "%s lang=%s custom=%s origin=%t type=%t", kind,
+				r.Header.Get("Accept-Language"), r.Header.Get("X-Custom"),
+				r.Header.Get("Origin") == "https://example.com",
+				r.Header.Get("Content-Type") == "application/x-www-form-urlencoded")
+		}
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `<!doctype html><title>T</title><a href="/echo">Echo</a><p id="o"></p><script type="module" src="/s.js"></script>`)
+	})
+	mux.HandleFunc("GET /s.js", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript")
+		_, _ = io.WriteString(w, `async function load() {
+				const r = await fetch("/echo");
+				document.querySelector("#o").textContent = await r.text();
+			}
+			load();`)
+	})
+	mux.HandleFunc("GET /echo", echo("get"))
+	mux.HandleFunc("GET /post", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `<!doctype html><title>T</title><form method="post" action="/sent"><button>Send</button></form>`)
+	})
+	mux.HandleFunc("POST /sent", echo("post"))
+
+	options := []webtest.Option{
+		webtest.WithHeader("Accept-Language", "nl"),
+		webtest.WithHeader("x-custom", "one"),
+		webtest.WithHeader("X-Custom", "two"),
+	}
+	page := webtest.Open(t, mux, "/", options...)
+	page.Click("Echo")
+	page.See("get lang=nl custom=two")
+	// Reloading, Back and Forward send the headers again.
+	page.Reload()
+	page.See("get lang=nl custom=two")
+	page.Back()
+	page.See("get lang=nl custom=two")
+	page.Forward()
+	page.See("get lang=nl custom=two")
+
+	// So does a fetch of the page's own.
+	p := webtest.Open(t, mux, "/", options...)
+	p.See("get lang=nl custom=two")
+
+	// A form still gets what the browser manages itself.
+	q := webtest.Open(t, mux, "/post", options...)
+	q.Click("Send")
+	q.See("post lang=nl custom=two origin=true type=true")
+	q.DontSee("lang=en-US")
+
+	for _, name := range []string{"", "   "} {
+		got := ""
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					got = fmt.Sprint(r)
+				}
+			}()
+			webtest.WithHeader(name, "x")
+		}()
+		if got != "webtest: WithHeader requires a header name" {
+			t.Errorf("WithHeader(%q, \"x\") panicked with %q", name, got)
+		}
 	}
 }

@@ -59,9 +59,9 @@ page.At("/orders?new=1")   // the address
 page.Status(422)
 ```
 
-What a field holds is not part of the text. `page.Text()`, `page.Value("Email")`, `page.Title()`, `page.URL()`, `page.Header("Vary")`
+What a field holds is not part of the text. `page.Text()`, `page.Value("Email")`, `page.Title()`, `page.URL()`, `page.Header("Vary")`, `page.Cookie("session")`
 and `page.HTML()` return what they name, and `page.Body()` the response as the app sent
-it, for downloads and the like.
+it, for downloads and the like. `Cookie` also sees `HttpOnly` cookies.
 
 When a step fails, the message says what is there instead:
 
@@ -100,6 +100,16 @@ as the same visitor. It accepts a full link, such as one from an email that a
 
 ```go
 page.Open(link) // https://shop.example/confirm?token=...
+```
+
+`page.Back()`, `page.Forward()` and `page.Reload()` work like the browser's buttons.
+`Forward` fails the test when there is no next page.
+
+To send a request header on every request of a visitor, such as `Accept-Language` for
+[another language](languages.md), pass `webtest.WithHeader`:
+
+```go
+page := webtest.Open(t, newHandler(), "/", webtest.WithHeader("Accept-Language", "de"))
 ```
 
 ## Waiting

@@ -3,6 +3,14 @@
 Before 1.0, a minor version (0.1 to 0.2) may break APIs. Each entry says what to
 change.
 
+## Unreleased
+
+**New**
+
+- Tests of pages have [`page.Forward()` and `page.Reload()`](docs/testing.md#visitors-and-links-from-emails),
+  `page.Cookie(name)`, which sees `HttpOnly` cookies too, and `webtest.WithHeader(name, value)`,
+  such as for `Accept-Language`.
+
 ## v0.14.0
 
 To upgrade: run `go get github.com/weftwood/weftwood@v0.14.0`, `weft update` and

@@ -31,6 +31,7 @@ type browser struct {
 	jar      *cookiejar.Jar
 	cookieMu sync.Mutex
 	httpOnly map[string]bool
+	extra    http.Header
 	storage  map[string]*store
 	sheets   map[string]string
 
