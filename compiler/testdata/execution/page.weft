@@ -16,6 +16,7 @@ component Page(title title, url string, count int) {
 	<!-- retained -->
 	<Layout headline={upper(title)}>
 		<img src={url} alt="a &quot;quote&quot; &amp; a &#x2665;" />
+		<img src="cid:logo" alt="" />
 		<a href="java&#x73;cript:blocked" data-title={title}>Go &amp; see</a>
 		<a href={url} title={title}>link</a>
 		<button disabled={count == 0} hidden>OK</button>

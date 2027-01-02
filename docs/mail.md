@@ -52,7 +52,8 @@ production. The inbox keeps the newest 200 messages and is deleted when
 - scripts, forms and their controls, frames, SVG, audio, video, external
   stylesheets, islands, and `on…` attributes
 - a relative link or image URL, since an email has no page to resolve it
-  against, and a URL the sanitizer replaced
+  against, and a URL the sanitizer replaced. `cid:` works for
+  [images in the message](#images-in-the-message)
 - markup that is not well formed, which only handwritten components can produce
 
 Use tables with `role="presentation"` for layout and static `style` attributes
@@ -130,9 +131,27 @@ if got := sent.Messages(); len(got) != 1 || got[0].Subject != "Welcome, Ada" {
 - Errors leave out passwords, link targets, subjects and bodies. A server's
   reply is included and may name the recipient.
 
+## Images in the message
+
+Most emails link to an image on a server. To send the image itself, attach it with a
+`ContentID`, and use this ID in the component: `<img src="cid:logo" alt="Acme">`.
+
+```go
+m, err := mail.New(emails.Welcome, props)
+if err != nil {
+    return err
+}
+m.Attachments = append(m.Attachments, mail.Attachment{
+    Name: "logo.png", ContentType: "image/png", Data: logo, ContentID: "logo",
+})
+```
+
+An ID has ASCII letters, digits and signs such as `-`, `.` and `@`. `Send` returns an error
+if an image has no attachment with exactly its ID. The development inbox lists these images
+as attachments and does not show them in the preview.
+
 ## Limits
 
-- No images embedded in the message (`cid:`). Link to hosted ones.
 - No CSS inliner. Write inline styles.
 - No DKIM signing. Your provider signs, and your domain needs the SPF and DKIM
   records it asks for.

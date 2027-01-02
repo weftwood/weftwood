@@ -160,9 +160,52 @@ func checkAttr(tag, name, value string) error {
 			if name == "href" && u.Opaque != "" {
 				return nil
 			}
+		case "cid":
+			if tag == "img" && name == "src" {
+				if id, ok := contentID(value); ok && validContentID(id) {
+					return nil
+				}
+				return fmt.Errorf("%s on <%s> has an invalid cid URL", name, tag)
+			}
 		}
 	}
 	return fmt.Errorf("%s on <%s> must be an absolute URL", name, tag)
+}
+
+// validContentID reports whether id means the same in a header and in a cid URL. A
+// percent sign does not: mail clients decode it in the URL only.
+func validContentID(id string) bool {
+	return id != "" && len(id) <= 255 && ascii(id) && !strings.ContainsAny(id, " <>\"\\?/#%")
+}
+
+// contentID returns the ID of a cid URL.
+func contentID(url string) (id string, ok bool) {
+	url = strings.Trim(url, " \t\r\n\f")
+	if len(url) < 4 || !strings.EqualFold(url[:4], "cid:") {
+		return "", false
+	}
+	return url[4:], true
+}
+
+// Unlike parse, these also read HTML that was not written by a component.
+var (
+	imageTag  = regexp.MustCompile(`(?is)<!--.*?-->|<img[\s/]((?:"[^"]*"|'[^']*'|[^"'>])*)>`)
+	imageAttr = regexp.MustCompile(`([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?`)
+)
+
+// imageIDs returns the IDs that the <img> tags of src take from attachments.
+func imageIDs(src string) (ids []string) {
+	for _, tag := range imageTag.FindAllStringSubmatch(src, -1) {
+		for _, attr := range imageAttr.FindAllStringSubmatch(tag[1], -1) {
+			if strings.EqualFold(attr[1], "src") {
+				if id, ok := contentID(html.UnescapeString(attr[2] + attr[3] + attr[4])); ok {
+					ids = append(ids, id)
+				}
+				break // browsers take the first
+			}
+		}
+	}
+	return ids
 }
 
 func (n *node) find(tag string) *node {

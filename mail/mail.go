@@ -56,6 +56,10 @@ type Message struct {
 type Attachment struct {
 	Name, ContentType string
 	Data              []byte
+
+	// ContentID makes the file an image of the HTML: <img src="cid:logo"> shows
+	// the attachment with the ContentID "logo".
+	ContentID string
 }
 
 // Sender delivers messages. SMTP and Recorder implement it.
@@ -335,29 +339,51 @@ type part struct {
 }
 
 func (m *Message) body() (part, error) {
-	var bodies []part
-	if m.Text != "" {
-		bodies = append(bodies, textPart("text/plain", m.Text))
-	}
-	if m.HTML != "" {
-		bodies = append(bodies, textPart("text/html", m.HTML))
-	}
-	body := bodies[0]
-	if len(bodies) > 1 {
-		body = join("multipart/alternative", bodies)
-	}
-	if len(m.Attachments) == 0 {
-		return body, nil
-	}
-	parts := []part{body}
+	var images, files []part
+	ids := make(map[string]string) // by their lower case, since some mail clients ignore case
 	for _, a := range m.Attachments {
 		p, err := attachmentPart(a)
 		if err != nil {
 			return part{}, err
 		}
-		parts = append(parts, p)
+		if a.ContentID == "" {
+			files = append(files, p)
+			continue
+		}
+		lower := strings.ToLower(a.ContentID)
+		if ids[lower] != "" {
+			return part{}, permanent("two attachments have the same content ID")
+		}
+		ids[lower] = a.ContentID
+		images = append(images, p)
 	}
-	return join("multipart/mixed", parts), nil
+	if len(images) > 0 && m.HTML == "" {
+		return part{}, permanent("an attachment with a content ID needs HTML that shows it")
+	}
+	for _, id := range imageIDs(m.HTML) {
+		if id == "" || ids[strings.ToLower(id)] != id {
+			return part{}, permanent("an <img> has a cid URL without an attachment of that content ID")
+		}
+	}
+	var bodies []part
+	if m.Text != "" {
+		bodies = append(bodies, textPart("text/plain", m.Text))
+	}
+	if m.HTML != "" {
+		p := textPart("text/html", m.HTML)
+		if len(images) > 0 {
+			p = join("multipart/related", append([]part{p}, images...))
+		}
+		bodies = append(bodies, p)
+	}
+	body := bodies[0]
+	if len(bodies) > 1 {
+		body = join("multipart/alternative", bodies)
+	}
+	if len(files) == 0 {
+		return body, nil
+	}
+	return join("multipart/mixed", append([]part{body}, files...)), nil
 }
 
 func newPart(contentType, encoding string, data []byte) part {
@@ -387,7 +413,14 @@ func attachmentPart(a Attachment) (part, error) {
 	if err == nil {
 		contentType = mime.FormatMediaType(media, params)
 	}
-	disposition := mime.FormatMediaType("attachment", map[string]string{"filename": strings.ToValidUTF8(a.Name, "\uFFFD")})
+	kind := "attachment"
+	if a.ContentID != "" {
+		if !validContentID(a.ContentID) {
+			return part{}, permanent("invalid attachment content ID")
+		}
+		kind = "inline"
+	}
+	disposition := mime.FormatMediaType(kind, map[string]string{"filename": strings.ToValidUTF8(a.Name, "\uFFFD")})
 	if err != nil || contentType == "" || disposition == "" || !strings.Contains(media, "/") ||
 		strings.HasPrefix(media, "multipart/") || strings.HasPrefix(media, "message/") {
 		return part{}, permanent("invalid attachment name or type")
@@ -403,6 +436,9 @@ func attachmentPart(a Attachment) (part, error) {
 	}
 	p := newPart(contentType, "base64", buf.Bytes())
 	p.header.Set("Content-Disposition", disposition)
+	if a.ContentID != "" {
+		p.header.Set("Content-ID", "<"+a.ContentID+">")
+	}
 	return p, nil
 }
 

@@ -80,7 +80,7 @@ func Picture(__weftW __weftIO.Writer, __weftProps PictureProps, __weftChildren _
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/srcset/pictures.weft", 1, " sizes=\"50vw\"><img src=\""); __weftErr != __weftOK {
 		return __weftErr
 	}
-	if __weftErr := __weftRender.URL /*line pictures.weft:23:12*/ (__weftW, ( /*line pictures.weft:23:12*/ URL)); __weftErr != __weftOK {
+	if __weftErr := __weftRender.ImageURL /*line pictures.weft:23:12*/ (__weftW, ( /*line pictures.weft:23:12*/ URL)); __weftErr != __weftOK {
 		return __weftErr
 	}
 	if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/srcset/pictures.weft", 2, "\""); __weftErr != __weftOK {
@@ -140,7 +140,7 @@ func LivePhoto(__weftW __weftIO.Writer, __weftProps LivePhotoProps, __weftChildr
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/srcset/pictures.weft", 7, " src=\""); __weftErr != __weftOK {
 			return __weftErr
 		}
-		if __weftErr := __weftRender.URL /*line pictures.weft:33:31*/ (__weftW, ( /*line pictures.weft:33:31*/ p.URL)); __weftErr != __weftOK {
+		if __weftErr := __weftRender.ImageURL /*line pictures.weft:33:31*/ (__weftW, ( /*line pictures.weft:33:31*/ p.URL)); __weftErr != __weftOK {
 			return __weftErr
 		}
 		if __weftErr := __weftRender.WriteStatic(__weftW, "compiler/testdata/srcset/pictures.weft", 8, "\" alt=\""); __weftErr != __weftOK {

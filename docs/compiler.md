@@ -430,6 +430,8 @@ the case-insensitive schemes `http`, `https`, `mailto`, and `tel`. It
 substitutes `#ZgotmplZ` for any other scheme, including `javascript:`,
 `vbscript:`, and all `data:` URLs. Blocking all data URLs keeps the policy
 uniform across attributes and avoids content-type and decoding exceptions.
+The `src` of an `<img>` in a server component also accepts `cid:`, for
+[images in emails](mail.md#images-in-the-message). Islands do not.
 The helper implements a scheme policy. Applications can impose their own host
 or origin restrictions where needed.
 
