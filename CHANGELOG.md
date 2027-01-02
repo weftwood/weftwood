@@ -10,6 +10,8 @@ change.
 - Tests of pages have [`page.Forward()` and `page.Reload()`](docs/testing.md#visitors-and-links-from-emails),
   `page.Cookie(name)`, which sees `HttpOnly` cookies too, and `webtest.WithHeader(name, value)`,
   such as for `Accept-Language`.
+- The email preview of `weft dev` shows the [images in a message](docs/mail.md#images-in-the-message).
+  Files that it does not show stay in the list of attachments.
 
 ## v0.14.0
 

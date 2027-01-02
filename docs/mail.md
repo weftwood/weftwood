@@ -147,8 +147,8 @@ m.Attachments = append(m.Attachments, mail.Attachment{
 ```
 
 An ID has ASCII letters, digits and signs such as `-`, `.` and `@`. `Send` returns an error
-if an image has no attachment with exactly its ID. The development inbox lists these images
-as attachments and does not show them in the preview.
+if an image has no attachment with exactly its ID. The development inbox shows these images
+in its preview, and lists every file that the preview does not show as an attachment.
 
 ## Limits
 
