@@ -51,6 +51,70 @@ func (d daily) Next(t time.Time) time.Time {
 	}
 }
 
+type weekly struct {
+	day      time.Weekday
+	hour     int
+	minute   int
+	location *time.Location
+}
+
+// Weekly is due once a week on day at a local time. On a day when clocks skip
+// that time, the job runs shifted by the change. It panics on an invalid weekday,
+// time, or nil location.
+func Weekly(day time.Weekday, hour, minute int, location *time.Location) Schedule {
+	if day < time.Sunday || day > time.Saturday {
+		panic(fmt.Sprintf("jobs: invalid weekly weekday %d", int(day)))
+	}
+	if hour < 0 || hour > 23 || minute < 0 || minute > 59 || location == nil {
+		panic(fmt.Sprintf("jobs: invalid weekly time %v %d:%02d", day, hour, minute))
+	}
+	return weekly{day, hour, minute, location}
+}
+
+func (w weekly) Next(t time.Time) time.Time {
+	local := t.In(w.location)
+	offset := (int(w.day) - int(local.Weekday()) + 7) % 7
+	for week := 0; ; week++ {
+		next := time.Date(local.Year(), local.Month(), local.Day()+offset+week*7, w.hour, w.minute, 0, 0, w.location)
+		if next.After(t) {
+			return next
+		}
+	}
+}
+
+type monthly struct {
+	day      int
+	hour     int
+	minute   int
+	location *time.Location
+}
+
+// Monthly is due once a month on day (1 through 31) at a local time. In months
+// with fewer days, it runs on the last day of the month. On a day when clocks
+// skip that time, the job runs shifted by the change. It panics on an invalid
+// day, time, or nil location.
+func Monthly(day, hour, minute int, location *time.Location) Schedule {
+	if day < 1 || day > 31 || hour < 0 || hour > 23 || minute < 0 || minute > 59 || location == nil {
+		panic(fmt.Sprintf("jobs: invalid monthly time day %d %d:%02d", day, hour, minute))
+	}
+	return monthly{day, hour, minute, location}
+}
+
+func (m monthly) Next(t time.Time) time.Time {
+	local := t.In(m.location)
+	for add := 0; ; add++ {
+		total := int(local.Month()) - 1 + add
+		year := local.Year() + total/12
+		month := time.Month(total%12 + 1)
+		lastDay := time.Date(year, month+1, 0, 0, 0, 0, 0, time.UTC).Day()
+		d := min(m.day, lastDay)
+		next := time.Date(year, month, d, m.hour, m.minute, 0, 0, m.location)
+		if next.After(t) {
+			return next
+		}
+	}
+}
+
 type scheduled struct {
 	kind string
 	when Schedule

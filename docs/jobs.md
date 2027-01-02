@@ -89,12 +89,15 @@ process dies, another takes over its jobs within about a minute.
 
 ```go
 CleanUp.Schedule(queue, jobs.Daily(3, 30, time.UTC), struct{}{})
+Digest.Schedule(queue, jobs.Weekly(time.Monday, 8, 0, time.UTC), struct{}{})
+Invoice.Schedule(queue, jobs.Monthly(1, 0, 0, time.UTC), struct{}{})
 Refresh.Schedule(queue, jobs.Every(15*time.Minute), struct{}{})
 ```
 
-However many servers run, each time is enqueued once. A time is skipped while
-the previous job is unfinished, and times missed while nothing ran are made up
-by one job. For anything else, such as weekdays only, implement
+`Monthly` takes day 1 through 31; in shorter months it runs on the last day of
+the month. However many servers run, each time is enqueued once. A time is
+skipped while the previous job is unfinished, and times missed while nothing
+ran are made up by one job. For anything else, such as weekdays only, implement
 `jobs.Schedule`.
 
 ## Deploys
