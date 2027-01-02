@@ -19,6 +19,7 @@ import (
 	"github.com/weftwood/weftwood/assets"
 	gallery "github.com/weftwood/weftwood/examples/ui-gallery/webassets"
 	"github.com/weftwood/weftwood/jobs"
+	"github.com/weftwood/weftwood/migrate"
 	"github.com/weftwood/weftwood/rollout"
 )
 
@@ -561,4 +562,44 @@ func BenchmarkRollout(b *testing.B) {
 			})
 		})
 	}
+}
+
+// TestRolloutDuringMigration starts a server while another one runs a long migration.
+func TestRolloutDuringMigration(t *testing.T) {
+	each(t, func(t *testing.T, d database) {
+		if d.dialect != jobs.Postgres {
+			t.Skip("SQLite has no such locks")
+		}
+		// The migration waits for this lock, until the new server has started.
+		gate, err := d.open().Conn(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer gate.Close()
+		const key = "hashtext(current_schema())"
+		if _, err := gate.ExecContext(t.Context(), "SELECT pg_advisory_lock("+key+")"); err != nil {
+			t.Fatal(err)
+		}
+		migrated := make(chan error, 1)
+		go func() {
+			_, err := migrate.Up(t.Context(), d.open(), d.migrateDialect(), sqlFiles("0001_slow.sql",
+				"-- weft:no-transaction\nSELECT pg_advisory_lock("+key+")"))
+			migrated <- err
+		}()
+		db := d.open()
+		eventually(t, "the migration", 30*time.Second, func() bool {
+			return scan[int](t, db, "SELECT COUNT(*) FROM pg_stat_activity WHERE application_name = current_schema() AND wait_event = 'advisory'") == 1
+		})
+		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+		defer cancel()
+		if err := rollout.Share(ctx, db, rollout.Postgres, buildOf(map[string]string{"app.js": "1"})); err != nil {
+			t.Errorf("a server cannot start during a migration: %v", err)
+		}
+		if _, err := gate.ExecContext(t.Context(), "SELECT pg_advisory_unlock("+key+")"); err != nil {
+			t.Fatal(err)
+		}
+		if err := <-migrated; err != nil {
+			t.Error(err)
+		}
+	})
 }

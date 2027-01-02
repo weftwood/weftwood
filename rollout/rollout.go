@@ -35,7 +35,6 @@ const (
 	keepBuilds = 5
 	// maxFile limits one version of a file, which is one parameter of a query.
 	maxFile = 32 << 20
-	lock    = 8387231004514
 )
 
 // The files of a build are a JSON array of names. Its id is the hash of that
@@ -109,7 +108,7 @@ func (s store) share(ctx context.Context, build *assets.Build) ([]string, error)
 	// even if the table exists.
 	var n int
 	if s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM weft_rollout_builds`).Scan(&n) != nil {
-		if err := sqldb.Migrate(ctx, s.db, s.postgres, schema, lock); err != nil {
+		if err := sqldb.Migrate(ctx, s.db, s.postgres, schema, sqldb.RolloutLock); err != nil {
 			return nil, fmt.Errorf("create the tables: %w", err)
 		}
 	}
@@ -117,7 +116,7 @@ func (s store) share(ctx context.Context, build *assets.Build) ([]string, error)
 	// must see what the servers before this one did, whatever the default of the
 	// database is.
 	opts := &sql.TxOptions{}
-	begin := fmt.Sprintf(`SELECT pg_advisory_xact_lock(%d)`, lock)
+	begin := fmt.Sprintf(`SELECT pg_advisory_xact_lock(%d)`, sqldb.RolloutLock)
 	if s.postgres {
 		opts.Isolation = sql.LevelReadCommitted
 	} else {

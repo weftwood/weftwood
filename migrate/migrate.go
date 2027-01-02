@@ -18,6 +18,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/weftwood/weftwood/internal/sqldb"
 )
 
 // Dialect selects the SQL for a database.
@@ -30,7 +32,6 @@ const (
 
 const (
 	noTransaction = "-- weft:no-transaction"
-	lock          = 8387231004514
 	poll          = 100 * time.Millisecond
 )
 
@@ -231,7 +232,7 @@ func (r runner) close() {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if r.dialect == Postgres {
-		_ = r.exec(ctx, "SELECT pg_advisory_unlock("+strconv.Itoa(lock)+")")
+		_ = r.exec(ctx, "SELECT pg_advisory_unlock("+strconv.Itoa(sqldb.MigrateLock)+")")
 		r.drop()
 	}
 	_ = r.conn.Close()
@@ -243,7 +244,7 @@ func (r runner) up(ctx context.Context, list []migration) (applied []string, err
 		// would keep a snapshot that CREATE INDEX CONCURRENTLY waits for.
 		if err := retry(ctx, func() (bool, error) {
 			var ok bool
-			err := r.conn.QueryRowContext(ctx, "SELECT pg_try_advisory_lock("+strconv.Itoa(lock)+")").Scan(&ok)
+			err := r.conn.QueryRowContext(ctx, "SELECT pg_try_advisory_lock("+strconv.Itoa(sqldb.MigrateLock)+")").Scan(&ok)
 			return ok, err
 		}); err != nil {
 			return nil, err
