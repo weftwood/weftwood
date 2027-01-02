@@ -50,6 +50,46 @@ deleted, err := deleteNote.Run(ctx, db, id, user.ID) // the number of rows
   you put together at run time, use `query.All[Note](ctx, db, text, args...)` and
   `query.One`. Pass values in `args`, never inside the text.
 
+## Transactions
+
+`query.Tx` runs a function in a transaction, commits it when it returns `nil`, and
+rolls it back on an error or panic (a panic continues after the rollback):
+
+```go
+err := query.Tx(ctx, db, func(tx *sql.Tx) error {
+    if _, err := debit.Run(ctx, tx, fromID, amount); err != nil {
+        return err
+    }
+    _, err := credit.Run(ctx, tx, toID, amount)
+    return err
+})
+```
+
+`query.TxRetry` does the same and retries transient conflicts with jittered backoff
+(`MaxAttempts` defaults to 5; `Isolation` and `ReadOnly` pass through to `BeginTx`):
+
+```go
+err := query.TxRetry(ctx, db, &query.TxOptions{Isolation: sql.LevelSerializable}, func(tx *sql.Tx) error {
+    // read and write using tx only
+    return nil
+})
+```
+
+- **The function can run more than once.** Do not put side effects that cannot be
+  rolled back inside it — no sending email, no `live.Changed`, and no calls to external
+  APIs. Run those after `TxRetry` returns `nil`, or enqueue a
+  [background job](jobs.md#add-a-job) inside the transaction with `queue.In(tx)`.
+- **Drivers that `TxRetry` recognizes:**
+  - PostgreSQL: retries `40001` (serialization failure) and `40P01` (deadlock) with
+    `pgx` or any driver whose error has `SQLState() string`.
+  - SQLite: retries `SQLITE_BUSY` and `SQLITE_LOCKED` (including extended codes such
+    as `SQLITE_BUSY_SNAPSHOT`) with `modernc.org/sqlite` or any driver whose error has
+    `Code() int`. Drivers whose error does not implement `Code() int`, such as
+    `github.com/mattn/go-sqlite3` and `github.com/ncruces/go-sqlite3`, are not retried
+    automatically.
+- Non-transient errors (such as constraint violations), panics and canceled contexts
+  are never retried.
+
 ## Lists with filters, sorting and pages
 
 `query.NewList` declares a query that people can filter and sort:
