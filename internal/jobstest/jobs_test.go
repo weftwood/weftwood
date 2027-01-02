@@ -808,3 +808,195 @@ func benchmarkDB(b *testing.B, driver string) (*sql.DB, jobs.Dialect) {
 	}
 	return db, dialect
 }
+
+func TestKindConcurrencyCap(t *testing.T) {
+	each(t, func(t *testing.T, d database) {
+		// Use a long PollInterval so any failure to Wake on capped-job finish
+		// fails the timing check instead of hiding behind fast polling.
+		q, _ := d.queue(jobs.Options{Workers: 6, PollInterval: 5 * time.Second})
+		heavy := jobs.NewKind[int]("heavy", jobs.KindOptions{Concurrency: 2})
+		fast := jobs.NewKind[int]("fast", jobs.KindOptions{})
+
+		var active, maxActive, heavyDone, fastDone atomic.Int32
+		gate := make(chan struct{})
+		twoIn := make(chan struct{})
+		var once sync.Once
+
+		heavy.Handle(q, func(_ context.Context, _ int) error {
+			cur := active.Add(1)
+			for {
+				old := maxActive.Load()
+				if cur <= old || maxActive.CompareAndSwap(old, cur) {
+					break
+				}
+			}
+			if cur == 2 {
+				once.Do(func() { close(twoIn) })
+			}
+			<-gate
+			time.Sleep(15 * time.Millisecond)
+			active.Add(-1)
+			heavyDone.Add(1)
+			return nil
+		})
+		fast.Handle(q, func(_ context.Context, _ int) error {
+			fastDone.Add(1)
+			return nil
+		})
+
+		enqueue := must(t)
+		for i := range 8 {
+			enqueue(heavy.Enqueue(t.Context(), q, i))
+		}
+		for i := range 6 {
+			enqueue(fast.Enqueue(t.Context(), q, i))
+		}
+
+		q.Start()
+		defer stop(t, q)
+
+		// First 2 heavy jobs enter the gate; all 6 fast jobs must complete
+		// without waiting for heavy jobs (zero starvation).
+		select {
+		case <-twoIn:
+		case <-time.After(5 * time.Second):
+			t.Fatal("2 heavy jobs did not start")
+		}
+		eventually(t, "all fast jobs finish while heavy is saturated", 3*time.Second, func() bool {
+			return fastDone.Load() == 6
+		})
+		if got := active.Load(); got != 2 {
+			t.Fatalf("active heavy = %d while gated, want 2", got)
+		}
+
+		// Release the gate: remaining 6 heavy jobs must drain rapidly via Wake()
+		// even though PollInterval is 5s, never exceeding Concurrency=2.
+		released := time.Now()
+		close(gate)
+		eventually(t, "all heavy jobs finish", 3*time.Second, func() bool {
+			return heavyDone.Load() == 8
+		})
+		if elapsed := time.Since(released); elapsed >= 3*time.Second {
+			t.Fatalf("heavy jobs stalled for %v (PollInterval=5s)", elapsed)
+		}
+		if got := maxActive.Load(); got != 2 {
+			t.Fatalf("max concurrent heavy = %d, want 2", got)
+		}
+	})
+}
+
+func TestCancelAndCancelUnique(t *testing.T) {
+	each(t, func(t *testing.T, d database) {
+		q, db := d.queue(jobs.Options{Workers: 2})
+		kindA := jobs.NewKind[string]("alpha", jobs.KindOptions{MaxAttempts: 1})
+		kindB := jobs.NewKind[string]("beta", jobs.KindOptions{MaxAttempts: 1})
+
+		enqueue := must(t)
+		id1 := enqueue(kindA.Enqueue(t.Context(), q, "one", jobs.After(time.Hour)))
+		_ = enqueue(kindA.Enqueue(t.Context(), q, "u-alpha", jobs.After(time.Hour), jobs.Unique("shared-key")))
+		_ = enqueue(kindB.Enqueue(t.Context(), q, "u-beta", jobs.After(time.Hour), jobs.Unique("shared-key")))
+
+		// Cancel by ID removes waiting job once, then returns false.
+		ok, err := q.Cancel(t.Context(), id1)
+		if err != nil || !ok {
+			t.Fatalf("Cancel(%s) = %v, %v; want true, nil", id1, ok, err)
+		}
+		ok, err = q.Cancel(t.Context(), id1)
+		if err != nil || ok {
+			t.Fatalf("second Cancel(%s) = %v, %v; want false, nil", id1, ok, err)
+		}
+		ok, err = q.Cancel(t.Context(), "missing-id")
+		if err != nil || ok {
+			t.Fatalf("Cancel(missing) = %v, %v; want false, nil", ok, err)
+		}
+
+		// Transactional CancelUnique rolled back leaves the job waiting.
+		tx, err := db.BeginTx(t.Context(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ok, err = kindA.CancelUnique(t.Context(), q.In(tx), "shared-key")
+		if err != nil || !ok {
+			tx.Rollback()
+			t.Fatalf("tx CancelUnique = %v, %v", ok, err)
+		}
+		if err := tx.Rollback(); err != nil {
+			t.Fatal(err)
+		}
+		if s := stats(t, q); s.Waiting != 2 {
+			t.Fatalf("after rollback: waiting = %d, want 2", s.Waiting)
+		}
+
+		// Transactional CancelUnique committed removes only kindA's job, leaves
+		// kindB's job with the same unique key untouched, and frees the key for reuse.
+		tx, err = db.BeginTx(t.Context(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ok, err = kindA.CancelUnique(t.Context(), q.In(tx), "shared-key")
+		if err != nil || !ok {
+			tx.Rollback()
+			t.Fatalf("tx2 CancelUnique = %v, %v", ok, err)
+		}
+		if err := tx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+		if s := stats(t, q); s.Waiting != 1 {
+			t.Fatalf("after commit: waiting = %d, want 1 (kindB only)", s.Waiting)
+		}
+		if newID := enqueue(kindA.Enqueue(t.Context(), q, "re-added", jobs.After(time.Hour), jobs.Unique("shared-key"))); newID == "" {
+			t.Fatal("re-enqueue after CancelUnique was unexpectedly skipped")
+		}
+		// Clean up remaining delayed jobs before testing running & dead states.
+		if ok, err := kindA.CancelUnique(t.Context(), q, "shared-key"); err != nil || !ok {
+			t.Fatalf("cleanup kindA: %v, %v", ok, err)
+		}
+		if ok, err := kindB.CancelUnique(t.Context(), q, "shared-key"); err != nil || !ok {
+			t.Fatalf("cleanup kindB: %v, %v", ok, err)
+		}
+
+		// A dead job cannot be canceled (use Discard for dead jobs).
+		kindA.Handle(q, func(_ context.Context, msg string) error {
+			if msg == "die" {
+				return jobs.Permanent(errors.New("fatal"))
+			}
+			return nil
+		})
+		deadID := enqueue(kindA.Enqueue(t.Context(), q, "die"))
+		if err := q.RunDue(t.Context()); err == nil {
+			t.Fatal("RunDue did not return permanent error")
+		}
+		if ok, err := q.Cancel(t.Context(), deadID); err != nil || ok {
+			t.Fatalf("Cancel(dead) = %v, %v; want false, nil", ok, err)
+		}
+		if dead, err := q.Dead(t.Context(), 10); err != nil || len(dead) != 1 || dead[0].ID != deadID {
+			t.Fatalf("dead = %+v, %v", dead, err)
+		}
+
+		// A currently running job cannot be canceled by ID or by Unique key.
+		entered, release := make(chan struct{}), make(chan struct{})
+		kindB.Handle(q, func(_ context.Context, _ string) error {
+			close(entered)
+			<-release
+			return nil
+		})
+		liveID := enqueue(kindB.Enqueue(t.Context(), q, "live", jobs.Unique("running-key")))
+		q.Start()
+		defer stop(t, q)
+		select {
+		case <-entered:
+		case <-time.After(5 * time.Second):
+			t.Fatal("running job did not start")
+		}
+		if ok, err := q.Cancel(t.Context(), liveID); err != nil || ok {
+			t.Fatalf("Cancel(running) = %v, %v; want false, nil", ok, err)
+		}
+		if ok, err := kindB.CancelUnique(t.Context(), q, "running-key"); err != nil || ok {
+			t.Fatalf("CancelUnique(running) = %v, %v; want false, nil", ok, err)
+		}
+		close(release)
+		eventually(t, "running job finishes", 3*time.Second, func() bool {
+			return stats(t, q).Running == 0
+		})
+	})
+}

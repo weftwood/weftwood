@@ -33,6 +33,10 @@ type KindOptions struct {
 	// Timeout ends the handler's context. Zero uses 5m.
 	Timeout time.Duration
 
+	// Concurrency is the most jobs of this kind that run at once in each
+	// process. Zero leaves only the limit of Options.Workers.
+	Concurrency int
+
 	// Backoff returns the wait after a failed attempt, counted from 1. Nil
 	// uses attempt⁴ seconds: 1s, 16s, 81s, 4m, 10m and so on, plus up to 10%.
 	Backoff func(attempt int) time.Duration
@@ -53,6 +57,9 @@ var kindName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$`)
 func NewKind[T any](name string, opts KindOptions) Kind[T] {
 	if !kindName.MatchString(name) {
 		panic(fmt.Sprintf("jobs: invalid kind name %q", name))
+	}
+	if opts.Concurrency < 0 {
+		panic("jobs: concurrency must not be negative")
 	}
 	if opts.MaxAttempts <= 0 {
 		opts.MaxAttempts = defaultMaxAttempts
@@ -101,6 +108,21 @@ func (k Kind[T]) Schedule(q *Queue, s Schedule, args T) {
 // Enqueuer adds jobs. It is a *Queue or the result of Queue.In.
 type Enqueuer interface {
 	enqueue(ctx context.Context, kind string, args []byte, o enqueueOptions) (string, error)
+	cancelUnique(ctx context.Context, kind, key string) (bool, error)
+}
+
+// CancelUnique removes the waiting job of this kind with the key given to Unique,
+// and reports whether there was one. A running or dead job stays. Pass q.In(tx)
+// to cancel in a transaction.
+func (k Kind[T]) CancelUnique(ctx context.Context, to Enqueuer, key string) (bool, error) {
+	if key == "" {
+		return false, errors.New("jobs: cancel requires a unique key")
+	}
+	canceled, err := to.cancelUnique(ctx, k.name, key)
+	if err != nil {
+		return false, fmt.Errorf("jobs: cancel %s: %w", k.name, err)
+	}
+	return canceled, nil
 }
 
 // Option changes how one job is enqueued.
@@ -152,6 +174,14 @@ func (q *Queue) In(tx *sql.Tx) Enqueuer { return txEnqueuer{q, tx} }
 
 func (t txEnqueuer) enqueue(ctx context.Context, kind string, args []byte, o enqueueOptions) (string, error) {
 	return t.q.insert(ctx, t.tx, kind, args, o)
+}
+
+func (q *Queue) cancelUnique(ctx context.Context, kind, key string) (bool, error) {
+	return q.deleteUnique(ctx, q.db, kind, key)
+}
+
+func (t txEnqueuer) cancelUnique(ctx context.Context, kind, key string) (bool, error) {
+	return t.q.deleteUnique(ctx, t.tx, kind, key)
 }
 
 func (q *Queue) enqueue(ctx context.Context, kind string, args []byte, o enqueueOptions) (string, error) {

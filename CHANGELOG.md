@@ -25,6 +25,9 @@ no changes, unless `weft build` now reports one of the mistakes in the last item
   `MaxIdle`. Call `Close` when the app stops.
 - An [`Action` of a list](docs/database.md#change-all-rows-that-match) changes or deletes all rows
   that match the filters of a request, such as "archive all 312 results". `query.Check` covers it.
+- Background jobs: [cancel a job that still waits](docs/jobs.md#cancel-a-job), and
+  [limit how many jobs of one kind run at once](docs/jobs.md#limit-one-kind-of-job), so that slow
+  exports do not hold up emails.
 
 **Fixed**
 
