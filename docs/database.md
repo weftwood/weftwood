@@ -97,10 +97,24 @@ rows, total, err := q.Page(ctx, db, page, 20)
 - `Select` ends before `WHERE`. For `GROUP BY` or `UNION`, select from a subquery:
   `SELECT … FROM (SELECT … GROUP BY …) AS totals`.
 
+### Change all rows that match
+
+An `Action` changes or deletes the rows of a list with the filters of the request, on all
+pages. `$ROWS` stands for the `Key` of these rows:
+
+```go
+var setStatus = invoices.Action(`UPDATE invoices SET status = $1 WHERE id IN ($ROWS)`)
+
+changed, err := q.Run(ctx, db, setStatus, "archived")
+```
+
+The `Where` of the list holds here too, so people cannot change the rows of others. The
+arguments of the action start at `$1`. An action without `$ROWS` panics when the app starts.
+
 ## Test every query
 
 One test checks all queries that the app declared with `New`, `NewCommand` and
-`NewList`, with every filter and order, against the real tables:
+`NewList`, with every filter, order and action, against the real tables:
 
 ```go
 func TestQueries(t *testing.T) {

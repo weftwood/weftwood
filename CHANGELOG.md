@@ -23,6 +23,8 @@ no changes, unless `weft build` now reports one of the mistakes in the last item
   the last day of shorter months.
 - `mail.NewSMTP` can [keep connections open](docs/mail.md#smtp) for the next messages, with
   `MaxIdle`. Call `Close` when the app stops.
+- An [`Action` of a list](docs/database.md#change-all-rows-that-match) changes or deletes all rows
+  that match the filters of a request, such as "archive all 312 results". `query.Check` covers it.
 
 **Fixed**
 

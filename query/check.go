@@ -68,6 +68,12 @@ func (d declaration) check(ctx context.Context, db *sql.DB, empty any) error {
 	}
 	defer tx.Rollback()
 	// This finds SQL errors without running the query.
+	// A part comes first, because names in it can have another meaning inside sql.
+	for _, part := range d.parts {
+		if _, err := columns(ctx, tx, "EXPLAIN "+part, args[:parameters(bare(part))]); err != nil {
+			return err
+		}
+	}
 	if _, err := columns(ctx, tx, "EXPLAIN "+d.sql, args); err != nil {
 		return err
 	}
