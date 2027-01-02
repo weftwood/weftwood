@@ -206,3 +206,61 @@ func TestMigrateWithoutTransaction(t *testing.T) {
 		}
 	})
 }
+
+func TestMigrateStatus(t *testing.T) {
+	each(t, func(t *testing.T, d database) {
+		dialect := d.migrateDialect()
+		db := d.open()
+		notes := "CREATE TABLE notes (id INTEGER PRIMARY KEY, title TEXT NOT NULL);\n"
+		tags := "CREATE TABLE tags (id INTEGER PRIMARY KEY);\n"
+		files := sqlFiles("0001_notes.sql", notes, "0002_tags.sql", tags)
+
+		// Before Up, Status reports every file as pending and does not create weft_migrations.
+		states, err := migrate.Status(t.Context(), db, dialect, files)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(states) != 2 || states[0].Applied || states[1].Applied || states[0].Changed || states[1].Changed ||
+			states[0].Name != "0001_notes.sql" || states[1].Name != "0002_tags.sql" {
+			t.Fatalf("before Up: %+v", states)
+		}
+		if _, err := db.Exec("SELECT * FROM weft_migrations"); err == nil {
+			t.Fatal("Status created weft_migrations")
+		}
+
+		// After applying 0001 only, Status reports 0001 applied and 0002 pending.
+		if _, err := migrate.Up(t.Context(), db, dialect, sqlFiles("0001_notes.sql", notes)); err != nil {
+			t.Fatal(err)
+		}
+		states, err = migrate.Status(t.Context(), db, dialect, files)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(states) != 2 || !states[0].Applied || states[0].AppliedAt.IsZero() || states[0].Changed ||
+			states[1].Applied || !states[1].AppliedAt.IsZero() || states[1].Changed {
+			t.Fatalf("after partial Up: %+v", states)
+		}
+
+		// Modifying an applied file sets Changed without failing Status.
+		edited := sqlFiles("0001_notes.sql", notes+"-- changed\n", "0002_tags.sql", tags)
+		states, err = migrate.Status(t.Context(), db, dialect, edited)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !states[0].Applied || !states[0].Changed || states[1].Applied || states[1].Changed {
+			t.Fatalf("after edit: %+v", states)
+		}
+
+		// An older file set ignores newer versions already in weft_migrations.
+		if _, err := migrate.Up(t.Context(), db, dialect, files); err != nil {
+			t.Fatal(err)
+		}
+		states, err = migrate.Status(t.Context(), db, dialect, sqlFiles("0001_notes.sql", notes))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(states) != 1 || !states[0].Applied || states[0].Changed {
+			t.Fatalf("older files: %+v", states)
+		}
+	})
+}

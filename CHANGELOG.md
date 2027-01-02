@@ -12,6 +12,8 @@ no changes, unless `weft build` now reports one of the mistakes in the last item
 
 - A [list with filters](docs/database.md#lists-with-filters-sorting-and-pages) can count its rows
   without loading them: `q.Count(ctx, db)`.
+- `migrate.Status` tells which [migrations](docs/database.md#migrations) a database has had, when,
+  and which files changed since. It only reads.
 
 **Fixed**
 
