@@ -1271,3 +1271,85 @@ func TestReviveDeadAndDiscardDead(t *testing.T) {
 		}
 	})
 }
+
+// Servers that add the same batch at once, each in its own order.
+func TestEnqueueManyAtOnce(t *testing.T) {
+	each(t, func(t *testing.T, d database) {
+		q, _ := d.queue(jobs.Options{})
+		kind := jobs.NewKind[int]("report", jobs.KindOptions{})
+		const total, servers = 1100, 4
+		var added atomic.Int32
+		var wg sync.WaitGroup
+		for server := range servers {
+			items := make([]jobs.Item[int], total)
+			for i := range items {
+				items[i] = jobs.Item[int]{Args: i, Options: []jobs.Option{jobs.Unique(fmt.Sprint("report:", i))}}
+			}
+			if server%2 == 1 {
+				slices.Reverse(items)
+			}
+			wg.Go(func() {
+				ids, err := kind.EnqueueMany(t.Context(), q, items)
+				if err != nil {
+					t.Error(err)
+				}
+				for _, id := range ids {
+					if id != "" {
+						added.Add(1)
+					}
+				}
+			})
+		}
+		wg.Wait()
+		if s := stats(t, q); added.Load() != total || s.Due != total {
+			t.Errorf("%d IDs and %d due jobs, want %d", added.Load(), s.Due, total)
+		}
+	})
+}
+
+// On PostgreSQL, ReviveDead can meet a job with the same key that is not committed yet.
+func TestReviveDeadDuringEnqueue(t *testing.T) {
+	each(t, func(t *testing.T, d database) {
+		if d.dialect != jobs.Postgres {
+			t.Skip("SQLite has one writer at a time")
+		}
+		q, db := d.queue(jobs.Options{})
+		kind := jobs.NewKind[string]("n", jobs.KindOptions{MaxAttempts: 1})
+		kind.Handle(q, func(context.Context, string) error { return errors.New("no") })
+		enqueue := must(t)
+		enqueue(kind.Enqueue(t.Context(), q, "plain"))
+		enqueue(kind.Enqueue(t.Context(), q, "old", jobs.Unique("key")))
+		_ = q.RunDue(t.Context())
+		if s := stats(t, q); s.Dead != 2 {
+			t.Fatalf("%d dead jobs, want 2", s.Dead)
+		}
+
+		tx, err := db.Begin()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback()
+		enqueue(kind.Enqueue(t.Context(), q.In(tx), "new", jobs.Unique("key")))
+		type result struct {
+			n   int64
+			err error
+		}
+		done := make(chan result, 1)
+		go func() {
+			n, err := kind.ReviveDead(t.Context(), q)
+			done <- result{n, err}
+		}()
+		eventually(t, "ReviveDead waits for the new job", 10*time.Second, func() bool {
+			return scan[int](t, db, "SELECT COUNT(*) FROM pg_stat_activity WHERE application_name = current_schema() AND wait_event_type = 'Lock'") == 1
+		})
+		if err := tx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+		if got := <-done; got.err != nil || got.n != 1 {
+			t.Errorf("ReviveDead = %d, %v, want 1", got.n, got.err)
+		}
+		if s := stats(t, q); s.Dead != 1 || s.Due != 2 {
+			t.Errorf("stats = %+v, want 1 dead and 2 due", s)
+		}
+	})
+}
