@@ -87,8 +87,10 @@ err := query.TxRetry(ctx, db, &query.TxOptions{Isolation: sql.LevelSerializable}
     `Code() int`. Drivers whose error does not implement `Code() int`, such as
     `github.com/mattn/go-sqlite3` and `github.com/ncruces/go-sqlite3`, are not retried
     automatically.
-- Non-transient errors (such as constraint violations), panics and canceled contexts
-  are never retried.
+- Return the error of the database from the function, as it is or wrapped with `%w`.
+  Otherwise `TxRetry` cannot see that it was a conflict.
+- Other errors (such as constraint violations), panics and canceled contexts are never
+  retried.
 
 ## Lists with filters, sorting and pages
 

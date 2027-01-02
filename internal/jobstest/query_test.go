@@ -430,3 +430,88 @@ func TestQueryTxRetrySQLiteDrivers(t *testing.T) {
 		}
 	})
 }
+
+// Real conflicts between two PostgreSQL transactions.
+func TestQueryTxRetryPostgres(t *testing.T) {
+	each(t, func(t *testing.T, d database) {
+		if d.dialect != jobs.Postgres {
+			t.Skip("TestQueryTxRetrySQLiteDrivers has the conflicts of SQLite")
+		}
+		db := d.open()
+		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+		defer cancel()
+		d.exec(db, "CREATE TABLE accounts (id INTEGER PRIMARY KEY, n INTEGER NOT NULL)")
+
+		// both runs fn twice at once, for the accounts (1, 2) and (2, 1). The first
+		// attempts meet at the gate. It returns how often fn ran.
+		both := func(t *testing.T, opts *query.TxOptions, fn func(tx *sql.Tx, mine, other int, gate func()) error) int32 {
+			t.Helper()
+			d.exec(db, "DELETE FROM accounts")
+			d.exec(db, "INSERT INTO accounts VALUES (1, 1), (2, 1)")
+			var runs atomic.Int32
+			var wg, arrived sync.WaitGroup
+			arrived.Add(2)
+			for mine := 1; mine <= 2; mine++ {
+				wg.Go(func() {
+					meet := sync.OnceFunc(func() { arrived.Done(); arrived.Wait() })
+					defer meet()
+					if err := query.TxRetry(ctx, db, opts, func(tx *sql.Tx) error {
+						runs.Add(1)
+						return fn(tx, mine, 3-mine, meet)
+					}); err != nil {
+						t.Errorf("TxRetry for %d: %v", mine, err)
+					}
+				})
+			}
+			wg.Wait()
+			return runs.Load()
+		}
+		add := func(tx *sql.Tx, id, n int) error {
+			_, err := tx.ExecContext(ctx, "UPDATE accounts SET n = n + $1 WHERE id = $2", n, id)
+			if err != nil {
+				return fmt.Errorf("add to %d: %w", id, err)
+			}
+			return nil
+		}
+
+		t.Run("deadlock", func(t *testing.T) {
+			runs := both(t, nil, func(tx *sql.Tx, mine, other int, gate func()) error {
+				if err := add(tx, mine, 1); err != nil {
+					return err
+				}
+				gate()
+				return add(tx, other, 1)
+			})
+			if sum := scan[int](t, db, "SELECT sum(n) FROM accounts"); runs != 3 || sum != 6 {
+				t.Errorf("ran %d times with the sum %d, want 3 and 6", runs, sum)
+			}
+		})
+		t.Run("same row", func(t *testing.T) {
+			runs := both(t, &query.TxOptions{Isolation: sql.LevelRepeatableRead}, func(tx *sql.Tx, _, _ int, gate func()) error {
+				var n int
+				if err := tx.QueryRowContext(ctx, "SELECT n FROM accounts WHERE id = 1").Scan(&n); err != nil {
+					return err
+				}
+				gate()
+				return add(tx, 1, n)
+			})
+			if n := scan[int](t, db, "SELECT n FROM accounts WHERE id = 1"); runs != 3 || n != 4 {
+				t.Errorf("ran %d times with the result %d, want 3 and 4", runs, n)
+			}
+		})
+		// Each reads what the other writes, which can fail as late as in Commit.
+		t.Run("serializable", func(t *testing.T) {
+			runs := both(t, &query.TxOptions{Isolation: sql.LevelSerializable}, func(tx *sql.Tx, mine, _ int, gate func()) error {
+				var sum int
+				if err := tx.QueryRowContext(ctx, "SELECT sum(n) FROM accounts").Scan(&sum); err != nil {
+					return err
+				}
+				gate()
+				return add(tx, mine, sum)
+			})
+			if sum := scan[int](t, db, "SELECT sum(n) FROM accounts"); runs < 3 || sum != 8 {
+				t.Errorf("ran %d times with the sum %d, want 3 and 8", runs, sum)
+			}
+		})
+	})
+}
