@@ -125,6 +125,9 @@ func TestList(t *testing.T) {
 			if got := strings.Join(ids, " "); err != nil || got != test.want || total != test.total || rows == nil {
 				t.Errorf("%s: rows %q of %d, %v; want %q of %d", test.name, got, total, err, test.want, test.total)
 			}
+			if n, err := test.q.Count(t.Context(), db); err != nil || n != test.total {
+				t.Errorf("%s: Count: %d, %v; want %d", test.name, n, err, test.total)
+			}
 		}
 		if rows, err := all().Where(ofUser, "ann").Order("title", true).All(t.Context(), db); err != nil || len(rows) != 3 {
 			t.Errorf("All: %v, %v", rows, err)

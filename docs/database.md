@@ -85,7 +85,8 @@ rows, total, err := q.Page(ctx, db, page, 20)
 - In a page, `status`, `text`, `sort` and `page` come from its
   [`Query`](routing.md#values-in-the-address).
 - `total` counts the rows on all pages. A page number after the last page gives the
-  last page. `q.All(ctx, db)` returns every row, for example for an export.
+  last page. `q.Count(ctx, db)` gives only this number, and
+  `q.All(ctx, db)` returns every row, for example for an export.
 - All SQL is fixed when the app starts. What people send only travels in arguments,
   and an unknown order sorts by the `Key`.
 - `Where` holds for every row, whatever the filters are, so put the check of the owner
