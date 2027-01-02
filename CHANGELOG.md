@@ -21,6 +21,8 @@ no changes, unless `weft build` now reports one of the mistakes in the last item
 - Jobs can run [every week or month](docs/jobs.md#schedules):
   `jobs.Weekly(time.Monday, 8, 0, time.UTC)` and `jobs.Monthly(31, 8, 0, time.UTC)`, which takes
   the last day of shorter months.
+- `mail.NewSMTP` can [keep connections open](docs/mail.md#smtp) for the next messages, with
+  `MaxIdle`. Call `Close` when the app stops.
 
 **Fixed**
 

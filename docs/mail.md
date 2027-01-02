@@ -83,10 +83,16 @@ it for extras such as dark mode.
 | `TLSConfig` | Optional. TLS 1.2 is the minimum either way. |
 | `LocalName` | The name sent with EHLO. |
 | `Timeout` | For one whole send. 30 seconds by default. |
+| `MaxIdle` | How many connections stay open for the next messages. By default none does. |
+| `IdleTimeout` | How long a connection may be unused and still be used again. 30 seconds by default. |
 
 A server that does not offer STARTTLS gets neither the credentials nor the
 message. If it refuses one recipient, nobody gets the message. Cancelling the
 context stops a send that is waiting on the network.
+
+Logging in for each message is slow if you send many. With `MaxIdle: 2`, two connections stay
+open and the next messages use them. If the server has closed one in the meantime, `Send`
+connects again. Call `sender.Close()` when the app stops, after the jobs that send mail.
 
 Send mail from a [background job](jobs.md) to retry failures without making the
 user wait.
@@ -130,6 +136,6 @@ if got := sent.Messages(); len(got) != 1 || got[0].Subject != "Welcome, Ada" {
 - No CSS inliner. Write inline styles.
 - No DKIM signing. Your provider signs, and your domain needs the SPF and DKIM
   records it asks for.
-- One connection per message. For bulk mail use a provider's API.
+- One message at a time per connection. For bulk mail use a provider's API.
 - ASCII email addresses only. Names and subjects can use any script.
 - `Send` blocks until the server answers, which can take seconds.

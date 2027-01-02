@@ -29,12 +29,21 @@ type server struct {
 	noAuth    bool
 	reply     map[string]string // overrides the reply to a verb, a "RCPT <address>", or "." for the message
 	stall     string            // verb to leave unanswered
+	stallOnce string            // verb to stall on exactly once, then clear
 	hangup    string            // verb to close the connection on
 	config    *tls.Config
 	addr      string
 	mu        sync.Mutex
 	commands  []string
 	delivered []string
+
+	// dropAfter, when positive, counts down in DATA: after replying "250
+	// queued" it closes the server side of the connection instead, so pooled
+	// connections go stale.
+	dropAfter int
+	// onData, when non-nil, runs in DATA right before the "250 queued" reply,
+	// letting tests synchronize concurrent sends deterministically.
+	onData func()
 }
 
 func (s *server) record(line string) {
@@ -86,14 +95,27 @@ func (s *server) serve(conn net.Conn) {
 			in.ReadByte()
 			return
 		}
+		s.mu.Lock()
+		stall := s.stallOnce == verb
+		if stall {
+			s.stallOnce = ""
+		}
+		s.mu.Unlock()
+		if stall {
+			// Go completely silent on this verb without replying or closing.
+			in.ReadByte()
+			return
+		}
 		if s.hangup == verb {
 			return
 		}
+		s.mu.Lock()
 		reply := s.reply[verb]
 		if verb == "RCPT" && reply == "" {
 			to, _, _ := strings.Cut(strings.TrimPrefix(line, "RCPT TO:<"), ">")
 			reply = s.reply["RCPT "+to]
 		}
+		s.mu.Unlock()
 		if reply != "" {
 			say(reply)
 			continue
@@ -132,14 +154,30 @@ func (s *server) serve(conn net.Conn) {
 				in.ReadByte()
 				return
 			}
-			if r := s.reply["."]; r != "" {
+			s.mu.Lock()
+			r := s.reply["."]
+			onData := s.onData
+			s.mu.Unlock()
+			if r != "" {
 				say(r)
 				continue
 			}
 			s.mu.Lock()
 			s.delivered = append(s.delivered, body.String())
 			s.mu.Unlock()
+			if onData != nil {
+				onData()
+			}
 			say("250 queued")
+			s.mu.Lock()
+			drop := s.dropAfter > 0
+			if drop {
+				s.dropAfter--
+			}
+			s.mu.Unlock()
+			if drop {
+				return
+			}
 		default:
 			say("250 ok")
 		}
@@ -393,5 +431,436 @@ func main() {
 		if got := strings.Contains(string(data), "WEFT_DEV_MAIL") || strings.Contains(string(data), "X-Weft-Rcpt-To"); got != want {
 			t.Errorf("%s build contains capture code: %t", tag, got)
 		}
+	}
+}
+
+func TestSMTPReuse(t *testing.T) {
+	for _, implicit := range []bool{false, true} {
+		s := &server{implicit: implicit}
+		opts := start(t, s)
+		opts.MaxIdle = 2
+		sender, err := NewSMTP(opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { sender.Close() })
+		m := sample()
+		for range 5 {
+			if err := sender.Send(t.Context(), m); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if len(s.messages()) != 5 {
+			t.Fatalf("delivered %d messages", len(s.messages()))
+		}
+		// net/smtp re-sends EHLO after STARTTLS upgrades the connection, so a
+		// STARTTLS run greets twice and an implicit TLS run greets once.
+		wantEHLO := 1
+		if !implicit {
+			wantEHLO = 2
+		}
+		if s.seen("EHLO") != wantEHLO || s.seen("AUTH PLAIN") != 1 || s.seen("RSET") != 4 || s.seen("MAIL") != 5 {
+			t.Fatalf("commands %q", s.commands)
+		}
+		if err := sender.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if s.seen("QUIT") != 1 {
+			t.Fatalf("commands %q", s.commands)
+		}
+	}
+}
+
+func TestSMTPClose(t *testing.T) {
+	s := &server{}
+	sender, err := NewSMTP(start(t, s))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sender.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := sender.Close(); err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
+	if err := sender.Send(t.Context(), sample()); err == nil || err.Error() != "mail: SMTP sender is closed" {
+		t.Fatalf("Send after Close: %v", err)
+	}
+	if _, err := NewSMTP(SMTPOptions{Addr: "a.test:587", MaxIdle: -1}); err == nil || err.Error() != "mail: SMTP MaxIdle must not be negative" {
+		t.Fatalf("negative MaxIdle: %v", err)
+	}
+}
+
+func TestSMTPReuseStaleReconnect(t *testing.T) {
+	s := &server{dropAfter: 1}
+	opts := start(t, s)
+	opts.MaxIdle = 2
+	sender, err := NewSMTP(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { sender.Close() })
+	m := sample()
+	for range 3 {
+		if err := sender.Send(t.Context(), m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(s.messages()) != 3 {
+		t.Fatalf("delivered %d messages", len(s.messages()))
+	}
+	// Send 1's connection is dropped by the server after the reply, so Send 2
+	// reconnects transparently; Send 3 reuses that fresh connection.
+	if s.seen("AUTH PLAIN") != 2 || s.seen("MAIL") != 3 || s.seen("RSET") != 1 {
+		t.Fatalf("commands %q", s.commands)
+	}
+	if err := sender.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if s.seen("QUIT") != 1 {
+		t.Fatalf("commands %q", s.commands)
+	}
+}
+
+func TestSMTPReuseSilentServer(t *testing.T) {
+	s := &server{stallOnce: "RSET"}
+	opts := start(t, s)
+	opts.MaxIdle = 2
+	opts.Timeout = 5 * time.Second
+	sender, err := NewSMTP(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sender.resetTimeout != 2*time.Second {
+		t.Fatalf("default resetTimeout = %v", sender.resetTimeout)
+	}
+	sender.resetTimeout = 80 * time.Millisecond
+	t.Cleanup(func() { sender.Close() })
+
+	if err := sender.Send(t.Context(), sample()); err != nil {
+		t.Fatal(err)
+	}
+	if s.seen("AUTH PLAIN") != 1 {
+		t.Fatalf("commands %q", s.commands)
+	}
+	began := time.Now()
+	if err := sender.Send(t.Context(), sample()); err != nil {
+		t.Fatal(err)
+	}
+	// The silent RSET must be dropped quickly and a fresh connection dialed,
+	// not hang for the whole send Timeout.
+	if elapsed := time.Since(began); elapsed >= 2*time.Second {
+		t.Fatalf("second Send took %v", elapsed)
+	}
+	if len(s.messages()) != 2 || s.seen("AUTH PLAIN") != 2 || s.seen("RSET") != 1 {
+		t.Fatalf("delivered %d, commands %q", len(s.messages()), s.commands)
+	}
+	if err := sender.Send(t.Context(), sample()); err != nil {
+		t.Fatal(err)
+	}
+	if s.seen("AUTH PLAIN") != 2 || s.seen("RSET") != 2 || len(s.messages()) != 3 {
+		t.Fatalf("reconnected connection not reused: delivered %d, commands %q", len(s.messages()), s.commands)
+	}
+
+	// Caller cancellation during a silent RSET must surface context.Canceled
+	// without reconnecting.
+	s2 := &server{stall: "RSET"}
+	opts2 := start(t, s2)
+	opts2.MaxIdle = 2
+	opts2.Timeout = 5 * time.Second
+	sender2, err := NewSMTP(opts2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sender2.resetTimeout = 2 * time.Second
+	t.Cleanup(func() { sender2.Close() })
+	if err := sender2.Send(t.Context(), sample()); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancelAfter := time.AfterFunc(80*time.Millisecond, cancel)
+	defer func() { cancelAfter.Stop(); cancel() }()
+	begin := time.Now()
+	err = sender2.Send(ctx, sample())
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled RSET: %v", err)
+	}
+	if elapsed := time.Since(begin); elapsed >= time.Second {
+		t.Fatalf("canceled Send took %v", elapsed)
+	}
+	if s2.seen("AUTH PLAIN") != 1 {
+		t.Fatalf("canceled send reconnected: commands %q", s2.commands)
+	}
+}
+
+func TestSMTPReusePermanentNoRetry(t *testing.T) {
+	s := &server{}
+	opts := start(t, s)
+	opts.MaxIdle = 2
+	sender, err := NewSMTP(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { sender.Close() })
+	m := sample()
+	if err := sender.Send(t.Context(), m); err != nil {
+		t.Fatal(err)
+	}
+	if s.seen("AUTH PLAIN") != 1 {
+		t.Fatalf("commands %q", s.commands)
+	}
+	s.mu.Lock()
+	s.reply = map[string]string{"MAIL": "550 blocked"}
+	s.mu.Unlock()
+	err = sender.Send(t.Context(), m)
+	if err == nil || !IsPermanent(err) {
+		t.Fatalf("blocked MAIL: err = %v", err)
+	}
+	// A permanent error must not reconnect and retry.
+	if s.seen("AUTH PLAIN") != 1 || s.seen("MAIL") != 2 {
+		t.Fatalf("commands %q", s.commands)
+	}
+	s.mu.Lock()
+	s.reply = nil
+	s.mu.Unlock()
+	if err := sender.Send(t.Context(), m); err != nil {
+		t.Fatal(err)
+	}
+	// The errored connection was discarded, not pooled, so this dials fresh.
+	if s.seen("AUTH PLAIN") != 2 || len(s.messages()) != 2 {
+		t.Fatalf("commands %q, delivered %d", s.commands, len(s.messages()))
+	}
+	s.mu.Lock()
+	s.reply = map[string]string{"RCPT": "550 unknown"}
+	s.mu.Unlock()
+	err = sender.Send(t.Context(), m)
+	if err == nil || !IsPermanent(err) {
+		t.Fatalf("blocked RCPT: err = %v", err)
+	}
+	if s.seen("AUTH PLAIN") != 2 {
+		t.Fatalf("commands %q", s.commands)
+	}
+	s.mu.Lock()
+	s.reply = nil
+	s.mu.Unlock()
+	if err := sender.Send(t.Context(), m); err != nil {
+		t.Fatal(err)
+	}
+	if s.seen("AUTH PLAIN") != 3 || len(s.messages()) != 3 {
+		t.Fatalf("commands %q, delivered %d", s.commands, len(s.messages()))
+	}
+}
+
+func TestSMTPReuseIdleExpiry(t *testing.T) {
+	s := &server{}
+	opts := start(t, s)
+	opts.MaxIdle = 2
+	opts.IdleTimeout = 10 * time.Second
+	sender, err := NewSMTP(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { sender.Close() })
+	now := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	sender.now = func() time.Time { return now }
+	m := sample()
+	if err := sender.Send(t.Context(), m); err != nil {
+		t.Fatal(err)
+	}
+	if s.seen("AUTH PLAIN") != 1 {
+		t.Fatalf("commands %q", s.commands)
+	}
+	now = now.Add(9 * time.Second)
+	if err := sender.Send(t.Context(), m); err != nil {
+		t.Fatal(err)
+	}
+	if s.seen("AUTH PLAIN") != 1 || s.seen("RSET") != 1 {
+		t.Fatalf("connection not reused within the idle timeout: commands %q", s.commands)
+	}
+	now = now.Add(10 * time.Second)
+	if err := sender.Send(t.Context(), m); err != nil {
+		t.Fatal(err)
+	}
+	// At the exact IdleTimeout boundary the pooled connection is expired and
+	// closed in the background, and a fresh one is dialed.
+	for deadline := time.Now().Add(5 * time.Second); s.seen("QUIT") != 1 && time.Now().Before(deadline); {
+		time.Sleep(time.Millisecond)
+	}
+	if s.seen("QUIT") != 1 || s.seen("AUTH PLAIN") != 2 || s.seen("RSET") != 1 {
+		t.Fatalf("expired connection not replaced: commands %q", s.commands)
+	}
+	if err := sender.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if s.seen("QUIT") != 2 {
+		t.Fatalf("commands %q", s.commands)
+	}
+}
+
+// Old connections to a server that no longer answers do not hold up a message,
+// and Close says goodbye to all of them at once.
+func TestSMTPReuseSilentGoodbye(t *testing.T) {
+	s := &server{stall: "QUIT"}
+	opts := start(t, s)
+	opts.MaxIdle = 3
+	sender, err := NewSMTP(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := sender
+	t.Cleanup(func() { first.Close() })
+	fill := func() {
+		for range opts.MaxIdle {
+			ic, err := sender.dial(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			sender.putIdle(ic)
+		}
+	}
+	fill()
+	sender.now = func() time.Time { return time.Now().Add(time.Hour) }
+	began := time.Now()
+	if err := sender.Send(t.Context(), sample()); err != nil {
+		t.Fatal(err)
+	}
+	if elapsed := time.Since(began); elapsed >= 1500*time.Millisecond {
+		t.Errorf("Send waited %v for old connections", elapsed)
+	}
+
+	if sender, err = NewSMTP(opts); err != nil {
+		t.Fatal(err)
+	}
+	fill()
+	began = time.Now()
+	if err := sender.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if elapsed := time.Since(began); elapsed >= 3500*time.Millisecond {
+		t.Errorf("Close took %v", elapsed)
+	}
+}
+
+func TestSMTPReuseMaxIdleCap(t *testing.T) {
+	s := &server{}
+	opts := start(t, s)
+	opts.MaxIdle = 1
+	sender, err := NewSMTP(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { sender.Close() })
+	var mu sync.Mutex
+	reached, release := make(chan struct{}), make(chan struct{})
+	inData := 0
+	s.onData = func() {
+		mu.Lock()
+		inData++
+		if inData == 3 {
+			close(reached)
+		}
+		mu.Unlock()
+		<-release
+	}
+	var wg sync.WaitGroup
+	errs := make([]error, 3)
+	for i := range 3 {
+		wg.Go(func() { errs[i] = sender.Send(context.Background(), sample()) })
+	}
+	<-reached
+	close(release)
+	wg.Wait()
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("send %d: %v", i, err)
+		}
+	}
+	if len(s.messages()) != 3 || s.seen("AUTH PLAIN") != 3 {
+		t.Fatalf("commands %q, delivered %d", s.commands, len(s.messages()))
+	}
+	// Only MaxIdle=1 connection stays pooled; the other two are closed at once.
+	if s.seen("QUIT") != 2 {
+		t.Fatalf("commands %q", s.commands)
+	}
+	s.mu.Lock()
+	s.onData = nil
+	s.mu.Unlock()
+	if err := sender.Send(t.Context(), sample()); err != nil {
+		t.Fatal(err)
+	}
+	if s.seen("AUTH PLAIN") != 3 || s.seen("RSET") != 1 {
+		t.Fatalf("pooled connection not reused: commands %q", s.commands)
+	}
+	if err := sender.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if s.seen("QUIT") != 3 {
+		t.Fatalf("commands %q", s.commands)
+	}
+}
+
+func TestSMTPReuseConcurrentAndClose(t *testing.T) {
+	s := &server{}
+	opts := start(t, s)
+	opts.MaxIdle = 3
+	sender, err := NewSMTP(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { sender.Close() })
+	var wg sync.WaitGroup
+	errs := make([]error, 30)
+	for i := range 10 {
+		wg.Go(func() {
+			for j := range 3 {
+				errs[i*3+j] = sender.Send(context.Background(), sample())
+			}
+		})
+	}
+	wg.Wait()
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("send %d: %v", i, err)
+		}
+	}
+	if len(s.messages()) != 30 {
+		t.Fatalf("delivered %d messages", len(s.messages()))
+	}
+	closes := make([]error, 4)
+	var cwg sync.WaitGroup
+	for i := range 4 {
+		cwg.Go(func() { closes[i] = sender.Close() })
+	}
+	cwg.Wait()
+	for i, err := range closes {
+		if err != nil {
+			t.Fatalf("close %d: %v", i, err)
+		}
+	}
+	if err := sender.Send(t.Context(), sample()); err == nil || err.Error() != "mail: SMTP sender is closed" {
+		t.Fatalf("Send after Close: %v", err)
+	}
+}
+
+func TestSMTPQuitStallBounded(t *testing.T) {
+	s := &server{stall: "QUIT"}
+	opts := start(t, s)
+	opts.Timeout = 100 * time.Millisecond
+	sender, err := NewSMTP(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { sender.Close() })
+	begin := time.Now()
+	if err := sender.Send(t.Context(), sample()); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.messages()) != 1 {
+		t.Fatalf("delivered %d messages", len(s.messages()))
+	}
+	// The server never answers QUIT, but the message is already accepted and
+	// the send must not hang on the goodbye.
+	if elapsed := time.Since(begin); elapsed >= 2*time.Second {
+		t.Fatalf("Send took %v", elapsed)
 	}
 }
