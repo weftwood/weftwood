@@ -32,6 +32,10 @@ func TestRouteQueryMistakes(t *testing.T) {
 		{"default below min", "type Query struct{ N int `default:\"1\" min:\"2\"` }", querySchemaError, `the default "1" is not a value`},
 		{"default no number", "type Query struct{ N int `default:\"one\"` }", querySchemaError, `the default "one" is not a value`},
 		{"min no number", "type Query struct{ N int `min:\"one\"` }", querySchemaError, "min must be a number"},
+		{"min NaN", "type Query struct{ N int `min:\"NaN\"` }", querySchemaError, "N: min must be a number"},
+		{"max Inf", "type Query struct{ N int `max:\"Inf\"` }", querySchemaError, "N: max must be a number"},
+		{"min above max", "type Query struct{ N int `min:\"10\" max:\"5\"` }", querySchemaError, "N: min must not be greater than max"},
+		{"empty oneof", "type Query struct{ S string `oneof:\"\"` }", querySchemaError, "S: oneof must list at least one value"},
 		{"same name", "type Query struct{ A string; B string `name:\"a\"` }", querySchemaError, `A and B have the same name "a"`},
 	} {
 		t.Run(test.name, func(t *testing.T) {

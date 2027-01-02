@@ -6,12 +6,18 @@ change.
 ## Unreleased
 
 To upgrade: run `weft update` and `weft build`, and deploy your app again. Your code needs
-no changes.
+no changes, unless `weft build` now reports one of the mistakes in the last item.
 
 **New**
 
 - A [list with filters](docs/database.md#lists-with-filters-sorting-and-pages) can count its rows
   without loading them: `q.Count(ctx, db)`.
+
+**Fixed**
+
+- A [`type Query`](docs/routing.md#values-in-the-address) whose tags can never work is an error
+  now: a `min` above the `max`, a `min` or `max` of `NaN` or `Inf`, and an empty `oneof`. Until
+  now such a field lost every value, or its limit did nothing.
 
 ## v0.13.0
 
