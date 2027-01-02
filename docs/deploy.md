@@ -69,6 +69,23 @@ case <-r.Context().Done():
 A client that sends 32 MiB, the default upload limit, within `ReadTimeout`
 needs about 2.3 Mbit/s. Raise the timeout along with `MaxUploadBytes`.
 
+## Access logs and request IDs
+
+With `AccessLog: true` in `serve.Options`, the `Logger` gets one `http request` record for
+each request, with `method`, `path`, `status`, `bytes`, `duration`, `request_id` and
+`remote`, the address of the client or proxy:
+
+- Status 5xx and panics have the level `Error`, 4xx has `Warn`, and the rest `Info`.
+- `LivePath` and `ReadyPath` are not logged.
+- Query strings are not logged, since they can hold tokens. The path is, so a token in an
+  address such as `/reset/{token}` ends up in the log. Put it in the query string instead.
+- `aborted=true` marks a response that the handler broke off with `http.ErrAbortHandler`.
+  Its status is 0 if nothing was sent.
+
+To find the other messages of a request, add `serve.RequestID(ctx)` to your own records. The
+response has the same ID in `X-Request-Id`. If a proxy in front of the app sets this header,
+`TrustRequestID: true` takes over its ID.
+
 ## Compression
 
 Pages of at least 1,400 bytes are gzipped when the browser accepts it. Smaller
