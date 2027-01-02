@@ -515,6 +515,10 @@ func TestTxRetryCanceledContext(t *testing.T) {
 	if n := len(waits()); n != 0 {
 		t.Fatalf("waits = %d, want 0", n)
 	}
+	// After a cancel, database/sql may roll back in the background.
+	for end := time.Now().Add(5 * time.Second); len(state.eventList()) < 2 && time.Now().Before(end); {
+		time.Sleep(time.Millisecond)
+	}
 	requireEvents(t, state, "begin", "rollback")
 }
 
