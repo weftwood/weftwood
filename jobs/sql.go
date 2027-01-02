@@ -51,7 +51,7 @@ func Schema() string { return schema }
 // Migrate creates the queue's tables if they do not exist. It is safe to call
 // at every start, from several processes at once.
 func (q *Queue) Migrate(ctx context.Context) error {
-	if err := sqldb.Migrate(ctx, q.db, q.opts.Dialect == Postgres, schema, 8387231004512); err != nil {
+	if err := sqldb.Migrate(ctx, q.db, q.opts.Dialect == Postgres, schema, sqldb.JobsLock); err != nil {
 		return fmt.Errorf("jobs: migrate: %w", err)
 	}
 	return nil

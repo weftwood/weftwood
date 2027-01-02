@@ -9,12 +9,21 @@ import (
 	"strings"
 )
 
+// The PostgreSQL advisory locks. A migration can wait for every transaction of the
+// database while it holds its lock, so one that waits for the same lock is a deadlock.
+const (
+	JobsLock = 8387231004512 + iota
+	RateLimitLock
+	MigrateLock
+	RolloutLock
+)
+
 type execer interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 }
 
 // Migrate runs the CREATE ... IF NOT EXISTS statements of schema, which end in
-// ";\n". Processes may run it at once. lock is a number of the caller's own.
+// ";\n". Processes may run it at once. lock is one of the locks above.
 func Migrate(ctx context.Context, db *sql.DB, postgres bool, schema string, lock int64) error {
 	if !postgres {
 		// Without a transaction, each statement waits its turn for the write

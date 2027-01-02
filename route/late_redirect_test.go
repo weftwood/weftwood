@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -214,14 +215,16 @@ func TestLateRedirectPlaces(t *testing.T) {
 		}},
 		{"after another await", false, func(r *http.Request, gate chan struct{}) show {
 			next := make(chan struct{})
+			// The first try of a page that waits can render pending markup too.
+			open := sync.OnceFunc(func() { close(next) })
 			inner := Go(r, after(next, "", login))
 			outer := Go(r, after(gate, "", nil))
 			if r.URL.RawQuery != "" {
-				close(next) // pending markup is not rendered then
+				open() // pending markup need not be rendered then
 			}
 			return func(w io.Writer) error {
 				return Await(w, outer, func(w io.Writer) error {
-					return Await(w, inner, nil, func(w io.Writer) error { close(next); return nil }, text("FAILED"))
+					return Await(w, inner, nil, func(w io.Writer) error { open(); return nil }, text("FAILED"))
 				}, nil, nil)
 			}
 		}},

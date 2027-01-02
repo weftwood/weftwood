@@ -36,6 +36,8 @@ no changes, unless `weft build` now reports one of the mistakes in the last item
 
 **Fixed**
 
+- With PostgreSQL, a server that [shares its files](docs/deploy.md#rolling-deploys) could fail to
+  start with "deadlock detected" while another one ran a migration with `CREATE INDEX CONCURRENTLY`.
 - A [`type Query`](docs/routing.md#values-in-the-address) whose tags can never work is an error
   now: a `min` above the `max`, a `min` or `max` of `NaN` or `Inf`, and an empty `oneof`. Until
   now such a field lost every value, or its limit did nothing.

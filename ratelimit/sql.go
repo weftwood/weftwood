@@ -57,7 +57,7 @@ func New(db *sql.DB, dialect Dialect) (*Store, error) {
 // Migrate creates the table if it does not exist. It is safe to call at every
 // start, from several processes at once.
 func (s *Store) Migrate(ctx context.Context) error {
-	if err := sqldb.Migrate(ctx, s.db, s.postgres, schema, 8387231004513); err != nil {
+	if err := sqldb.Migrate(ctx, s.db, s.postgres, schema, sqldb.RateLimitLock); err != nil {
 		return fmt.Errorf("ratelimit: migrate: %w", err)
 	}
 	return nil
