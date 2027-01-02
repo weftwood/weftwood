@@ -51,6 +51,27 @@ rolled back, and none forgotten when the process dies right after the commit.
 Arguments are stored as readable JSON until the job is done. Store IDs rather
 than large values, and never a password or a login token.
 
+### Cancel a job
+
+A job that still waits can be cancelled, such as a reminder for a meeting that was
+called off. Use the ID from `Enqueue`, or the key of a `jobs.Unique` job:
+
+```go
+cancelled, err := queue.Cancel(ctx, id)
+cancelled, err = Reminder.CancelUnique(ctx, queue.In(tx), "meeting:7")
+```
+
+The result is `false` if no such job waits. A job that runs already is not stopped.
+
+### Limit one kind of job
+
+Slow jobs can take all `Workers`, and then quick ones such as emails wait. `Concurrency` limits
+how many jobs of one kind run at once in each process:
+
+```go
+var Export = jobs.NewKind[ExportArgs]("export", jobs.KindOptions{Concurrency: 2})
+```
+
 ## Failures
 
 A job that returns an error or panics runs again after 1s, 16s, 81s, 4m, 10m
@@ -151,6 +172,6 @@ query.
 - Workers look for new jobs once a second (`PollInterval`). Jobs added by the
   same process outside a transaction, or followed by `queue.Wake()`, start at
   once.
-- There are no priorities, and `Workers` (default 10) is the only limit on
-  concurrency.
+- There are no priorities. `Workers` (default 10) and the `Concurrency` of a kind
+  limit what one process runs at once. There is no limit across processes.
 - A handler that ignores its context cannot be stopped and occupies a worker.

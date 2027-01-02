@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -126,31 +127,32 @@ func TestMisusePanics(t *testing.T) {
 	kind.Schedule(q, Every(time.Hour), 1)
 	started := &Queue{started: true}
 	for name, f := range map[string]func(){
-		"empty name":        func() { NewKind[int]("", KindOptions{}) },
-		"bad name":          func() { NewKind[int]("a b", KindOptions{}) },
-		"two handlers":      func() { kind.Handle(q, run) },
-		"two schedules":     func() { kind.Schedule(q, Every(time.Hour), 1) },
-		"late handler":      func() { kind.Handle(started, run) },
-		"late schedule":     func() { kind.Schedule(started, Every(time.Hour), 1) },
-		"start twice":       func() { started.Start() },
-		"tiny interval":     func() { Every(time.Millisecond) },
-		"bad daily time":    func() { Daily(24, 0, time.UTC) },
-		"no time zone":      func() { Daily(1, 0, nil) },
-		"bad weekday":       func() { Weekly(time.Weekday(-1), 1, 0, time.UTC) },
-		"bad weekday high":  func() { Weekly(time.Weekday(7), 1, 0, time.UTC) },
-		"bad weekly hour":   func() { Weekly(time.Monday, -1, 0, time.UTC) },
-		"bad weekly hour2":  func() { Weekly(time.Monday, 24, 0, time.UTC) },
-		"bad weekly min":    func() { Weekly(time.Monday, 1, -1, time.UTC) },
-		"bad weekly min2":   func() { Weekly(time.Monday, 1, 60, time.UTC) },
-		"weekly no zone":    func() { Weekly(time.Monday, 1, 0, nil) },
-		"bad monthly day":   func() { Monthly(0, 1, 0, time.UTC) },
-		"bad monthly day2":  func() { Monthly(32, 1, 0, time.UTC) },
-		"bad monthly hour":  func() { Monthly(1, -1, 0, time.UTC) },
-		"bad monthly hour2": func() { Monthly(1, 24, 0, time.UTC) },
-		"bad monthly min":   func() { Monthly(1, 1, -1, time.UTC) },
-		"bad monthly min2":  func() { Monthly(1, 1, 60, time.UTC) },
-		"monthly no zone":   func() { Monthly(1, 1, 0, nil) },
-		"unmarshalable":     func() { NewKind[func()]("f", KindOptions{}).Schedule(&Queue{}, Every(time.Hour), nil) },
+		"empty name":           func() { NewKind[int]("", KindOptions{}) },
+		"bad name":             func() { NewKind[int]("a b", KindOptions{}) },
+		"two handlers":         func() { kind.Handle(q, run) },
+		"two schedules":        func() { kind.Schedule(q, Every(time.Hour), 1) },
+		"late handler":         func() { kind.Handle(started, run) },
+		"late schedule":        func() { kind.Schedule(started, Every(time.Hour), 1) },
+		"start twice":          func() { started.Start() },
+		"tiny interval":        func() { Every(time.Millisecond) },
+		"bad daily time":       func() { Daily(24, 0, time.UTC) },
+		"no time zone":         func() { Daily(1, 0, nil) },
+		"bad weekday":          func() { Weekly(time.Weekday(-1), 1, 0, time.UTC) },
+		"bad weekday high":     func() { Weekly(time.Weekday(7), 1, 0, time.UTC) },
+		"bad weekly hour":      func() { Weekly(time.Monday, -1, 0, time.UTC) },
+		"bad weekly hour2":     func() { Weekly(time.Monday, 24, 0, time.UTC) },
+		"bad weekly min":       func() { Weekly(time.Monday, 1, -1, time.UTC) },
+		"bad weekly min2":      func() { Weekly(time.Monday, 1, 60, time.UTC) },
+		"weekly no zone":       func() { Weekly(time.Monday, 1, 0, nil) },
+		"bad monthly day":      func() { Monthly(0, 1, 0, time.UTC) },
+		"bad monthly day2":     func() { Monthly(32, 1, 0, time.UTC) },
+		"bad monthly hour":     func() { Monthly(1, -1, 0, time.UTC) },
+		"bad monthly hour2":    func() { Monthly(1, 24, 0, time.UTC) },
+		"bad monthly min":      func() { Monthly(1, 1, -1, time.UTC) },
+		"bad monthly min2":     func() { Monthly(1, 1, 60, time.UTC) },
+		"monthly no zone":      func() { Monthly(1, 1, 0, nil) },
+		"unmarshalable":        func() { NewKind[func()]("f", KindOptions{}).Schedule(&Queue{}, Every(time.Hour), nil) },
+		"negative concurrency": func() { NewKind[int]("neg", KindOptions{Concurrency: -1}) },
 	} {
 		func() {
 			defer func() {
@@ -163,5 +165,135 @@ func TestMisusePanics(t *testing.T) {
 	}
 	if _, err := New(nil, Options{Dialect: SQLite}); err == nil {
 		t.Error("New accepted a nil database")
+	}
+}
+
+func TestCancelEmptyUniqueKey(t *testing.T) {
+	kind := NewKind[int]("notify", KindOptions{})
+	ok, err := kind.CancelUnique(t.Context(), nil, "")
+	if ok {
+		t.Error("CancelUnique with an empty key removed a job")
+	}
+	if err == nil || !strings.Contains(err.Error(), "jobs: cancel requires a unique key") {
+		t.Errorf("CancelUnique error = %v", err)
+	}
+	if got := NewKind[int]("cap", KindOptions{Concurrency: 2}).opts.Concurrency; got != 2 {
+		t.Errorf("Concurrency = %d, want 2", got)
+	}
+}
+
+func TestClaimPlan(t *testing.T) {
+	newQueue := func(specs ...struct {
+		kind string
+		cap  int
+	}) (*Queue, map[string]int) {
+		q := &Queue{handlers: map[string]*handler{}, inFlight: map[string]int{}}
+		for _, s := range specs {
+			var k Kind[int]
+			if s.cap > 0 {
+				k = NewKind[int](s.kind, KindOptions{Concurrency: s.cap})
+			} else {
+				k = NewKind[int](s.kind, KindOptions{})
+			}
+			k.Handle(q, func(context.Context, int) error { return nil })
+		}
+		return q, q.inFlight
+	}
+	for _, tc := range []struct {
+		name  string
+		specs []struct {
+			kind string
+			cap  int
+		}
+		inFlight  map[string]int
+		free      int
+		wantKinds []string
+		wantLimit int
+	}{
+		{
+			name: "all unlimited",
+			specs: []struct {
+				kind string
+				cap  int
+			}{{"a", 0}, {"b", 0}},
+			free:      6,
+			wantKinds: []string{"a", "b"},
+			wantLimit: 6,
+		},
+		{
+			name: "mixed unlimited and capped idle",
+			specs: []struct {
+				kind string
+				cap  int
+			}{{"a", 0}, {"b", 2}},
+			inFlight:  map[string]int{"b": 0},
+			free:      6,
+			wantKinds: []string{"a", "b"},
+			wantLimit: 2,
+		},
+		{
+			name: "mixed one in flight",
+			specs: []struct {
+				kind string
+				cap  int
+			}{{"a", 0}, {"b", 2}},
+			inFlight:  map[string]int{"b": 1},
+			free:      6,
+			wantKinds: []string{"a", "b"},
+			wantLimit: 1,
+		},
+		{
+			name: "capped full excluded",
+			specs: []struct {
+				kind string
+				cap  int
+			}{{"a", 0}, {"b", 2}},
+			inFlight:  map[string]int{"b": 2},
+			free:      6,
+			wantKinds: []string{"a"},
+			wantLimit: 6,
+		},
+		{
+			name: "only capped full",
+			specs: []struct {
+				kind string
+				cap  int
+			}{{"b", 2}},
+			inFlight: map[string]int{"b": 2},
+			free:     6,
+		},
+		{
+			name: "two capped kinds",
+			specs: []struct {
+				kind string
+				cap  int
+			}{{"a", 3}, {"b", 2}},
+			inFlight:  map[string]int{"a": 0, "b": 1},
+			free:      6,
+			wantKinds: []string{"a", "b"},
+			wantLimit: 1,
+		},
+		{
+			name: "no free slots",
+			specs: []struct {
+				kind string
+				cap  int
+			}{{"a", 0}},
+			free: 0,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			q, inFlight := newQueue(tc.specs...)
+			for kind, n := range tc.inFlight {
+				inFlight[kind] = n
+			}
+			kinds, limit := q.claimPlan(tc.free)
+			if !slices.Equal(kinds, tc.wantKinds) {
+				t.Errorf("kinds = %v, want %v", kinds, tc.wantKinds)
+			}
+			if limit != tc.wantLimit {
+				t.Errorf("limit = %d, want %d", limit, tc.wantLimit)
+			}
+		})
 	}
 }

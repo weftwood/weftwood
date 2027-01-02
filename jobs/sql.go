@@ -99,12 +99,16 @@ type claimed struct {
 // sorts by run_at alone, so that an index can return the first rows without
 // reading the whole backlog.
 func (q *Queue) claim(ctx context.Context, limit int) ([]claimed, error) {
-	if len(q.kinds) == 0 {
+	return q.claimKinds(ctx, q.kinds, limit)
+}
+
+func (q *Queue) claimKinds(ctx context.Context, kinds []string, limit int) ([]claimed, error) {
+	if len(kinds) == 0 || limit <= 0 {
 		return nil, nil
 	}
 	token := newID()
 	args := []any{token, q.lease.Milliseconds()}
-	for _, kind := range q.kinds {
+	for _, kind := range kinds {
 		args = append(args, kind)
 	}
 	args = append(args, limit)
@@ -116,7 +120,7 @@ func (q *Queue) claim(ctx context.Context, limit int) ([]claimed, error) {
 	rows, err := q.db.QueryContext(ctx, q.opts.Dialect.sql(`UPDATE weft_jobs
 		SET attempt = attempt + 1, token = ?, run_at = NOW + ?
 		WHERE `+in+`SELECT id FROM weft_jobs WHERE dead_at IS NULL AND run_at <= NOW
-			AND kind IN (?`+strings.Repeat(", ?", len(q.kinds)-1)+`)
+			AND kind IN (?`+strings.Repeat(", ?", len(kinds)-1)+`)
 			ORDER BY run_at LIMIT ?`+lock+`
 		RETURNING id, kind, args, attempt, created_at`), args...)
 	if err != nil {
@@ -132,6 +136,21 @@ func (q *Queue) claim(ctx context.Context, limit int) ([]claimed, error) {
 		jobs = append(jobs, c)
 	}
 	return jobs, rows.Err()
+}
+
+// Cancel removes the waiting job with the ID that Enqueue returned, and reports
+// whether there was one. A running or dead job stays.
+func (q *Queue) Cancel(ctx context.Context, id string) (bool, error) {
+	n, err := q.exec(ctx, q.db, "DELETE FROM weft_jobs WHERE id = ? AND dead_at IS NULL AND token IS NULL", id)
+	if err != nil {
+		return false, fmt.Errorf("jobs: cancel: %w", err)
+	}
+	return n > 0, nil
+}
+
+func (q *Queue) deleteUnique(ctx context.Context, db execer, kind, key string) (bool, error) {
+	n, err := q.exec(ctx, db, "DELETE FROM weft_jobs WHERE kind = ? AND unique_key = ? AND dead_at IS NULL AND token IS NULL", kind, key)
+	return n > 0, err
 }
 
 // Every later write names the token, so a worker that lost its lease cannot

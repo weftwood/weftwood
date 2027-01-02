@@ -60,6 +60,7 @@ type Queue struct {
 	handlers  map[string]*handler
 	kinds     []string
 	schedules []scheduled
+	inFlight  map[string]int // running jobs of each kind
 
 	wake     chan struct{}
 	stop     chan struct{}
@@ -93,6 +94,7 @@ func New(db *sql.DB, opts Options) (*Queue, error) {
 	q := &Queue{
 		db: db, opts: opts, log: opts.Logger, lease: defaultLease,
 		handlers: make(map[string]*handler),
+		inFlight: make(map[string]int),
 		wake:     make(chan struct{}, 1), stop: make(chan struct{}),
 	}
 	q.jobsCtx, q.cancel = context.WithCancelCause(context.Background())
@@ -183,6 +185,31 @@ func (q *Queue) stopping() bool {
 	}
 }
 
+// claimPlan returns the kinds whose Concurrency leaves room for another job, and
+// how many jobs to claim. All of these can be of one kind, so the kind with the
+// least room sets the number. It is 0 if no kind has room.
+func (q *Queue) claimPlan(free int) (kinds []string, limit int) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if free <= 0 {
+		return nil, 0
+	}
+	limit = free
+	for _, kind := range q.kinds {
+		most := q.handlers[kind].opts.Concurrency
+		if most == 0 {
+			kinds = append(kinds, kind)
+		} else if room := most - q.inFlight[kind]; room > 0 {
+			kinds = append(kinds, kind)
+			limit = min(limit, room)
+		}
+	}
+	if len(kinds) == 0 {
+		return nil, 0
+	}
+	return kinds, limit
+}
+
 // work claims jobs whenever a worker is free.
 func (q *Queue) work() {
 	slots := make(chan struct{}, q.opts.Workers)
@@ -202,9 +229,22 @@ func (q *Queue) work() {
 			}
 			break
 		}
+		kinds, limit := q.claimPlan(free)
+		if limit == 0 {
+			for range free {
+				<-slots
+			}
+			select {
+			case <-q.stop:
+				return
+			case <-q.wake:
+			case <-time.After(q.opts.PollInterval):
+			}
+			continue
+		}
 		// Stopping must not interrupt a claim: the jobs would stay leased.
 		ctx, cancel := context.WithTimeout(context.Background(), databaseTimeout)
-		jobs, err := q.claim(ctx, free)
+		jobs, err := q.claimKinds(ctx, kinds, limit)
 		cancel()
 		if err != nil {
 			q.log.Error("jobs: claim failed", "error", err)
@@ -212,13 +252,29 @@ func (q *Queue) work() {
 		for range free - len(jobs) {
 			<-slots
 		}
+		if len(jobs) > 0 {
+			q.mu.Lock()
+			for _, c := range jobs {
+				q.inFlight[c.kind]++
+			}
+			q.mu.Unlock()
+		}
 		for _, c := range jobs {
 			q.running.Go(func() {
-				defer func() { <-slots }()
+				defer func() {
+					q.mu.Lock()
+					q.inFlight[c.kind]--
+					capped := q.handlers[c.kind].opts.Concurrency > 0
+					q.mu.Unlock()
+					<-slots
+					if capped {
+						q.Wake()
+					}
+				}()
 				_ = q.run(q.jobsCtx, c)
 			})
 		}
-		if err == nil && len(jobs) == free {
+		if err == nil && len(jobs) == limit {
 			continue
 		}
 		select {
