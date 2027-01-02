@@ -243,48 +243,72 @@ func TestMailInlineImages(t *testing.T) {
 		!strings.Contains(body, `<!-- <img src="cid:logo"> -->`) {
 		t.Errorf("preview: changed what it should not: %.400s", body)
 	}
+}
 
-	t.Run("edge cases", func(t *testing.T) {
-		const edgeID = "00001797709260305051-0a1b2c3d"
-		logo := base64.StdEncoding.EncodeToString(png)
-		raw := "Subject: edge\r\nMIME-Version: 1.0\r\n" +
-			"Content-Type: multipart/related; boundary=\"B\"\r\n\r\n" +
-			"--B\r\nContent-Type: text/html; charset=utf-8\r\n\r\n" +
-			`<html><head><title>e</title></head><body><img src="cid:unknown" alt="U">` +
-			`<img src="cid:logo" src="https://example.com/other.png" alt="D">` +
-			`<img src="https://example.com/first.png" src="cid:logo" alt="F">` +
-			`<img src="cid:page" alt="P"></body></html>` +
-			"\r\n--B\r\nContent-Type: text/html\r\nContent-ID: <page>\r\nContent-Transfer-Encoding: base64\r\n\r\n" +
-			base64.StdEncoding.EncodeToString([]byte("<script>alert(1)</script>")) + "\r\n" +
-			"--B\r\nContent-Type: image/png; name=\"x\\\" onclick=alert(1)\"\r\n" +
-			"Content-ID: <logo>\r\nContent-Transfer-Encoding: base64\r\n\r\n" + logo + "\r\n" +
-			"--B\r\nContent-Type: text/plain\r\nContent-ID: <text>\r\n\r\nplain\r\n" +
-			"--B--\r\n"
-		h := inlineInbox(t, edgeID, raw)
-		body := testMailGet(h, "/__weft/mail/"+edgeID+"/html").Body.String()
-		if !strings.Contains(body, "cid:unknown") || strings.Contains(body, "https://example.com/other.png") ||
-			!strings.Contains(body, `src="https://example.com/first.png"`) ||
-			strings.Count(body, "data:image/png;base64,"+base64.StdEncoding.EncodeToString(png)) != 1 {
-			t.Errorf("edge preview: %.600s", body)
+// A part is an attachment unless the preview shows it. Otherwise nobody would see it.
+func TestMailPartsThatThePreviewDoesNotShow(t *testing.T) {
+	const id = "00001797709260305051-0a1b2c3d"
+	part := func(header, data string) string {
+		return "--B\r\n" + header + "\r\nContent-Transfer-Encoding: BASE64\r\n\r\n" + base64.StdEncoding.EncodeToString([]byte(data)) + "\r\n"
+	}
+	png := string(testPNG(64))
+	src := `<html><head></head><body><img src="cid:unknown"><!-- <img src="cid:comment"> -->` +
+		`<img src="cid:logo" src="https://example.com/other.png"><img src="https://example.com/first.png" src="cid:second">` +
+		`<img src="cid:set" srcset="https://example.com/2x.png 2x"><img src="cid:pdf"><img src="cid:fake"><img src="cid:page">` +
+		`<img src="cid:drawing"><a href="cid:link">x</a></body></html><img src="cid:logo`
+	h := inlineInbox(t, id, "Subject: parts\r\nMIME-Version: 1.0\r\nContent-Type: multipart/related; boundary=\"B\"\r\n\r\n"+
+		part("Content-Type: text/html; charset=utf-8\r\nContent-ID: <body>", src)+
+		part("Content-Type: text/html\r\nContent-ID: <page>", "<script>alert(1)</script>")+
+		part("Content-Type: image/png; name=\"x\\\" onclick=alert(1)\"\r\nContent-ID: <logo>", png)+
+		part("Content-Type: image/svg+xml\r\nContent-ID: <drawing>", "<svg/>")+
+		part("Content-Type: image/png\r\nContent-ID: <unused>", png)+
+		part("Content-Type: image/png\r\nContent-ID: <comment>", png)+
+		part("Content-Type: image/png\r\nContent-ID: <second>", png)+
+		part("Content-Type: image/png\r\nContent-ID: <set>", png)+
+		part("Content-Type: image/png\r\nContent-ID: <link>", png)+
+		part("Content-Type: image/png\r\nContent-ID: <fake>", "not an image")+
+		part("Content-Type: application/pdf\r\nContent-Disposition: attachment; filename=terms.pdf\r\nContent-ID: <pdf>", "%PDF")+
+		part("Content-Type: text/plain\r\nContent-ID: <text>", "the text")+
+		"--B--\r\n")
+
+	// The preview has the two images and nothing else is different.
+	want := strings.Replace(src, `cid:logo" src="https://example.com/other.png"`, `data:image/png;base64,`+base64.StdEncoding.EncodeToString([]byte(png))+`"`, 1)
+	want = strings.Replace(want, `cid:drawing`, `data:image/svg+xml;base64,`+base64.StdEncoding.EncodeToString([]byte("<svg/>")), 1)
+	want = strings.Replace(want, "<head>", `<head><base target="_blank">`, 1)
+	if got := testMailGet(h, "/__weft/mail/"+id+"/html").Body.String(); got != want {
+		t.Errorf("preview:\n%s\nwant\n%s", got, want)
+	}
+
+	body := testMailGet(h, "/__weft/mail/"+id).Body.String()
+	for i, name := range []string{"page", "unused", "comment", "second", "set", "link", "fake", "terms.pdf"} {
+		if !strings.Contains(body, fmt.Sprintf(`/attachment/%d">%s</a>`, i, name)) {
+			t.Errorf("%s is not attachment %d:\n%s", name, i, body)
 		}
-		if strings.Contains(body, "data:text/html") || !strings.Contains(body, `src="cid:page"`) {
-			t.Errorf("edge preview: non-image inlined: %.600s", body)
-		}
-		if strings.Contains(body, "onclick") {
-			t.Errorf("edge preview: parameter injected: %.600s", body)
-		}
-		// A part with a Content-ID is an image, never the plain text body.
-		m := &mailMessage{}
-		if err := m.read("text/plain", "", "", "<text>", strings.NewReader("plain")); err != nil {
-			t.Fatal(err)
-		}
-		if m.Text != "" {
-			t.Errorf("read: content ID part overwrote text: %q", m.Text)
-		}
-		if att, ok := m.inline["text"]; !ok || string(att.Data) != "plain" {
-			t.Errorf("read: content ID part not inline: %v", m.inline)
-		}
-	})
+	}
+	if strings.Contains(body, "/attachment/8") || !strings.Contains(body, "<pre>the text</pre>") {
+		t.Errorf("more attachments than expected, or no text:\n%s", body)
+	}
+	if got := testMailGet(h, "/__weft/mail/"+id+"/attachment/7").Body.String(); got != "%PDF" {
+		t.Errorf("terms.pdf holds %q", got)
+	}
+}
+
+// What the mail package sends: a file with a ContentID that the HTML does not show.
+func TestMailUnusedContentID(t *testing.T) {
+	const id = "00001797709260305052-0a1b2c3d"
+	m := &mail.Message{
+		From: mail.Address{Address: "app@example.com"}, To: []mail.Address{{Address: "ada@example.com"}},
+		Subject: "Terms", HTML: "<p>See the terms.</p>",
+		Attachments: []mail.Attachment{{Name: "terms.pdf", ContentType: "application/pdf", Data: []byte("%PDF"), ContentID: "terms"}},
+	}
+	data, err := m.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := inlineInbox(t, id, string(data))
+	if body := testMailGet(h, "/__weft/mail/"+id).Body.String(); !strings.Contains(body, `/attachment/0">terms.pdf</a>`) {
+		t.Errorf("terms.pdf is not listed:\n%s", body)
+	}
 }
 
 func TestMailWatchLogsOnceAndPrunes(t *testing.T) {
