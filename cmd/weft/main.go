@@ -7,6 +7,7 @@
 //	weft dev [-addr addr] [-host host] [dir]
 //	weft gen [-check] [-json] [dirs...]
 //	weft fmt [-check] [paths...]
+//	weft routes [-json] [dir]
 //	weft bundle [-minify] [-o out.js] entry.js
 //	weft add [-dir dir] name...
 //	weft diff [-dir dir] [name]
@@ -49,6 +50,7 @@ Usage:
   weft dev [-addr addr] [-host host]   run an app with browser reloads
   weft gen [-check] [-json] [dirs...]   generate Go and island TypeScript from .weft components
   weft fmt [-check] [paths...]          format .weft files and list the changed ones
+  weft routes [-json] [dir]             list pages, handlers, actions, and layouts
   weft check [-json] [dir]              report all errors in .weft and Go files; writes nothing
   weft test [go test arguments]         build the app here, then run its tests
   weft docs [topic] [words...]          print the guides for this version
@@ -80,6 +82,8 @@ func main() {
 		os.Exit(compiler.RunGen(os.Args[2:], os.Stderr))
 	case "fmt":
 		os.Exit(runFormat(os.Args[2:], os.Stdout, os.Stderr))
+	case "routes":
+		os.Exit(runRoutes(os.Args[2:], os.Stdout, os.Stderr))
 	case "check":
 		os.Exit(lsp.Check(os.Args[2:], os.Stdout, os.Stderr))
 	case "test":

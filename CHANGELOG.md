@@ -16,6 +16,8 @@ no changes, unless `weft build` now reports one of the mistakes in the last item
   and which files changed since. It only reads.
 - [Early Hints](docs/deploy.md#early-hints): with `EarlyHints: true` in `route.Options`, browsers
   can fetch stylesheets and scripts while the loaders of a page still run.
+- [`weft routes`](docs/routing.md#list-the-routes) lists the pages and `route.weft` files of an
+  app, with their methods, actions and layouts. `weft routes -json` is for other programs.
 
 **Fixed**
 
