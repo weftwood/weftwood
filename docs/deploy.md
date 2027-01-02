@@ -94,6 +94,20 @@ pages carry no CSRF token, the usual target, because
 `http.NewCrossOriginProtection` checks request headers. If a page prints an
 API key next to a value from the URL, use `no-transform` for that page.
 
+## Early Hints
+
+With `EarlyHints: true` in `route.Options`, browsers can fetch the stylesheets and scripts of a
+page while its loaders still wait for the database. The app sends their addresses first, in a
+response with status 103, and the page after it. Turn it on if loaders are slow and the proxy in
+front of the app passes 103 on to browsers, which use it over HTTP/2 and HTTP/3.
+
+- A 103 has only `Link` headers. Cookies and all others come with the page.
+- Requests that do not need it get none: enhanced navigation, a page that the browser has
+  already (`If-None-Match`), forms, `HEAD`, HTTP/1.0, `route.weft` and addresses without a page.
+- Middleware of your own that wraps the `http.ResponseWriter` has to pass the 103 on and wait for
+  the real status. `http.TimeoutHandler` does not: behind it, error pages and redirects
+  would have status 200.
+
 ## Pages that are open during a deploy
 
 Asset file names contain a content hash, so a new build has new names. A page
