@@ -159,6 +159,11 @@ applied, err := migrate.Up(ctx, db, migrate.Postgres, migrations)
 numbers, and returns their names. The files are inside the binary, so a deploy
 is still one file. It records what ran in the table `weft_migrations`.
 
+`migrate.Status(ctx, db, migrate.Postgres, migrations)` reports each file's
+`Version`, `Name`, whether it is `Applied` (with its UTC `AppliedAt` time), and
+whether its checksum has `Changed` since it ran. Unlike `Up`, `Status` does not
+create `weft_migrations`, take locks, or modify the database.
+
 `weft dev` restarts the app when a `.sql` file changes, so a new file runs as
 soon as you save it. Save it when it is complete, because a file that ran can't
 be changed.

@@ -88,6 +88,78 @@ func Up(ctx context.Context, db *sql.DB, dialect Dialect, files fs.FS) (applied 
 	return applied, nil
 }
 
+// State describes one migration file and whether the database has run it.
+type State struct {
+	Version   int64
+	Name      string
+	Applied   bool
+	AppliedAt time.Time // zero when not applied; UTC when applied
+	Changed   bool      // true if Applied and the file's checksum differs from what ran
+}
+
+// Status reports each .sql file in files, ordered by version, along with
+// whether the database has run it and whether the file has changed since.
+// Unlike Up, Status does not create tables, take locks, or modify the database.
+func Status(ctx context.Context, db *sql.DB, dialect Dialect, files fs.FS) ([]State, error) {
+	if db == nil {
+		return nil, errors.New("migrate: the database is nil")
+	}
+	if dialect != Postgres && dialect != SQLite {
+		return nil, errors.New("migrate: the dialect must be Postgres or SQLite")
+	}
+	list, err := read(files)
+	if err != nil {
+		return nil, fmt.Errorf("migrate: %w", err)
+	}
+	var exists int
+	existsQuery := "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'weft_migrations'"
+	if dialect == Postgres {
+		existsQuery = "SELECT CASE WHEN to_regclass('weft_migrations') IS NULL THEN 0 ELSE 1 END"
+	}
+	if err := db.QueryRowContext(ctx, existsQuery).Scan(&exists); err != nil {
+		return nil, fmt.Errorf("migrate: %w", err)
+	}
+	if exists == 0 {
+		states := make([]State, 0, len(list))
+		for _, m := range list {
+			states = append(states, State{Version: m.version, Name: m.name})
+		}
+		return states, nil
+	}
+	rows, err := db.QueryContext(ctx, "SELECT version, checksum, applied_at FROM weft_migrations")
+	if err != nil {
+		return nil, fmt.Errorf("migrate: %w", err)
+	}
+	defer rows.Close()
+	type record struct {
+		checksum  string
+		appliedAt int64
+	}
+	done := make(map[int64]record)
+	for rows.Next() {
+		var version int64
+		var rec record
+		if err := rows.Scan(&version, &rec.checksum, &rec.appliedAt); err != nil {
+			return nil, fmt.Errorf("migrate: %w", err)
+		}
+		done[version] = rec
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("migrate: %w", err)
+	}
+	states := make([]State, 0, len(list))
+	for _, m := range list {
+		state := State{Version: m.version, Name: m.name}
+		if rec, ok := done[m.version]; ok {
+			state.Applied = true
+			state.AppliedAt = time.UnixMilli(rec.appliedAt).UTC()
+			state.Changed = rec.checksum != m.checksum
+		}
+		states = append(states, state)
+	}
+	return states, nil
+}
+
 func read(files fs.FS) ([]migration, error) {
 	var list []migration
 	err := fs.WalkDir(files, ".", func(file string, entry fs.DirEntry, err error) error {
